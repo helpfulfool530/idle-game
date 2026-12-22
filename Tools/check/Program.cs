@@ -51,7 +51,7 @@ static class Program
         Expect(Math.Abs(away - f.LightPerSecond * Forest.MaxAwaySeconds * 0.5) < 1e-6 * away, "time away is capped at 8 hours, at half light");
         var restored = new Forest(new ForestState { trees = new[] { new TreeState { trunk = 3, gifts = null } } });
         Expect(restored.S.trees.Length == Species.All.Count && restored.S.trees[0].trunk == 3, "older saves with fewer trees still open");
-        Expect(Scribe.Roman(1994) == "MCMXCIV" && Scribe.Number(1234567) == "1.23m" && Scribe.Number(999999) == "999k" && Scribe.Number(0.5) == "0.5", "numbers are written properly");
+        Expect(Scribe.Roman(1994) == "MCMXCIV" && Scribe.Number(1234567) == "1.23m" && Scribe.Number(999999) == "999k" && Scribe.Number(0.5) == "0.5" && Scribe.Number(0.03) == "0.03" && Scribe.Number(0) == "0", "numbers are written properly");
     }
 
     static string T(double s) => $"{(int)(s / 3600)}h{(int)(s / 60) % 60:00}m{(int)s % 60:00}s";

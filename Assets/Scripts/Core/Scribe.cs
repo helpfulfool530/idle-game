@@ -23,6 +23,7 @@ namespace LiberSilvae
 
         public static string Number(double v)
         {
+            if (v < 1) return v.ToString("0.##", CultureInfo.InvariantCulture);
             if (v < 10 && v != Math.Floor(v)) return v.ToString("0.0", CultureInfo.InvariantCulture);
             if (v < 10000) return Math.Floor(v).ToString("#,0", CultureInfo.InvariantCulture);
             int e = Math.Min((int)(Math.Log10(v) / 3 + 1e-9), Suffix.Length - 1);
