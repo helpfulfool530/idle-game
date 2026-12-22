@@ -11,28 +11,30 @@ namespace LiberSilvae
     public sealed class ForestGame : MonoBehaviour
     {
         const float SaveEvery = 10;
-        /// <summary>A gap longer than this between frames counts as being away, such as a hidden browser tab.</summary>
-        const double AwayAfter = 15;
+        const double Step = 0.1;
 
-        public Forest Forest { get; private set; }
+        public Grove Grove { get; private set; }
+        /// <summary>0 stops the year; 1 is the common pace.</summary>
+        public int Pace = 1;
+        /// <summary>Set while a page that needs reading is open.</summary>
+        public bool Reading;
 
-        double speed = 1, lastFrame;
+        double haste = 1, lastFrame, owed;
         float sinceSave;
-        string saveKey = "liber_silvae_v1";
+        string saveKey = "liber_silvae_v2";
         Book book;
 
         static double Now => (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+        public static int FreshSeed => Environment.TickCount & 0x7FFFFFFF;
 
         void Awake()
         {
-            Application.targetFrameRate = -1;
-            speed = SpeedFromAddress(Application.absoluteURL);
-            if (speed != 1) saveKey += "_fast";
-            Forest = new Forest(Load());
+            haste = SpeedFromAddress(Application.absoluteURL);
+            if (haste != 1) saveKey += "_fast";
+            Grove = new Grove(Load());
             lastFrame = Now;
             book = gameObject.AddComponent<Book>();
             book.Open(this);
-            if (Forest.S.lastSeenUnix > 0) ComeBack(Now - Forest.S.lastSeenUnix);
         }
 
         static double SpeedFromAddress(string url)
@@ -41,34 +43,37 @@ namespace LiberSilvae
             if (at < 0) return 1;
             string value = url.Substring(at + 6).Split('&', '#')[0];
             return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && v > 0
-                ? Math.Min(v, 1000) : 1;
+                ? Math.Min(v, 200) : 1;
         }
 
         void Update()
         {
+            // The clock on the wall is used so that a year goes on in a browser tab that is out of sight.
+            // A closed book does not move: the year waits.
             double now = Now, dt = Math.Max(0, now - lastFrame);
             lastFrame = now;
-            if (dt > AwayAfter) ComeBack(dt);
-            else
+            var year = Grove.Year;
+            if (year != null && !Reading && Pace > 0)
             {
-                double acorns = Forest.Tick(dt * speed);
-                if (acorns > 0) book.Say("An acorn falleth: " + Scribe.Number(acorns) + " light");
+                owed = Math.Min(owed + dt * Pace * haste, TreeYear.Length);
+                while (owed >= Step && !year.Over)
+                {
+                    year.Tick(Step);
+                    owed -= Step;
+                    book.Notice(year);
+                }
+                Grove.S.played += dt;
+                if (year.Over) { owed = 0; book.WinterComes(); }
             }
             sinceSave += Time.unscaledDeltaTime;
             if (sinceSave > SaveEvery) Save();
         }
 
-        void ComeBack(double seconds)
-        {
-            double light = Forest.ReturnAfter(seconds);
-            if (light > 0 && seconds > 60) book.WelcomeBack(seconds, light);
-        }
-
-        ForestState Load()
+        GroveState Load()
         {
             string json = PlayerPrefs.GetString(saveKey, "");
             if (json == "") return null;
-            try { return JsonUtility.FromJson<ForestState>(json); }
+            try { return JsonUtility.FromJson<GroveState>(json); }
             catch (ArgumentException e)
             {
                 // Keep the unreadable save aside rather than writing over it.
@@ -81,19 +86,18 @@ namespace LiberSilvae
         public void Save()
         {
             sinceSave = 0;
-            Forest.S.lastSeenUnix = (long)Now;
-            PlayerPrefs.SetString(saveKey, JsonUtility.ToJson(Forest.S));
+            PlayerPrefs.SetString(saveKey, JsonUtility.ToJson(Grove.S));
             PlayerPrefs.Save();
         }
 
         public void BeginAnew()
         {
-            Forest = new Forest();
+            Grove = new Grove();
             Save();
         }
 
-        void OnApplicationPause(bool paused) { if (paused && Forest != null) Save(); }
-        void OnApplicationFocus(bool focused) { if (!focused && Forest != null) Save(); }
+        void OnApplicationPause(bool paused) { if (paused && Grove != null) Save(); }
+        void OnApplicationFocus(bool focused) { if (!focused && Grove != null) Save(); }
         void OnApplicationQuit() => Save();
     }
 }
