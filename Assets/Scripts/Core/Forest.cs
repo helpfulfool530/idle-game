@@ -99,8 +99,11 @@ namespace LiberSilvae
 
         // ---------- light ----------
 
-        /// <summary>Each different kind of tree beyond the first strengthens all of them.</summary>
-        public double VarietyBonus => 1 + 0.25 * (SownCount - 1);
+        /// <summary>
+        /// Every kind of tree beyond the first strengthens all of them, and so does every Ancient,
+        /// so the early trees stay worth tending.
+        /// </summary>
+        public double VarietyBonus => 1 + 0.25 * (SownCount - 1) + 0.25 * AncientCount;
 
         public double ForestMultiplier =>
             VarietyBonus
@@ -202,12 +205,15 @@ namespace LiberSilvae
 
         double Discount => Math.Pow(0.97, GiftLevel(GiftKind.VellumBark));
 
+        /// <summary>Rounds up, forgiving the tiny error that would turn 30 into 31.</summary>
+        static double RoundUp(double v) => Math.Ceiling(v * (1 - 1e-12));
+
         public double PartCost(int tree, Part p, int count = 1)
         {
             double g = PartCostGrowth[(int)p];
             double first = PartBaseCost[(int)p] * Species.All[tree].CostScale * Discount
                            * Math.Pow(g, S.trees[tree].Level(p));
-            return Math.Ceiling(first * (Math.Pow(g, count) - 1) / (g - 1));
+            return RoundUp(first * (Math.Pow(g, count) - 1) / (g - 1));
         }
 
         /// <summary>How many of a part could be bought right now; at least 1, for showing a price.</summary>
@@ -267,7 +273,7 @@ namespace LiberSilvae
         public double GiftCost(int tree, int gift)
         {
             var g = Species.All[tree].Gifts[gift];
-            return Math.Ceiling(g.BaseCost * Species.All[tree].CostScale * Discount
+            return RoundUp(g.BaseCost * Species.All[tree].CostScale * Discount
                                 * Math.Pow(g.CostGrowth, S.trees[tree].gifts[gift]));
         }
 

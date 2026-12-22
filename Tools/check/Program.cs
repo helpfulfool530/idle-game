@@ -31,6 +31,7 @@ static class Program
         f.S.light = 1e6;
         Expect(!f.BuyPart(0, Part.Leaves), "leaves need a branch first");
         Expect(!f.BuyPart(0, Part.Branches), "branches need a trunk first");
+        Expect(f.PartCost(0, Part.Trunk) == 12 && f.PartCost(0, Part.Branches) == 30 && f.PartCost(0, Part.Leaves) == 10, "first prices are round numbers");
         double cost = f.PartCost(0, Part.Trunk, 4), before = f.S.light;
         Expect(f.BuyPart(0, Part.Trunk, 4) && f.S.light == before - cost, "buying takes exactly the shown price");
         Expect(f.BuyPart(0, Part.Branches, 3) && f.BuyPart(0, Part.Leaves, 6), "trunk, then branches, then leaves");

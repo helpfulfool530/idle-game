@@ -119,8 +119,7 @@ namespace LiberSilvae
             hills.Paint(PaintHills);
             // Back to front.
             Vector2[] spots = { new Vector2(470, 226), new Vector2(118, 214), new Vector2(300, 176), new Vector2(498, 100), new Vector2(128, 84) };
-            int[] order = { 0, 1, 2, 3, 4 };
-            foreach (int i in order) forestInk[i] = InkOn(scene, spots[i].x, spots[i].y);
+            for (int i = 0; i < 5; i++) forestInk[i] = InkOn(scene, spots[i].x, spots[i].y);
 
             said = Quill.Write(picture, Quill.Italic, 24, Quill.Cream, TextAnchor.MiddleCenter, 20, PicH - 58, PicW - 40, 44);
             caption = Quill.Write(spread, Quill.Italic, 23, Quill.Ink, TextAnchor.MiddleCenter, PicX, 778, PicW, 40);
@@ -154,8 +153,8 @@ namespace LiberSilvae
             initial = Quill.Write(initialBox.transform, Quill.Uncial, 58, Quill.Gold, TextAnchor.MiddleCenter, 0, -2, 84, 84);
             title = Quill.Write(spread, Quill.Uncial, 40, Quill.Rubric, TextAnchor.MiddleLeft, ColX + 98, 44, 330, 50);
             subtitle = Quill.Write(spread, Quill.Italic, 23, Quill.Ink, TextAnchor.MiddleLeft, ColX + 100, 92, 330, 32);
-            light = Quill.Write(spread, Quill.Uncial, 38, Quill.Ink, TextAnchor.MiddleRight, ColX + 330, 44, ColW - 330, 50);
-            rate = Quill.Write(spread, Quill.Italic, 23, Quill.Ink, TextAnchor.MiddleRight, ColX + 330, 92, ColW - 330, 32);
+            light = Quill.Write(spread, Quill.Uncial, 38, Quill.Ink, TextAnchor.MiddleRight, ColX + 330, 44, ColW - 346, 50);
+            rate = Quill.Write(spread, Quill.Italic, 23, Quill.Ink, TextAnchor.MiddleRight, ColX + 330, 92, ColW - 346, 32);
             lore = Quill.Write(spread, Quill.Italic, 22, Quill.FadedInk, TextAnchor.MiddleLeft, ColX, 134, ColW, 30);
         }
 
@@ -304,6 +303,7 @@ namespace LiberSilvae
             page = to;
             confirmReset = false;
             bool forest = to == ForestPage;
+            sun.anchoredPosition = new Vector2(forest ? PicW * 0.5f : PicW - 77, -77); // clear of the trees
             treeHolder.gameObject.SetActive(!forest);
             forestScene.SetActive(forest);
             forestPage.SetActive(forest);
@@ -399,7 +399,7 @@ namespace LiberSilvae
                 if (effect == "") effect = "Makes room for leaves, and strengthens them";
                 parts[i].Effect.text = effect;
                 double cost = F.PartCost(page, p, n);
-                parts[i].Buy.Set((n > 1 ? "x" + n + "  " : "") + Scribe.Number(cost), F.S.light >= cost);
+                parts[i].Buy.Set((n > 1 ? "\u00d7" + n + "  " : "") + Scribe.Number(cost), F.S.light >= cost);
             }
             int[] values = { 1, 10, 0 };
             string[] labels = { "I", "X", "Max" };
@@ -460,7 +460,7 @@ namespace LiberSilvae
                 censusNames[i].color = t.sown ? Quill.Ink : Quill.FadedInk;
             }
             chronicle.text =
-                $"Variety: {F.SownCount} {(F.SownCount == 1 ? "kind" : "kinds")} of tree, so every tree yieldeth {Math.Round((F.VarietyBonus - 1) * 100)}% more.\n"
+                $"Each new kind of tree, and each Ancient, giveth the whole forest 25% more: now {Math.Round((F.VarietyBonus - 1) * 100)}%.\n"
                 + $"Tended for {Scribe.Duration(F.S.played)}, gathering {Scribe.Number(F.S.lifetimeLight)} light in all.\n"
                 + $"Snails met in the margin: {F.S.creatures}.";
             resetButton.Set(confirmReset ? "Truly? Press again to lose all" : "Begin the book anew", true);
