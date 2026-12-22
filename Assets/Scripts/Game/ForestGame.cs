@@ -7,6 +7,7 @@ namespace LiberSilvae
     /// <summary>
     /// Runs the game: keeps time, saves and loads, and hands the rules to the book that shows them.
     /// Add ?speed=20 to the address to playtest faster; that uses its own save.
+    /// Then &gift=900 also starts every wood with that much more sugar.
     /// </summary>
     public sealed class ForestGame : MonoBehaviour
     {
@@ -23,6 +24,9 @@ namespace LiberSilvae
         /// <summary>How much of today has passed, from 0 to 1.</summary>
         public float Hour => (float)Math.Min(1, owed);
 
+        /// <summary>Extra sugar at the start of a wood, for play tests only.</summary>
+        public int Gift { get; private set; }
+
         double haste = 1, lastFrame, owed;
         float sinceSave;
         string saveKey = "liber_silvae_v3";
@@ -33,8 +37,12 @@ namespace LiberSilvae
 
         void Awake()
         {
-            haste = SpeedFromAddress(Application.absoluteURL);
-            if (haste != 1) saveKey += "_fast";
+            haste = FromAddress(Application.absoluteURL, "speed", 1, 200);
+            if (haste != 1)
+            {
+                saveKey += "_fast";
+                Gift = (int)FromAddress(Application.absoluteURL, "gift", 0, 1e6);
+            }
             Codex = new Codex(Load());
             if (Pace < 0 || Pace > 2) Pace = 1;
             lastFrame = Now;
@@ -42,13 +50,14 @@ namespace LiberSilvae
             book.Open(this);
         }
 
-        static double SpeedFromAddress(string url)
+        /// <summary>A number in the page's address, such as speed=20, or the fallback when it isn't there.</summary>
+        static double FromAddress(string url, string name, double fallback, double most)
         {
-            int at = (url ?? "").IndexOf("speed=", StringComparison.Ordinal);
-            if (at < 0) return 1;
-            string value = url.Substring(at + 6).Split('&', '#')[0];
+            int at = (url ?? "").IndexOf(name + "=", StringComparison.Ordinal);
+            if (at < 0) return fallback;
+            string value = url.Substring(at + name.Length + 1).Split('&', '#')[0];
             return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && v > 0
-                ? Math.Min(v, 200) : 1;
+                ? Math.Min(v, most) : fallback;
         }
 
         void Update()

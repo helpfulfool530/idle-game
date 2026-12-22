@@ -90,6 +90,7 @@ namespace LiberSilvae
                 int choice = w.S.choices[i];
                 string id = w.S.offer == 1 ? Boon.All[choice].Id : Friend.All[choice].Id;
                 c.Picture.sprite = Quill.Has("card_" + id) ? Quill.Art("card_" + id) : null;
+                c.Picture.color = c.Picture.sprite != null ? Color.white : new Color(0.16f, 0.20f, 0.36f); // plain blue until it is painted
                 c.Part.text = w.S.offer == 1 ? Boon.All[choice].Part : "";
                 c.Name.text = w.S.offer == 1 ? Boon.All[choice].Name : Friend.All[choice].Name;
                 c.Words.text = w.S.offer == 1 ? Boon.All[choice].Words : Friend.All[choice].Words;

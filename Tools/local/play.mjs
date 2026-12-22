@@ -3,6 +3,7 @@
 // Then: node Tools/local/play.mjs 9333 "http://127.0.0.1:8765/?speed=20" build/local/shots "click 1167,769; wait 10; shot spring"
 // Steps, separated by semicolons. Positions are page units: 1600 across, 900 down.
 //   click X,Y [times]    drag X,Y X,Y    wait SECONDS    shot NAME    reload    fps
+//   fresh   forgets every save of the page and starts again
 import fs from 'fs';
 const [port, url, out, script = 'shot start; fps'] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
@@ -54,6 +55,11 @@ const does = {
   },
   wait: s => sleep(Number(s)),
   async shot(name) { fs.writeFileSync(`${out}/${name}.png`, Buffer.from((await cmd('Page.captureScreenshot')).result.data, 'base64')); },
+  async fresh() {
+    await cmd('Page.navigate', { url: 'about:blank' }); await sleep(0.5);
+    await cmd('Storage.clearDataForOrigin', { origin: new URL(url).origin, storageTypes: 'all' });
+    await cmd('Page.navigate', { url }); await sleep(0.5); await ready();
+  },
   async reload() { await cmd('Page.reload'); await ready(); },
   async fps() { console.log('fps ' + await js("new Promise(r=>{let n=0,t=performance.now();(function f(){n++;performance.now()-t>2000?r((n/2).toFixed(0)):requestAnimationFrame(f)})()})")); },
 };

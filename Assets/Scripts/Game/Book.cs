@@ -229,6 +229,7 @@ namespace LiberSilvae
         public void BeginWood()
         {
             Codex.Begin(ForestGame.FreshSeed);
+            Codex.Wood.S.sugar += Game.Gift;
             if (Game.Pace == 0) Game.Pace = 1;
             Chosen = 3;
             ChosenUnder = false;
