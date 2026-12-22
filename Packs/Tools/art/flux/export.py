@@ -4,8 +4,9 @@
     python3 export.py <folder with picks.csv and candidates/> [folder with the shared trees] [--out folder]
 
 picks.csv has the columns name,file,flip: the art file to make, the render it comes from, and "yes" to turn it round so that it
-faces right. Figures lose their rose ground and become PNG; glades and the cover become JPEG. The trees are cut-outs already:
-<kind>_<age>[_autumn|_winter].png, and only need sizing; a missing autumn is made from the summer picture. Needs Pillow, numpy and OpenCV, which ComfyUI's own Python has.
+faces right. Figures lose their rose ground and become PNG; glades and the cover become JPEG. The shared trees are the finished
+files of Liber Silvae: tree_<kind>_<age>.bytes, and tree_<kind>_<age>_bare.bytes for winter. Autumn is made from the summer
+picture by its colour. Needs Pillow, numpy and OpenCV, which ComfyUI's own Python has.
 Run Packs/Tools/metas.py afterwards.
 """
 import csv, io, os, sys
@@ -74,15 +75,23 @@ def autumn(im, hue, lighter):
     return Image.fromarray(np.dstack([mixed.round().astype(np.uint8), rgba[..., 3]]), "RGBA")
 
 
-def stand(im, size):
-    """Trims, and stands the figure on the foot of a square."""
-    a = np.asarray(im)[..., 3] > 25
-    ys, xs = np.nonzero(a)
-    im = im.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+def edges(im):
+    ys, xs = np.nonzero(np.asarray(im)[..., 3] > 25)
+    return xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+
+
+def stand(im, size, box=None):
+    """Trims, and stands the figure on the foot of a square. box trims it like another picture of the same tree."""
+    im = im.crop(box or edges(im))
     side = max(im.size)
     square = Image.new("RGBA", (side, side))
     square.paste(im, ((side - im.width) // 2, side - im.height))
     return square.convert("RGBa").resize((size, size), Image.LANCZOS).convert("RGBA")
+
+
+def few(im):
+    """256 colours are plenty for a painted tree, and take a third of the room."""
+    return im.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
 
 
 def save(name, im, out, quality=None):
@@ -119,16 +128,17 @@ def main():
         if row.get("flip", "").strip() == "yes": im = im.transpose(Image.FLIP_LEFT_RIGHT)
         total += save(name + ".bytes", stand(im, SIZES[name.split("_")[0]]), out)
     if len(args) > 1:
-        trees = os.path.expanduser(args[1])
-        for f in sorted(os.listdir(trees)):
-            bits = f[:-4].split("_")
-            if not f.endswith(".png") or len(bits) < 2 or bits[1] not in AGES: continue
-            age, season = AGES.index(bits[1]), "_".join(bits[2:])
-            if season == "summer": season = ""
-            im = stand(Image.open(os.path.join(trees, f)).convert("RGBA"), TREE_SIZES[age])
-            total += save(f"tree_{bits[0]}_{age}{'_' + season if season else ''}.bytes", im, out)
-            if not season and bits[0] in AUTUMN and not os.path.exists(os.path.join(trees, f"{bits[0]}_{bits[1]}_autumn.png")):
-                total += save(f"tree_{bits[0]}_{age}_autumn.bytes", autumn(im, *AUTUMN[bits[0]]), out)
+        folder = os.path.expanduser(args[1])
+        tree = lambda name: Image.open(os.path.join(folder, f"tree_{name}.bytes")).convert("RGBA")
+        for kind in sorted({f.split("_")[1] for f in os.listdir(folder) if f.startswith("tree_")}):
+            for i, age in enumerate(AGES):
+                summer = tree(f"{kind}_{age}")
+                total += save(f"tree_{kind}_{i}.bytes", few(stand(summer, TREE_SIZES[i])), out)
+                if kind not in AUTUMN: continue  # an evergreen
+                total += save(f"tree_{kind}_{i}_autumn.bytes", few(autumn(stand(summer, TREE_SIZES[i]), *AUTUMN[kind])), out)
+                # There is no bare sapling: the bare young tree, drawn small, is one.
+                old = AGES[max(i, 1)]
+                total += save(f"tree_{kind}_{i}_winter.bytes", few(stand(tree(f"{kind}_{old}_bare"), TREE_SIZES[i], edges(tree(f"{kind}_{old}")))), out)
     print(f"{total / 1e6:.1f} MB")
 
 
