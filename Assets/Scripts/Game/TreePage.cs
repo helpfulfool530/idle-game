@@ -32,6 +32,7 @@ namespace LiberSilvae
         double peak = 1;
         float verdictAt;
         Limit said;
+        string advice;
 
         public TreePage(Book book) : base(book, "TreePage")
         {
@@ -176,7 +177,7 @@ namespace LiberSilvae
             {
                 said = y.Holding;
                 string words = Verdict(y);
-                if (verdict.text != words) { verdict.text = words; verdictAt = 1.5f; }
+                if (advice != words) { advice = words; Quill.Balance(verdict, words); verdictAt = 1.5f; }
             }
 
             pores.Show((float)y.S.pores);
@@ -222,7 +223,7 @@ namespace LiberSilvae
                 return y.S.pores < 0.93
                     ? "Air is the scarcest, so light goeth to waste. Open the pores to let more in."
                     : "Air is the scarcest, though the pores stand wide. More leaves would bring more pores.";
-            if (y.S.pores > y.BestPores + 0.25) return "Light is the scarcest. The pores are wider than they need be, and water escapeth.";
+            if (y.S.pores > y.BestPores + 0.25 && y.WaterOut > y.WaterIn) return "Light is the scarcest. The pores are wider than they need be, and water escapeth.";
             return y.Shade > 0.4
                 ? "Light is the scarcest. The leaves shade each other: feed the branches to spread them."
                 : "Light is the scarcest. More leaves would catch more of it.";

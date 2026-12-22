@@ -38,7 +38,7 @@ namespace LiberSilvae
             new Lesson("Night",
                 "Without light, photosynthesis stops. The living cells do not. By day and by night they burn sugar to stay alive, which is called respiration. In forests, plants use up about half of the sugar they make this way.",
                 "A bigger tree burns more each second. Growth that does not pay its way will slow you down.",
-                y => y.Holding == Limit.Night),
+                y => y.S.time > 15 && y.Holding == Limit.Night),
             new Lesson("Pores",
                 "A leaf breathes through tiny pores called stomata. Two guard cells beside each pore swell to open it and slacken to close it. Open pores let carbon dioxide in, but they let water out as vapour. Every plant has to trade one for the other.",
                 "Open the pores on cool or rainy days. Narrow them in great heat, or when the trunk runs low.",

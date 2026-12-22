@@ -29,7 +29,7 @@ namespace LiberSilvae
             string[] art = { "icon_leaf", "icon_branch", "icon_root", "seed_pine", "icon_trunk" };
             string[] words =
             {
-                "Leaves turn <b>light</b>, <b>air</b> and <b>water</b> into sugar. Whichever is scarcest sets the pace.",
+                "Leaves turn <color=#9C2620>light</color>, <color=#9C2620>air</color> and <color=#9C2620>water</color> into sugar. Whichever is scarcest sets the pace.",
                 "Share the sugar among the parts of the tree by pressing the circles beside them.",
                 "Open the pores to take in air. Narrow them when water runs low, for it escapes the same way.",
                 "Grow through spring and summer. Then, before winter, turn the sugar into seeds.",
@@ -138,7 +138,7 @@ namespace LiberSilvae
             }
             var kind = Species.All[Chosen];
             var state = s.kinds[Chosen];
-            nature.text = kind.Nature;
+            Quill.Balance(nature, kind.Nature);
             for (int g = 0; g < 2; g++)
                 Show(own[g], kind.Gifts[g].Name, state.gifts[g], kind.Gifts[g].Effect, state.gifts[g] >= kind.Gifts[g].Max, Grove.KindCost(Chosen, g), state.known);
             if (state.known) sow.Set("Sow the " + kind.Name, true);

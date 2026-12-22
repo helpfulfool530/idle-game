@@ -86,6 +86,18 @@ namespace LiberSilvae
             return t;
         }
 
+        /// <summary>Writes one or two lines, broken near the middle so that no word is left alone on the second.</summary>
+        public static void Balance(Text t, string words)
+        {
+            if (t.text.Replace('\n', ' ') == words) return;
+            t.text = words;
+            float wide = t.preferredWidth, room = t.rectTransform.sizeDelta.x;
+            if (wide <= room || wide > room * 1.6f) return;
+            int aim = Mathf.RoundToInt(words.Length * 0.56f), after = words.IndexOf(' ', aim), before = words.LastIndexOf(' ', aim);
+            int at = after < 0 || aim - before < after - aim ? before : after;
+            if (at > 0) t.text = words.Substring(0, at) + "\n" + words.Substring(at + 1);
+        }
+
         public static PlateButton Button(Transform parent, float x, float y, float w, float h, int size, UnityAction onClick)
         {
             var img = Picture(parent, "btn_gold", x, y, w, h, 8, true);

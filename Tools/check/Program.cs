@@ -68,6 +68,7 @@ static class Program
     {
         var g = new Grove();
         var opened = new List<int>();
+        int first = -1;
         double last = -1000, nearest = 1000;
         for (int year = 0; year < 3; year++)
         {
@@ -78,7 +79,9 @@ static class Program
             while (!g.Year.Over)
             {
                 g.Year.Tick(0.1);
-                if (g.Meet() < 0) continue;
+                int lesson = g.Meet();
+                if (lesson < 0) continue;
+                if (first < 0) first = lesson;
                 nearest = Math.Min(nearest, g.S.year.time - last);
                 last = g.S.year.time;
                 met++;
@@ -87,6 +90,7 @@ static class Program
             g.Harvest();
         }
         Console.WriteLine("      lessons opened each year: " + string.Join(", ", opened));
+        Expect(first == 0, "the first lesson is the recipe itself");
         Expect(nearest >= Grove.LessonGap - 0.01 && opened[0] >= 5 && opened[0] <= 8 && g.S.lessons.All(l => l), "lessons come one at a time, and all have opened by the third year");
     }
 
