@@ -156,18 +156,14 @@ window.ART = {
     onVellum(g, w, h, () => {});
     frame(g, 64, 94, 1472, 546, 22, 15, 5);
   } },
-  // A shaft of light, a table of water in the earth, black soil, and the shade under a tree.
+  // A shaft of light, black soil, and the shade under a tree.
   ray: { w: 48, h: 128, draw(g, w, h) {
     const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, 'rgba(255,232,150,.95)'); q.addColorStop(.75, 'rgba(255,226,140,.55)'); q.addColorStop(1, 'rgba(255,226,140,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h);
     g.globalCompositeOperation = 'destination-in'; const e = g.createLinearGradient(0, 0, w, 0); [[0, 0], [.3, .8], [.5, 1], [.7, .8], [1, 0]].forEach(([p, a]) => e.addColorStop(p, `rgba(0,0,0,${a})`)); g.fillStyle = e; g.fillRect(0, 0, w, h);
   } },
-  water: { w: 208, h: 128, draw(g, w, h) {
-    g.beginPath(); g.moveTo(0, h); g.lineTo(0, 9); for (let x = 0; x <= w; x += 4) g.lineTo(x, 8 + 3.4 * Math.sin(x / w * Math.PI * 6)); g.lineTo(w, h); g.closePath();
-    const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, 'rgba(86,150,214,.82)'); q.addColorStop(1, 'rgba(38,84,160,.72)'); g.fillStyle = q; g.fill();
-    g.lineWidth = 2; g.strokeStyle = 'rgba(214,236,250,.85)'; for (const dy of [0, 12, 30]) { g.globalAlpha = 1 - dy / 40; g.beginPath(); for (let x = 0; x <= w; x += 4) g[x ? 'lineTo' : 'moveTo'](x, 8 + dy + 3.4 * Math.sin((x / w * 6 + dy * .05) * Math.PI)); g.stroke(); }
-  } },
   humus: { w: 208, h: 72, draw(g, w, h) {
     const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, 'rgba(22,13,8,.95)'); q.addColorStop(.6, 'rgba(22,13,8,.7)'); q.addColorStop(1, 'rgba(22,13,8,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'destination-in'; const e = g.createLinearGradient(0, 0, w, 0); [[0, 0], [.25, 1], [.75, 1], [1, 0]].forEach(([p, a]) => e.addColorStop(p, `rgba(0,0,0,${a})`)); g.fillStyle = e; g.fillRect(0, 0, w, h);
   } },
   shade: { w: 160, h: 32, draw(g, w, h) { g.translate(w / 2, h / 2); g.scale(1, h / w); const q = g.createRadialGradient(0, 0, 4, 0, 0, w / 2); q.addColorStop(0, 'rgba(20,28,12,.7)'); q.addColorStop(.6, 'rgba(20,28,12,.35)'); q.addColorStop(1, 'rgba(20,28,12,0)'); g.fillStyle = q; g.fillRect(-w / 2, -w / 2, w, w); } },
   // Grass and snow to stand before the foot of a trunk.

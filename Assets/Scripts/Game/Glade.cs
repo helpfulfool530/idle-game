@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -32,12 +33,12 @@ namespace LiberSilvae
         sealed class Spot
         {
             public TreeView Tree, Under;
-            public RectTransform Water, Roots, UnderRoots;
+            public RectTransform Roots, UnderRoots;
             public Image RootsLook, UnderRootsLook, Humus, Beam, Shade, Tuft, Log, Mark;
             public Text Name, UnderName;
             public PlateButton Clear;
             public Image Need, NeedLook, UnderNeed, UnderNeedLook;
-            public float Level, Light;
+            public float Level, Drawn, Light;
         }
 
         readonly Book book;
@@ -49,8 +50,9 @@ namespace LiberSilvae
         readonly Spot[] spots = new Spot[Wood.Places];
         readonly List<Mote> motes = new List<Mote>();
         readonly Dictionary<int, List<Image>> friends = new Dictionary<int, List<Image>>();
-        readonly InkGraphic threads;
+        readonly InkGraphic threads, water;
         readonly HashSet<string> held = new HashSet<string>();
+        static readonly float[] Across = Enumerable.Range(0, 113).Select(i => W * i / 112).ToArray();
         float drift, heat;
 
         static float Middle(int place) => Step * (place + 0.5f);
@@ -107,11 +109,10 @@ namespace LiberSilvae
             for (int i = 0; i < spots.Length; i++)
             {
                 var s = spots[i];
-                s.Humus = Quill.Picture(ground, "humus", Step * i - 1, Turf + 12, Step + 2, 76);
-                var water = Quill.Picture(ground, "water", Step * i, H - 40, Step, 120);
-                s.Water = water.rectTransform;
-                water.color = new Color(1, 1, 1, 0.7f);
+                s.Humus = Quill.Picture(ground, "humus", Step * i - 34, Turf + 12, Step + 68, 76);
             }
+            water = InkOn(ground);
+            water.Paint(Water);
             threads = InkOn(ground);
             threads.Paint(Threads);
             for (int i = 0; i < spots.Length; i++)
@@ -183,6 +184,23 @@ namespace LiberSilvae
                 g.Paint(paint);
             }
             return moving;
+        }
+
+        /// <summary>One water table under the whole wood. It sinks where thirsty roots drink.</summary>
+        void Water(InkMesh m)
+        {
+            Pt[] Surface(float down) => Array.ConvertAll(Across, x =>
+            {
+                float at = Mathf.Clamp(x / Step - 0.5f, 0, spots.Length - 1);
+                int i = Mathf.Min((int)at, spots.Length - 2);
+                float level = Mathf.Lerp(spots[i].Level, spots[i + 1].Level, Mathf.SmoothStep(0, 1, at - i));
+                return new Pt(x, level * (1 - down) + 2.2f * Mathf.Sin(x * 0.045f + down * 9) + 1.2f * Mathf.Sin(x * 0.103f));
+            });
+            var top = Surface(0);
+            m.Band(top, Array.ConvertAll(top, p => new Pt(p.X, -4)), new Ink(0x4F86B8, 0.62f), new Ink(0x1F3F73, 0.78f));
+            m.Stroke(top, _ => 1.1f, new Ink(0xDCEBF7, 0.75f));
+            m.Stroke(Surface(0.3f), _ => 0.6f, new Ink(0xDCEBF7, 0.28f));
+            m.Stroke(Surface(0.6f), _ => 0.6f, new Ink(0xDCEBF7, 0.2f));
         }
 
         static void Threads(InkMesh m)
@@ -484,17 +502,23 @@ namespace LiberSilvae
 
             // One slow breath of light for each day.
             float hour = book.Game.Hour, breath = 0.55f + 0.45f * Mathf.Sin(Mathf.PI * hour), rays = w.Rays(sky);
+            bool moved = false;
             for (int i = 0; i < spots.Length; i++)
             {
                 var s = spots[i];
                 float light = w.S.places[i].open || s.Tree.Here ? (rays - (i < w.Overhung.Length ? w.Overhung[i] : 0)) / 36f : rays / 60f;
                 s.Light += (light - s.Light) * ease;
                 s.Beam.color = new Color(1, 1, 1, Mathf.Clamp01(s.Light) * breath * 0.62f);
-                float level = 8 + (Deep - 62) * w.S.places[i].water / (float)Mathf.Max(1, w.HoldOf(w.S.places[i]));
+                float level = 6 + (Deep - 72) * w.S.places[i].water / (float)Mathf.Max(1, w.HoldOf(w.S.places[i]));
                 s.Level += (level - s.Level) * Mathf.Min(1, dt * 4);
-                s.Water.anchoredPosition = new Vector2(s.Water.anchoredPosition.x, -H + s.Level - 60);
+                moved |= Mathf.Abs(s.Level - s.Drawn) > 0.4f;
                 s.Tree.Frame(dt, wet ? 2 : 1);
                 s.Under.Frame(dt, wet ? 1.6f : 0.8f);
+            }
+            if (moved)
+            {
+                foreach (var s in spots) s.Drawn = s.Level;
+                water.SetVerticesDirty();
             }
             for (int i = 0; i < clouds.Length; i++)
                 clouds[i].anchoredPosition = new Vector2(Mathf.Repeat(drift * (10 + 3 * i) + i * 390, W + 280) - 140, clouds[i].anchoredPosition.y);
