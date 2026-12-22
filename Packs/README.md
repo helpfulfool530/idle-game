@@ -33,4 +33,4 @@ The second forest game: an old wood grown from sealed seed packets, in the manne
 
 ## Build and test
 
-`Packs/Tools/local/build.sh serve` builds on a Linux PC with Unity Hub's Flatpak and serves the game at http://127.0.0.1:8766/. `Tools/local/play.mjs` in the main game can play it from a list of steps. Add `?speed=8` to run faster on a separate save. After adding files under `Assets`, run `python3 Packs/Tools/metas.py`.
+`Packs/Tools/local/build.sh serve` builds on a Linux PC with Unity Hub's Flatpak and serves the game at http://127.0.0.1:8766/. `Tools/local/play.mjs` in the main game can play it from a list of steps. Add `?speed=8` to run faster, and `&rings=60` to start at the trunk with rings to spend; both use a separate save. After adding files under `Assets`, run `python3 Packs/Tools/metas.py`.

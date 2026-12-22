@@ -51,7 +51,8 @@ namespace LiberSeminum
         readonly Text[] packetNames = new Text[Packet.All.Length];
         readonly Image[] packetArt = new Image[Packet.All.Length];
         readonly PlateButton novice, sound, stayButton;
-        readonly RectTransform handBox;
+        readonly RectTransform handBox, stayBox;
+        readonly Text stayWords;
         readonly Image handMark;
 
         CardView held;               // being dragged
@@ -166,8 +167,11 @@ namespace LiberSeminum
             handNote.transform.SetAsFirstSibling();
             compost = Quill.Write(handBox, Quill.Italic, 18, Quill.Ink, TextAnchor.MiddleCenter, 1080, HandY + 122, 130, 40);
             over = new Flourish(Quill.Box(Root, "Over", 0, 0, 1600, 900), 1600);
-            stayButton = Quill.Button(Root, 420, 740, 400, 70, 28, StayDone);
-            stayButton.gameObject.SetActive(false);
+            stayBox = Quill.Box(Root, "Stay", 0, 0, 1600, 900);
+            Quill.Write(stayBox, Quill.Roman, 36, Quill.Rubric, TextAnchor.MiddleCenter, 60, 704, 1120, 46, "Which tree shall stand for ever?");
+            stayWords = Quill.Write(stayBox, Quill.Roman, 23, Quill.Ink, TextAnchor.MiddleCenter, 60, 750, 1120, 34);
+            stayButton = Quill.Button(stayBox, 420, 796, 400, 66, 28, StayDone);
+            stayBox.gameObject.SetActive(false);
         }
 
         const float TrackX = 372, TrackW = 500;
@@ -268,7 +272,7 @@ namespace LiberSeminum
             newest = -1;
             staying = false;
             stay.Clear();
-            stayButton.gameObject.SetActive(false);
+            stayBox.gameObject.SetActive(false);
             handBox.gameObject.SetActive(true);
             foreach (var t in trees) { t.Shown = ""; t.Pop = 0; }
         }
@@ -401,7 +405,8 @@ namespace LiberSeminum
         {
             foreach (var v in beasts.Values) v.Seen = false;
             Beast boss = null;
-            foreach (var b in S.beasts)
+            // The creatures leave the page while an old tree is chosen.
+            if (!staying) foreach (var b in S.beasts)
             {
                 var kind = b.Kind;
                 if (kind.Boss) boss = b;
@@ -841,9 +846,9 @@ namespace LiberSeminum
                 stay.Clear();
                 Folio.Game.Waiting = true;
                 handBox.gameObject.SetActive(false);
-                stayButton.gameObject.SetActive(true);
-                Banner("Which tree shall stand for ever?", (S.won ? "Choose two" : "Choose one") + " of the bright ones. Every year after this begins with it full grown.");
-                bannerLeft = 1e6f;
+                stayBox.gameObject.SetActive(true);
+                stayWords.text = "Choose " + (S.won && Chronicle.MayStay().Count > 1 ? "two" : "one") + " of the bright ones. Every year after this begins with " + (S.won && Chronicle.MayStay().Count > 1 ? "them" : "it") + " full grown.";
+                bannerLeft = 0;
                 Refresh();
             });
         }
@@ -854,7 +859,6 @@ namespace LiberSeminum
         {
             if (stay.Count == 0) return;
             staying = false;
-            bannerLeft = 0;
             Close();
         }
 
