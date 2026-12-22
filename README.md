@@ -1,33 +1,38 @@
 # Liber Silvae (working title)
 
-An idle game in the shape of an illuminated manuscript. You begin as one pine seed, buy trunk, branches and leaves to gather light, and sow new kinds of tree until the wood is old growth. Built in Unity 6 (6.7 LTS, `6000.7.1f1`).
+A game of growing trees, in the shape of an illuminated manuscript. You tend one tree through a year of about 14 minutes, keeping light, air and water in step so its leaves can make sugar, and choosing what the sugar grows. Winter turns the year's seeds into lasting gifts, new kinds of tree, and an old growth forest. Built in Unity 6 (6.7 LTS, `6000.7.1f1`).
 
 ## Playtest
 
 Every push to `main` builds WebGL with [GameCI](https://game.ci) and deploys it to https://helpfulfool530.github.io/idle-game/. Pull requests are built too, but not deployed.
 
-Add `?speed=20` to the address (up to 1000) to see later trees sooner. That uses its own save, so your real forest is safe.
+Add `?speed=20` to the address (up to 200) to run years faster. That uses its own save, so your real forest is safe.
 
 ## How it plays
 
-- **Light** is the only currency. Press or hold the picture, or let leaves gather it.
-- **Leaves** make light, **branches** and **trunk** multiply it, and trunk strengthens gathering by hand.
-- Meeting a stage's needs lets a tree come of age (Seed, Sprout, Sapling, Young, Mature, Ancient). From Sapling on, each stage doubles its light.
-- Each species has three **gifts** of its own, opened at Sapling, Young Tree and Mature Tree.
-- Every new kind of tree, and every Ancient, gives the whole forest 25% more light.
-- A snail sometimes crosses the lower margin. Catch it.
-- Light still gathers while you are away: half rate, for up to 8 hours.
+- **Sugar** is made only as fast as the scarcer of light and air allows, and only while there is water. The picture shows water rising and sugar coming down.
+- **Pores** let air in and water out. Open them on cool or rainy days, narrow them in heat.
+- **Five parts ask for sugar**, each with its own job: roots find water, the trunk carries and stores it, branches spread the leaves so they do not shade each other, leaves catch light and take in air, and seeds are what you keep. Every living part burns some sugar, day and night.
+- **Weather and seasons** change what is scarce. Growing in spring and summer and then turning to seeds at about two thirds of the year does best.
+- **Winter** ends the year. Seeds buy gifts for every tree, gifts for one kind, and new kinds: birch, oak, willow and yew, each with its own nature.
+- The best tree of each kind stays in the forest and shelters the next. When all five kinds have reached Ancient, the forest is old growth. Simulated players get there in 9 to 12 years, about 2 to 3 hours.
+- **Twelve lessons** about photosynthesis open as the tree meets each thing. Time waits while you read.
+- A year goes on in a hidden browser tab. It waits while the page is closed.
 
 ## Changing it
 
 | To change | Look in |
 |---|---|
-| Costs, light, gifts, species, pacing | `Assets/Scripts/Core/Species.cs` and `Forest.cs` |
+| How a tree lives: light, air, water, weather, length of a year | `Assets/Scripts/Core/TreeYear.cs` |
+| Kinds of tree, gifts and their prices | `Assets/Scripts/Core/Species.cs` |
+| What carries over between years | `Assets/Scripts/Core/Grove.cs` |
+| The lessons | `Assets/Scripts/Core/Lessons.cs` |
 | How trees look | `Assets/Scripts/Core/TreePainter.cs` |
-| Pages, wording, buttons | `Assets/Scripts/Game/Book.cs` |
-| Parchment, borders, skies, icons | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
+| The pages and their wording | `Assets/Scripts/Game/TreePage.cs`, `WinterPage.cs`, `ForestPage.cs`, `LessonsPage.cs` |
+| The moving picture: sun, weather, water and sugar | `Assets/Scripts/Game/Miniature.cs` |
+| Parchment, borders, skies, icons, the leaf diagram | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
 
-`dotnet run --project Tools/check` tests the rules and simulates two players to report how long each tree takes. `dotnet run --project Tools/check paint out.ppm` paints every tree at several ages. Neither needs Unity.
+`dotnet run --project Tools/check` tests the rules, compares ways of playing one year, and simulates whole games to report how long they take. `dotnet run --project Tools/check paint out.ppm` paints every tree at several ages. Neither needs Unity.
 
 ## Open locally (Bazzite / Unity Hub Flatpak)
 
@@ -40,7 +45,7 @@ Add `?speed=20` to the address (up to 1000) to see later trees sooner. That uses
 
 `Tools/local/build.sh` makes the same WebGL build as GitHub, in a separate copy under `build/`, so the project can stay open in Unity. Add `serve` to play it at http://127.0.0.1:8765/. It expects the editor in `~/UnityEditors`, with Web Build Support and a license activated in Unity Hub.
 
-`Tools/local/play.mjs` plays that build in headless Chrome and saves screenshots. How to run it is at the top of the file.
+`Tools/local/play.mjs` plays that build in headless Chrome from a list of steps (click, drag, wait, screenshot). How to run it is at the top of the file.
 
 ## CI secrets
 
