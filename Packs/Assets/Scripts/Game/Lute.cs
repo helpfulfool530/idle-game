@@ -21,6 +21,8 @@ namespace LiberSeminum
         {
             voice = gameObject.AddComponent<AudioSource>();
             voice.playOnAwake = false;
+            // Without someone to listen, Unity plays nothing at all.
+            gameObject.AddComponent<AudioListener>();
         }
 
         void Play(string name, float loud, float gap, Func<float[]> make)
@@ -106,11 +108,13 @@ namespace LiberSeminum
         static float[] HornNote(float pitch, float seconds)
         {
             var o = new float[(int)(Rate * seconds)];
+            float turn = 0;
             for (int i = 0; i < o.Length; i++)
             {
                 float t = i / (float)Rate, a = Mathf.Min(1, t * 9) * Mathf.Min(1, (seconds - t) * 3), s = 0;
-                float f = pitch * (t < 0.35f ? 1 : 1.5f);
-                for (int h = 1; h <= 6; h++) s += Mathf.Sin(2 * Mathf.PI * f * h * t) / (h + 0.5f);
+                // Counting the turns keeps the wave whole where the note jumps; there it would click.
+                turn += pitch * (t < 0.35f ? 1 : 1.5f) / Rate;
+                for (int h = 1; h <= 6; h++) s += Mathf.Sin(2 * Mathf.PI * turn * h) / (h + 0.5f);
                 o[i] = s * a * 0.3f;
             }
             return o;
