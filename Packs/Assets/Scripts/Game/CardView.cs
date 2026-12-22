@@ -32,10 +32,10 @@ namespace LiberSeminum
             v.art = Quill.Fill(v.face.transform, Color.white, 11, 12, W - 22, 88);
             v.art.preserveAspect = true;
             v.gold = Quill.Picture(v.face.transform, "card_gold", 0, 0, W, H);
-            v.title = Quill.Write(v.face.transform, Quill.Uncial, 16, Quill.Ink, TextAnchor.MiddleCenter, 5, 102, W - 10, 24);
+            v.title = Quill.Write(v.face.transform, Quill.Roman, 19, Quill.Ink, TextAnchor.MiddleCenter, 12, 102, W - 24, 24);
             v.title.resizeTextForBestFit = true;
             v.title.resizeTextMinSize = 10;
-            v.title.resizeTextMaxSize = 17;
+            v.title.resizeTextMaxSize = 20;
             v.title.verticalOverflow = VerticalWrapMode.Truncate;
             v.foot = Quill.Write(v.face.transform, Quill.Italic, 15, Quill.FadedInk, TextAnchor.MiddleCenter, 5, 126, W - 10, 22);
             return v;

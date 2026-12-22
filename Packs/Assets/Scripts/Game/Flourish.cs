@@ -25,7 +25,7 @@ namespace LiberSeminum
             else
             {
                 p = new Piece();
-                if (words) { p.Words = Quill.Write(parent, Quill.Uncial, 24, Quill.Ink, TextAnchor.MiddleCenter, 0, 0, 260, 40); p.Rt = p.Words.rectTransform; }
+                if (words) { p.Words = Quill.Write(parent, Quill.Roman, 24, Quill.Ink, TextAnchor.MiddleCenter, 0, 0, 360, 40); p.Rt = p.Words.rectTransform; var rim = p.Words.gameObject.AddComponent<Outline>(); rim.effectColor = new Color(0.12f, 0.06f, 0.03f, 0.9f); rim.effectDistance = new Vector2(1.6f, 1.6f); }
                 else { p.Img = Quill.Fill(parent, Color.white, 0, 0, 10, 10); p.Img.preserveAspect = true; p.Rt = p.Img.rectTransform; }
             }
             p.Rt.gameObject.SetActive(true);

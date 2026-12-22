@@ -11,7 +11,7 @@ namespace LiberSeminum
         // The glade, in page units.
         const float BX = 40, BY = 74, BW = 1160, BH = 612;
         const float SideX = 1222, SideW = 340, DeskY = 372, DeskH = 170, HandY = 716;
-        static readonly float[] StageHeight = { 44, 88, 138, 184 };
+        static readonly float[] StageHeight = { 56, 104, 158, 204 };
         static readonly string[] Lands = { "glade_spring", "glade_summer", "glade_autumn", "glade_winter" };
 
         sealed class TreeView
@@ -41,7 +41,7 @@ namespace LiberSeminum
         readonly Stack<CardView> spareCards = new Stack<CardView>();
         readonly Flourish near, over;
 
-        readonly Text season, yearName, sugar, breath, deskCount, deskHint, aboutTitle, aboutText, compost, pineLife, bossName;
+        readonly Text season, yearName, sugar, breath, deskCount, deskHint, handNote, aboutTitle, aboutText, compost, pineLife, bossName;
         readonly RectTransform snail, desk, banner;
         readonly Text bannerTitle, bannerText;
         readonly CanvasGroup bannerFade;
@@ -62,7 +62,8 @@ namespace LiberSeminum
         Vector2 pointer;             // in glade units
         float sweep, sinceOpen, scratchWait, noviceWait, bannerLeft, landFade, refresh, shownSugar;
         Vector2 sweptFrom;
-        int newest = -1;
+        int newest = -1, fellAt = -1;
+        float fellWhen;
         bool staying;
         readonly List<int> stay = new List<int>();
 
@@ -101,7 +102,7 @@ namespace LiberSeminum
             bannerFade.alpha = 0;
 
             // The year, above the glade.
-            season = Quill.Write(Root, Quill.Uncial, 32, Quill.Rubric, TextAnchor.MiddleLeft, 44, 20, 150, 44);
+            season = Quill.Write(Root, Quill.Roman, 36, Quill.Rubric, TextAnchor.MiddleLeft, 44, 20, 150, 44);
             yearName = Quill.Write(Root, Quill.Italic, 20, Quill.Ink, TextAnchor.MiddleLeft, 178, 24, 190, 40);
             Color[] shades = { new Color32(0x8C, 0xAE, 0x5A, 255), new Color32(0x3F, 0x80, 0x45, 255), new Color32(0xC9, 0x7A, 0x2C, 255), new Color32(0xD9, 0xE4, 0xEE, 255) };
             Quill.Fill(Root, Quill.Ink, TrackX - 2, 42, TrackW + 4, 14);
@@ -148,7 +149,7 @@ namespace LiberSeminum
 
             // What the pointer rests on.
             Quill.Picture(Root, "plate", SideX, 552, SideW, 232, 6);
-            aboutTitle = Quill.Write(Root, Quill.Uncial, 25, Quill.Rubric, TextAnchor.MiddleLeft, SideX + 12, 558, SideW - 20, 32);
+            aboutTitle = Quill.Write(Root, Quill.Roman, 28, Quill.Rubric, TextAnchor.MiddleLeft, SideX + 12, 558, SideW - 20, 32);
             aboutText = Quill.Write(Root, Quill.Roman, 20, Quill.Ink, TextAnchor.UpperLeft, SideX + 12, 592, SideW - 22, 188);
 
             string[] marks = { "II", "\u203A", "\u203A\u203A" };
@@ -161,6 +162,8 @@ namespace LiberSeminum
             handBox = Quill.Box(Root, "Hand", 0, 0, 1600, 900);
             handMark = Quill.Picture(handBox, "compost", 1094, HandY + 6, 104, 118, 0, true);
             handMark.gameObject.AddComponent<Touch>().Pressed = at => { if (chosen) { ToCompost(chosen); chosen = null; } };
+            handNote = Quill.Write(handBox, Quill.Italic, 24, Quill.FadedInk, TextAnchor.MiddleCenter, 60, HandY + 40, 1000, 70);
+            handNote.transform.SetAsFirstSibling();
             compost = Quill.Write(handBox, Quill.Italic, 18, Quill.Ink, TextAnchor.MiddleCenter, 1080, HandY + 122, 130, 40);
             over = new Flourish(Quill.Box(Root, "Over", 0, 0, 1600, 900));
             stayButton = Quill.Button(Root, 420, 740, 400, 70, 28, StayDone);
@@ -496,7 +499,7 @@ namespace LiberSeminum
                 float flip = c.Up ? 1 : Mathf.Abs(Mathf.Cos(Mathf.Clamp01(-c.Wait / 0.22f) * Mathf.PI / 2)) + 0.05f;
                 float s = c.View == held ? 0.72f : 1;
                 c.View.Rt.localScale = new Vector3(s * flip, s, 1);
-                if (c.View != held && c.View.Rt.GetSiblingIndex() != i + 2) c.View.Rt.SetSiblingIndex(i + 2);
+                if (c.View != held && c.View.Rt.GetSiblingIndex() != i + 3) c.View.Rt.SetSiblingIndex(i + 3);
             }
         }
 
@@ -561,6 +564,16 @@ namespace LiberSeminum
         {
             var h = HeldOf(v);
             if (h == null) return;
+            if (p >= 0 && Card.All[h.card].IsTree && F.Would(h, p) == Field.Use.Replace && S.plots[p].stage > 0 && (fellAt != p || Time.unscaledTime - fellWhen > 6))
+            {
+                fellAt = p;
+                fellWhen = Time.unscaledTime;
+                near.Say("Let go here again to fell it", At(Field.Col(p), Field.Row(p)) - new Vector2(0, 90), new Color(1, 0.75f, 0.6f), 24, 2.6f);
+                trees[p].Shake = 1;
+                Folio.Lute.Thud();
+                return;
+            }
+            fellAt = -1;
             if (!F.Play(S.hand.IndexOf(h), p)) { Folio.Lute.Thud(); return; }
             if (Card.All[h.card].Sort == Sort.Sky) over.Puff("glow", OnPage(new Vector2(BW / 2, 160)), 1.2f, 200, 1500, h.card == Card.Find("rain") ? new Color(0.5f, 0.7f, 1, 0.7f) : new Color(1, 0.85f, 0.4f, 0.8f));
             Folio.Lute.Pluck(5);
@@ -610,10 +623,11 @@ namespace LiberSeminum
                 int p = Mathf.Clamp(Mathf.RoundToInt((float)fx.Y), 0, 2) * Field.Cols + Mathf.Clamp(Mathf.RoundToInt((float)fx.X), 0, Field.Cols - 1);
                 var v = trees[p];
                 var crown = at - new Vector2(0, v.Height * 0.6f * Size(fx.Y));
+                var above = at - new Vector2(0, v.Height * Size(fx.Y) + 12);
                 switch (fx.Kind)
                 {
                     case FxKind.Sugar:
-                        near.Say("+" + fx.Amount, crown, Quill.Gold, fx.Amount > 40 ? 26 : 21, 1.2f);
+                        near.Say("+" + fx.Amount, above, Quill.Gold, fx.Amount > 40 ? 28 : 23, 1.3f);
                         over.Fly("mote", OnPage(crown), SugarAt, 0.55f + 0.02f * p, 20, 40);
                         break;
                     case FxKind.Shot:
@@ -632,10 +646,10 @@ namespace LiberSeminum
                     case FxKind.Grew:
                         v.Pop = 1;
                         near.Puff("glow", crown, 0.7f, 40, 190, new Color(0.9f, 1, 0.5f, 0.7f));
-                        near.Say(Card.StageNames[fx.Amount], crown - new Vector2(0, 30), Quill.Cream, 20, 1.5f);
+                        near.Say(Card.StageNames[fx.Amount], above - new Vector2(0, 18), Quill.Cream, 20, 1.5f);
                         Folio.Lute.Pluck(4 + fx.Amount * 2, 0.2f);
                         break;
-                    case FxKind.Ring: v.Pop = 1; near.Say("another bough", crown - new Vector2(0, 30), Quill.Cream, 18, 1.3f); break;
+                    case FxKind.Ring: v.Pop = 1; near.Say("another bough", above - new Vector2(0, 18), Quill.Cream, 18, 1.3f); break;
                     case FxKind.Mended: near.Puff("glow", crown, 0.6f, 30, 110, new Color(0.5f, 0.8f, 1, 0.6f)); break;
                     case FxKind.Sown: near.Fly("card_squirrel", at - new Vector2(60, 10), at + new Vector2(60, -10), 0.7f, 50, 30); break;
                     case FxKind.Lost:
@@ -716,8 +730,8 @@ namespace LiberSeminum
             for (int i = 0; i < buy.Length; i++)
             {
                 bool open = F.Open(i);
-                packetArt[i].color = open ? Color.white : new Color(0.3f, 0.24f, 0.18f, 0.5f);
-                packetNames[i].text = open ? Packet.All[i].Name + "\n<size=16><i>" + Packet.All[i].From + "</i></size>" : "<size=17><i>Drive off " + BossOf(i) + " to open this</i></size>";
+                packetArt[i].color = open ? Color.white : new Color(0.62f, 0.56f, 0.5f, 0.75f);
+                packetNames[i].text = open ? Packet.All[i].Name + "\n<size=16><i>" + Packet.All[i].From + "</i></size>" : "<size=17><i>Drive off " + BossOf(i).Replace("The ", "the ") + " to open this</i></size>";
                 buy[i].gameObject.SetActive(open);
                 if (open) buy[i].Set(Scribe.Number(F.Price(i)), S.sugar >= F.Price(i) && !S.over);
             }
@@ -727,8 +741,10 @@ namespace LiberSeminum
             deskCount.text = S.waiting.Count > 1 ? S.waiting.Count + " waiting" : "";
             deskHint.text = !any ? "Bought packets\nwait here" : S.hand.Count + F.G.CardsInPacket > Field.HandSize ? "Your hand is full.\nPlant some cards first." : "Sweep across it\nto break the seal";
             for (int i = 0; i < 3; i++) pace[i].Choose(pace[i].Label.text == "" ? new[] { "II", ">", ">>" }[i] : pace[i].Label.text, Folio.Game.Pace == i);
-            novice.Choose(new[] { "Novice: resting", "Novice: plants", "Novice: does it all" }[Chronicle.S.novice], Chronicle.S.novice > 0);
+            novice.Choose(new[] { "Let a novice help", "Novice plants cards", "Novice does it all" }[Chronicle.S.novice], Chronicle.S.novice > 0);
             sound.Choose(Chronicle.S.mute ? "Sound is off" : "Sound is on", !Chronicle.S.mute);
+            handNote.text = S.hand.Count > 0 ? "" : S.opened == 0 ? "Buy your first packet on the right, then sweep across it to open it."
+                : "In the margin: \u201C" + Names.Remark(S.opened * 5 + Chronicle.S.years * 11) + "\u201D";
             compost.text = "Compost";
             if (staying)
             {
@@ -796,7 +812,7 @@ namespace LiberSeminum
             words += Quill.Greened(Scribe.Count(leaves, "leaf", "leaves")) + (sun == 0 ? ", fallen for the winter" : ", making " + Scribe.Number(F.Sugar(p)) + " sugar") + "\n";
             if (F.Shaded(p)) words += c.LovesShade ? Quill.Greened("In shade, which it likes") + "\n" : Quill.Red("In shade: half its leaves idle") + "\n";
             int kinds = F.Kinds(p);
-            if (t.stage > 1 && kinds > 0) words += Scribe.Count(kinds, "other kind") + " beside it: +" + kinds * F.G.MixedWood + " leaves\n";
+            if (t.stage > 1 && kinds > 0) words += Scribe.Count(kinds, "other kind") + " beside it: +" + Scribe.Count(kinds * F.G.MixedWood, "leaf", "leaves") + "\n";
             if (!F.Sheltered(p)) words += Quill.Red("Stands open to the weather") + "\n";
             if (F.Power(p) > 0) words += (c.Strike == Strike.Bitten ? "Hurts biters by " : "Strikes for ") + F.Power(p) + "\n";
             if (t.helper >= 0) words += Card.All[t.helper].Name + (t.helperRank > 0 ? " " + Scribe.Roman(t.helperRank + 1) : "") + (Card.All[t.helper].Strike == Strike.Heal ? ": mends " + F.HelperPower(p) * 2 : Card.All[t.helper].Strike == Strike.Sow ? " lives here" : ": strikes for " + F.HelperPower(p)) + "\n";

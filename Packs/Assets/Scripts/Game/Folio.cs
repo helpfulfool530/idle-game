@@ -82,10 +82,10 @@ namespace LiberSeminum
             var shade = Quill.Fill(Page, new Color(0.08f, 0.04f, 0.02f, 0.72f), -2000, -2000, 5600, 4900, true);
             note = shade.gameObject;
             var leaf = Quill.Picture(shade.transform, "leaf_page", 2000 + 370, 2000 + 150, 860, 600, 22);
-            noteArt = Quill.Fill(leaf.transform, Color.white, 40, 40, 150, 150);
+            noteArt = Quill.Fill(leaf.transform, Color.white, 34, 30, 112, 112);
             noteArt.preserveAspect = true;
             noteTitle = Quill.Write(leaf.transform, Quill.Uncial, 42, Quill.Rubric, TextAnchor.MiddleCenter, 60, 44, 740, 60);
-            noteText = Quill.Write(leaf.transform, Quill.Roman, 26, Quill.Ink, TextAnchor.MiddleCenter, 70, 116, 720, 366);
+            noteText = Quill.Write(leaf.transform, Quill.Roman, 26, Quill.Ink, TextAnchor.MiddleCenter, 70, 128, 720, 360);
             noteText.lineSpacing = 1;
             noteButton = Quill.Button(leaf.transform, 280, 500, 300, 62, 28, () =>
             {
