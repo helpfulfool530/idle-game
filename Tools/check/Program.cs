@@ -18,6 +18,7 @@ static class Program
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "paint") { Preview.Run(args[1]); return 0; }
+        if (args.Length > 0 && args[0] == "wood") { WoodCheck.Run(); return 0; }
         Rules();
         Styles();
         Autumns();
