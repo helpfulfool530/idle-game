@@ -15,7 +15,7 @@ namespace LiberSilvae
             for (int i = 0; i < list.Length; i++)
             {
                 int n = i;
-                list[i] = Quill.Button(Leaf, X + (i % 2) * 320, 139 + i / 2 * 37, 314, 34, 19, () => Read(n));
+                list[i] = Quill.Button(Leaf, X + (i % 2) * 320, 137 + i / 2 * 33, 314, 31, 18, () => Read(n));
             }
             var plate = Quill.Picture(Leaf, "plate", X, 406, W, 396, 8).transform;
             title = Quill.Write(plate, Quill.Uncial, 30, Quill.Rubric, TextAnchor.MiddleLeft, 20, 10, W - 40, 44);

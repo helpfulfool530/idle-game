@@ -225,8 +225,8 @@ namespace LiberSilvae
         {
             Grove.S.finished = true;
             Game.Save();
-            Say("Explicit Liber Silvae", "Here endeth the Book of the Forest.\n\nFrom one pine seed thou hast raised an old growth forest of five kinds, in "
-                                         + $"{Scribe.Count(Grove.S.years, "year")} of the wood, and {Scribe.Duration(Grove.S.played)} of thine.\n\nThou mayest sow again as long as thou wilt.", "Amen", null);
+            Say("Explicit Liber Silvae", "Here endeth the Book of the Forest.\n\nFrom one pine seed thou hast raised\nan old growth forest of five kinds,\nin "
+                                         + $"{Scribe.Count(Grove.S.years, "year")} of the wood\nand {Scribe.Duration(Grove.S.played)} of thine own.\n\nThou mayest sow again as long as thou wilt.", "Amen", null);
         }
 
         void Say(string heading, string words, string button, Action then)

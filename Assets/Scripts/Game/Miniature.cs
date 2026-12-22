@@ -29,11 +29,11 @@ namespace LiberSilvae
 
         readonly Book book;
         readonly Image sky;
-        readonly RectTransform picture, sun, sunRays, sunGlow, moon, tree, forest, rain, snow;
+        readonly RectTransform picture, sun, sunRays, sunGlow, moon, tree, forest, rain, snow, wind;
         readonly InkGraphic ground, roots, trunk;
         readonly InkGraphic[] standing = new InkGraphic[5];
         readonly RectTransform[] clouds = new RectTransform[4];
-        readonly CanvasGroup cloudLayer, rainLayer, snowLayer;
+        readonly CanvasGroup cloudLayer, rainLayer, snowLayer, windLayer;
         readonly Image night, chill, glow;
         readonly List<Mote> motes = new List<Mote>();
         readonly float[] owed = new float[4];
@@ -79,6 +79,19 @@ namespace LiberSilvae
                 for (int i = 0; i < 150; i++) m.Dot(Scatter(i), 1.6f + 2.2f * (i * 0.37f % 1), new LiberSilvae.Ink(0xFFFFFF, 0.9f), false, 8);
             });
             snowLayer = snow.parent.GetComponent<CanvasGroup>();
+            wind = Falling("Wind", m =>
+            {
+                for (int i = 0; i < 26; i++) // long strokes that curl over at the end, as the painters drew it
+                {
+                    var at = Scatter(i);
+                    float l = 70 + 60 * (i * 0.37f % 1);
+                    var end = at + new Pt(l, 6);
+                    var stroke = InkMesh.Curve(at, at + new Pt(l * 0.4f, 12), at + new Pt(l * 0.7f, -8), end, 10);
+                    m.Stroke(stroke, s => 1.6f * Mathf.Sin(Mathf.PI * (0.08f + 0.84f * s)), new LiberSilvae.Ink(0xF2F4F0, 0.75f));
+                    m.Stroke(InkMesh.Curve(end, end + new Pt(16, 6), end + new Pt(16, 20), end + new Pt(4, 16), 8), s => 1.3f * (1 - 0.6f * s), new LiberSilvae.Ink(0xF2F4F0, 0.75f));
+                }
+            }, true);
+            windLayer = wind.parent.GetComponent<CanvasGroup>();
 
             // The trees have their own canvas, so moving something else never rebuilds them.
             tree = Holder("Tree");
@@ -126,14 +139,14 @@ namespace LiberSilvae
             return g;
         }
 
-        /// <summary>Two copies of a drawing, one above the other, that fall without end.</summary>
-        RectTransform Falling(string name, Action<InkMesh> paint)
+        /// <summary>Two copies of a drawing, one above or beside the other, that pass without end.</summary>
+        RectTransform Falling(string name, Action<InkMesh> paint, bool across = false)
         {
             var layer = Holder(name);
             layer.gameObject.AddComponent<CanvasGroup>();
             var moving = Quill.Box(layer, "Moving", 0, 0, W, H);
             moving.pivot = new Vector2(0.5f, 0);
-            for (int i = 0; i < 2; i++) InkOn(moving, 0, i * H).Paint(paint);
+            for (int i = 0; i < 2; i++) InkOn(moving, across ? -i * W : 0, across ? 0 : i * H).Paint(paint);
             return moving;
         }
 
@@ -201,17 +214,17 @@ namespace LiberSilvae
             forest.gameObject.SetActive(to == Book.Ribbon.Forest);
             sky.sprite = Quill.Art(to == Book.Ribbon.Forest ? "sky_forest" : to == Book.Ribbon.Lessons ? "sky_lessons" : "sky_" + Species.All[S.year.species].Id);
             var now = Weather();
-            cloudLayer.alpha = now.cloud; rainLayer.alpha = now.rain; snowLayer.alpha = now.snow;
+            cloudLayer.alpha = now.cloud; rainLayer.alpha = now.rain; snowLayer.alpha = now.snow; windLayer.alpha = now.wind;
         }
 
-        (float cloud, float rain, float snow, float heat, float frost) Weather()
+        (float cloud, float rain, float snow, float heat, float frost, float wind) Weather()
         {
             if (Alive)
             {
                 var w = book.Grove.Year.Now;
-                return (w == LiberSilvae.Weather.Rain || w == LiberSilvae.Weather.Cloud ? 1 : 0, w == LiberSilvae.Weather.Rain ? 1 : 0, 0, w == LiberSilvae.Weather.Heat ? 1 : 0, w == LiberSilvae.Weather.Frost ? 1 : 0);
+                return (w == LiberSilvae.Weather.Rain || w == LiberSilvae.Weather.Cloud ? 1 : 0, w == LiberSilvae.Weather.Rain ? 1 : 0, 0, w == LiberSilvae.Weather.Heat ? 1 : 0, w == LiberSilvae.Weather.Frost ? 1 : 0, w == LiberSilvae.Weather.Wind ? 1 : 0);
             }
-            return (0, 0, ShowsTree && S.years > 0 ? 1 : 0, 0, 0);
+            return (0, 0, ShowsTree && S.years > 0 ? 1 : 0, 0, 0, 0);
         }
 
         public void Refresh()
@@ -312,6 +325,7 @@ namespace LiberSilvae
             cloudLayer.alpha += (now.cloud - cloudLayer.alpha) * ease;
             rainLayer.alpha += (now.rain - rainLayer.alpha) * ease;
             snowLayer.alpha += (now.snow - snowLayer.alpha) * ease;
+            windLayer.alpha += (now.wind - windLayer.alpha) * ease;
             night.color = new Color(0.03f, 0.05f, 0.2f, dark + 0.12f * cloudLayer.alpha + 0.1f * now.snow);
             chill.color = new Color(0.8f, 0.92f, 1, chill.color.a + (0.2f * now.frost - chill.color.a) * ease);
             heat += (now.heat - heat) * ease;
@@ -327,6 +341,7 @@ namespace LiberSilvae
                 clouds[i].anchoredPosition = new Vector2(x, clouds[i].anchoredPosition.y);
             }
             rain.anchoredPosition = new Vector2(W / 2, -H - Mathf.Repeat(t * 620, H));
+            wind.anchoredPosition = new Vector2(W / 2 + Mathf.Repeat(t * 430, W), -H);
             snow.anchoredPosition = new Vector2(W / 2 + 14 * Mathf.Sin(t * 0.6f), -H - Mathf.Repeat(t * 42, H));
 
             Flow(dt);

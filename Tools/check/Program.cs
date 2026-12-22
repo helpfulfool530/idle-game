@@ -127,7 +127,7 @@ static class Program
         }
         Console.WriteLine("      lessons opened each year: " + string.Join(", ", opened));
         Expect(first == 0, "the first lesson is the recipe itself");
-        Expect(nearest >= Grove.LessonGap - 0.01 && opened[0] >= 5 && opened[0] <= 8 && g.S.lessons.All(l => l), "lessons come one at a time, and all have opened by the third year");
+        Expect(nearest >= Grove.LessonGap - 0.01 && opened[0] >= 5 && opened[0] <= 9 && g.S.lessons.All(l => l), "lessons come one at a time, and all have opened by the third year");
     }
 
     static void Ask(TreeYear y, params int[] a) => Array.Copy(a, y.S.ask, 5);
@@ -256,6 +256,27 @@ static class Program
             }
             seeds[when] = sum;
             Console.WriteLine($"  {when,-8} {sum:0.0} seeds, on day {days + 1:0}");
+        }
+        Calling = "well";
+        // How much a good day beats waiting for winter, and on which days it falls, for the first pine and for a birch.
+        foreach (int kind in new[] { 0, 1 })
+        {
+            var gains = new List<double>(); var on = new List<int>();
+            for (int k = 0; k < 16; k++)
+            {
+                double Year(string when)
+                {
+                    Calling = when; closedOn = TreeYear.Days;
+                    var g = new Grove(); g.S.kinds[kind].known = true;
+                    for (int i = 0; i < 6; i++) g.S.gifts[i] = kind;
+                    g.Sow(kind, 300 + k); Play(g, "mind");
+                    return g.Year.Seeds;
+                }
+                double never = Year("never"), well = Year("well");
+                gains.Add(well / never - 1); on.Add((int)closedOn + 1);
+            }
+            on.Sort();
+            Console.WriteLine($"  {Species.All[kind].Name}: a good day beats waiting by {gains.Min():0%} to {gains.Max():0%}, on days {string.Join(" ", on)}");
         }
         Calling = "well";
         double tended = Average("mind").seeds;

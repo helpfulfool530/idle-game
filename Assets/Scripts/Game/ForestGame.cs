@@ -35,7 +35,7 @@ namespace LiberSilvae
             haste = SpeedFromAddress(Application.absoluteURL);
             if (haste != 1) saveKey += "_fast";
             Grove = new Grove(Load());
-            if (Pace < 1 || Pace > 2) Pace = 1;
+            if (Pace < 0 || Pace > 2) Pace = 1;
             lastFrame = Now;
             book = gameObject.AddComponent<Book>();
             book.Open(this);
@@ -68,7 +68,11 @@ namespace LiberSilvae
                     book.Notice();
                 }
                 Grove.S.played += dt;
-                if (year.Over) { owed = 0; book.WinterComes(); }
+            }
+            if (year != null && year.Over) // the player may have closed the year while time stood still
+            {
+                owed = 0;
+                book.WinterComes();
             }
             sinceSave += Time.unscaledDeltaTime;
             if (sinceSave > SaveEvery) Save();

@@ -8,7 +8,7 @@ namespace LiberSilvae
     /// <summary>What is holding photosynthesis back right now.</summary>
     public enum Limit { Night, Light, Air, Water }
 
-    public enum Weather { Clear, Cloud, Rain, Heat, Frost }
+    public enum Weather { Clear, Cloud, Rain, Heat, Frost, Wind }
 
     [Serializable]
     public class YearState
@@ -58,8 +58,8 @@ namespace LiberSilvae
         /// <summary>Seconds a player waits for a year at the common pace.</summary>
         public const double Wait = Length * (Dusk - Dawn + (1 - Dusk + Dawn) / NightPace);
 
-        /// <summary>Broad leaves lost to a second of frost, and the share of their sugar that can be called home.</summary>
-        const double FrostBite = 0.04, CalledHome = 0.8;
+        /// <summary>Broad leaves lost to a second of frost and of wind, and the share of their sugar that can be called home.</summary>
+        const double FrostBite = 0.04, WindStrip = 0.025, CalledHome = 0.8;
         const double LivingCost = 0.045, WoodPerSugar = 0.105, Slowing = 38;
 
         public static readonly string[] StageNames = { "Seed", "Sprout", "Sapling", "Young Tree", "Mature Tree", "Ancient" };
@@ -108,7 +108,9 @@ namespace LiberSilvae
             // Every autumn has its frost.
             bool frozen = false;
             for (int d = 0; d < Days; d++) frozen |= weather[d] == Weather.Frost;
-            if (!frozen) weather[23] = weather[24] = Weather.Frost;
+            if (!frozen) weather[21] = weather[22] = Weather.Frost;
+            // And, near its end, one day of great wind.
+            weather[23 + dice.Next(5)] = Weather.Wind;
             // A gentle opening, the same every year.
             weather[0] = Weather.Clear; weather[1] = Weather.Rain; weather[2] = Weather.Clear;
         }
@@ -153,7 +155,7 @@ namespace LiberSilvae
         double Sky => Now == Weather.Rain ? 0.55 : Now == Weather.Cloud ? 0.6 : Now == Weather.Heat ? 1.1 : 1;
         /// <summary>Strength of light on the leaves.</summary>
         public double Sun => SunHeight * Warmth * Sky;
-        double Thirst => Now == Weather.Rain ? 0.45 : Now == Weather.Cloud ? 0.7 : Now == Weather.Heat ? 2.1 : 1;
+        double Thirst => Now == Weather.Rain ? 0.45 : Now == Weather.Cloud ? 0.7 : Now == Weather.Heat ? 2.1 : Now == Weather.Wind ? 1.5 : 1;
         double Soil => Now == Weather.Rain ? 1.9 : Now == Weather.Heat ? 0.5 : Now == Weather.Frost ? 0.15 : 0.95 - 0.35 * Math.Sin(Math.PI * Year);
 
         public double Tank => TankPerTrunk * Size(Organ.Trunk);
@@ -173,13 +175,18 @@ namespace LiberSilvae
         /// <summary>Seconds until the water is gone at this pace, or a very long time if it is not falling.</summary>
         public double DryIn => WaterOut > WaterIn ? S.water / (WaterOut - WaterIn) : 1e9;
 
+        /// <summary>Seconds of light left today.</summary>
+        public double Daylight => Math.Max(0, Day * Dusk - S.time % Day);
+        /// <summary>At this pace the tree would run dry before the sun is down.</summary>
+        public bool WaterShort => DryIn < Daylight;
+
         // The widest opening at which the water lasts until the sun is down.
         double SafePores
         {
             get
             {
                 double wide = LossPerLeaf * Size(Organ.Leaves) * (0.3 + SunHeight) * Thirst * T(Trait.Loss);
-                double left = Math.Max(3, Day * Dusk - S.time % Day);
+                double left = Math.Max(3, Daylight);
                 return Math.Max(0.05, (WaterIn + 0.8 * S.water / left) / wide);
             }
         }
@@ -205,7 +212,8 @@ namespace LiberSilvae
             Holding = SunHeight <= 0 ? Limit.Night : dry ? Limit.Water : LightRate <= AirRate ? Limit.Light : Limit.Air;
             S.water = Math.Max(0, Math.Min(Tank, S.water + (WaterIn - WaterOut) * dt));
             if (dry) S.size[(int)Organ.Leaves] = Math.Max(1, leaves * (1 - 0.03 * dt)); // they wilt and drop
-            if (Now == Weather.Frost && Broadleaf) S.size[(int)Organ.Leaves] = Math.Max(1, S.size[(int)Organ.Leaves] * (1 - FrostBite * dt));
+            double torn = !Broadleaf ? 0 : Now == Weather.Frost ? FrostBite : Now == Weather.Wind ? WindStrip : 0;
+            if (torn > 0) S.size[(int)Organ.Leaves] = Math.Max(1, S.size[(int)Organ.Leaves] * (1 - torn * dt));
 
             BurnRate = LivingCost * Total * T(Trait.Upkeep);
             S.sugarMade += SugarRate * dt;
@@ -233,7 +241,7 @@ namespace LiberSilvae
         /// <summary>
         /// In autumn the player may close the year, and choosing the day well is worth seeds. A broadleaved tree draws
         /// back what is in its leaves, so it should act before frost takes them. An evergreen opens its cones or offers
-        /// its berries, which does best in dry weather.
+        /// its berries, which does best in dry weather and best of all in wind.
         /// </summary>
         public bool CanClose => Season >= 2 && !Over;
 
@@ -245,7 +253,7 @@ namespace LiberSilvae
                 return CalledHome * (n + n * n / (2 * Slowing)) / (WoodPerSugar * T(Trait.Growth));
             }
         }
-        double Scatter => Now == Weather.Rain ? 0.9 : Now == Weather.Cloud ? 1.1 : 1.25;
+        double Scatter => Now == Weather.Rain ? 0.9 : Now == Weather.Cloud ? 1.1 : Now == Weather.Wind ? 1.6 : 1.2;
 
         int SeedsFrom(double sugar, double scatter) => (int)Math.Floor(Stage + Math.Pow(sugar / 10, 0.62) * T(Trait.Seeds) * scatter);
         /// <summary>Seeds this year would leave if winter came now.</summary>

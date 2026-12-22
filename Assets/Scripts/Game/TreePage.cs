@@ -8,7 +8,7 @@ namespace LiberSilvae
     public sealed class TreePage : Page
     {
         static readonly string[] Seasons = { "Spring", "Summer", "Autumn", "Winter's edge" };
-        static readonly string[] Skies = { "clear skies", "cloud", "rain", "great heat", "frost" };
+        static readonly string[] Skies = { "clear skies", "cloud", "rain", "great heat", "frost", "great wind" };
         static readonly Color Gold = new Color32(0xE2, 0xAE, 0x3A, 255), Sky = new Color32(0x9F, 0xB4, 0xC8, 255), Water = new Color32(0x4A, 0x7E, 0xC0, 255);
 
         sealed class Row
@@ -85,7 +85,7 @@ namespace LiberSilvae
             for (int i = 0; i < 3; i++)
             {
                 int pace = i;
-                paces[i] = Quill.Button(Leaf, X + (i == 0 ? 0 : 38 + i * 72), 760, i == 0 ? 102 : 64, 44, 22, () => { Book.Game.Pace = pace; Refresh(); });
+                paces[i] = Quill.Button(Leaf, X + (i == 0 ? 0 : 38 + i * 72), 760, i == 0 ? 102 : 64, 44, 22, () => { Book.Game.Pace = pace; Book.Game.Save(); Refresh(); });
                 paces[i].Label.text = speeds[i];
             }
             toSeeds = Quill.Button(Leaf, X + W - 374, 760, 182, 44, 20, () =>
@@ -173,7 +173,7 @@ namespace LiberSilvae
             lightNote.text = y.SunHeight <= 0 ? "night" : Rate(y.LightRate) + (y.Holding == Limit.Light ? Red("  least") : "");
             airNote.text = y.SunHeight <= 0 ? "pores shut" : Rate(y.AirRate) + (y.Holding == Limit.Air ? Red("  least") : "");
             double flow = y.WaterIn - y.WaterOut;
-            waterNote.text = y.Holding == Limit.Water ? Red("dry") : y.S.water >= y.Tank && flow >= 0 ? "full" : flow >= 0 ? "+" + Rate(flow) : Red("\u2013" + Rate(-flow));
+            waterNote.text = y.Holding == Limit.Water ? Red("dry") : y.S.water >= y.Tank && flow >= 0 ? "full" : Math.Abs(flow) < 0.05 ? "steady" : flow > 0 ? "+" + Rate(flow) : Red("\u2013" + Rate(-flow));
             made.text = "Sugar made  " + Rate(y.SugarRate);
             burnt.text = "Burnt to live  " + Rate(y.BurnRate);
             double over = y.SugarRate - y.BurnRate;
@@ -225,31 +225,54 @@ namespace LiberSilvae
             }
         }
 
+        /// <summary>What is holding the tree back, and what might be done. Only ever advice that would help.</summary>
         static string Verdict(TreeYear y)
         {
-            string water = y.TrunkNarrow ? "the trunk" : "the roots";
-            bool falling = y.WaterOut > y.WaterIn, frost = y.Now == Weather.Frost;
-            bool frostNext = !frost && y.DayNumber + 1 < TreeYear.Days && y.WeatherOn(y.DayNumber + 1) == Weather.Frost;
-            if (y.Holding == Limit.Water)
-                return frost ? "The soil is frozen and the tree is dry. Close the pores until it thaweth."
-                    : "The tree is dry, and its leaves wilt and fall. Close the pores, and feed " + water + ".";
+            string narrow = y.TrunkNarrow ? "the trunk" : "the roots";
+            bool autumn = y.Season >= 2, wise = y.S.selfPores, falling = y.WaterOut > y.WaterIn;
+            var kind = Species.All[y.S.species];
+            // Feeding a part only helps while there is time left for it to pay.
+            string orFeed = autumn ? "." : ", or feed " + narrow + ".", feed = autumn ? "" : " Feed " + narrow + ".";
+
             if (y.Holding == Limit.Night) return "Night. Without light no sugar is made, but every living part still burns some.";
-            if (y.Broadleaf && frost) return "Frost is killing the leaves. Call home what is left of them.";
-            if (y.Broadleaf && frostNext && y.CanClose) return "Frost cometh tomorrow and will take most of the leaves. It is a good day to call them home.";
-            if (frost && falling && y.S.pores > 0.25) return "Frost locketh the water in the soil. Narrow the pores until it thaweth.";
-            if (falling && (y.S.water < 0.3 * y.Tank || y.DryIn < 14)) return "Water is running low. Narrow the pores to save it, or feed " + water + ".";
+            if (y.Holding == Limit.Water)
+                return y.Now == Weather.Frost ? "The soil is frozen and the tree is dry. Close the pores until it thaweth."
+                    : "The tree is dry, and its leaves wilt and fall. Close the pores" + orFeed;
+
+            if (y.CanClose)
+            {
+                var next = y.DayNumber + 1 < TreeYear.Days ? y.WeatherOn(y.DayNumber + 1) : y.Now;
+                if (y.Broadleaf)
+                {
+                    if (y.Now == Weather.Frost) return "Frost is killing the leaves. Call home what is left of them.";
+                    if (y.Now == Weather.Wind) return "The wind is stripping the leaves. Call home what is left of them.";
+                    if (next == Weather.Frost) return "Frost cometh tomorrow and will take most of the leaves. It is a good day to call them home.";
+                    if (next == Weather.Wind) return "A great wind cometh tomorrow and will strip the leaves. It is a good day to call them home.";
+                }
+                else
+                {
+                    if (y.Now == Weather.Wind) return "Seeds go furthest in a great wind. " + kind.CloseWord + " today, or wait and ripen more?";
+                    if (next == Weather.Wind) return "A great wind cometh tomorrow, when seeds go furthest.";
+                }
+            }
+            if (y.WaterShort)
+                return y.Now == Weather.Frost
+                    ? wise ? "Frost locketh the water in the soil, and the tree draweth its pores in." : "Frost locketh the water in the soil. Narrow the pores until it thaweth."
+                    : wise ? "Water is running low, and the tree draweth its pores in." + feed : "The water will not last the day. Narrow the pores to save it" + orFeed;
             if (y.Holding == Limit.Air)
             {
-                if (falling && y.DryIn < 45) return "Air is the scarcest, but there is no water to spare for wider pores. Feed " + water + ".";
+                if (wise) return "Air is the scarcest. The tree openeth its pores as far as its water alloweth." + feed;
+                if (falling && y.DryIn < y.Daylight * 1.5) return "Air is the scarcest, but there is no water to spare for wider pores." + feed;
                 if (y.S.pores < 0.93) return "Air is the scarcest, so light goeth to waste. Open the pores to let more in.";
-                if (y.Season < 2) return "Air is the scarcest, though the pores stand wide. More leaves would bring more pores.";
-                return "Air is the scarcest, though the pores stand wide. All is well.";
+                return "Air is the scarcest, though the pores stand wide." + (autumn ? "" : " More leaves would bring more pores.");
             }
-            if (y.S.pores > y.BestPores + 0.25 && falling) return "Light is the scarcest. The pores are wider than they need be, and water escapeth.";
-            if (y.Season >= 2)
-                return y.S.ask[4] < y.S.ask[0] + y.S.ask[1] + y.S.ask[2] + y.S.ask[3]
-                    ? "The light is failing. Sugar is better spent on seeds now than on growing."
-                    : "The light is failing with the year, and what sugar is made goeth to the seeds.";
+            if (!wise && falling && y.S.pores > y.BestPores + 0.25) return "Light is the scarcest. The pores are wider than they need be, and water escapeth.";
+            if (autumn)
+            {
+                if (y.S.ask[4] < y.S.ask[0] + y.S.ask[1] + y.S.ask[2] + y.S.ask[3]) return "The light is failing. Sugar is better spent on seeds now than on growing.";
+                if (!y.Broadleaf && y.Now == Weather.Rain) return "Rain is no weather for seeds. Let them ripen, and wait for a dry day.";
+                return "The light is failing with the year, and what sugar is made goeth to the seeds.";
+            }
             if (OnlySeeds(y.S.ask)) return "Light is the scarcest. All the sugar goeth to seeds, so the tree groweth no more.";
             return y.Shade > 0.4
                 ? "Light is the scarcest. The leaves shade each other: feed the branches to spread them."
