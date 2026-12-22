@@ -36,6 +36,12 @@ Add `?speed=20` to the address (up to 1000) to see later trees sooner. That uses
 3. If Hub asks for a different editor version, pick your installed Unity 6 and accept the upgrade.
 4. Open `Assets/Scenes/Main.unity` and press Play.
 
+## Build on your own PC (Linux, Unity Hub Flatpak)
+
+`Tools/local/build.sh` makes the same WebGL build as GitHub, in a separate copy under `build/`, so the project can stay open in Unity. Add `serve` to play it at http://127.0.0.1:8765/. It expects the editor in `~/UnityEditors`, with Web Build Support and a license activated in Unity Hub.
+
+`Tools/local/play.mjs` plays that build in headless Chrome and saves screenshots. How to run it is at the top of the file.
+
 ## CI secrets
 
 The build needs `UNITY_EMAIL`, `UNITY_PASSWORD` and `UNITY_LICENSE` as repository secrets, and **Settings > Pages > Source** set to **GitHub Actions**. Both are already set up. Use a Unity account with a plain email and password, because the build cannot sign in through Google or two-factor.
