@@ -48,7 +48,7 @@ static class WoodCheck
             int[] made = new int[w.S.years], steps = new int[w.S.years]; int did = 0, taught = 0;
             while (!w.S.over && !(c.S.finished = w.OldGrowth))
             {
-                int y = w.Year, now = y >= 6 && Known(c) >= 7 ? Finish(w, ref goal) : ActWisely(w, ref goal);
+                int y = w.Year, now = y >= 6 && Known(c) >= 8 ? Finish(w, ref goal) : ActWisely(w, ref goal);
                 did += now;
                 steps[y] += now;
                 w.Day();
@@ -163,7 +163,7 @@ static class WoodCheck
                 if (w.S.places[i].tree.Here && w.S.places[i].logs == 0 && (at < 0 || w.S.places[i].tree.Growths < w.S.places[at].tree.Growths)) at = i;
             if (at >= 0) { w.Fell(at, false); goal = null; }
         }
-        if (here.Count < 7) // make room for another kind beneath a tree whose own kind stands elsewhere too
+        if (here.Count < 8) // make room for another kind beneath a tree whose own kind stands elsewhere too
             for (int i = 0; i < w.S.places.Count; i++)
                 if (w.S.places[i].under.Here && !Enumerable.Range(0, w.S.places.Count).Any(j => !w.S.places[j].tree.Here && w.S.places[j].open) && w.S.sugar > 300
                     && w.S.places.Sum(p => (p.tree.kind == w.S.places[i].under.kind ? 1 : 0) + (p.under.kind == w.S.places[i].under.kind ? 1 : 0)) > 1

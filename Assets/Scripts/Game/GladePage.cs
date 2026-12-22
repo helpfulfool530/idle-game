@@ -186,15 +186,13 @@ namespace LiberSilvae
         public void Tell(string words) { news = words; newsUntil = Wood.S.day + 6; }
         string News(Wood w) => news != null && w.S.day < newsUntil && newsUntil - w.S.day <= 6 ? news : null;
 
-        /// <summary>A few words for the first steps of the first wood, and later for what the wood still lacks.</summary>
+        /// <summary>A few words for the first steps of the first wood.</summary>
         string Guide(Wood w)
         {
-            if (w.Year >= 5 && w.S.places.FindAll(p => p.logs > 0).Count == 1 && w.S.places.Exists(p => p.tree.Here && p.under.Here && p.logs == 0))
-                return "An old wood has fallen trees in it. Fell one, and what grows beneath it takes its place.";
             if (Codex.S.woods > 0 || w.S.day > 60) return null;
             var first = w.S.places[3].tree;
             if (!first.Here) return "One pine seed is thine. Press “Sow here”, then choose the pine.";
-            if (first.Growths == 0 && w.S.sugar >= 7) return "Each day it makes sugar. Spend it below, on leaves, branches or roots.";
+            if (first.Growths == 0 && w.CanGrow(3, false, Part.Leaves)) return "Each day it makes sugar. Spend it below, on leaves, branches or roots.";
             if (first.Growths > 0 && first.Growths < 3) return "A tree is only as strong as what it lacks. The little sign beneath it shows which.";
             if (w.OpenPlaces == 1 && w.S.sugar >= w.OpenCost) return "There is sugar enough to clear a place beside it. One tree is not yet a wood.";
             return null;
@@ -253,7 +251,7 @@ namespace LiberSilvae
             var d = under ? w.UnderDeeds[at] : w.TreeDeeds[at];
             bool waits = w.Waits(at, under), full = p.Growths >= Wood.MostGrowths;
             title.text = p.Kind.Name + ", " + Kind.Ages[p.age].ToLowerInvariant();
-            int next = p.age < Kind.Ancient ? Wood.AgeAt[p.age + 1] - p.Growths : p.Growths < 12 ? 12 - p.Growths : p.Growths < 15 ? 15 - p.Growths : 0;
+            int next = p.age < Kind.Ancient ? Wood.AgeAt[p.age + 1] - p.Growths : under ? 0 : Mathf.Max(0, Wood.LateGift - p.Growths);
             words.text = waits ? "It waits. When the tree above falls, it will take its place." : full ? "It has grown as great as it can."
                 : p.age < Kind.Ancient ? Scribe.Count(next, "growth") + " more to be " + Kind.Ages[p.age + 1].ToLowerInvariant()
                 : next > 0 ? Scribe.Count(next, "growth") + " more to another gift" : "Ancient, and still growing";

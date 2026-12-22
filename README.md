@@ -19,7 +19,7 @@ Add `?speed=20` to the address (up to 200) to run the days faster. That uses its
 - **Birch and hazel come by themselves** in the first wood, on the wind and with a jay. The other kinds are bought with black earth.
 - **Each spring a friend moves in**, chosen from three: bluebells, worms, a jay, an owl and others.
 - **After eight years the storm comes.** The black earth it leaves writes new kinds and lasting help into the book. A wood takes 10 to 15 minutes.
-- **Old growth** is the goal: 7 kinds, 5 ancient trees, 4 trees beneath the trees, fallen wood in 2 places and 7 friends, all in one wood. A careful simulated player gets there in the fourth wood.
+- **Old growth** is the goal: 8 kinds, 5 ancient trees, 4 trees beneath the trees, fallen wood in 2 places and 7 friends, all in one wood. A careful simulated player gets there in the fifth wood.
 - **Eighteen lessons** about photosynthesis and forests open as the wood meets each thing. Time waits while you read, and each one read is worth 2 black earth.
 
 ## Changing it

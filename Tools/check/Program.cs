@@ -119,7 +119,7 @@ static class Program
         Pass(d.Wood, Kind.All[birch].Arrives - 1);
         bool early = d.Arrive() >= 0;
         Pass(d.Wood, 1);
-        Expect(!early && d.Arrive() == birch && d.S.kinds[birch] && d.Arrive() < 0 && !d.WriteKind(hazel), "birch comes on the wind in the first autumn, once, and hazel is not for sale");
+        Expect(!early && d.Arrive() == birch && d.S.kinds[birch] && d.Arrive() < 0 && !d.WriteKind(hazel), "birch comes on the wind in the first summer, once, and hazel is not for sale");
         d.Wood.At(3, false).age = Kind.Mature;
         int limbs = 0, rich = 0;
         for (int i = 0; i < 160; i++) { Pass(d.Wood, 1); if (d.Wood.Limb == 3) { limbs++; rich = d.Wood.S.places[3].rich; } }

@@ -123,7 +123,7 @@ namespace LiberSilvae
             else
             {
                 marks.text = s.woods == 0 ? "" : Scribe.Count(s.woods, "wood") + " grown so far. The best left " + s.bestEarth + " black earth and had " + s.bestMarks
-                    + " of the 5 marks.\nOld growth needs all five in one wood: 7 kinds of tree, 5 ancient trees, 4 trees beneath the trees, fallen wood in 2 places, and 7 friends.";
+                    + " of the 5 marks.\nOld growth needs all five in one wood: 8 kinds of tree, 5 ancient trees, 4 trees beneath the trees, fallen wood in 2 places, and 7 friends.";
                 go.Set("Sow a new wood", true);
             }
             anew.Set(sureAnew ? "Truly? All is lost" : "Begin the book anew", true);

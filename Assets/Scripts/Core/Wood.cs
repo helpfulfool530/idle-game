@@ -76,7 +76,7 @@ namespace LiberSilvae
     public sealed class Wood
     {
         public const int SeasonDays = 5, YearDays = 4 * SeasonDays;
-        public const int BaseHold = 80, RichHold = 8, Richest = 8, MostGrowths = 16;
+        public const int BaseHold = 80, RichHold = 8, Richest = 8, MostGrowths = 16, LateGift = 13;
         /// <summary>Growths, of any parts, that bring a plant to each age.</summary>
         public static readonly int[] AgeAt = { 0, 2, 5, 9 };
         static readonly int[] Gains = { 3, 4, 6, 8 };
@@ -111,7 +111,7 @@ namespace LiberSilvae
         /// <summary>The order in which the places of a new wood are cleared: the middle one first.</summary>
         static readonly int[] Outward = { 3, 2, 4, 1, 5, 0, 6 };
         /// <summary>Sugar to clear one more place, by how many are clear already.</summary>
-        static readonly int[] Clearing = { 0, 35, 120, 320, 700, 1200, 1900 };
+        static readonly int[] Clearing = { 0, 45, 110, 320, 700, 1200, 1900 };
 
         public static Wood Begin(int open, int seed)
         {
@@ -521,8 +521,10 @@ namespace LiberSilvae
             S.sugar -= GrowCost(p, part);
             p.size[(int)part] += GainOf(p, part);
             p.parts[(int)part]++;
-            if (p.age < Kind.Ancient && p.Growths == AgeAt[p.age + 1]) p.age++;
-            else if (p.Growths != 12 && p.Growths != 15) return true; // the wood of an ancient tree still has two boons to give
+            bool aged = p.age < Kind.Ancient && p.Growths == AgeAt[p.age + 1];
+            if (aged) p.age++;
+            // Beneath a tree, only what grows up there has a boon to give. A standing tree gives one at each age and one more late in life.
+            if (under ? !aged || p.age < Kind.Mature : !aged && p.Growths != LateGift) return true;
             var open = new List<int>();
             for (int b = 0; b < Boon.All.Count; b++)
             {
@@ -593,7 +595,7 @@ namespace LiberSilvae
                 if (p.under.Here && p.under.age >= Kind.Young) below++;
                 if (p.logs > 0) logs++;
             }
-            return new[] { ("kinds of tree", kinds.Count, 7), ("ancient trees", ancient, 5), ("trees beneath the trees", below, 4), ("places with fallen wood", logs, 2), ("friends", S.friends.Count, 7) };
+            return new[] { ("kinds of tree", kinds.Count, 8), ("ancient trees", ancient, 5), ("trees beneath the trees", below, 4), ("places with fallen wood", logs, 2), ("friends", S.friends.Count, 7) };
         }
 
         public int MarksMet { get { int n = 0; foreach (var m in Marks()) if (m.have >= m.want) n++; return n; } }

@@ -244,6 +244,8 @@ namespace LiberSilvae
             int came = Codex.Arrive();
             if (came >= 0) gladePage.Tell(Kind.All[came].Arrival);
             if (w.Limb >= 0) gladePage.Tell("A gale has broken a great limb from the " + w.S.places[w.Limb].tree.Kind.Name.ToLowerInvariant() + ". Left to lie, it feeds the soil.");
+            if (w.Year >= 5 && w.DayOfYear == 1 && w.S.places.FindAll(p => p.logs > 0).Count == 1 && w.S.places.Exists(p => p.tree.Here && p.under.Here && p.logs == 0))
+                gladePage.Tell("An old wood has fallen trees in it. Fell one, and what grows beneath it takes its place.");
             Codex.Meet();
             Refresh();
             if (w.OldGrowth && !Codex.S.finished) TheEnd();
