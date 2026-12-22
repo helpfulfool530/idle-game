@@ -5,7 +5,7 @@
 
 picks.csv has the columns name,file,flip: the art file to make, the render it comes from, and "yes" to turn it round so that it
 faces right. Figures lose their rose ground and become PNG; glades and the cover become JPEG. The trees are cut-outs already:
-<kind>_<age>[_autumn|_winter].png, and only need sizing. Needs Pillow, numpy and OpenCV, which ComfyUI's own Python has.
+<kind>_<age>[_autumn|_winter].png, and only need sizing; a missing autumn is made from the summer picture. Needs Pillow, numpy and OpenCV, which ComfyUI's own Python has.
 Run Packs/Tools/metas.py afterwards.
 """
 import csv, io, os, sys
@@ -17,6 +17,9 @@ ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
 AGES = ("sapling", "young", "mature", "ancient")
 SIZES = {"beast": 192, "boss": 384, "card": 224, "thrush": 128}
 TREE_SIZES = (160, 240, 340, 420)
+# The colour each kind turns in autumn, on OpenCV's hue circle of 180, and how much lighter it gets.
+# Alders drop their leaves nearly green, as real ones do.
+AUTUMN = {"birch": (24, 1.6), "hazel": (21, 1.5), "alder": (33, 1.1), "willow": (27, 1.4), "oak": (13, 1.2), "rowan": (4, 1.15), "beech": (10, 1.25)}
 
 
 def cutout(im):
@@ -45,6 +48,20 @@ def cutout(im):
     alpha = np.where(clear, 0, np.where(near, np.clip((away - 7) / 38, 0, 1), 1)).astype(np.float32)
     clean = np.clip((rgb - ground[..., 3:] * (1 - alpha[..., None])) / np.maximum(alpha[..., None], 0.05), 0, 1)
     return Image.fromarray((np.dstack([clean, alpha]) * 255).round().astype(np.uint8), "RGBA")
+
+
+def autumn(im, hue, lighter):
+    """Turns the green of a summer tree, so that it keeps exactly its own shape from season to season."""
+    rgba = np.asarray(im.convert("RGBA"))
+    hsv = cv2.cvtColor(rgba[..., :3], cv2.COLOR_RGB2HSV).astype(np.float32)
+    h, sat, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    green = np.clip((h - 22) / 8, 0, 1) * np.clip((100 - h) / 8, 0, 1) * np.clip((sat - 25) / 40, 0, 1)
+    turned = np.stack([np.clip(hue + (h - 48) * 0.18, 0, 179), np.clip(sat * 1.15 + 35, 0, 235), np.clip(v * lighter + 20, 0, 245)], -1)
+    # The two hues are mixed as colours, not as angles, or the edges would pass through every hue between them.
+    before = rgba[..., :3].astype(np.float32)
+    after = cv2.cvtColor(turned.round().astype(np.uint8), cv2.COLOR_HSV2RGB).astype(np.float32)
+    mixed = before + (after - before) * green[..., None]
+    return Image.fromarray(np.dstack([mixed.round().astype(np.uint8), rgba[..., 3]]), "RGBA")
 
 
 def stand(im, size):
@@ -97,7 +114,10 @@ def main():
             if not f.endswith(".png") or len(bits) < 2 or bits[1] not in AGES: continue
             age, season = AGES.index(bits[1]), "_".join(bits[2:])
             if season == "summer": season = ""
-            total += save(f"tree_{bits[0]}_{age}{'_' + season if season else ''}.bytes", stand(Image.open(os.path.join(trees, f)).convert("RGBA"), TREE_SIZES[age]), out)
+            im = stand(Image.open(os.path.join(trees, f)).convert("RGBA"), TREE_SIZES[age])
+            total += save(f"tree_{bits[0]}_{age}{'_' + season if season else ''}.bytes", im, out)
+            if not season and bits[0] in AUTUMN and not os.path.exists(os.path.join(trees, f"{bits[0]}_{bits[1]}_autumn.png")):
+                total += save(f"tree_{bits[0]}_{age}_autumn.bytes", autumn(im, *AUTUMN[bits[0]]), out)
     print(f"{total / 1e6:.1f} MB")
 
 
