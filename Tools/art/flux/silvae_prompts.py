@@ -177,8 +177,8 @@ GROUND = "pale rose pink"
 TREES = {
     "pine": ("a knee high Scots pine sapling with one straight thin stem and a few whorls of long blue green needles",
              "a young Scots pine shaped like a neat cone, with regular whorls of branches and blue green needles",
-             "a tall Scots pine with a straight orange brown trunk, bare below, and rounded clouds of dark blue green needles above",
-             "a huge ancient Scots pine with a thick cracked orange red trunk, great crooked limbs and a broad flat topped crown of dark needle clouds"),
+             "a tall Scots pine with a straight orange brown trunk that is bare of branches for its whole lower half, and rounded clouds of dark blue green needles in the upper half",
+             "a huge ancient Scots pine with a thick cracked orange red trunk, a few great crooked limbs high up and a broad flat topped crown of dark blue green needle clouds"),
     "birch": ("a slender birch sapling with a thin reddish brown stem and a few bright green toothed leaves",
               "a slim young silver birch with a thin white trunk and light upward branches full of little bright green leaves",
               "a tall graceful silver birch with a white trunk marked with black diamonds and fine hanging branch tips full of little green leaves",
@@ -188,29 +188,29 @@ TREES = {
             "a great oak with a stout grey brown trunk, wide level branches and a broad domed crown of lobed green leaves",
             "an ancient oak with an immensely thick gnarled trunk, a dark hollow in it, a low wide crown of green leaves and two bare silver branches like antlers at the top"),
     "willow": ("a willow sapling of a few thin upright yellow green shoots with long narrow silver green leaves",
-               "a young willow with a slim grey trunk and arching branches of long narrow silver green leaves",
+               "a young willow with a slim grey trunk that forks into several upright branches, their thin tips hanging down, with many small narrow silver green leaves",
                "a large weeping willow with a deeply furrowed grey trunk and long hanging curtains of narrow silver green leaves",
                "an ancient willow with a short, very thick, hollow, leaning trunk and a great tangled crown of long hanging silver green branches"),
     "yew": ("a yew sapling with a thin reddish stem and flat sprays of dark green needles",
             "a young yew, a dense dark green cone of needles on a red brown trunk",
             "a broad yew with a short fluted red brown trunk and a dense rounded crown of very dark green needles with little red berries",
             "an ancient yew with an enormous hollow twisted red brown trunk of many fused stems and a low wide crown of very dark green needles"),
-    "beech": ("a beech sapling with a thin smooth grey stem and oval pale green leaves in flat layers",
+    "beech": ("a very young beech, only a thin smooth grey whip of a stem with four short twigs and about twelve large oval pale green leaves",
               "a young beech with a smooth silver grey trunk and an oval crown of fresh green leaves",
-              "a tall beech with a smooth silver grey trunk and a huge dense domed crown of green leaves",
-              "an ancient beech with a massive smooth grey trunk folded like cloth, spreading surface roots and a very wide green crown"),
-    "alder": ("an alder sapling with a straight thin stem and round dark green leaves",
+              "a tall beech with a smooth silver grey trunk and a huge dense domed crown of small plain oval green leaves",
+              "an ancient beech with a massive smooth grey trunk folded like cloth, spreading surface roots and a very wide crown of small plain oval green leaves"),
+    "alder": ("a very young alder, only a straight thin whip of a stem with four short twigs and about twelve large round dark green leaves",
               "a young alder with a greenish brown trunk and a narrow cone shaped crown of round dark green leaves",
               "a tall alder with a dark furrowed trunk and a narrow oval crown of round dark green leaves with little dark cones",
-              "an ancient alder with three thick dark trunks rising from one mossy foot with arching roots, and a ragged crown of round dark green leaves"),
-    "hazel": ("a hazel sapling of two thin stems with round soft green leaves",
-              "a young hazel bush with five slim stems rising from one foot and round soft green leaves",
-              "a large hazel with many arching stems rising from one foot, round soft green leaves and clusters of brown nuts",
-              "an ancient hazel with a wide mossy foot, dozens of arching stems and a broad crown of round soft green leaves"),
-    "rowan": ("a rowan sapling with one thin grey stem and a few feathery leaves of many paired narrow green leaflets",
+              "an ancient alder with three thick dark trunks rising from one foot with bare arching roots, and a ragged crown of round dark green leaves"),
+    "hazel": ("a very young hazel, only two thin bare stems side by side with about ten large round soft green leaves",
+              "a young hazel bush without a trunk: five slim brown stems stand side by side, rise straight from the ground and spread like a fan, with round soft green leaves",
+              "a large hazel bush without a trunk: about twelve slim brown stems rise side by side straight from the ground and arch outwards like a fountain, with round soft green leaves and clusters of brown nuts",
+              "an ancient hazel bush without a trunk: dozens of stems, old thick ones and new thin ones, rise from one very wide low foot of bare brown wood and arch outwards like a fountain under a broad crown of round soft green leaves"),
+    "rowan": ("a very young rowan, only one thin grey whip of a stem with six large feathery leaves, each of many paired narrow green leaflets",
               "a young rowan with a slim smooth grey trunk and an upright oval crown of feathery green leaves",
-              "a graceful rowan with a smooth grey trunk and a rounded crown of feathery green leaves with many hanging clusters of bright red berries",
-              "an ancient rowan with two thick leaning grey trunks from one foot and an open crooked crown of feathery green leaves with clusters of bright red berries"),
+              "a graceful rowan with a smooth grey trunk and a rounded crown of feathery green leaves with many small flat clusters of tiny orange red berries",
+              "an ancient rowan with two thick leaning grey trunks from one foot and an open crooked crown of feathery green leaves with small flat clusters of tiny orange red berries"),
 }
 TREE = ("A new, original painted tree for a storybook, in the manner of a fifteenth century illuminated manuscript: flat opaque gouache in "
         "natural colours, crisp dark brown ink outlines, leaves painted in clear separate clusters, simple shapes. No text, no lettering.")
@@ -218,9 +218,15 @@ AGES = ("sapling", "young", "mature", "ancient")
 TALL = {"pine", "birch", "alder"}
 
 
+TREE_VERSION = {n: 2 for n in ("pine_mature pine_ancient willow_young beech_sapling beech_mature beech_ancient alder_sapling alder_ancient hazel_sapling "
+                              "hazel_young hazel_mature hazel_ancient rowan_sapling rowan_mature rowan_ancient").split()}  # the rest are at 1
+TREE_VERSION["hazel_ancient"] = 3
+
+
 def tree(name, words, size):
-    add("trees", f"tree_{name}_v1", f"SUBJECT: {words}. It is one whole living tree seen straight from the front, upright and alone, "
-        f"centered on a plain flat {GROUND} background that is the same colour everywhere. The foot of its trunk stands at the bottom centre "
+    foot = "The foot of its stems stands" if name.startswith("hazel") else "The foot of its trunk stands"
+    add("trees", f"tree_{name}_v{TREE_VERSION.get(name, 1)}", f"SUBJECT: {words}. It is one whole living tree seen straight from the front, upright and "
+        f"alone, centered on a plain flat {GROUND} background that is the same colour everywhere. {foot} at the bottom centre "
         "of the picture with a few short root tops. Its whole crown is inside the picture with open space around it.", size, 4, TREE)
 
 
@@ -228,8 +234,14 @@ for kind, ages in TREES.items():
     for age, words in zip(AGES, ages):
         old = age in ("mature", "ancient")
         tree(f"{kind}_{age}", words, (960, 1344) if old and kind in TALL else (1152, 1152) if old else (896, 1152))
-tree("sprout_needle", "a newly sprouted pine seedling, one short stem with a single star of soft green needles", (832, 832))
-tree("sprout_leaf", "a newly sprouted seedling, one short pale stem with two round green seed leaves and one tiny true leaf", (832, 832))
+for name, words in {  # a tree that is only days old has no trunk, and must not hear the word
+    "needle": "one short slender pale green stem, a little pink near its foot, with no side shoots. From its very top seven long thin soft green needles, fine as hairs, fan out like the ribs of an umbrella",
+    "leaf": "one thin bare pale green stem with no side shoots. At its very top it carries exactly two smooth round green seed leaves, spread like open "
+            "hands, and between them one tiny folded new leaf",
+}.items():
+    add("trees", f"tree_sprout_{name}_v{3 if name == 'needle' else 2}", f"SUBJECT: one tiny seedling a few days old, drawn very large: {words}. Nothing else grows on the stem. It stands "
+        f"upright and alone, centered on a plain flat {GROUND} background that is the same colour everywhere. The stem ends at the bottom centre of the "
+        "picture.", (832, 832), 4, TREE.replace("painted tree", "painted seedling").replace("leaves painted in clear separate clusters, ", ""))
 
 # ---------- the book itself ----------
 add("book", "border_tall_v2", "one long curling green vine with blue and red flowers, small strawberries and scattered gold dots "
