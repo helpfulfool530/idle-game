@@ -69,7 +69,7 @@ add("lands", "land_forest_night_v3",
     f"stars. Below lie three soft rows of rolling dark green hills, one behind another, smooth and bare. {EMPTY}", style=WIDE)
 
 # ---------- one picture for each lesson ----------
-LESSON_VERSION = {"scarcest": 3, "pores": 3}  # the rest are at 2
+LESSON_VERSION = {"scarcest": 3, "pores": 3, "wood": 3}  # the rest are at 2
 for name, subject in {
     "recipe": "one great green leaf stands upright and fills the middle of the picture. Broad golden sunbeams fall on it from above. "
               "Blue water climbs the inside of its stem and spreads along every vein, so that all the veins are blue. Pale silver "
@@ -90,8 +90,10 @@ for name, subject in {
              "light, the leaves in the middle are dull green, and those at the bottom are dark blue green in deep shadow.",
     "water": "one tall tree shown as if cut open down the middle. Bright blue streams gather in its spreading roots in the "
              "brown earth, climb the inside of the trunk side by side, branch into every limb and leave the leaves as mist.",
-    "wood": "a grown scholar with a grey beard, a long black gown and a white collar pours water from a jug over a young "
-            "willow tree that grows in a large wooden tub. A brass balance stands on the grass beside the tub. Calm face.",
+    "wood": "a grown scholar with a grey beard, a long black gown and a white collar tips a small jug, and a thin trickle of water "
+            "falls on dark brown soil. The soil fills a large wooden tub to the brim, heaped and crumbly like a ploughed field, and a "
+            "young willow tree with long drooping narrow leaves is planted in it. A brass balance with two hanging pans stands on the "
+            "grass beside the tub. Calm face.",
     "workshops": "a tall stone house cut open to show two rooms, one above the other. In the bright upper room three grown "
                  "workers in yellow gather sunbeams in glass jars. In the green lower room three grown workers in green shape "
                  "golden loaves on a long table. A ladder joins the rooms.",
