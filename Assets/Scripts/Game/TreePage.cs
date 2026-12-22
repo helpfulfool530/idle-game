@@ -1,0 +1,205 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace LiberSilvae
+{
+    /// <summary>The growing year: what the leaves are doing, the pores, and who gets the sugar.</summary>
+    public sealed class TreePage : Page
+    {
+        static readonly string[] Seasons = { "Spring", "Summer", "Autumn", "Winter's edge" };
+        static readonly string[] Skies = { "clear skies", "cloud", "rain", "great heat" };
+        static readonly Color Gold = new Color32(0xE2, 0xAE, 0x3A, 255), Sky = new Color32(0x9F, 0xB4, 0xC8, 255), Water = new Color32(0x4A, 0x7E, 0xC0, 255);
+
+        sealed class Row
+        {
+            public Text Name, Effect, Share;
+            public readonly Image[] Pips = new Image[5];
+        }
+
+        readonly RectTransform snail;
+        readonly Text day, left, made, burnt, spare, lightNote, airNote, waterNote, verdict, sharing;
+        readonly Gauge light, air, water;
+        readonly RectTransform mark;
+        readonly Slide pores;
+        readonly PlateButton self;
+        readonly Row[] rows = new Row[5];
+        readonly PlateButton[] paces = new PlateButton[3];
+        double peak = 1;
+        float verdictAt;
+
+        public TreePage(Book book) : base(book, "TreePage")
+        {
+            // The year, with a snail to walk along it.
+            Quill.Fill(Leaf, Quill.Ink, X, 146, W, 16);
+            float[] ends = { 0, 0.3f, 0.65f, 0.95f, 1 };
+            Color[] colours = { new Color32(0x7F, 0xA6, 0x4C, 255), new Color32(0xE0, 0xB5, 0x44, 255), new Color32(0xB5, 0x65, 0x2B, 255), new Color32(0xC9, 0xD6, 0xE6, 255) };
+            for (int i = 0; i < 4; i++)
+                Quill.Fill(Leaf, colours[i], X + 2 + (W - 4) * ends[i], 148, (W - 4) * (ends[i + 1] - ends[i]), 12);
+            snail = Quill.Picture(Leaf, "snail", X, 128, 42, 28).rectTransform;
+            day = Quill.Write(Leaf, Quill.Italic, 21, Quill.Ink, TextAnchor.MiddleLeft, X, 163, 480, 28);
+            left = Quill.Write(Leaf, Quill.Italic, 21, Quill.FadedInk, TextAnchor.MiddleRight, X + 434, 163, 200, 28);
+
+            var plate = Quill.Picture(Leaf, "plate", X, 194, W, 184, 8).transform;
+            string[] names = { "Light", "Air", "Water" };
+            for (int i = 0; i < 3; i++) Quill.Write(plate, Quill.Roman, 23, Quill.Ink, TextAnchor.MiddleLeft, 16, 9 + i * 34, 70, 30, names[i]);
+            light = new Gauge(plate, Gold, 84, 13, 250, 22);
+            air = new Gauge(plate, Sky, 84, 47, 250, 22);
+            water = new Gauge(plate, Water, 84, 81, 250, 22);
+            mark = Quill.Fill(plate, Quill.Rubric, 84, 9, 3, 64).rectTransform;
+            lightNote = Note(plate, 9); airNote = Note(plate, 43); waterNote = Note(plate, 77);
+            Quill.Fill(plate, new Color(0.3f, 0.18f, 0.08f, 0.35f), 440, 12, 1.5f, 94);
+            made = Sum(plate, 9); burnt = Sum(plate, 43); spare = Sum(plate, 77);
+            verdict = Quill.Write(plate, Quill.Italic, 21, Quill.Ink, TextAnchor.MiddleLeft, 16, 114, W - 32, 62);
+
+            Quill.Write(Leaf, Quill.Uncial, 26, Quill.Rubric, TextAnchor.MiddleLeft, X, 384, 90, 44, "Pores");
+            Quill.Write(Leaf, Quill.Italic, 20, Quill.FadedInk, TextAnchor.MiddleRight, X + 84, 384, 92, 44, "save water");
+            pores = Slide.Make(Leaf, X + 178, 384, 270, v =>
+            {
+                if (!Grove.Growing) return;
+                Grove.S.year.selfPores = false;
+                Grove.S.year.pores = v;
+                Refresh();
+            });
+            Quill.Write(Leaf, Quill.Italic, 20, Quill.FadedInk, TextAnchor.MiddleLeft, X + 450, 384, 80, 44, "take air");
+            self = Quill.Button(Leaf, X + W - 104, 387, 104, 38, 19, () =>
+            {
+                Grove.S.year.selfPores = !Grove.S.year.selfPores;
+                Refresh();
+            });
+
+            Quill.Write(Leaf, Quill.Uncial, 26, Quill.Rubric, TextAnchor.MiddleLeft, X, 430, 260, 36, "Share the Sugar");
+            sharing = Quill.Write(Leaf, Quill.Italic, 21, Quill.FadedInk, TextAnchor.MiddleRight, X + 250, 430, W - 254, 36);
+            string[] icons = { "icon_root", "icon_trunk", "icon_branch", "icon_leaf", "icon_seed" };
+            for (int i = 0; i < 5; i++) rows[i] = Bind(i, 468 + i * 57, icons[i]);
+
+            string[] speeds = { "Pause", "I", "II" };
+            for (int i = 0; i < 3; i++)
+            {
+                int pace = i;
+                paces[i] = Quill.Button(Leaf, X + (i == 0 ? 0 : 38 + i * 72), 760, i == 0 ? 102 : 64, 44, 22, () => { Book.Game.Pace = pace; Refresh(); });
+                paces[i].Label.text = speeds[i];
+            }
+        }
+
+        static Text Note(Transform plate, float y) => Quill.Write(plate, Quill.Italic, 19, Quill.FadedInk, TextAnchor.MiddleLeft, 342, y, 100, 30);
+        static Text Sum(Transform plate, float y) => Quill.Write(plate, Quill.Roman, 21, Quill.Ink, TextAnchor.MiddleLeft, 452, y, 176, 30);
+
+        Row Bind(int organ, float y, string icon)
+        {
+            var plate = Quill.Picture(Leaf, "plate", X, y, W, 53, 8).transform;
+            Quill.Picture(plate, icon, 10, 6, 41, 41);
+            var row = new Row
+            {
+                Name = Quill.Write(plate, Quill.Roman, 23, Quill.Ink, TextAnchor.MiddleLeft, 62, 2, 300, 28),
+                Effect = Quill.Write(plate, Quill.Italic, 18, Quill.FadedInk, TextAnchor.MiddleLeft, 62, 27, 310, 22),
+                Share = Quill.Write(plate, Quill.Roman, 22, Quill.Ink, TextAnchor.MiddleRight, 548, 2, 72, 49),
+            };
+            for (int i = 0; i < 5; i++)
+            {
+                int n = i + 1;
+                // The touch area is larger than the pip.
+                var touch = Quill.Fill(plate, Color.clear, 374 + i * 35, 2, 35, 49, true);
+                touch.gameObject.AddComponent<Button>().onClick.AddListener(() =>
+                {
+                    var ask = Grove.S.year.ask;
+                    ask[organ] = ask[organ] == n ? n - 1 : n;
+                    Refresh();
+                });
+                row.Pips[i] = Quill.Picture(touch.transform, "pip_empty", 3.5f, 10.5f, 28, 28);
+            }
+            return row;
+        }
+
+        public override void Opened() { verdictAt = 0; peak = 1; }
+
+        static string Rate(double v) => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+
+        public override void Refresh()
+        {
+            var y = Grove.Year;
+            if (y == null) return;
+            var kind = Species.All[y.S.species];
+            int next = Math.Min(TreeYear.Ancient, y.Stage + 1);
+            Book.Head("The " + kind.Name, kind.Latin + ", " + (y.Stage == TreeYear.Ancient ? "Ancient" : An(TreeYear.StageNames[y.Stage])),
+                "Size " + Math.Floor(y.Total), y.Stage == TreeYear.Ancient ? "as great as it may be" : TreeYear.StageNames[next] + " at " + TreeYear.StageSize(next));
+
+            snail.anchoredPosition = new Vector2(X + W * (float)y.Year, -141);
+            day.text = $"{Seasons[y.Season]}, day {Scribe.Roman(y.DayNumber + 1)}: {Skies[(int)y.Now]}, "
+                       + (y.DayNumber + 1 >= TreeYear.Days ? "then winter" : (y.WeatherOn(y.DayNumber + 1) == y.Now ? "and the same" : "then " + Skies[(int)y.WeatherOn(y.DayNumber + 1)]) + " tomorrow");
+            double wait = (TreeYear.Length - y.S.time) / Math.Max(1, Book.Game.Pace);
+            left.text = Book.Game.Pace == 0 ? "time standeth still" : wait >= 60 ? "winter in " + Math.Ceiling(wait / 60) + " min" : "winter in " + Math.Ceiling(wait) + " s";
+
+            // Light and air are drawn to one scale, because the shorter one rules.
+            peak = Math.Max(Math.Max(peak * 0.997, 0.5), Math.Max(y.LightRate, y.AirRate));
+            double scale = peak * 1.06, least = Math.Min(y.LightRate, y.AirRate);
+            light.Show(y.LightRate / scale);
+            air.Show(y.AirRate / scale);
+            water.Show(y.S.water / y.Tank);
+            mark.gameObject.SetActive(y.SunHeight > 0);
+            mark.anchoredPosition = new Vector2(light.At(least / scale), mark.anchoredPosition.y);
+            lightNote.text = y.SunHeight <= 0 ? "night" : Rate(y.LightRate) + (y.Holding == Limit.Light ? Red("  least") : "");
+            airNote.text = y.SunHeight <= 0 ? "pores shut" : Rate(y.AirRate) + (y.Holding == Limit.Air ? Red("  least") : "");
+            double flow = y.WaterIn - y.WaterOut;
+            waterNote.text = y.Holding == Limit.Water ? Red("dry") : y.S.water >= y.Tank && flow >= 0 ? "full" : flow >= 0 ? "+" + Rate(flow) : Red("\u2013" + Rate(-flow));
+            made.text = "Sugar made  " + Rate(y.SugarRate);
+            burnt.text = "Burnt to live  " + Rate(y.BurnRate);
+            double over = y.SugarRate - y.BurnRate;
+            spare.text = over > 0 ? "<color=#2E6B34>To share  " + Rate(over) + "</color>" : Red("None to share");
+
+            verdictAt -= 0.1f;
+            if (verdictAt <= 0)
+            {
+                string words = Verdict(y);
+                if (verdict.text != words) { verdict.text = words; verdictAt = 2.2f; }
+            }
+
+            pores.Show((float)y.S.pores);
+            self.gameObject.SetActive(Grove.S.wisePores);
+            self.Choose(y.S.selfPores ? "Wise" : "By hand", y.S.selfPores);
+
+            int asked = 0;
+            foreach (int a in y.S.ask) asked += a;
+            sharing.text = asked == 0 ? Red("no part is asking for sugar") : "press the circles to ask for more or less";
+            string[] names = { "Roots", "Trunk", "Branches", kind.LeafWord, kind.SeedWord };
+            for (int i = 0; i < 5; i++)
+            {
+                rows[i].Name.text = names[i] + "  " + Red(i < 4 ? Scribe.Number(y.S.size[i]) : Scribe.Roman(y.Seeds));
+                rows[i].Effect.text = Effect(y, (Organ)i);
+                rows[i].Share.text = asked == 0 ? "\u2013" : Math.Round(100.0 * y.S.ask[i] / asked) + "%";
+                for (int p = 0; p < 5; p++) rows[i].Pips[p].sprite = Quill.Art(p < y.S.ask[i] ? "pip_full" : "pip_empty");
+            }
+            for (int i = 0; i < 3; i++) paces[i].Choose(paces[i].Label.text, Book.Game.Pace == i);
+        }
+
+        static string Effect(TreeYear y, Organ o)
+        {
+            switch (o)
+            {
+                case Organ.Roots: return "drawing " + Rate(y.WaterIn) + " water a second";
+                case Organ.Trunk: return y.TrunkNarrow ? Red("too narrow for what the roots find") : "carries water, and stores " + Math.Round(y.Tank);
+                case Organ.Branches: return "room for " + Math.Round(y.Spread) + " leaves in the light";
+                case Organ.Leaves:
+                    string shade = Math.Round(y.Shade * 100) + "% lost to each other's shade";
+                    return y.Shade > 0.45 ? Red(shade) : shade;
+                default: return "seeds, if winter came now";
+            }
+        }
+
+        static string Verdict(TreeYear y)
+        {
+            string water = y.TrunkNarrow ? "the trunk" : "the roots";
+            if (y.Holding == Limit.Water) return "The tree is dry, and its leaves wilt and fall. Close the pores, and feed " + water + ".";
+            if (y.Holding == Limit.Night) return "Night. Without light no sugar is made, but every living part still burns some.";
+            if (y.S.water < 0.3 * y.Tank && y.WaterOut > y.WaterIn) return "Water is running low. Narrow the pores to save it, or feed " + water + ".";
+            if (y.Holding == Limit.Air)
+                return y.S.pores < 0.93
+                    ? "Air is the scarcest, so light goeth to waste. Open the pores to let more in."
+                    : "Air is the scarcest, though the pores stand wide. More leaves would bring more pores.";
+            if (y.S.pores > y.BestPores + 0.25) return "Light is the scarcest. The pores are wider than they need be, and water escapeth.";
+            return y.Shade > 0.4
+                ? "Light is the scarcest. The leaves shade each other: feed the branches to spread them."
+                : "Light is the scarcest. More leaves would catch more of it.";
+        }
+    }
+}

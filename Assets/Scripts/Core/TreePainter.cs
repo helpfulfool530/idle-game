@@ -78,6 +78,9 @@ namespace LiberSilvae
         /// <summary>0 to 1: how much of its full height a trunk of this level has.</summary>
         static float Stature(int trunk) => trunk <= 0 ? 0 : 0.10f + 0.90f * (1 - (float)Math.Exp(-(trunk - 1) / 13f));
 
+        /// <summary>How tall the picture of this tree stands.</summary>
+        public static float HeightOf(int species, Shape t) => Looks[Species.All[species].Id].Height * Stature(t.Trunk);
+
         /// <summary>What the picture shows, in whole steps, so it is only redrawn when a step is passed.</summary>
         public struct Shape
         {

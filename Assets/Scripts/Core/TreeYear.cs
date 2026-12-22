@@ -115,7 +115,10 @@ namespace LiberSilvae
         public static double StageSize(int stage) => StageSizes[stage];
 
         /// <summary>Height of the sun: 0 at night, 1 at midday.</summary>
-        public double SunHeight => Math.Max(0, Math.Sin(2 * Math.PI * (S.time % Day) / Day - 0.35) * 0.76 + 0.24);
+        public double SunHeight => SunAt(S.time);
+        public static double SunAt(double time) => Math.Max(0, Math.Sin(2 * Math.PI * (time % Day) / Day - 0.35) * 0.76 + 0.24);
+        /// <summary>The shares of a day at which the sun rises and sets.</summary>
+        public const double Dawn = 0.0046, Dusk = 0.6068;
         double Warmth
         {
             get

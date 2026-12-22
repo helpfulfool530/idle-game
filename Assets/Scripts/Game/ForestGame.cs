@@ -19,6 +19,9 @@ namespace LiberSilvae
         /// <summary>Set while a page that needs reading is open.</summary>
         public bool Reading;
 
+        /// <summary>The time of year to the fraction of a tick, so that the sun moves smoothly.</summary>
+        public double Moment => Grove.S.year.time + owed;
+
         double haste = 1, lastFrame, owed;
         float sinceSave;
         string saveKey = "liber_silvae_v2";

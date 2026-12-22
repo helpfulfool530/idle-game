@@ -107,6 +107,24 @@ namespace LiberSilvae
         }
     }
 
+    /// <summary>A bar that fills from the left.</summary>
+    public sealed class Gauge
+    {
+        readonly RectTransform fill;
+        readonly float x, y, w, h;
+
+        public Gauge(Transform parent, Color colour, float x, float y, float w, float h)
+        {
+            Quill.Fill(parent, Quill.Ink, x, y, w, h);
+            this.x = x + 2; this.y = y + 2; this.w = w - 4; this.h = h - 4;
+            Quill.Fill(parent, new Color32(0xD8, 0xC2, 0x90, 255), this.x, this.y, this.w, this.h);
+            fill = Quill.Fill(parent, colour, this.x, this.y, 0, this.h).rectTransform;
+        }
+
+        public float At(double v) => x + w * Mathf.Clamp01((float)v);
+        public void Show(double v) => Quill.Place(fill, x, y, w * Mathf.Clamp01((float)v), h);
+    }
+
     /// <summary>A button that is gilded when it can be used and plain when it cannot.</summary>
     public sealed class PlateButton : MonoBehaviour
     {
@@ -121,6 +139,13 @@ namespace LiberSilvae
             Button.interactable = usable;
             Plate.sprite = Quill.Art(usable ? "btn_gold" : "btn_dim", 8);
             Label.color = usable ? Quill.Ink : Quill.FadedInk;
+        }
+
+        /// <summary>For one of a set: gilded when it is the chosen one, but always usable.</summary>
+        public void Choose(string label, bool chosen)
+        {
+            Label.text = label;
+            Plate.sprite = Quill.Art(chosen ? "btn_gold" : "btn_dim", 8);
         }
     }
 }
