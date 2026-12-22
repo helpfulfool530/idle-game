@@ -207,6 +207,10 @@ TREES = {
               "a young hazel bush with five slim stems rising from one foot and round soft green leaves",
               "a large hazel with many arching stems rising from one foot, round soft green leaves and clusters of brown nuts",
               "an ancient hazel with a wide mossy foot, dozens of arching stems and a broad crown of round soft green leaves"),
+    "rowan": ("a rowan sapling with one thin grey stem and a few feathery leaves of many paired narrow green leaflets",
+              "a young rowan with a slim smooth grey trunk and an upright oval crown of feathery green leaves",
+              "a graceful rowan with a smooth grey trunk and a rounded crown of feathery green leaves with many hanging clusters of bright red berries",
+              "an ancient rowan with two thick leaning grey trunks from one foot and an open crooked crown of feathery green leaves with clusters of bright red berries"),
 }
 TREE = ("A new, original painted tree for a storybook, in the manner of a fifteenth century illuminated manuscript: flat opaque gouache in "
         "natural colours, crisp dark brown ink outlines, leaves painted in clear separate clusters, simple shapes. No text, no lettering.")
