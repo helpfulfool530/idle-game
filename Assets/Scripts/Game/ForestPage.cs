@@ -29,6 +29,8 @@ namespace LiberSilvae
                 Quill.Fill(Leaf, new Color(0.3f, 0.18f, 0.08f, 0.25f), X, y + 42, W, 1.2f);
             }
             chronicle = Quill.Write(Leaf, Quill.Italic, 24, Quill.Ink, TextAnchor.UpperLeft, X, 566, W, 170);
+            Quill.Picture(Leaf, "margin_fox", X + W - 232, 712, 100, 100);
+            Quill.Picture(Leaf, "margin_deer", X + W - 112, 712, 100, 100);
             anew = Quill.Button(Leaf, X, 752, 330, 50, 22, () =>
             {
                 if (!sure) { sure = true; Refresh(); return; }

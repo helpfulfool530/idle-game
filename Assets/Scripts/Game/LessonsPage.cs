@@ -9,6 +9,12 @@ namespace LiberSilvae
         readonly PlateButton[] list = new PlateButton[Lesson.All.Count];
         readonly Text title, text, inPlay;
         int open;
+        bool cut;
+
+        /// <summary>The picture on the left: this lesson's own, or a leaf cut through with its parts named.</summary>
+        public string Art => cut || !Grove.S.lessons[open] ? "sky_lessons" : "lesson_" + Lesson.All[open].Id;
+        public string Caption => cut || !Grove.S.lessons[open] ? "A leaf cut through, and seen from the side" : "Press the picture to see a leaf cut through";
+        public void TurnPicture() { cut = !cut; }
 
         public LessonsPage(Book book) : base(book, "LessonsPage")
         {
@@ -18,7 +24,8 @@ namespace LiberSilvae
                 list[i] = Quill.Button(Leaf, X + (i % 2) * 320, 137 + i / 2 * 33, 314, 31, 18, () => Read(n));
             }
             var plate = Quill.Picture(Leaf, "plate", X, 406, W, 396, 8).transform;
-            title = Quill.Write(plate, Quill.Uncial, 30, Quill.Rubric, TextAnchor.MiddleLeft, 20, 10, W - 40, 44);
+            title = Quill.Write(plate, Quill.Uncial, 30, Quill.Rubric, TextAnchor.MiddleLeft, 20, 10, W - 120, 44);
+            Quill.Picture(plate, "margin_owl", W - 76, 4, 58, 58);
             text = Quill.Write(plate, Quill.Roman, 23, Quill.Ink, TextAnchor.UpperLeft, 20, 60, W - 40, 236);
             text.lineSpacing = 1;
             Quill.Fill(plate, new Color(0.3f, 0.18f, 0.08f, 0.35f), 20, 306, W - 40, 1.5f);
@@ -28,6 +35,7 @@ namespace LiberSilvae
         public void Read(int lesson)
         {
             open = lesson;
+            cut = false;
             Book.HaveRead(lesson);
             Refresh();
         }

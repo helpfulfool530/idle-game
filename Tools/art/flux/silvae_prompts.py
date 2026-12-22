@@ -9,9 +9,16 @@ Standard library only.
 """
 import argparse, csv, hashlib, json, os, sys
 
-STYLE = ("A new, original miniature painting in the manner of a fifteenth century illuminated manuscript: flat opaque "
-         "gouache in ultramarine, vermilion, leaf green and ochre, crisp dark brown ink outlines, fine hatching, "
-         "touches of burnished gold leaf, clear simple shapes. No text, no lettering, no border, no frame.")
+# Naming the colours, or gold leaf, paints them on everything: red trunks, blue cones, flakes of gold on faces.
+STYLE = ("A full bleed picture for a storybook, in the manner of a fifteenth century illuminated manuscript: flat opaque "
+         "gouache in natural colours, crisp dark brown ink outlines, fine hatching, a few thin gold highlights, clear simple "
+         "shapes. The scene fills the whole canvas. No text, no lettering.")
+# The same hand, for pictures that run to the edge: naming a border or a frame, even to forbid one, paints one.
+WIDE = ("A full bleed background painting for a storybook, late medieval Flemish in style: flat opaque gouache, crisp dark "
+        "brown ink outlines, fine hatching, clear simple shapes. Sky and land fill the whole canvas and continue beyond it on "
+        "all sides. No text, no lettering.")
+VINE = ("A new, original piece of loose painted vine in the manner of a fifteenth century illuminated manuscript: flat opaque "
+        "gouache, crisp dark brown ink outlines, burnished gold dots. No text, no lettering. SUBJECT:")
 ICON = ("A new, original small painted emblem in the manner of a fifteenth century illuminated manuscript: flat opaque "
         "gouache, bold dark brown ink outline, a little burnished gold, very clear simple shape. "
         "No text, no lettering, no border, no frame. SUBJECT:")
@@ -30,7 +37,7 @@ def add(group, name, subject, size=SIZE, seeds=8, style=STYLE):
 
 
 # ---------- the land behind each tree, in four seasons ----------
-# The game paints its own tree, sun, moon and weather in front, so the middle and the sky stay open. The four seasons
+# The game paints its own tree, sun, moon and weather in front, so the middle and the sky stay open. Its ground hides the lowest fifth. The four seasons
 # of one land share their words and their seeds, so that they look like one place through the year.
 LANDS = {
     "pine": ("deep ultramarine, covered with a neat repeating pattern of tiny gold lozenges",
@@ -52,54 +59,67 @@ SEASONS = {
 }
 for kind, (sky, far) in LANDS.items():
     for season, words in SEASONS.items():
-        add("lands", f"land_{kind}_{season}_v1",
-            f"SUBJECT: a wide quiet landscape seen from a hill. The upper two thirds are open flat decorative sky, {sky}. "
-            f"Low along the horizon, small and far away, lie {far}. The lowest quarter is a plain empty meadow slope in the "
-            f"foreground. The middle of the picture is open sky. {words} {EMPTY}", seeds=12)
-add("lands", "land_forest_night_v1",
+        add("lands", f"land_{kind}_{season}_v3",
+            f"SUBJECT: a wide quiet landscape seen from a hill. The upper three fifths are open flat decorative sky in one even "
+            f"colour, {sky}. The horizon lies two fifths of the way up. Along it, small and far away, lie {far}. Below them "
+            f"fields and hedges roll towards the viewer. The lowest fifth is a plain empty meadow slope in the "
+            f"foreground. The middle of the picture is open sky. {words} {EMPTY}", seeds=12, style=WIDE)
+add("lands", "land_forest_night_v3",
     "SUBJECT: a wide quiet night landscape. The upper two thirds are a deep blue night sky scattered with many small gold "
-    f"stars. Below lie three soft rows of rolling dark green hills, one behind another, smooth and bare. {EMPTY}")
+    f"stars. Below lie three soft rows of rolling dark green hills, one behind another, smooth and bare. {EMPTY}", style=WIDE)
 
 # ---------- one picture for each lesson ----------
+LESSON_VERSION = {"scarcest": 3, "pores": 3, "wood": 3}  # the rest are at 2
 for name, subject in {
-    "recipe": "one great green leaf stands upright and fills the middle of the picture. Broad golden rays fall on it from "
-              "above, a blue stream climbs its stem, and pale silver ribbons of air curl in at its edges.",
-    "scarcest": "a large wooden barrel stands on grass. Its upright staves are all of different heights. Blue water fills it "
-                "only up to the shortest stave and pours out there in a stream. A cooper in a red tunic kneels beside it.",
-    "green": "a broad green leaf lies across the lower half of the picture. A wide band of red light and a wide band of blue "
-             "light come down from above and sink into it, and a band of green light springs back up from it to the corner.",
+    "recipe": "one great green leaf stands upright and fills the middle of the picture. Broad golden sunbeams fall on it from above. "
+              "Blue water climbs the inside of its stem and spreads along every vein, so that all the veins are blue. Pale silver "
+              "ribbons of air curl in at both sides and end at the leaf.",
+    "scarcest": "a large round open wooden tub stands on grass. Its wall is made of wide flat upright planks side by side, bound by "
+                "two iron hoops. Every plank ends at a different height, so the rim is jagged like a row of uneven teeth. The "
+                "plank at the very front is much the shortest. Blue water fills the tub only as high as this shortest plank "
+                "and spills over its top to the grass. Above the water the taller planks stand dry.",
+    "green": "a broad green leaf lies across the bottom of the picture. From the upper left one wide beam of red light and one wide "
+             "beam of blue light slant down side by side and stop where they touch the leaf. From that same spot one wide beam of "
+             "bright green light bounces up to the upper right corner, so that the beams form a great letter V. Pale cream sky.",
     "night": "a quiet wood at night under a thin gold crescent. The sky is dark blue with gold stars. Inside the trunk of "
              f"every tree a small warm orange ember glows. {EMPTY}",
-    "pores": "a tall green castle wall covered with leaf veins. In it are nine small almond shaped gates, each held open by "
-             "two plump green curved doors. Pale blue air streams in through some gates and silver mist drifts out of others.",
+    "pores": "the smooth green skin of a leaf seen from very near, like a green field with fine pale veins. Seven dark almond "
+             "shaped openings lie scattered over it, like calm half open eyes, each with two thick smooth green lids. Pale blue "
+             "ribbons of air stream down into the openings on the left, and white mist drifts up out of the openings on the right.",
     "shade": "one wide leafy tree seen from the side. The leaves at the top of the crown shine bright yellow green in golden "
              "light, the leaves in the middle are dull green, and those at the bottom are dark blue green in deep shadow.",
     "water": "one tall tree shown as if cut open down the middle. Bright blue streams gather in its spreading roots in the "
              "brown earth, climb the inside of the trunk side by side, branch into every limb and leave the leaves as mist.",
-    "wood": "a grown scholar with a grey beard, a long black gown and a white collar pours water from a jug over a young "
-            "willow tree that grows in a large wooden tub. A brass balance stands on the grass beside the tub. Calm face.",
+    "wood": "a grown scholar with a grey beard, a long black gown and a white collar tips a small jug, and a thin trickle of water "
+            "falls on dark brown soil. The soil fills a large wooden tub to the brim, heaped and crumbly like a ploughed field, and a "
+            "young willow tree with long drooping narrow leaves is planted in it. A brass balance with two hanging pans stands on the "
+            "grass beside the tub. Calm face.",
     "workshops": "a tall stone house cut open to show two rooms, one above the other. In the bright upper room three grown "
                  "workers in yellow gather sunbeams in glass jars. In the green lower room three grown workers in green shape "
                  "golden loaves on a long table. A ladder joins the rooms.",
-    "oxygen": "a clear blue pond with tall green water plants. Streams of round silver bubbles rise from every leaf, through "
-              "the water and up into a golden sky, where five white birds fly.",
+    "oxygen": "a clear pond seen from the side, as if through glass, so that the water fills the lower two thirds. Tall green water "
+              "plants grow under the water. Streams of round silver bubbles rise from every leaf to the surface. Above the water is a "
+              "golden evening sky with five white birds.",
     "seeds": "a great pair of golden scales hangs from the top of the picture. In the left pan is a heap of brown pine cones "
              "and acorns. In the right pan stands a small leafy green tree. Green hills lie behind.",
-    "frost": "a green pine and a bare oak stand side by side on white frozen ground. Below them the earth is cut away to show "
-             f"their roots held in pale blue ice. The sky is a cold pale gold. {EMPTY}",
-    "weather": "two huge pine cones on one branch. The left cone is shut tight under grey rain. The right cone is open wide in "
-               "golden light, and many small brown seeds with thin wings sail away from it on curling ribbons of wind.",
+    "frost": "a green pine and a winter oak with empty brown branches stand side by side on snow. Below them the earth is cut away to show "
+             f"the roots of both trees held in one thick layer of pale blue ice. The sky is a cold pale gold. {EMPTY}",
+    "weather": "two huge brown pine cones hang side by side from one branch. The left cone is closed, a smooth narrow egg of flat tight "
+               "scales, under grey cloud and rain. The right cone is open, its woody scales spread wide apart like the petals of a "
+               "flower, in golden sunlight. Flat brown seeds, each with one long thin papery blade, blow away from the open cone on "
+               "curling ribbons of wind.",
     "autumn": "three trees beside a blue stream, one with bright yellow leaves, one with russet leaves and one with crimson "
               f"leaves. Leaves drift down and float on the water. {EMPTY}",
     "calling": "one autumn tree with pale yellow leaves. Fine bright gold streams run from the leaves back along every branch, "
                "join in the trunk and sink into glowing gold roots below the ground. A few brown leaves lie on the grass.",
 }.items():
-    add("lessons", f"lesson_{name}_v1", "SUBJECT: " + subject, seeds=10)
+    add("lessons", f"lesson_{name}_v{LESSON_VERSION.get(name, 2)}", "SUBJECT: " + subject, seeds=10)
 
 # ---------- emblems ----------
+VERSION = {"gift_start": 3, "gift_taproot": 3, "gift_winged": 2, "hare": 2, "jay": 2}  # the rest are at 1
 for name, subject in {
     # gifts to every tree
-    "gift_start": "one large plump golden pine seed with a shining highlight.",
+    "gift_start": "one single smooth egg shaped brown seed with a fresh green sprout of two leaves rising from its tip.",
     "gift_light": "one broad bright green leaf with small gold rays around it.",
     "gift_air": "one round green leaf seen close, dotted with a few large almond shaped openings.",
     "gift_fungus": "one brown tree root wrapped in fine white threads, with two small red toadstools growing from it.",
@@ -110,8 +130,8 @@ for name, subject in {
     "gift_waxed": "one sprig of dark green pine needles with round shining blue water drops rolling off it.",
     "gift_wintergreen": "one bright green sprig of pine with a cap of white snow on it.",
     "gift_shoots": "one young upright shoot with five fresh pale green birch leaves.",
-    "gift_winged": "three small brown birch seeds with wide papery golden wings.",
-    "gift_taproot": "one very long thick brown root that points straight down and tapers to a tip.",
+    "gift_winged": "three flat birch seeds, each one a small brown oval bead between two wide round papery golden lobes.",
+    "gift_taproot": "one oak seedling with three green leaves above one very long dark brown woody root that runs straight down to a point, with fine side rootlets.",
     "gift_mast": "one cluster of five fat golden brown acorns with green oak leaves.",
     "gift_river": "one bundle of slim brown roots trailing into three curling blue waves.",
     "gift_crown": "one wide willow tree with a broad round crown of hanging green strands.",
@@ -132,39 +152,40 @@ for name, subject in {
     "sky_wind": "one round white cloud with a puffing human face that blows a long curling stream of pale blue wind.",
     "moon_face": "one full silver moon with a calm human face.",
 }.items():
-    add("icons", f"{name}_v1", f"{subject} {ON_PAPER}", (1024, 1024), 8, ICON)
+    add("icons", f"{name}_v{VERSION.get(name, 1)}", f"{subject} {ON_PAPER}", (1024, 1024), 8, ICON)
 
 # ---------- creatures of the margins ----------
 for name, subject in {
     "snail": "one brown snail with a tall striped spiral shell, walking to the right.",
     "knight": "one knight in full silver armour riding on the back of a giant snail, holding a long red lance.",
-    "hare": "one brown hare standing upright in a red tunic, blowing a long golden trumpet.",
+    "hare": "one brown hare standing upright in a red tunic, blowing a long straight golden herald's trumpet.",
     "squirrel": "one red squirrel sitting upright, holding an acorn in both paws.",
     "fox": "one red fox walking upright in a grey friar's robe with a wooden staff.",
     "thrush": "one speckled brown thrush on a dark green yew twig, with a red berry in its beak.",
-    "jay": "one pinkish brown jay with bright blue wing feathers, carrying an acorn in its beak.",
+    "jay": "one pinkish brown jay with a black tail and a small patch of bright blue on its wing, carrying an acorn in its beak.",
     "hedgehog": "one round brown hedgehog with yellow and red autumn leaves stuck on its spines.",
     "mouse": "one small brown mouse climbing a tall stem with a blue flower at the top.",
     "bee": "one striped golden bee flying beside a pink wild rose.",
     "owl": "one brown owl standing and holding an open book in its wings.",
     "deer": "one red deer stag lying down with folded legs under a small oak branch.",
 }.items():
-    add("creatures", f"margin_{name}_v1", f"{subject} {ON_PAPER}", (1024, 1024), 8, ICON)
+    add("creatures", f"margin_{name}_v{VERSION.get(name, 1)}", f"{subject} {ON_PAPER}", (1024, 1024), 8, ICON)
 
 # ---------- the book itself ----------
-add("book", "border_tall_v1", "one tall narrow upright strip of ornament: a curling green vine with blue and red flowers, "
-    "small strawberries and scattered gold dots, running from bottom to top on plain cream vellum.", (400, 1536), 12, ICON)
-add("book", "border_wide_v1", "one long narrow level strip of ornament: a curling green vine with blue and red flowers, "
-    "small strawberries and scattered gold dots, running from left to right on plain cream vellum.", (1536, 400), 12, ICON)
+add("book", "border_tall_v2", "one long curling green vine with blue and red flowers, small strawberries and scattered gold dots "
+    "climbs from the bottom to the top of the picture, painted straight on bare cream vellum. Bare vellum lies open on both sides of it.", (400, 1536), 12, VINE)
+add("book", "border_wide_v4", "one long curling green vine with blue and red flowers, small strawberries and scattered gold dots "
+    "runs level from the left to the right of the picture, on a smooth plain cream background. The cream lies open above and below it.", (1536, 400), 12, VINE)
 add("book", "vellum_v1", "A photograph of one blank sheet of old cream vellum, evenly lit from the front, with faint veins, soft "
     "mottling and slightly darker edges. The sheet is empty and fills the whole picture.", (1344, 1008), 8, "")
-add("book", "cover_v1", "SUBJECT: the front cover of a closed old book in dark red leather with brass corners. In its middle is one "
-    "great golden tree with spreading branches and spreading roots inside a golden ring.", (1344, 768), 12)
-add("book", "sowing_v1", "SUBJECT: a grown gardener in a blue tunic and straw hat kneels on a green hill and lays one glowing golden "
-    "seed in a small hole in the brown earth. Wide open golden sky. Calm face.", seeds=12)
-add("book", "ending_v1", "SUBJECT: a grand ancient forest in full leaf. A tall pine, a white birch, a broad oak, a weeping willow and a "
+add("book", "cover_v2", "SUBJECT: the leather front cover of an old book, seen straight from the front and so near that dark red "
+    "tooled leather fills the whole picture. Brass fittings sit in the four corners. In the middle is one great golden tree with "
+    "spreading branches and spreading roots inside a golden ring.", (1344, 768), 12)
+add("book", "sowing_v2", "SUBJECT: a grown gardener in a blue tunic and straw hat kneels on a green hill and lays one tiny brown "
+    "seed with a soft golden glow in a small hole in the brown earth. Wide open golden sky. Calm face.", seeds=12)
+add("book", "ending_v2", "SUBJECT: a grand ancient forest in full leaf. A tall pine, a white birch, a broad oak, a weeping willow and a "
     "dark old yew stand together on flowery grass. A stag, two hares and many birds rest among them. Golden light.", seeds=16)
-add("book", "winter_v1", "SUBJECT: a quiet wood under deep white snow at dusk with a deep blue sky and small gold stars. One little "
+add("book", "winter_v2", "SUBJECT: a quiet wood of bare brown trees under deep white snow at dusk with a deep blue sky and small gold stars. One little "
     f"green seedling stands in the middle of the snow in a ring of golden light. {EMPTY}", (1344, 768), 12)
 
 

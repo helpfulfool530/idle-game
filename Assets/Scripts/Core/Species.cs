@@ -8,14 +8,16 @@ namespace LiberSilvae
     /// <summary>A lasting strength bought with seeds. Each level multiplies a trait.</summary>
     public sealed class Gift
     {
+        /// <summary>Its emblem is gift_ and this.</summary>
+        public readonly string Id;
         public readonly string Name, Effect;
         public readonly Trait Trait;
         public readonly double PerLevel, BaseCost, CostGrowth;
         public readonly int Max;
 
-        public Gift(string name, string effect, Trait trait, double perLevel, double cost, double growth, int max)
+        public Gift(string id, string name, string effect, Trait trait, double perLevel, double cost, double growth, int max)
         {
-            Name = name; Effect = effect; Trait = trait; PerLevel = perLevel; BaseCost = cost; CostGrowth = growth; Max = max;
+            Id = id; Name = name; Effect = effect; Trait = trait; PerLevel = perLevel; BaseCost = cost; CostGrowth = growth; Max = max;
         }
     }
 
@@ -41,8 +43,8 @@ namespace LiberSilvae
                 Traits = new[] { (Trait.Light, 0.92), (Trait.Loss, 0.75), (Trait.Cold, 1.6) },
                 Gifts = new[]
                 {
-                    new Gift("Waxed Needles", "Loses 8% less water", Trait.Loss, 0.92, 6, 1.7, 5),
-                    new Gift("Winter Green", "Makes 15% more sugar in the cold", Trait.Cold, 1.15, 9, 1.7, 5),
+                    new Gift("waxed", "Waxed Needles", "Loses 8% less water", Trait.Loss, 0.92, 6, 1.7, 5),
+                    new Gift("wintergreen", "Winter Green", "Makes 15% more sugar in the cold", Trait.Cold, 1.15, 9, 1.7, 5),
                 },
             },
             new Species
@@ -53,8 +55,8 @@ namespace LiberSilvae
                 Traits = new[] { (Trait.Light, 1.12), (Trait.Growth, 1.2), (Trait.Upkeep, 1.25) },
                 Gifts = new[]
                 {
-                    new Gift("Swift Shoots", "Grows 7% more from the same sugar", Trait.Growth, 1.07, 12, 1.7, 5),
-                    new Gift("Winged Seeds", "Bears 10% more seeds", Trait.Seeds, 1.10, 15, 1.7, 5),
+                    new Gift("shoots", "Swift Shoots", "Grows 7% more from the same sugar", Trait.Growth, 1.07, 12, 1.7, 5),
+                    new Gift("winged", "Winged Seeds", "Bears 10% more seeds", Trait.Seeds, 1.10, 15, 1.7, 5),
                 },
             },
             new Species
@@ -65,8 +67,8 @@ namespace LiberSilvae
                 Traits = new[] { (Trait.Water, 1.4), (Trait.Seeds, 1.3), (Trait.Growth, 0.9) },
                 Gifts = new[]
                 {
-                    new Gift("Taproot", "Draws 12% more water", Trait.Water, 1.12, 25, 1.7, 5),
-                    new Gift("Mast Year", "Bears 12% more seeds", Trait.Seeds, 1.12, 30, 1.7, 5),
+                    new Gift("taproot", "Taproot", "Draws 12% more water", Trait.Water, 1.12, 25, 1.7, 5),
+                    new Gift("mast", "Mast Year", "Bears 12% more seeds", Trait.Seeds, 1.12, 30, 1.7, 5),
                 },
             },
             new Species
@@ -77,8 +79,8 @@ namespace LiberSilvae
                 Traits = new[] { (Trait.Air, 1.35), (Trait.Light, 1.15), (Trait.Loss, 1.45), (Trait.Water, 1.15) },
                 Gifts = new[]
                 {
-                    new Gift("River Roots", "Draws 14% more water", Trait.Water, 1.14, 45, 1.7, 5),
-                    new Gift("Broad Crown", "Branches spread 9% more leaves", Trait.Spread, 1.09, 55, 1.7, 5),
+                    new Gift("river", "River Roots", "Draws 14% more water", Trait.Water, 1.14, 45, 1.7, 5),
+                    new Gift("crown", "Broad Crown", "Branches spread 9% more leaves", Trait.Spread, 1.09, 55, 1.7, 5),
                 },
             },
             new Species
@@ -89,8 +91,8 @@ namespace LiberSilvae
                 Traits = new[] { (Trait.Spread, 1.45), (Trait.Upkeep, 0.7), (Trait.Cold, 1.4), (Trait.Growth, 0.85) },
                 Gifts = new[]
                 {
-                    new Gift("Shade Leaves", "Branches spread 10% more leaves", Trait.Spread, 1.10, 80, 1.7, 5),
-                    new Gift("Slow Heart", "Burns 10% less sugar to live", Trait.Upkeep, 0.90, 95, 1.7, 5),
+                    new Gift("shade", "Shade Leaves", "Branches spread 10% more leaves", Trait.Spread, 1.10, 80, 1.7, 5),
+                    new Gift("slow", "Slow Heart", "Burns 10% less sugar to live", Trait.Upkeep, 0.90, 95, 1.7, 5),
                 },
             },
         };
@@ -98,12 +100,12 @@ namespace LiberSilvae
         /// <summary>Gifts every tree inherits, whatever its kind.</summary>
         public static readonly IReadOnlyList<Gift> Common = new[]
         {
-            new Gift("Greater Seed", "Trees begin 20% larger", Trait.Start, 1.20, 4, 1.55, 8),
-            new Gift("Chlorophyll", "Leaves catch 8% more light", Trait.Light, 1.08, 5, 1.6, 8),
-            new Gift("Many Pores", "Leaves take in 8% more air", Trait.Air, 1.08, 5, 1.6, 8),
-            new Gift("Root Fungus", "Roots draw 10% more water", Trait.Water, 1.10, 5, 1.6, 8),
-            new Gift("Heartwood", "Trees burn 7% less sugar to live", Trait.Upkeep, 0.93, 6, 1.6, 8),
-            new Gift("Full Harvest", "Trees bear 12% more seeds", Trait.Seeds, 1.12, 8, 1.7, 8),
+            new Gift("start", "Greater Seed", "Trees begin 20% larger", Trait.Start, 1.20, 4, 1.55, 8),
+            new Gift("light", "Chlorophyll", "Leaves catch 8% more light", Trait.Light, 1.08, 5, 1.6, 8),
+            new Gift("air", "Many Pores", "Leaves take in 8% more air", Trait.Air, 1.08, 5, 1.6, 8),
+            new Gift("fungus", "Root Fungus", "Roots draw 10% more water", Trait.Water, 1.10, 5, 1.6, 8),
+            new Gift("heartwood", "Heartwood", "Trees burn 7% less sugar to live", Trait.Upkeep, 0.93, 6, 1.6, 8),
+            new Gift("harvest", "Full Harvest", "Trees bear 12% more seeds", Trait.Seeds, 1.12, 8, 1.7, 8),
         };
     }
 }
