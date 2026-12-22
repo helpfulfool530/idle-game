@@ -19,7 +19,7 @@ namespace LiberSilvae
         public int Pace { get => Codex.S.pace; set => Codex.S.pace = value; }
         /// <summary>Set while a page that needs reading is open.</summary>
         public bool Reading;
-        public bool Still => Reading || Pace == 0 || book.Waiting;
+        public bool Still => Reading || Pace == 0 || book.Waiting || Codex.Wood == null || Codex.Wood.Count == 0; // days wait for the first seed
         /// <summary>How much of today has passed, from 0 to 1.</summary>
         public float Hour => (float)Math.Min(1, owed);
 
@@ -57,10 +57,10 @@ namespace LiberSilvae
             // A closed book does not move: the wood waits.
             double now = Now, dt = Math.Max(0, now - lastFrame);
             lastFrame = now;
-            if (Codex.Wood != null && !Still)
+            if (!Still)
             {
                 owed = Math.Min(owed + dt * Pace * haste / DayLength, Wood.YearDays);
-                while (owed >= 1 && Codex.Wood != null && !Codex.Wood.S.over && !Still)
+                while (owed >= 1 && !Still && !Codex.Wood.S.over)
                 {
                     Codex.Wood.Day();
                     owed -= 1;
@@ -68,7 +68,7 @@ namespace LiberSilvae
                 }
                 Codex.S.played += dt;
             }
-            if (Codex.Wood == null || Still) owed = Math.Min(owed, 0.999);
+            if (Still) owed = Math.Min(owed, 0.999);
             if (Codex.Wood != null && Codex.Wood.S.over && !book.Waiting)
             {
                 owed = 0;

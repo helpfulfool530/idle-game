@@ -12,13 +12,14 @@ namespace LiberSilvae
         Leaf(string id, string name, string words, params int[] prices) { Id = id; Name = name; Words = words; Prices = prices; }
 
         public const int Seedbag = 0, Humus = 1, Green = 2, Dew = 3, Glade = 4, Cards = 5, Guest = 6, Survivor = 7, Saw = 8;
+        public const int BagHolds = 40, HumusSteps = 2, DewGives = 2;
 
         public static readonly IReadOnlyList<Leaf> All = new[]
         {
-            new Leaf("seedbag", "A Fuller Seed Bag", "Each wood begins with 40 more sugar.", 5, 12, 26, 50),
-            new Leaf("humus", "Black Soil", "Each wood begins with soil 2 steps richer.", 8, 20, 44),
+            new Leaf("seedbag", "A Fuller Seed Bag", $"Each wood begins with {BagHolds} more sugar.", 5, 12, 26, 50),
+            new Leaf("humus", "Black Soil", $"Each wood begins with soil {HumusSteps} steps richer.", 8, 20, 44),
             new Leaf("green", "Greener Leaves", "Every plant at work makes 1 more sugar a day.", 10, 24, 48, 80),
-            new Leaf("dew", "Morning Dew", "Every place gathers 2 more water a day.", 8, 18, 36),
+            new Leaf("dew", "Morning Dew", $"Every place gathers {DewGives} more water a day.", 8, 18, 36),
             new Leaf("glade", "A Wider Glade", "Each wood begins with one more place cleared.", 16, 48),
             new Leaf("cards", "A Fourth Card", "Choose from four cards, not three.", 40),
             new Leaf("guest", "An Old Friend", "Each wood begins with a friend of your choice from three.", 22),
@@ -76,7 +77,7 @@ namespace LiberSilvae
         {
             w.Known = k => S.kinds[k];
             w.MoreSugar = Times(Leaf.Green);
-            w.MoreDew = Times(Leaf.Dew);
+            w.MoreDew = Leaf.DewGives * Times(Leaf.Dew);
             w.Choices = 3 + Times(Leaf.Cards);
             w.CheapClearing = Times(Leaf.Saw) > 0;
             Wood = w;
@@ -88,8 +89,8 @@ namespace LiberSilvae
             var w = Wood.Begin(1 + Times(Leaf.Glade), seed);
             S.wood = w.S;
             S.growing = true;
-            w.S.sugar += 40 * Times(Leaf.Seedbag);
-            foreach (var p in w.S.places) p.rich = 2 * Times(Leaf.Humus);
+            w.S.sugar += Leaf.BagHolds * Times(Leaf.Seedbag);
+            foreach (var p in w.S.places) p.rich = Leaf.HumusSteps * Times(Leaf.Humus);
             Take(w);
             if (Times(Leaf.Survivor) > 0 && S.survivor >= 0) w.Plant(S.survivor);
             if (Times(Leaf.Guest) > 0) w.OfferFriend();

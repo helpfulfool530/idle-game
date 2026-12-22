@@ -56,7 +56,7 @@ namespace LiberSilvae
             season = Quill.Write(Leaf, Quill.Italic, 21, Quill.Ink, TextAnchor.MiddleLeft, 136, 64, 330, 28);
 
             Quill.Write(Leaf, Quill.Italic, 18, Quill.FadedInk, TextAnchor.MiddleRight, 424, 36, 88, 50, "The days\nto come");
-            for (int i = 0; i < days.Length; i++) days[i] = Quill.Picture(Leaf, "weather_clear", 520 + i * 44, i == 0 ? 38 : 43, i == 0 ? 48 : 38, i == 0 ? 48 : 38);
+            for (int i = 0; i < days.Length; i++) days[i] = Quill.Picture(Leaf, "weather_clear", i == 0 ? 516 : 530 + i * 44, i == 0 ? 38 : 43, i == 0 ? 48 : 38, i == 0 ? 48 : 38);
             omen = Quill.Write(Leaf, Quill.Italic, 21, Quill.Rubric, TextAnchor.MiddleLeft, 750, 40, 160, 44);
 
             Quill.Write(Leaf, Quill.Italic, 18, Quill.FadedInk, TextAnchor.MiddleRight, 900, 36, 78, 50, "Marks of\nold growth");
@@ -130,12 +130,14 @@ namespace LiberSilvae
             c.Picture = Quill.Fill(plate.transform, Color.white, 6, 4, 78, 76);
             c.Picture.preserveAspect = true;
             c.Name = Quill.Write(plate.transform, Quill.Roman, 19, Quill.Ink, TextAnchor.MiddleCenter, 0, 80, 90, 24);
-            c.Sow = Quill.Button(plate.transform, 6, 106, 78, 38, 20, () =>
+            void Sow()
             {
                 if (!Wood.Sow(k, Book.Chosen, Book.ChosenUnder)) return;
                 Glade.Grew(Book.Chosen, Book.ChosenUnder);
                 Changed();
-            });
+            }
+            Quill.Touch(plate.transform, 0, 0, 90, 150, Sow);
+            c.Sow = Quill.Button(plate.transform, 6, 106, 78, 38, 20, Sow);
             var look = plate.gameObject.AddComponent<Hover>();
             look.Over = over => { hovered = over ? k : hovered == k ? -1 : hovered; Refresh(); };
             return c;
@@ -169,7 +171,7 @@ namespace LiberSilvae
             Strip(w);
             int newest = Book.Newest;
             string tell = newest >= 0 ? "A new lesson: " + Red(Lesson.All[newest].Title) + ". Press here to read it." : Guide(w);
-            notice.SetActive(tell != null);
+            notice.SetActive(tell != null && w.S.offer == 0);
             if (tell != null) noticeWords.text = tell;
         }
 
@@ -202,7 +204,7 @@ namespace LiberSilvae
             pace[2].Choose("2", Book.Game.Pace == 2);
             pace[0].Label.text = signs[0];
             int today = w.MadeToday - w.BurntToday;
-            net.text = w.S.day == 0 ? "sugar" : (today >= 0 ? "+" : "−") + Mathf.Abs(today) + " yesterday";
+            net.text = w.S.day == 0 ? "sugar" : (today >= 0 ? "+" : "\u2013") + Mathf.Abs(today) + " yesterday";
         }
 
         void Strip(Wood w)

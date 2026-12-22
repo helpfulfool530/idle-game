@@ -108,9 +108,9 @@ namespace LiberSilvae
             {
                 var s = spots[i];
                 s.Humus = Quill.Picture(ground, "humus", Step * i - 1, Turf + 12, Step + 2, 76);
-                var water = Quill.Picture(ground, "water", Step * i - 1, H - 40, Step + 2, 120);
+                var water = Quill.Picture(ground, "water", Step * i, H - 40, Step, 120);
                 s.Water = water.rectTransform;
-                water.color = new Color(1, 1, 1, 0.85f);
+                water.color = new Color(1, 1, 1, 0.7f);
             }
             threads = InkOn(ground);
             threads.Paint(Threads);
@@ -188,20 +188,20 @@ namespace LiberSilvae
         static void Threads(InkMesh m)
         {
             // From the bottom left. Fine white threads that wander from root to root all along the wood.
-            for (int k = 0; k < 9; k++)
+            for (int k = 0; k < 5; k++)
             {
                 var line = new List<Pt>();
-                float y = Deep - 30 - k * 8.5f;
+                float y = Deep - 30 - k * 14f;
                 for (int i = 0; i <= 84; i++)
                 {
                     float x = W * i / 84f;
                     line.Add(new Pt(x, y + 9 * Mathf.Sin(x * 0.021f + k * 1.9f) + 5 * Mathf.Sin(x * 0.057f + k * 4.1f)));
                 }
-                m.Stroke(line.ToArray(), s => 1.0f, new Ink(0xF6F0E0, 0.62f));
+                m.Stroke(line.ToArray(), s => 0.6f, new Ink(0xF6F0E0, 0.5f));
                 for (int i = 3 + k; i < 84; i += 7)
                 {
                     var at = line[i];
-                    m.Line(at, at + new Pt(7 + k % 3 * 4, i % 2 == 0 ? 11 : -11), 0.9f, new Ink(0xF6F0E0, 0.5f));
+                    m.Line(at, at + new Pt(7 + k % 3 * 4, i % 2 == 0 ? 11 : -11), 0.8f, new Ink(0xF6F0E0, 0.4f));
                 }
             }
         }
@@ -490,7 +490,7 @@ namespace LiberSilvae
                 float light = w.S.places[i].open || s.Tree.Here ? (rays - (i < w.Overhung.Length ? w.Overhung[i] : 0)) / 36f : rays / 60f;
                 s.Light += (light - s.Light) * ease;
                 s.Beam.color = new Color(1, 1, 1, Mathf.Clamp01(s.Light) * breath * 0.62f);
-                float level = 12 + (Deep - 34) * w.S.places[i].water / (float)Mathf.Max(1, w.HoldOf(w.S.places[i]));
+                float level = 8 + (Deep - 62) * w.S.places[i].water / (float)Mathf.Max(1, w.HoldOf(w.S.places[i]));
                 s.Level += (level - s.Level) * Mathf.Min(1, dt * 4);
                 s.Water.anchoredPosition = new Vector2(s.Water.anchoredPosition.x, -H + s.Level - 60);
                 s.Tree.Frame(dt, wet ? 2 : 1);

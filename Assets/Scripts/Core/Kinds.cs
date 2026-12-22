@@ -28,6 +28,8 @@ namespace LiberSilvae
         public bool Evergreen, UnderOnly;
         /// <summary>Black earth to write it into the book.</summary>
         public int Page;
+        /// <summary>Sugar that an alder of this age gives to everything next door.</summary>
+        public static int AlderGives(int age) => age < Young ? 0 : 1 + 2 * age;
         /// <summary>At home in shade, where a plant must live on little.</summary>
         public bool Frugal => UnderOnly || Nature == Nature.ShadeWorker;
 
@@ -44,10 +46,10 @@ namespace LiberSilvae
                 Words = "Lives beneath other trees and burns little. Opens its leaves in early spring, before they close the roof." },
             new Kind { Id = "alder", Name = "Alder", Latin = "Alnus", Nature = Nature.Nitrogen, Lets = 6, Height = 0,
                 First = new[] { 2, 3, 4 }, Adds = new[] { 0, 0, 1 }, Price = 9, Page = 20,
-                Words = "Its roots feed the soil. Everything next door makes 2 more sugar when it is young, up to 4 when it is ancient." },
+                Words = $"Its roots feed the soil. Everything next door makes {AlderGives(Young)} more sugar when it is young, and {AlderGives(Ancient)} when it is ancient." },
             new Kind { Id = "oak", Name = "Oak", Latin = "Quercus", Nature = Nature.Hospitable, Lets = 4, Height = 2,
                 First = new[] { 2, 3, 3 }, Adds = new[] { 1, 1, 1 }, Price = 13, Page = 28,
-                Words = "Slow and great. Once mature, it makes 1 more sugar for every two friends in the wood, and once ancient, for every one." },
+                Words = "Slow and great. Once mature, it makes 1 more sugar for every friend in the wood, and once ancient, 2." },
             new Kind { Id = "rowan", Name = "Rowan", Latin = "Sorbus", Nature = Nature.Berries, Lets = 10, Height = -1,
                 First = new[] { 2, 3, 3 }, Adds = new[] { 0, 0, 0 }, Price = 7, Page = 36,
                 Words = "Once mature, birds eat its berries, and each autumn they plant a sapling in an empty place." },
@@ -77,18 +79,20 @@ namespace LiberSilvae
 
         public const int ManyLeaves = 0, ShadeLeaves = 1, WaxedLeaves = 2, EarlyLeaves = 3, WideBranches = 4, HighBranches = 5,
             DeepRoots = 6, WideRoots = 7, StoutTrunk = 8, TallTrunk = 9, SlowHeart = 10, FarSeeds = 11;
+        /// <summary>What each gives. The rules and the words on the cards both read these.</summary>
+        public const int Catches = 8, ShadeGives = 6, Reaches = 8, Lets = 6, BelowGives = 5, Draws = 8, Brings = 8, Stores = 50;
 
         public static readonly IReadOnlyList<Boon> All = new[]
         {
-            new Boon("many_leaves", "Leaves", "Many Leaves", "Catches 4 more rays."),
-            new Boon("shade_leaves", "Leaves", "Shade Leaves", "Makes 4 more sugar on any day when half its leaves are in shade."),
+            new Boon("many_leaves", "Leaves", "Many Leaves", $"Catches {Catches} more rays."),
+            new Boon("shade_leaves", "Leaves", "Shade Leaves", $"Makes {ShadeGives} more sugar on any day when half its leaves are in shade."),
             new Boon("waxed_leaves", "Leaves", "Waxed Leaves", "Drinks half as much."),
             new Boon("early_leaves", "Leaves", "Early Leaves", "Opens on the first day of spring, and keeps its leaves until winter."),
-            new Boon("wide_branches", "Branches", "Wide Branches", "Reaches 4 more rays, and further over its lower neighbours."),
-            new Boon("high_branches", "Branches", "High Branches", "Lets 3 more rays through. What grows below makes 3 more sugar."),
-            new Boon("deep_roots", "Roots", "Deep Roots", "Draws 5 more water, and brings up 4 a day from deep below."),
+            new Boon("wide_branches", "Branches", "Wide Branches", $"Reaches {Reaches} more rays, and further over its lower neighbours."),
+            new Boon("high_branches", "Branches", "High Branches", $"Lets {Lets} more rays through. What grows below makes {BelowGives} more sugar."),
+            new Boon("deep_roots", "Roots", "Deep Roots", $"Draws {Draws} more water, and brings up {Brings} a day from deep below."),
             new Boon("wide_roots", "Roots", "Wide Roots", "Drinks from the soil next door as well."),
-            new Boon("stout_trunk", "Trunk", "Stout Trunk", "Stores 30 water for dry days."),
+            new Boon("stout_trunk", "Trunk", "Stout Trunk", $"Stores {Stores} more water for dry days."),
             new Boon("tall_trunk", "Trunk", "Tall Trunk", "Stands above every tree beside it."),
             new Boon("slow_heart", "Trunk", "Slow Heart", "Burns no sugar to stay alive."),
             new Boon("far_seeds", "Seeds", "Far Seeds", "Each autumn, one of its seeds sprouts in an empty place."),
@@ -102,13 +106,15 @@ namespace LiberSilvae
         Friend(string id, string name, string words) { Id = id; Name = name; Words = words; }
 
         public const int Bluebells = 0, Ferns = 1, Moss = 2, Fungus = 3, Worms = 4, Jay = 5, Bees = 6, Woodpecker = 7, Beetles = 8, Owl = 9;
+        /// <summary>What some of them give or take. The rules and the words on the cards both read these.</summary>
+        public const int BluebellsGive = 12, FernsGive = 5, MossHolds = 25, FungusTakes = 5;
 
         public static readonly IReadOnlyList<Friend> All = new[]
         {
-            new Friend("bluebells", "Bluebells", "In early spring they turn the light under bare trees into sugar, up to 6 in each place."),
-            new Friend("ferns", "Ferns", "Rays that reach the ground make sugar, up to 3 in each place."),
-            new Friend("moss", "Moss", "Every place holds 12 more water."),
-            new Friend("fungus", "Fungus", "Threads join all the roots, so every tree can drink from any place. Costs 3 sugar a day."),
+            new Friend("bluebells", "Bluebells", $"In early spring they turn the light under bare trees into sugar, up to {BluebellsGive} in each place."),
+            new Friend("ferns", "Ferns", $"Rays that reach the ground make sugar, up to {FernsGive} in each place."),
+            new Friend("moss", "Moss", $"Every place holds {MossHolds} more water."),
+            new Friend("fungus", "Fungus", $"Every tree can drink from any place, for {FungusTakes} sugar a day."),
             new Friend("worms", "Earthworms", "Each autumn they pull fallen leaves down, and the soil under each broadleaf grows richer."),
             new Friend("jay", "The Jay", "Each autumn it buries an acorn in an empty place."),
             new Friend("bees", "Wild Bees", "Each spring, one sapling costs nothing."),

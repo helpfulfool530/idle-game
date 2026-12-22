@@ -6,7 +6,7 @@ namespace LiberSilvae
     /// <summary>Three cards or four, turned over one by one. Time waits until one is chosen.</summary>
     public sealed class Cards
     {
-        const float CardW = 250, CardH = 408;
+        const float CardW = 250, CardH = 430;
 
         sealed class Card
         {
@@ -82,7 +82,7 @@ namespace LiberSilvae
                 var c = cards[i];
                 c.Rect.gameObject.SetActive(i < count);
                 if (i >= count) continue;
-                c.Rect.anchoredPosition = new Vector2(from + i * gap, -(2000 + 442));
+                c.Rect.anchoredPosition = new Vector2(from + i * gap, -(2000 + 450));
                 c.Turn = -0.35f - i * 0.16f;
                 c.Over = false;
                 c.Face.SetActive(false);

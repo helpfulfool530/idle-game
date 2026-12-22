@@ -18,9 +18,9 @@ static class WoodCheck
         new Start { Name = "first wood", Kinds = "pine" },
         new Start { Name = "second", Kinds = "pine birch", Sugar = 32, Rich = 1 },
         new Start { Name = "third", Kinds = "pine birch hazel alder", Sugar = 32, Rich = 1, MoreSugar = 1 },
-        new Start { Name = "fourth", Kinds = "pine birch hazel alder oak", Sugar = 62, Rich = 1, MoreSugar = 1, Dew = 1 },
-        new Start { Name = "sixth", Kinds = "pine birch hazel alder oak rowan willow", Places = 2, Sugar = 112, Rich = 2, MoreSugar = 2, Dew = 2, Choices = 4 },
-        new Start { Name = "everything", Kinds = "pine birch hazel alder oak rowan willow beech yew", Places = 2, Sugar = 112, Rich = 3, MoreSugar = 3, Dew = 3, Choices = 4 },
+        new Start { Name = "fourth", Kinds = "pine birch hazel alder oak", Sugar = 62, Rich = 1, MoreSugar = 1, Dew = 2 },
+        new Start { Name = "sixth", Kinds = "pine birch hazel alder oak rowan willow", Places = 2, Sugar = 112, Rich = 2, MoreSugar = 2, Dew = 4, Choices = 4 },
+        new Start { Name = "everything", Kinds = "pine birch hazel alder oak rowan willow beech yew", Places = 2, Sugar = 112, Rich = 3, MoreSugar = 3, Dew = 6, Choices = 4 },
     };
 
     public static void Run(string[] args)

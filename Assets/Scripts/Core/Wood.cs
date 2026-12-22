@@ -162,14 +162,14 @@ namespace LiberSilvae
             if (i < S.places.Count - 1) yield return i + 1;
         }
 
-        public int LeavesOf(Plant p) => !p.Here ? 0 : p.size[(int)Part.Leaves] + (p.Has(Boon.ManyLeaves) ? 8 : 0);
-        public int BranchesOf(Plant p) => !p.Here ? 0 : p.size[(int)Part.Branches] + (p.Has(Boon.WideBranches) ? 8 : 0);
-        public int RootsOf(Plant p) => !p.Here ? 0 : p.size[(int)Part.Roots] + (p.Has(Boon.DeepRoots) ? 8 : 0);
+        public int LeavesOf(Plant p) => !p.Here ? 0 : p.size[(int)Part.Leaves] + (p.Has(Boon.ManyLeaves) ? Boon.Catches : 0);
+        public int BranchesOf(Plant p) => !p.Here ? 0 : p.size[(int)Part.Branches] + (p.Has(Boon.WideBranches) ? Boon.Reaches : 0);
+        public int RootsOf(Plant p) => !p.Here ? 0 : p.size[(int)Part.Roots] + (p.Has(Boon.DeepRoots) ? Boon.Draws : 0);
         /// <summary>Water the trunk can put by for dry days.</summary>
-        public int StoreOf(Plant p) => !p.Here ? 0 : p.size[(int)Part.Trunk] + (p.Has(Boon.StoutTrunk) ? 50 : 0);
+        public int StoreOf(Plant p) => !p.Here ? 0 : p.size[(int)Part.Trunk] + (p.Has(Boon.StoutTrunk) ? Boon.Stores : 0);
         /// <summary>What one more growth would add. The older the tree, the more.</summary>
         public int GainOf(Plant p, Part part) => part == Part.Trunk ? 12 + 6 * p.age : Gains[p.age] + p.Kind.Adds[(int)part];
-        public int HoldOf(Place p) => BaseHold + RichHold * p.rich + (Friendly(Friend.Moss) ? 25 : 0);
+        public int HoldOf(Place p) => BaseHold + RichHold * p.rich + (Friendly(Friend.Moss) ? Friend.MossHolds : 0);
 /// <summary>Sugar it burns each day to stay alive. A tree without leaves sleeps.</summary>
         public int BurnOf(Plant p)
         {
@@ -177,7 +177,7 @@ namespace LiberSilvae
             int burn = (LeavesOf(p) + BranchesOf(p) + RootsOf(p)) / (p.Kind.Frugal ? 18 : 9);
             return Math.Max(0, burn - (p.age > Kind.Sapling && Friendly(Friend.Woodpecker) ? 1 : 0));
         }
-        int LetsOf(Plant p) => p.Kind.Lets + (p.Has(Boon.HighBranches) ? 6 : 0);
+        int LetsOf(Plant p) => p.Kind.Lets + (p.Has(Boon.HighBranches) ? Boon.Lets : 0);
         /// <summary>The taller of two trees takes light from above the other.</summary>
         public int HeightOf(Plant p) => !p.Here ? 0 : 6 * p.age + 3 * p.parts[(int)Part.Trunk] + p.Kind.Height + (p.Has(Boon.TallTrunk) ? 100 : 0);
 
@@ -210,7 +210,7 @@ namespace LiberSilvae
             for (int i = 0; i < n; i++)
             {
                 var p = S.places[i];
-                p.water = Math.Min(HoldOf(p), p.water + 9 + 2 * MoreDew + (sky == Sky.Rain ? 50 : 0) + (p.tree.Has(Boon.DeepRoots) ? 8 : 0) + (p.under.Has(Boon.DeepRoots) ? 8 : 0));
+                p.water = Math.Min(HoldOf(p), p.water + 9 + MoreDew + (sky == Sky.Rain ? 50 : 0) + (p.tree.Has(Boon.DeepRoots) ? Boon.Brings : 0) + (p.under.Has(Boon.DeepRoots) ? Boon.Brings : 0));
                 if (sky == Sky.Heat) p.water = Math.Max(0, p.water - 8);
                 Sun[i] = rays;
                 Overhung[i] = 0;
@@ -253,10 +253,10 @@ namespace LiberSilvae
                     left -= caught;
                 }
                 Ground[i] = left;
-                if (Friendly(Friend.Ferns) && Season != Season.Winter && left > 0) { int m = Math.Min(5, left); MadeToday += m; left -= m; }
-                if (Friendly(Friend.Bluebells) && EarlySpring && p.tree.Here && !p.tree.Kind.Evergreen) MadeToday += Math.Min(12, left);
+                if (Friendly(Friend.Ferns) && Season != Season.Winter && left > 0) { int m = Math.Min(Friend.FernsGive, left); MadeToday += m; left -= m; }
+                if (Friendly(Friend.Bluebells) && EarlySpring && p.tree.Here && !p.tree.Kind.Evergreen) MadeToday += Math.Min(Friend.BluebellsGive, left);
             }
-            if (Friendly(Friend.Fungus)) BurntToday += 5;
+            if (Friendly(Friend.Fungus)) BurntToday += Friend.FungusTakes;
             if (S.sugar < 20) BurntToday = Math.Min(BurntToday, MadeToday / 2); // when the store is low, all live on less
             S.made += MadeToday;
             S.sugar = Math.Max(0, S.sugar + MadeToday - BurntToday);
@@ -288,16 +288,16 @@ namespace LiberSilvae
             if (works > 0)
             {
                 if (p.Kind.Nature == Nature.ShadeWorker && shaded) made += works;
-                if (p.Has(Boon.ShadeLeaves) && caught * 2 <= open) made += 6;
+                if (p.Has(Boon.ShadeLeaves) && caught * 2 <= open) made += Boon.ShadeGives;
                 made += MoreSugar + (S.places[i].rich + 1) / 2;
                 if (p.Kind.Nature == Nature.Hospitable && p.age >= Kind.Mature) made += p.age == Kind.Ancient ? 2 * S.friends.Count : S.friends.Count;
                 made += Company * CompanyOf(i, p);
                 foreach (int j in Next(i))
                 {
                     var q = S.places[j].tree;
-                    if (q.Here && q.Kind.Nature == Nature.Nitrogen && q.age >= Kind.Young) made += 1 + 2 * q.age;
+                    if (q.Here && q.Kind.Nature == Nature.Nitrogen && q.age >= Kind.Young) made += Kind.AlderGives(q.age);
                 }
-                if (ReferenceEquals(p, S.places[i].under) && S.places[i].tree.Has(Boon.HighBranches)) made += 5;
+                if (ReferenceEquals(p, S.places[i].under) && S.places[i].tree.Has(Boon.HighBranches)) made += Boon.BelowGives;
             }
             d.Made = made;
             d.Short = open == 0 ? Short.Nothing
