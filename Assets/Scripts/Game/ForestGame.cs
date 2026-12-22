@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace LiberSilvae
@@ -11,7 +12,7 @@ namespace LiberSilvae
     /// </summary>
     public sealed class ForestGame : MonoBehaviour
     {
-        const float SaveEvery = 10;
+        const float SaveEvery = 3;
         /// <summary>Seconds in one day of the wood.</summary>
         const double DayLength = 2.4;
 
@@ -87,10 +88,20 @@ namespace LiberSilvae
             if (sinceSave > SaveEvery) Save();
         }
 
-        CodexState Load()
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")] static extern void KeepSave(string key, string json);
+        [DllImport("__Internal")] static extern string KeptSave(string key);
+#else
+        static void KeepSave(string key, string json) { }
+        static string KeptSave(string key) => "";
+#endif
+
+        /// <summary>A browser's localStorage holds the newest copy, because it is written at once. PlayerPrefs hold older ones.</summary>
+        CodexState Load() => Read(KeptSave(saveKey)) ?? Read(PlayerPrefs.GetString(saveKey, ""));
+
+        CodexState Read(string json)
         {
-            string json = PlayerPrefs.GetString(saveKey, "");
-            if (json == "") return null;
+            if (string.IsNullOrEmpty(json)) return null;
             try { return JsonUtility.FromJson<CodexState>(json); }
             catch (ArgumentException e)
             {
@@ -104,7 +115,9 @@ namespace LiberSilvae
         public void Save()
         {
             sinceSave = 0;
-            PlayerPrefs.SetString(saveKey, JsonUtility.ToJson(Codex.S));
+            string json = JsonUtility.ToJson(Codex.S);
+            KeepSave(saveKey, json);
+            PlayerPrefs.SetString(saveKey, json);
             PlayerPrefs.Save();
         }
 
