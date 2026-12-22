@@ -1,41 +1,40 @@
 # Liber Silvae (working title)
 
-A game of growing trees, in the shape of an illuminated manuscript. You tend one tree through a year of about 11 minutes, keeping light, air and water in step so its leaves can make sugar, and choosing what the sugar grows. Winter turns the year's seeds into lasting gifts, new kinds of tree, and an old growth forest. Built in Unity 6 (6.7 LTS, `6000.7.1f1`).
+A game of growing a forest, in the shape of an illuminated manuscript. One pine seed stands in a wide painted glade. Over ten years you clear more places, sow more kinds of tree and grow each one's leaves, branches, roots and trunk, while they all share the same light, water and soil. Then the great storm fells the wood, and the black earth it leaves makes the next one stronger. Built in Unity 6 (6.7 LTS, `6000.7.1f1`).
 
 ## Playtest
 
 Every push to `main` builds WebGL with [GameCI](https://game.ci) and deploys it to https://helpfulfool530.github.io/idle-game/. Pull requests are built too, but not deployed.
 
-Add `?speed=20` to the address (up to 200) to run years faster. That uses its own save, so your real forest is safe.
+Add `?speed=20` to the address (up to 200) to run the days faster. That uses its own save, so your real forest is safe.
 
 ## How it plays
 
-- **Sugar** is made only as fast as the scarcer of light and air allows, and only while there is water. The picture shows water rising and sugar coming down.
-- **Pores** let air in and water out. Open them on cool or rainy days, narrow them in heat.
-- **Five parts ask for sugar**, each with its own job: roots find water, the trunk carries and stores it, branches spread the leaves so they do not shade each other, leaves catch light and take in air, and seeds are what you keep. Every living part burns some sugar, day and night.
-- **Weather and seasons** change what is scarce. Growing in spring and summer and then turning to seeds at about two thirds of the year does best.
-- **Autumn** brings frost, which locks up the water and kills broad leaves, and one day of great wind. The player chooses the day to close the year: broadleaved trees call their leaves home before they are lost, pines open their cones and yews feed the birds in dry weather, best of all in the wind. Choosing well is worth a fifth more seeds.
-- **Nights** pass at double speed, because nothing can be made in the dark.
-- **Winter** ends the year. Seeds buy gifts for every tree, gifts for one kind, and new kinds: birch, oak, willow and yew, each with its own nature.
-- The best tree of each kind stays in the forest and shelters the next. When all five kinds have reached Ancient, the forest is old growth. Simulated players get there in 9 to 12 years, about 2 hours.
-- **Fifteen lessons** about photosynthesis open as the tree meets each thing. Time waits while you read.
-- A year goes on in a hidden browser tab. It waits while the page is closed.
+- **Everything is counted in whole numbers.** Each day the sun sends the same rays down on every place. A leaf with a ray and a drink of water makes one sugar.
+- **Seven places stand side by side.** Each holds a tree, something beneath it, and its own soil and water. Only the middle one is clear at first.
+- **The wood shares its light.** Tall trees take rays from above their lower neighbours. What slips through a crown falls on whatever grows below.
+- **Four parts grow with sugar.** Leaves catch rays, branches reach them, roots draw water, and the trunk stores water and lifts the crown. The scarcest one holds the tree back, and a sign beneath the tree shows which.
+- **Four ages.** At each new age a tree is repainted and offers three cards, and one of them is kept.
+- **Mixed woods grow better.** Every different kind beside, above or beneath a plant gives it 2 sugar more a day. Each of the nine kinds also has its own nature.
+- **Each spring a friend moves in**, chosen from three: bluebells, worms, a jay, an owl and others.
+- **After ten years the storm comes.** The black earth it leaves writes new kinds and lasting help into the book. A wood takes 10 to 15 minutes.
+- **Old growth** is the goal: 7 kinds, 5 ancient trees, 4 trees beneath the trees, fallen wood in 2 places and 7 friends, all in one wood. A careful simulated player gets there in the fourth wood.
+- **Eighteen lessons** about photosynthesis and forests open as the wood meets each thing. Time waits while you read, and each one read is worth 2 black earth.
 
 ## Changing it
 
 | To change | Look in |
 |---|---|
-| How a tree lives: light, air, water, weather, length of a year | `Assets/Scripts/Core/TreeYear.cs` |
-| Kinds of tree, gifts and their prices | `Assets/Scripts/Core/Species.cs` |
-| What carries over between years | `Assets/Scripts/Core/Grove.cs` |
+| How a wood lives: light, water, weather, prices, length of a year | `Assets/Scripts/Core/Wood.cs` |
+| Kinds of tree, the cards and the friends | `Assets/Scripts/Core/Kinds.cs` |
+| What carries over between woods, and its prices | `Assets/Scripts/Core/Codex.cs` |
 | The lessons | `Assets/Scripts/Core/Lessons.cs` |
-| How trees look | `Assets/Scripts/Core/TreePainter.cs` |
-| The pages and their wording | `Assets/Scripts/Game/TreePage.cs`, `WinterPage.cs`, `ForestPage.cs`, `LessonsPage.cs` |
-| The moving picture: sun, weather, water and sugar | `Assets/Scripts/Game/Miniature.cs` |
-| Paintings: the land in each season, lesson pictures, emblems, creatures | `Tools/art/flux` (see below) |
-| Parchment, borders, buttons, the leaf diagram | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
+| The wide picture | `Assets/Scripts/Game/Glade.cs`, `TreeView.cs`, and `Assets/Resources/Shaders/Leaves.shader` for the turning leaves |
+| The pages and their wording | `Assets/Scripts/Game/GladePage.cs`, `PagesPage.cs`, `LessonsPage.cs`, `Cards.cs`, `Book.cs` |
+| Paintings: trees, glade, animals, cards, lessons | `Tools/art/flux` (see below) |
+| Parchment, frames, buttons, the leaf diagram | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
 
-`dotnet run --project Tools/check` tests the rules, compares ways of playing one year and one autumn, and simulates whole games to report how long they take. `dotnet run --project Tools/check paint out.ppm` paints every tree at several ages. Neither needs Unity.
+`dotnet run --project Tools/check` tests the rules and plays a whole game with a simulated player who tries each step in a copy of the wood first. Add `wood` to compare a careful player with a random one at several points of the game. Neither needs Unity.
 
 ## Open locally (Bazzite / Unity Hub Flatpak)
 

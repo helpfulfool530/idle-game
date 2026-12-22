@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using LiberSilvae;
 
-// Checks the rules, then plays whole years and a whole game with simple simulated players to report pacing.
+// Checks the rules, then plays whole woods with simulated players to report pacing.
 //   dotnet run --project Tools/check
 static class Program
 {
@@ -17,310 +17,104 @@ static class Program
 
     static int Main(string[] args)
     {
-        if (args.Length > 0 && args[0] == "paint") { Preview.Run(args[1]); return 0; }
-        if (args.Length > 0 && args[0] == "wood") { WoodCheck.Run(); return 0; }
+        if (args.Length > 0 && args[0] == "wood") { WoodCheck.Run(args); return 0; }
         Rules();
-        Styles();
-        Autumns();
-        Whole("tends well", "mind");
-        Whole("sets and forgets", "set");
+        WoodCheck.Whole(Expect);
         Console.WriteLine(failures == 0 ? "all checks passed" : failures + " checks failed");
         return failures == 0 ? 0 : 1;
     }
 
+    static void Pass(Wood w, int days) { for (int d = 0; d < days; d++) { if (w.S.offer != 0) w.Choose(0); w.Day(); } }
+
     static void Rules()
     {
-        var g = new Grove();
-        Expect(!g.Growing && g.S.kinds[0].known && !g.S.kinds[1].known, "a new book knows only the pine");
-        g.Sow(0, 1);
-        var y = g.Year;
-        while (y.SunHeight > 0) y.Tick(0.1);
-        y.Tick(0.1);
-        Expect(y.SugarRate == 0 && y.BurnRate > 0 && y.Holding == Limit.Night, "no sugar at night, but the tree still burns some");
-        while (y.SunHeight < 0.6) y.Tick(0.1);
-        y.S.pores = 0; y.Tick(0.1);
-        Expect(y.SugarRate == 0 && y.WaterOut == 0 && y.Holding == Limit.Air, "shut pores stop both sugar and water loss");
-        y.S.pores = 1; y.S.water = 0; y.S.size[0] = 0.01; double leaves = y.S.size[3]; y.Tick(0.1);
-        Expect(y.Holding == Limit.Water && y.S.size[3] < leaves, "a dry tree makes less and drops leaves");
-        y.S.size[3] = 50; double shade = y.Shade; y.S.size[2] = 50;
-        Expect(shade > y.Shade, "branches relieve shading");
-        while (!y.Over) y.Tick(0.1);
-        int seeds = g.Harvest();
-        Expect(!g.Growing && g.S.seeds == seeds && seeds > 0 && g.S.kinds[0].bestStage > 0, "winter brings seeds, and the tree joins the forest");
-        g.S.seeds = 1000;
-        Expect(!g.Learn(2) && g.Learn(1) && g.S.seeds == 1000 - Species.All[1].SeedCost, "kinds are learned in order, at the shown price");
-        int cost = g.CommonCost(0), had = g.S.seeds;
-        Expect(g.BuyCommon(0) && g.S.seeds == had - cost && g.CommonCost(0) > cost, "gifts cost what they say, and then more");
-        g.S.gifts[1] = Species.Common[1].Max;
-        Expect(!g.BuyCommon(1), "a full gift cannot be bought");
-        Expect(new Grove(new GroveState { gifts = null, kinds = null, lessons = null, year = null }).S.kinds.Length == 5, "a damaged save still opens");
-        var slept = new Grove(g.S);
-        Expect(!slept.Growing && slept.S.year.size[2] >= 50 && slept.S.year.time >= TreeYear.Length - 1, "last year's tree is still there when the book is reopened in winter");
-        g.S.wisePores = g.S.year.selfPores = false;
-        g.BuyWisePores(); g.Sow(0, 2);
-        Expect(g.S.year.selfPores, "wise pores work from the next tree on");
-        g.S.year.selfPores = false; while (!g.Year.Over) g.Year.Tick(0.1); g.Harvest(); g.Sow(0, 3);
-        Expect(!g.S.year.selfPores, "a player who minds the pores by hand is left to it");
-        Closing();
-        Lessons();
-        Expect(Lesson.All.All(l => l.Text.Length < 420), "lessons fit their page");
-        Expect(Scribe.Roman(1994) == "MCMXCIV" && Scribe.Number(1234567) == "1.23m" && Scribe.Number(0.03) == "0.03", "numbers are written properly");
-    }
+        int pine = Kind.Find("pine"), birch = Kind.Find("birch"), hazel = Kind.Find("hazel"), alder = Kind.Find("alder"), beech = Kind.Find("beech");
+        var c = new Codex();
+        Expect(c.S.kinds[pine] && !c.S.kinds[birch] && c.Wood == null, "a new book knows only the pine");
+        c.Begin(1);
+        var w = c.Wood;
+        Expect(w.OpenPlaces == 1 && w.S.places[3].open, "a first wood has one clear place, in the middle");
+        Expect(w.SowCost(pine) == 0 && !w.CanSow(birch, 3, false) && !w.CanSow(pine, 0, false) && w.Sow(pine, 3, false), "the first seed is free, and only known kinds can be sown in clear places");
+        Pass(w, 1);
+        Expect(w.MadeToday == Math.Min(w.LeavesOf(w.At(3, false)), 24) && w.S.sugar == 30 + w.MadeToday - w.BurntToday, "a leaf with a ray and a drink makes one sugar");
+        w.S.sugar = 1000;
+        int leaves = w.LeavesOf(w.At(3, false)), cost = w.GrowCost(w.At(3, false), Part.Leaves), gain = w.GainOf(w.At(3, false), Part.Leaves);
+        Expect(w.Grow(3, false, Part.Leaves) && w.S.sugar == 1000 - cost && w.LeavesOf(w.At(3, false)) == leaves + gain && w.GrowCost(w.At(3, false), Part.Leaves) > cost, "a growth costs what it says, adds what it says, and the next costs more");
+        w.Grow(3, false, Part.Roots);
+        Expect(w.At(3, false).age == Kind.Young && w.S.offer == 1 && w.S.choices.Count == 3 && w.S.choices.Distinct().Count() == 3, "two growths make a sapling young, and three different boons are offered");
+        int day = w.S.day;
+        w.Day();
+        Expect(w.S.day == day && !w.Grow(3, false, Part.Leaves), "time waits for the choice");
+        w.Choose(1);
+        Expect(w.At(3, false).boons.Count == 1 && w.S.offer == 0, "one boon is kept");
+        w.S.sugar = 40;
+        Expect(w.Open(2) && w.S.sugar == 0 && !w.CanOpen(4), "clearing a place costs sugar");
+        w.Known = k => true;
+        Expect(!w.CanSow(hazel, 2, false), "hazel does not grow in the open");
+        w.S.sugar = 1000;
+        Expect(w.CanSow(hazel, 3, true) && !w.CanSow(pine, 2, true), "something can grow beneath a tree, but not beneath nothing");
 
-    static void Closing()
-    {
-        var g = new Grove();
-        g.S.kinds[1].known = true;
-        g.Sow(1, 5);
-        var y = g.Year;
-        Expect(!y.CanClose, "a year cannot be closed before autumn");
-        while (!y.CanClose) y.Tick(0.1);
-        int now = y.Seeds, closed = y.SeedsIfClosed, stage = y.Stage;
-        while (y.Now != Weather.Frost) y.Tick(0.1);
-        double leaves = y.S.size[3];
-        for (int i = 0; i < 150; i++) y.Tick(0.1);
-        Expect(y.S.size[3] < 0.7 * leaves, "frost kills broad leaves");
-        closed = y.SeedsIfClosed;
-        y.Close();
-        Expect(y.Over && y.Seeds == closed && closed >= now && y.Stage >= stage, "closing the year gives the seeds it promised, and the tree keeps its age");
-        g.Harvest();
-        Expect(g.S.kinds[1].shape[3] > 1, "the forest remembers the tree in full leaf");
+        // Shade: the taller tree takes light from the lower, and none is made or lost.
+        var s = Wood.Begin(3, 5);
+        s.Known = k => true;
+        s.S.places[3].tree.Set(beech); s.S.places[2].tree.Set(birch); s.S.places[4].tree.Set(birch);
+        var big = s.At(3, false);
+        big.age = Kind.Ancient; big.size = new[] { 50, 50, 50, 0 };
+        while (s.Season != Season.Summer) { s.S.places[3].water = 80; Pass(s, 1); }
+        s.S.places[3].water = 80; Pass(s, 1);
+        Expect(s.Overhung[2] > 0 && s.Overhung[2] == s.Overhung[4] && s.TreeDeeds[3].Caught == s.Sun[3] + s.Overhung[2] + s.Overhung[4], "a great beech reaches over both neighbours, and catches every ray it takes from them");
+        Expect(s.Sun[2] - s.Overhung[2] - s.TreeDeeds[2].Caught == s.Ground[2], "every ray is caught or reaches the ground");
 
-        // Wise pores should bring every kind through the worst summers without running dry.
-        double driest = 1;
-        for (int kind = 0; kind < 5; kind++)
-            for (int k = 0; k < 6; k++)
-            {
-                var w = new Grove();
-                w.S.kinds[kind].known = true;
-                w.S.seeds = 20; w.BuyWisePores();
-                w.Sow(kind, 200 + k);
-                Ask(w.Year, 3, 2, 3, 4, 0);
-                while (!w.Year.Over) { w.Year.Tick(0.1); if (w.Year.S.time > 60) driest = Math.Min(driest, w.Year.S.water / w.Year.Tank); }
-            }
-        Expect(driest > 0.02, $"wise pores never let a tree run dry (lowest {driest:0%} of its water)");
-    }
-
-    static void Lessons()
-    {
-        var g = new Grove();
-        var opened = new List<int>();
-        int first = -1;
-        double last = -1000, nearest = 1000;
-        for (int year = 0; year < 3; year++)
+        // Friends and neighbours.
+        int With(Action<Wood> change)
         {
-            g.S.kinds[1].known = true;
-            g.Sow(year == 0 ? 0 : 1, year + 1);
-            last = -1000;
-            int met = 0;
-            while (!g.Year.Over)
-            {
-                g.Year.Tick(0.1);
-                int lesson = g.Meet();
-                if (lesson < 0) continue;
-                if (first < 0) first = lesson;
-                nearest = Math.Min(nearest, g.S.year.time - last);
-                last = g.S.year.time;
-                met++;
-            }
-            opened.Add(met);
-            g.Harvest();
+            var x = Wood.Begin(3, 7);
+            while (x.Now != Sky.Clear) x.S.seed++;
+            x.S.places[3].tree.Set(pine); x.S.places[3].water = 80;
+            x.At(3, false).size = new[] { 12, 12, 12, 0 };
+            change(x);
+            x.Day();
+            return x.TreeDeeds[3].Made;
         }
-        Console.WriteLine("      lessons opened each year: " + string.Join(", ", opened));
-        Expect(first == 0, "the first lesson is the recipe itself");
-        Expect(nearest >= Grove.LessonGap - 0.01 && opened[0] >= 5 && opened[0] <= 9 && g.S.lessons.All(l => l), "lessons come one at a time, and all have opened by the third year");
-    }
+        int plain = With(x => { });
+        Expect(With(x => { x.S.places[2].tree.Set(alder); x.S.places[2].tree.age = Kind.Ancient; }) == plain + 7 + Wood.Company, "an ancient alder next door gives 7 sugar more, and 2 for the company of another kind");
+        Expect(With(x => x.S.places[3].rich = 4) == plain + 2, "every two steps of richer soil give 1 sugar more");
+        Expect(With(x => x.S.places[3].water = 0) < plain, "a dry place makes less");
 
-    static void Ask(TreeYear y, params int[] a) => Array.Copy(a, y.S.ask, 5);
+        // Falling and rising.
+        var f = Wood.Begin(1, 9);
+        f.Known = k => true;
+        f.S.sugar = 9999;
+        f.Sow(pine, 3, false);
+        foreach (var part in new[] { Part.Leaves, Part.Branches, Part.Roots, Part.Trunk, Part.Leaves }) { f.Grow(3, false, part); f.Choose(0); }
+        Expect(f.At(3, false).age == Kind.Mature, "five growths make a tree mature");
+        f.Sow(birch, 3, true);
+        for (int g = 0; g < 6; g++) { f.Grow(3, true, Part.Leaves); f.Choose(0); }
+        Expect(f.At(3, true).age == Kind.Young && f.Waits(3, true), "beneath a tree a sapling waits, and cannot grow up");
+        Expect(f.Fell(3, false) && f.At(3, false).kind == birch && !f.At(3, true).Here && f.S.places[3].logs == 2 && f.S.places[3].rich == 2, "when the tree is felled, what waited takes its place on richer soil");
 
-    static readonly int[][] Asks = { new[] { 3, 2, 3, 4, 0 }, new[] { 5, 2, 2, 2, 0 }, new[] { 2, 5, 2, 2, 0 }, new[] { 2, 1, 5, 2, 0 }, new[] { 2, 1, 2, 5, 0 } };
+        // The storm, and the book.
+        Pass(w, 1000);
+        Expect(w.S.over && w.S.day == w.S.years * Wood.YearDays, "the storm comes after ten years");
+        int earth = w.BlackEarth;
+        Expect(c.Fall() == earth && c.S.earth == earth && c.Wood == null && c.S.woods == 1, "the wood falls to black earth");
+        c.S.earth = 500;
+        Expect(c.WriteKind(birch) && c.S.earth == 500 - Kind.All[birch].Page && !c.WriteKind(birch), "a kind is written once, at its price");
+        for (int l = 0; l < Leaf.All.Count; l++) while (c.WriteLeaf(l)) c.S.earth = 500;
+        Expect(Leaf.All.Select((l, i) => c.S.leaves[i] == l.Prices.Length).All(x => x), "every page can be written, as often as it has prices");
+        c.S.survivor = pine;
+        c.Begin(3);
+        Expect(c.Wood.OpenPlaces == 3 && c.Wood.At(3, false).age == Kind.Young && c.Wood.S.offer == 2 && c.Wood.S.choices.Count == 4 && c.Wood.S.sugar > 100, "the next wood starts with all of that help");
+        Expect(new Codex(new CodexState { kinds = null, leaves = null, lessons = null, read = null, wood = null, growing = true }).S.kinds.Length == Kind.All.Count, "a damaged save still opens");
+        var again = new Codex(c.S);
+        Expect(again.Wood != null && again.Wood.S.sugar == c.Wood.S.sugar && again.Wood.Choices == 4, "a saved wood goes on where it was");
 
-    static TreeYear Imagine(TreeYear y, double[] traits)
-    {
-        var s = y.S;
-        return new TreeYear(new YearState
-        {
-            alive = true, species = s.species, seed = s.seed, time = s.time, water = s.water, sugarMade = s.sugarMade,
-            greatest = s.greatest, seedSugar = s.seedSugar, pores = s.pores, size = (double[])s.size.Clone(), ask = (int[])s.ask.Clone(),
-        }, traits);
-    }
-
-    // Twice a day tries a few answers in its head and picks the one that turns out best, as someone who
-    // has learned the game would.
-    static void Mind(TreeYear y, double[] traits, double seedsFrom)
-    {
-        bool seeding = y.Year > seedsFrom;
-        double best = -1, pores = y.S.pores;
-        int[] ask = y.S.ask;
-        foreach (var a in Asks)
-            foreach (double p in new[] { 0.3, 0.45, 0.6, 0.75, 0.9 })
-            {
-                var z = Imagine(y, traits);
-                z.S.pores = p;
-                if (!seeding) Array.Copy(a, z.S.ask, 5);
-                double until = z.S.time + 90;
-                while (z.S.time < until && !z.Over) z.Tick(0.5);
-                if (z.S.sugarMade > best) { best = z.S.sugarMade; pores = p; ask = a; }
-            }
-        y.S.pores = pores;
-        if (seeding) Ask(y, 0, 0, 0, 0, 5); else Array.Copy(ask, y.S.ask, 5);
-    }
-
-    static string Calling = "well";
-    static bool RestInAutumn;
-    static double closedOn;
-
-    // Thinks ahead to winter, and picks the best day to close the year.
-    static int BestDayToClose(TreeYear y, double[] traits)
-    {
-        int best = 0, seeds = -1;
-        for (int day = y.DayNumber; day < TreeYear.Days; day++)
-        {
-            var z = Imagine(y, traits);
-            Ask(z, 0, 0, 0, 0, 5);
-            while (z.DayNumber < day) z.Tick(0.5);
-            if (z.SeedsIfClosed > seeds) { seeds = z.SeedsIfClosed; best = day; }
-        }
-        return best;
-    }
-
-    static void Play(Grove g, string how, double seedsFrom = 0.68)
-    {
-        var y = g.Year;
-        var traits = g.TraitsOf(y.S.species);
-        double next = 0, called = 0;
-        while (!y.Over)
-        {
-            if (how == "mind" && RestInAutumn && y.Year > seedsFrom + 0.02) { y.Tick(0.1); continue; }
-            if (how == "mind" && y.CanClose && y.S.time >= called)
-            {
-                called = y.S.time + 10;
-                if (Calling != "never" && (Calling == "at once" || BestDayToClose(y, traits) <= y.DayNumber))
-                {
-                    closedOn = y.S.time / TreeYear.Day;
-                    y.Close();
-                    break;
-                }
-            }
-            if (how == "mind") { if (y.S.time >= next) { Mind(y, traits, seedsFrom); next += 15; } }
-            else if (y.Year > seedsFrom) Ask(y, 0, 0, 0, 0, 5);
-            else if (how == "leaves") Ask(y, 1, 1, 0, 5, 0);
-            else if (how == "branches") Ask(y, 1, 1, 5, 1, 0);
-            else if (how == "roots") Ask(y, 5, 1, 1, 1, 0);
-            else if (how == "set") Ask(y, 3, 2, 3, 4, 0);
-            y.Tick(0.1);
-        }
-    }
-
-    static (double sugar, double seeds, double size) Average(string how, double seedsFrom = 0.68)
-    {
-        double a = 0, b = 0, c = 0;
-        for (int k = 0; k < 12; k++)
-        {
-            var g = new Grove(); g.Sow(0, k); Play(g, how, seedsFrom);
-            a += g.Year.S.sugarMade / 12; b += g.Year.Seeds / 12.0; c += g.Year.Greatest / 12;
-        }
-        return (a, b, c);
-    }
-
-    static void Styles()
-    {
-        Console.WriteLine("\nfirst pine, twelve different years each:");
-        foreach (var how in new[] { "leaves", "branches", "roots", "set", "mind" })
-        {
-            var (sugar, seeds, size) = Average(how);
-            Console.WriteLine($"  {how,-9} sugar {sugar,6:0}   seeds {seeds,5:0.0}   size {size,5:0}");
-        }
-        Console.WriteLine("  tending well, turning to seeds at: " + string.Join("  ", new[] { 0.3, 0.5, 0.6, 0.7, 0.8, 0.9 }.Select(s => $"{s:0%} {Average("mind", s).seeds:0.0}")));
-        double well = Average("mind").seeds;
-        Expect(well > 1.25 * Average("set").seeds, "tending the tree beats leaving it alone");
-        foreach (var one in new[] { "leaves", "branches", "roots" }) Expect(well > 1.7 * Average(one).seeds, "growing mostly " + one + " does poorly");
-        Expect(Average("mind", 0.7).seeds > Average("mind", 0.3).seeds && Average("mind", 0.7).seeds > Average("mind", 0.92).seeds, "seeding too early or too late does poorly");
-    }
-
-    static void Autumns()
-    {
-        Console.WriteLine("\none year of a birch with six gifts, by when the year is closed:");
-        var seeds = new Dictionary<string, double>();
-        foreach (string when in new[] { "never", "at once", "well" })
-        {
-            Calling = when;
-            double sum = 0, days = 0; closedOn = TreeYear.Days;
-            for (int k = 0; k < 8; k++)
-            {
-                var g = new Grove();
-                g.S.kinds[1].known = true;
-                for (int i = 0; i < 6; i++) g.S.gifts[i] = 1;
-                g.Sow(1, 40 + k);
-                Play(g, "mind");
-                sum += g.Year.Seeds / 8.0; days += closedOn / 8;
-            }
-            seeds[when] = sum;
-            Console.WriteLine($"  {when,-8} {sum:0.0} seeds, on day {days + 1:0}");
-        }
-        Calling = "well";
-        // How much a good day beats waiting for winter, and on which days it falls, for the first pine and for a birch.
-        foreach (int kind in new[] { 0, 1 })
-        {
-            var gains = new List<double>(); var on = new List<int>();
-            for (int k = 0; k < 16; k++)
-            {
-                double Year(string when)
-                {
-                    Calling = when; closedOn = TreeYear.Days;
-                    var g = new Grove(); g.S.kinds[kind].known = true;
-                    for (int i = 0; i < 6; i++) g.S.gifts[i] = kind;
-                    g.Sow(kind, 300 + k); Play(g, "mind");
-                    return g.Year.Seeds;
-                }
-                double never = Year("never"), well = Year("well");
-                gains.Add(well / never - 1); on.Add((int)closedOn + 1);
-            }
-            on.Sort();
-            Console.WriteLine($"  {Species.All[kind].Name}: a good day beats waiting by {gains.Min():0%} to {gains.Max():0%}, on days {string.Join(" ", on)}");
-        }
-        Calling = "well";
-        double tended = Average("mind").seeds;
-        RestInAutumn = true;
-        Calling = "never";
-        double rested = Average("mind").seeds;
-        RestInAutumn = false;
-        Calling = "well";
-        Console.WriteLine($"  a first pine, tended through autumn: {tended:0.0} seeds, left alone in autumn: {rested:0.0}");
-        Expect(tended > 1.1 * rested, "autumn is worth tending, even for an evergreen");
-        Expect(seeds["well"] > 1.08 * seeds["never"] && seeds["well"] > 1.04 * seeds["at once"], "when to call the leaves home is worth thinking about");
-    }
-
-    static void Whole(string label, string how)
-    {
-        Console.WriteLine($"\na whole game, by someone who {label}:");
-        var g = new Grove();
-        int years = 0;
-        while (g.OldGrowth < 1 && years < 60)
-        {
-            // Grow the kind furthest from Ancient, newest first.
-            int kind = 0;
-            for (int i = 0; i < 5; i++) if (g.S.kinds[i].known && g.S.kinds[i].bestStage < TreeYear.Ancient) kind = i;
-            g.Sow(kind, 100 + years);
-            Play(g, how);
-            int stage = g.Year.Stage; double size = g.Year.Greatest;
-            int seeds = g.Harvest();
-            years++;
-            for (int i = 1; i < 5; i++) g.Learn(i);
-            int nextKind = Enumerable.Range(0, 5).FirstOrDefault(i => !g.S.kinds[i].known);
-            int keep = 0;
-            for (bool bought = true; bought;)
-            {
-                bought = false;
-                int best = -1, price = int.MaxValue;
-                for (int i = 0; i < Species.Common.Count; i++)
-                    if (g.S.gifts[i] < Species.Common[i].Max && g.CommonCost(i) < price) { best = i; price = g.CommonCost(i); }
-                if (nextKind > 0 && price > Species.All[nextKind].SeedCost / 3) keep = int.MaxValue; // save for the next kind
-                if (best >= 0 && keep == 0) bought = g.BuyCommon(best);
-            }
-            Console.WriteLine($"  year {years,2}  {Species.All[kind].Name,-6} {TreeYear.StageNames[stage],-11} size {size,4:0}  +{seeds,3} seeds   old growth {g.OldGrowth:0%}");
-        }
-        Console.WriteLine($"  {years} years, about {years * TreeYear.Wait / 3600:0.0} hours");
-        Expect(g.OldGrowth >= 1, "the forest can be finished");
+        // Never stuck: whatever is grown, sugar still comes in over a year.
+        var bad = Wood.Begin(1, 11);
+        bad.Sow(pine, 3, false);
+        bad.At(3, false).size = new[] { 2, 60, 60, 0 };
+        bad.S.sugar = 0;
+        Pass(bad, 20);
+        Expect(bad.S.sugar > 0, "even a badly grown tree makes some sugar in a year");
     }
 }

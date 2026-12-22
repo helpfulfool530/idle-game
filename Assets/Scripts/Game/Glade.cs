@@ -1,0 +1,518 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace LiberSilvae
+{
+    /// <summary>
+    /// The wide picture of the whole wood: seven places side by side under one sky, with the earth cut away so that
+    /// water and roots can be seen. Light comes down, and sugar rises from every crown that catches it.
+    /// </summary>
+    public sealed class Glade
+    {
+        /// <summary>The picture inside its frame, in page units.</summary>
+        public const float X = 86, Y = 116, W = 1428, H = 502;
+        /// <summary>How far down the picture the ground lies.</summary>
+        const float Turf = 372, Deep = H - Turf;
+        const float Step = W / Wood.Places;
+        static readonly string[] Seasons = { "spring", "summer", "autumn", "winter" };
+
+        /// <summary>Something that rises, or flies to the count of sugar.</summary>
+        sealed class Mote
+        {
+            public RectTransform Rect;
+            public Graphic Look;
+            public Text Words;
+            public Vector2 A, B, C;
+            public float T = 1, Span = 1, Wait;
+        }
+
+        /// <summary>Everything that is drawn at one of the seven places.</summary>
+        sealed class Spot
+        {
+            public TreeView Tree, Under;
+            public RectTransform Water, Roots, UnderRoots;
+            public Image RootsLook, UnderRootsLook, Humus, Beam, Shade, Tuft, Log, Mark;
+            public Text Name, UnderName;
+            public PlateButton Clear;
+            public Image Need, NeedLook, UnderNeed, UnderNeedLook;
+            public float Level, Light;
+        }
+
+        readonly Book book;
+        readonly RectTransform picture, sunRays, rain, snow;
+        readonly Image land, coming, earth, frozen, dusk, glow;
+        readonly RectTransform[] clouds = new RectTransform[5];
+        readonly CanvasGroup cloudLayer, rainLayer, snowLayer;
+        readonly RectTransform sun;
+        readonly Spot[] spots = new Spot[Wood.Places];
+        readonly List<Mote> motes = new List<Mote>();
+        readonly Dictionary<int, List<Image>> friends = new Dictionary<int, List<Image>>();
+        readonly InkGraphic threads;
+        readonly HashSet<string> held = new HashSet<string>();
+        float drift, heat;
+
+        static float Middle(int place) => Step * (place + 0.5f);
+        static bool Back(int place) => place % 2 == 0;
+        static float FootY(int place) => Turf + (Back(place) ? 2 : 10);
+        /// <summary>What grows beneath a tree stands a little nearer, and to one side.</summary>
+        static float UnderX(int place) => Middle(place) + (place < Wood.Places / 2 + (Back(place) ? 1 : 0) ? 62 : -62);
+
+        public Glade(Book book, Transform parent)
+        {
+            this.book = book;
+            picture = Quill.Box(parent, "Glade", X, Y, W, H);
+            picture.gameObject.AddComponent<RectMask2D>();
+            float landTall = W * 640 / 1536;
+            land = Quill.Fill(picture, Color.white, 0, -26, W, landTall);
+            coming = Quill.Fill(picture, Color.clear, 0, -26, W, landTall);
+
+            sun = Quill.Box(picture, "Sun", W - 150, 18, 118, 118);
+            glow = Quill.Picture(sun, "glow", -150, -150, 418, 418);
+            sunRays = Quill.Picture(sun, "sun_rays", 0, 0, 118, 118).rectTransform;
+            Quill.Picture(sun, "sun_face", 0, 0, 118, 118);
+            var veil = Holder("Clouds");
+            cloudLayer = veil.gameObject.AddComponent<CanvasGroup>();
+            for (int i = 0; i < clouds.Length; i++)
+            {
+                float size = 1.2f - 0.13f * i;
+                clouds[i] = Quill.Picture(veil, "cloud", 0, 14 + i * 41 % 96, 190 * size, 92 * size).rectTransform;
+            }
+            rain = Falling("Rain", m =>
+            {
+                for (int i = 0; i < 240; i++) { var at = Scatter(i); m.Line(at, at + new Pt(-7, -24), 1.7f, new Ink(0xCFE2F5, 0.75f)); }
+            });
+            rainLayer = rain.parent.GetComponent<CanvasGroup>();
+            snow = Falling("Snow", m =>
+            {
+                for (int i = 0; i < 260; i++) m.Dot(Scatter(i), 1.5f + 2f * (i * 0.37f % 1), new Ink(0xFFFFFF, 0.9f), false, 8);
+            });
+            snowLayer = snow.parent.GetComponent<CanvasGroup>();
+
+            // Trees at the back stand a little higher and are painted first.
+            var far = Holder("Far trees");
+            var near = Holder("Near trees");
+            for (int i = 0; i < spots.Length; i++)
+            {
+                var s = spots[i] = new Spot();
+                s.Tree = new TreeView(Back(i) ? far : near, i * 1.7f);
+                s.Tree.Root.anchoredPosition = new Vector2(Middle(i), -FootY(i) - 3);
+            }
+
+            var ground = Holder("Earth");
+            float earthTall = W * 512 / 1536 * 0.62f;
+            earth = Quill.Fill(ground, Color.white, 0, Turf - 7, W, earthTall);
+            frozen = Quill.Fill(ground, Color.clear, 0, Turf - 7, W, earthTall);
+            for (int i = 0; i < spots.Length; i++)
+            {
+                var s = spots[i];
+                s.Humus = Quill.Picture(ground, "humus", Step * i - 1, Turf + 12, Step + 2, 76);
+                var water = Quill.Picture(ground, "water", Step * i - 1, H - 40, Step + 2, 120);
+                s.Water = water.rectTransform;
+                water.color = new Color(1, 1, 1, 0.85f);
+            }
+            threads = InkOn(ground);
+            threads.Paint(Threads);
+            for (int i = 0; i < spots.Length; i++)
+            {
+                var s = spots[i];
+                s.UnderRootsLook = Quill.Fill(ground, Color.white, UnderX(i) - 30, FootY(i) + 12, 60, 40);
+                s.UnderRoots = s.UnderRootsLook.rectTransform;
+                s.RootsLook = Quill.Fill(ground, Color.white, Middle(i) - 50, FootY(i) + 2, 100, 60);
+                s.Roots = s.RootsLook.rectTransform;
+                s.Shade = Quill.Picture(ground, "shade", Middle(i) - 60, FootY(i) - 9, 120, 20);
+                s.Tuft = Quill.Picture(ground, "tuft", Middle(i) - 40, FootY(i) - 17, 80, 20);
+                s.Log = Quill.Picture(ground, Quill.Has("thing_log") ? "thing_log" : "tuft", Middle(i) - 90, FootY(i) - 26, 108, 44);
+            }
+
+            var low = Holder("Beneath");
+            BindFriends(low, ground);
+            for (int i = 0; i < spots.Length; i++)
+            {
+                spots[i].Under = new TreeView(low, i * 2.3f + 5);
+                spots[i].Under.Root.anchoredPosition = new Vector2(UnderX(i), -FootY(i) - 14);
+            }
+
+            var light = Holder("Light");
+            for (int i = 0; i < spots.Length; i++) { spots[i].Beam = Quill.Picture(light, "ray", Step * i - 14, -20, Step + 28, Turf + 26); spots[i].Beam.color = Color.clear; }
+            dusk = Quill.Fill(light, Color.clear, 0, 0, W, H);
+
+            var labels = Holder("Labels");
+            labels.gameObject.AddComponent<GraphicRaycaster>(); // a canvas within a canvas hears no presses without its own
+            for (int i = 0; i < spots.Length; i++) BindLabels(labels, i);
+            var flow = Holder("Flow");
+            for (int i = 0; i < 40; i++) motes.Add(NewMote(flow, i < 22));
+        }
+
+        static Pt Scatter(int i) => new Pt(W * (i * 0.618034f % 1), H * (i * 0.754878f % 1));
+
+        // ---------- making it ----------
+
+        /// <summary>Each layer has its own canvas, so that moving one never rebuilds the others.</summary>
+        RectTransform Holder(string name)
+        {
+            var rt = Quill.Box(picture, name, 0, 0, W, H);
+            var c = rt.gameObject.AddComponent<Canvas>();
+            c.overrideSorting = false;
+            return rt;
+        }
+
+        static InkGraphic InkOn(RectTransform parent)
+        {
+            var rt = new GameObject("Ink", typeof(RectTransform)).GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            rt.anchorMin = rt.anchorMax = Vector2.zero;
+            rt.sizeDelta = new Vector2(W * 2, H * 2); // generous, so masking never drops it early
+            rt.anchoredPosition = Vector2.zero;
+            var g = rt.gameObject.AddComponent<InkGraphic>();
+            g.raycastTarget = false;
+            return g;
+        }
+
+        /// <summary>Two copies of a drawing, one above the other, that pass without end.</summary>
+        RectTransform Falling(string name, Action<InkMesh> paint)
+        {
+            var layer = Holder(name);
+            layer.gameObject.AddComponent<CanvasGroup>();
+            var moving = Quill.Box(layer, "Moving", 0, 0, W, H);
+            for (int i = 0; i < 2; i++)
+            {
+                var g = InkOn(moving);
+                g.rectTransform.anchoredPosition = new Vector2(0, i * H);
+                g.Paint(paint);
+            }
+            return moving;
+        }
+
+        static void Threads(InkMesh m)
+        {
+            // From the bottom left. Fine white threads that wander from root to root all along the wood.
+            for (int k = 0; k < 9; k++)
+            {
+                var line = new List<Pt>();
+                float y = Deep - 30 - k * 8.5f;
+                for (int i = 0; i <= 84; i++)
+                {
+                    float x = W * i / 84f;
+                    line.Add(new Pt(x, y + 9 * Mathf.Sin(x * 0.021f + k * 1.9f) + 5 * Mathf.Sin(x * 0.057f + k * 4.1f)));
+                }
+                m.Stroke(line.ToArray(), s => 1.0f, new Ink(0xF6F0E0, 0.62f));
+                for (int i = 3 + k; i < 84; i += 7)
+                {
+                    var at = line[i];
+                    m.Line(at, at + new Pt(7 + k % 3 * 4, i % 2 == 0 ? 11 : -11), 0.9f, new Ink(0xF6F0E0, 0.5f));
+                }
+            }
+        }
+
+        void BindLabels(Transform parent, int i)
+        {
+            var s = spots[i];
+            float mid = Middle(i);
+            s.Mark = Quill.Fill(parent, Quill.Gold, Step * i + 10, H - 7, Step - 20, 4);
+            s.Name = Quill.Edged(Quill.Write(parent, Quill.Roman, 21, Quill.Cream, TextAnchor.MiddleCenter, Step * i, H - 34, Step, 26));
+            s.UnderName = Quill.Edged(Quill.Write(parent, Quill.Italic, 18, Quill.Cream, TextAnchor.MiddleCenter, Step * i, H - 56, Step, 24));
+            Quill.Touch(parent, Step * i, 0, Step, H, () => book.Choose(i, false));
+            Quill.Touch(parent, UnderX(i) - 42, FootY(i) - 78, 84, 108, () => book.Choose(i, spots[i].Tree.Here && !(book.Chosen == i && book.ChosenUnder)));
+            s.Clear = Quill.Button(parent, mid - 66, Turf - 58, 132, 44, 20, () => book.PressPlace(i));
+            s.Need = Badge(parent, mid - 21, Turf + 26, out s.NeedLook, () => book.Choose(i, false));
+            s.UnderNeed = Badge(parent, UnderX(i) - 17, Turf + 40, out s.UnderNeedLook, () => book.Choose(i, true));
+        }
+
+        static Image Badge(Transform parent, float x, float y, out Image look, UnityEngine.Events.UnityAction press)
+        {
+            var b = Quill.Picture(parent, "badge", x, y, 42, 42, 0, true);
+            look = Quill.Picture(b.transform, "drop", 8, 8, 26, 26);
+            look.preserveAspect = true;
+            var touch = b.gameObject.AddComponent<Button>();
+            touch.transition = Selectable.Transition.None;
+            touch.onClick.AddListener(press);
+            return b;
+        }
+
+        static Mote NewMote(Transform flow, bool words)
+        {
+            var m = new Mote();
+            if (words)
+            {
+                m.Words = Quill.Edged(Quill.Write(flow, Quill.Roman, 27, Quill.Gold, TextAnchor.MiddleCenter, 0, 0, 120, 34));
+                m.Look = m.Words;
+            }
+            else m.Look = Quill.Picture(flow, "mote", 0, 0, 24, 24);
+            m.Rect = m.Look.rectTransform;
+            m.Look.gameObject.SetActive(false);
+            return m;
+        }
+
+        // ---------- the friends of the wood, each in its own corner ----------
+
+        void BindFriends(Transform low, Transform ground)
+        {
+            void Put(int friend, Transform on, float x, float y, float tall, float turn = 0, bool mirror = false)
+            {
+                string art = "thing_" + Friend.All[friend].Id;
+                if (!Quill.Has(art)) return;
+                var sprite = Quill.Art(art);
+                float wide = tall * sprite.rect.width / sprite.rect.height;
+                var img = Quill.Picture(on, art, x - wide / 2, y - tall, wide, tall);
+                img.rectTransform.localRotation = Quaternion.Euler(0, 0, turn);
+                if (mirror) img.rectTransform.localScale = new Vector3(-1, 1, 1);
+                if (!friends.TryGetValue(friend, out var list)) friends[friend] = list = new List<Image>();
+                list.Add(img);
+                img.gameObject.SetActive(false);
+            }
+            for (int i = 0; i < 6; i++) Put(Friend.Bluebells, low, 96 + i * 236 + (i % 2) * 40, Turf + 18 + i % 3 * 3, 40, 0, i % 2 == 1);
+            for (int i = 0; i < 6; i++) Put(Friend.Ferns, low, 24 + i * 268, Turf + 20 + i % 2 * 5, 50, 0, i % 2 == 0);
+            for (int i = 0; i < 4; i++) Put(Friend.Moss, low, 190 + i * 352, Turf + 18, 28, 0, i % 2 == 1);
+            for (int i = 0; i < 3; i++) Put(Friend.Fungus, low, 330 + i * 410, Turf + 24, 42);
+            for (int i = 0; i < 4; i++) Put(Friend.Worms, ground, 150 + i * 372, Turf + 86 + i % 2 * 18, 26, i * 13 - 20, i % 2 == 1);
+            Put(Friend.Jay, low, 548, Turf + 18, 50);
+            Put(Friend.Bees, low, W - 50, Turf + 14, 78);
+            Put(Friend.Woodpecker, low, 0, 0, 54);
+            Put(Friend.Beetles, low, 960, Turf + 26, 30, 70);
+            Put(Friend.Owl, low, 0, 0, 52);
+        }
+
+        void PlaceFriends(Wood w)
+        {
+            foreach (var pair in friends)
+            {
+                bool here = w.S.friends.Contains(pair.Key);
+                if (pair.Key == Friend.Bluebells) here &= w.Season == Season.Spring;
+                if (pair.Key == Friend.Ferns || pair.Key == Friend.Bees || pair.Key == Friend.Fungus) here &= w.Season != Season.Winter;
+                foreach (var img in pair.Value) img.gameObject.SetActive(here);
+                if (!here || pair.Key != Friend.Owl && pair.Key != Friend.Woodpecker) continue;
+                // These two keep to the tallest trees.
+                int first = -1, second = -1;
+                for (int i = 0; i < spots.Length; i++)
+                {
+                    if (!spots[i].Tree.Here) continue;
+                    if (first < 0 || spots[i].Tree.Height > spots[first].Tree.Height) { second = first; first = i; }
+                    else if (second < 0 || spots[i].Tree.Height > spots[second].Tree.Height) second = i;
+                }
+                int at = pair.Key == Friend.Owl || second < 0 ? first : second;
+                var bird = pair.Value[0];
+                bird.gameObject.SetActive(at >= 0 && spots[at].Tree.Height > 100);
+                if (at < 0) continue;
+                float tall = spots[at].Tree.Height;
+                bird.rectTransform.anchoredPosition = pair.Key == Friend.Owl
+                    ? new Vector2(Middle(at) + Mathf.Min(46, tall * 0.16f), -FootY(at) + tall * 0.56f)
+                    : new Vector2(Middle(at) - 13, -FootY(at) + tall * 0.24f);
+            }
+        }
+
+        // ---------- showing the wood ----------
+
+        void Hang(Image frame, string art)
+        {
+            if (Shows(frame, art)) return;
+            frame.sprite = Quill.Art(art);
+            held.Add(art); // these are large, so only the ones in use are kept
+            held.RemoveWhere(old =>
+            {
+                if (Shows(land, old) || Shows(coming, old)) return false;
+                Quill.Forget(old);
+                return true;
+            });
+        }
+
+        static bool Shows(Image frame, string art) => frame.sprite && frame.sprite.texture.name == art;
+
+        /// <summary>From 0, the first morning of spring, to 4, the last night of winter.</summary>
+        float SeasonNow(Wood w) => (w.DayOfYear + book.Game.Hour) / Wood.SeasonDays;
+
+        void Backdrop(float season)
+        {
+            int now = Mathf.Min(3, (int)season);
+            float part = season - now, next = Mathf.SmoothStep(0, 1, (part - 0.8f) / 0.2f);
+            Hang(land, "glade_" + Seasons[now]);
+            coming.enabled = next > 0;
+            if (next > 0) { Hang(coming, "glade_" + Seasons[(now + 1) % 4]); coming.color = new Color(1, 1, 1, next); }
+            if (!earth.sprite) { earth.sprite = Quill.Art("earth_summer"); frozen.sprite = Quill.Art("earth_winter"); }
+            float snowy = now == 3 ? 1 - Mathf.SmoothStep(0, 1, (part - 0.8f) / 0.2f) : now == 2 ? next : 0;
+            frozen.enabled = snowy > 0;
+            frozen.color = new Color(1, 1, 1, snowy);
+            string tuft = snowy > 0.5f ? "tuft_snow" : "tuft";
+            foreach (var s in spots) if (s.Tuft.sprite.texture.name != tuft) s.Tuft.sprite = Quill.Art(tuft);
+        }
+
+        static string NeedArt(Short what)
+        {
+            switch (what)
+            {
+                case Short.Light: return "weather_clear";
+                case Short.Water: return "weather_rain";
+                case Short.Leaves: return "icon_leaf";
+                case Short.Branches: return "icon_branch";
+                case Short.Roots: return "icon_root";
+                default: return null;
+            }
+        }
+
+        static bool PartOf(Short what, out Part part)
+        {
+            part = what == Short.Leaves ? Part.Leaves : what == Short.Branches ? Part.Branches : Part.Roots;
+            return what == Short.Leaves || what == Short.Branches || what == Short.Roots;
+        }
+
+        void ShowNeed(Wood w, Image badge, Image look, int place, bool under)
+        {
+            var p = w.At(place, under);
+            var what = under ? w.UnderDeeds[place].Short : w.TreeDeeds[place].Short;
+            string art = p.Here && w.InLeaf(p) && !w.Waits(place, under) ? NeedArt(what) : null;
+            badge.gameObject.SetActive(art != null);
+            if (art == null) return;
+            look.sprite = Quill.Art(art);
+            bool can = PartOf(what, out var part) && w.CanGrow(place, under, part);
+            badge.sprite = Quill.Art(can ? "badge_gold" : "badge");
+            badge.color = new Color(1, 1, 1, can ? 1 : 0.72f);
+            badge.rectTransform.localScale = Vector3.one * (can ? 1.08f : 0.86f);
+        }
+
+        void ShowRoots(Image look, RectTransform at, Plant p, float x, float y, float scale)
+        {
+            look.enabled = p.Here;
+            if (!p.Here) return;
+            string art = "roots_" + new[] { "sapling", "young", "mature", "ancient" }[p.age];
+            if (!Quill.Has("thing_" + art)) { look.enabled = false; return; }
+            look.sprite = Quill.Art("thing_" + art);
+            float wide = Mathf.Min(Step * 1.15f, 34 + p.size[(int)Part.Roots] * 6.2f) * scale, tall = Mathf.Min(Deep - 26, wide * look.sprite.rect.height / look.sprite.rect.width);
+            Quill.Place(at, x - wide / 2, y, wide, tall);
+        }
+
+        public void Refresh()
+        {
+            var w = book.Codex.Wood;
+            if (w == null) return;
+            float season = SeasonNow(w);
+            Backdrop(season);
+            for (int i = 0; i < spots.Length; i++)
+            {
+                var s = spots[i];
+                var p = w.S.places[i];
+                float scale = Back(i) ? 0.95f : 1.02f;
+                s.Tree.Show(p.tree, season, p.tree.Here && !w.InLeaf(p.tree), scale);
+                s.Under.Show(p.under, season, p.under.Here && !w.InLeaf(p.under), 0.8f);
+                ShowRoots(s.RootsLook, s.Roots, p.tree, Middle(i), FootY(i) + 2, 1);
+                ShowRoots(s.UnderRootsLook, s.UnderRoots, p.under, UnderX(i), FootY(i) + 13, 0.7f);
+                s.Shade.enabled = s.Tuft.enabled = p.tree.Here;
+                float foot = 34 + s.Tree.Height * 0.3f;
+                Quill.Place(s.Shade.rectTransform, Middle(i) - foot, FootY(i) - 9, foot * 2, 22);
+                float grass = 26 + s.Tree.Height * 0.2f;
+                Quill.Place(s.Tuft.rectTransform, Middle(i) - grass, FootY(i) - 15, grass * 2, 20);
+                s.Log.enabled = p.logs > 0 && Quill.Has("thing_log");
+                s.Humus.color = new Color(1, 1, 1, 0.12f + 0.11f * p.rich);
+                s.Mark.enabled = book.Chosen == i;
+
+                bool bare = !p.tree.Here;
+                s.Clear.gameObject.SetActive(!p.open && (book.Chosen == i || w.S.sugar >= w.OpenCost) || p.open && bare);
+                if (!p.open) s.Clear.Set("Clear: " + w.OpenCost, w.CanOpen(i));
+                else if (bare) s.Clear.Set("Sow here", true);
+                s.Name.text = p.tree.Here ? p.tree.Kind.Name : p.open ? "Open ground" : "Wild";
+                s.Name.color = p.open ? Quill.Cream : new Color(0.93f, 0.86f, 0.7f, 0.6f);
+                s.UnderName.text = p.under.Here ? "over " + p.under.Kind.Name.ToLowerInvariant() : "";
+                ShowNeed(w, s.Need, s.NeedLook, i, false);
+                ShowNeed(w, s.UnderNeed, s.UnderNeedLook, i, true);
+            }
+            PlaceFriends(w);
+            threads.enabled = w.S.friends.Contains(Friend.Fungus);
+        }
+
+        /// <summary>A plant has just grown.</summary>
+        public void Grew(int place, bool under)
+        {
+            var view = under ? spots[place].Under : spots[place].Tree;
+            view.Leap();
+            float x = under ? UnderX(place) : Middle(place);
+            for (int k = 0; k < 5; k++)
+                Send(null, new Vector2(x, -FootY(place) + view.Height * 0.5f), new Vector2(x + UnityEngine.Random.Range(-70, 70), -FootY(place) + view.Height * UnityEngine.Random.Range(0.4f, 1.1f)), 0.7f, k * 0.03f);
+        }
+
+        /// <summary>A day is over: what each plant made rises from its crown.</summary>
+        public void DayDone(Wood w)
+        {
+            for (int i = 0; i < spots.Length; i++)
+                for (int u = 0; u < 2; u++)
+                {
+                    int made = u == 0 ? w.TreeDeeds[i].Made : w.UnderDeeds[i].Made;
+                    if (made <= 0) continue;
+                    var view = u == 0 ? spots[i].Tree : spots[i].Under;
+                    float x = u == 0 ? Middle(i) : UnderX(i), y = -FootY(i) + view.Height * (u == 0 ? 0.82f : 0.95f);
+                    Send("+" + made, new Vector2(x, y), new Vector2(x, y + 44), 1.15f, i * 0.025f);
+                    if (u == 0) Send(null, new Vector2(x, y), new Vector2(W - 150, 30), 0.9f, 0.1f + i * 0.04f);
+                }
+        }
+
+        void Send(string words, Vector2 from, Vector2 to, float span, float wait)
+        {
+            foreach (var m in motes)
+            {
+                if (m.T < 1 || m.Words != null != (words != null)) continue;
+                if (words != null) m.Words.text = words;
+                m.A = from; m.C = to;
+                m.B = words != null ? Vector2.Lerp(from, to, 0.7f) : Vector2.Lerp(from, to, 0.4f) + new Vector2(0, 60);
+                m.T = 0; m.Span = span / Mathf.Max(1, book.Game.Pace); m.Wait = wait;
+                m.Rect.anchoredPosition = from;
+                m.Look.gameObject.SetActive(true);
+                var c = m.Look.color; c.a = 0; m.Look.color = c;
+                return;
+            }
+        }
+
+        // ---------- each frame ----------
+
+        public void Frame(float dt)
+        {
+            var w = book.Codex.Wood;
+            if (w == null) return;
+            bool still = book.Game.Still;
+            if (!still) drift += dt;
+            var sky = w.Now;
+            float ease = Mathf.Min(1, dt * 2.5f);
+            bool wet = sky == Sky.Rain, snowing = wet && w.Season == Season.Winter;
+            cloudLayer.alpha += ((sky == Sky.Cloud || wet ? 1 : 0.12f) - cloudLayer.alpha) * ease;
+            rainLayer.alpha += ((wet && !snowing ? 1 : 0) - rainLayer.alpha) * ease;
+            snowLayer.alpha += ((snowing ? 1 : 0) - snowLayer.alpha) * ease;
+            heat += ((sky == Sky.Heat ? 1 : 0) - heat) * ease;
+            glow.color = new Color(1, 1, 1, heat);
+            sun.localScale = Vector3.one * (1 + 0.2f * heat);
+            sunRays.localRotation = Quaternion.Euler(0, 0, -drift * 8);
+            float lift = new[] { 0, 14, 0, -26 }[(int)w.Season];
+            sun.anchoredPosition = new Vector2(sun.anchoredPosition.x, Mathf.Lerp(sun.anchoredPosition.y, -77 + lift, ease));
+            dusk.color = new Color(0.08f, 0.1f, 0.24f, 0.10f * cloudLayer.alpha + (w.Season == Season.Winter ? 0.08f : 0));
+
+            // One slow breath of light for each day.
+            float hour = book.Game.Hour, breath = 0.55f + 0.45f * Mathf.Sin(Mathf.PI * hour), rays = w.Rays(sky);
+            for (int i = 0; i < spots.Length; i++)
+            {
+                var s = spots[i];
+                float light = w.S.places[i].open || s.Tree.Here ? (rays - (i < w.Overhung.Length ? w.Overhung[i] : 0)) / 36f : rays / 60f;
+                s.Light += (light - s.Light) * ease;
+                s.Beam.color = new Color(1, 1, 1, Mathf.Clamp01(s.Light) * breath * 0.62f);
+                float level = 12 + (Deep - 34) * w.S.places[i].water / (float)Mathf.Max(1, w.HoldOf(w.S.places[i]));
+                s.Level += (level - s.Level) * Mathf.Min(1, dt * 4);
+                s.Water.anchoredPosition = new Vector2(s.Water.anchoredPosition.x, -H + s.Level - 60);
+                s.Tree.Frame(dt, wet ? 2 : 1);
+                s.Under.Frame(dt, wet ? 1.6f : 0.8f);
+            }
+            for (int i = 0; i < clouds.Length; i++)
+                clouds[i].anchoredPosition = new Vector2(Mathf.Repeat(drift * (10 + 3 * i) + i * 390, W + 280) - 140, clouds[i].anchoredPosition.y);
+            rain.anchoredPosition = new Vector2(W / 2, -H / 2 - Mathf.Repeat(drift * 560, H));
+            snow.anchoredPosition = new Vector2(W / 2 + 14 * Mathf.Sin(drift * 0.6f), -H / 2 - Mathf.Repeat(drift * 60, H));
+
+            foreach (var m in motes)
+            {
+                if (m.T >= 1) continue;
+                if ((m.Wait -= dt) > 0) continue;
+                m.T += dt / m.Span;
+                if (m.T >= 1) { m.Look.gameObject.SetActive(false); continue; }
+                float a = m.T, b = 1 - a;
+                m.Rect.anchoredPosition = b * b * m.A + 2 * b * a * m.B + a * a * m.C;
+                var c = m.Look.color;
+                c.a = Mathf.Clamp01(6 * a) * Mathf.Clamp01(3 * b);
+                m.Look.color = c;
+            }
+        }
+    }
+}

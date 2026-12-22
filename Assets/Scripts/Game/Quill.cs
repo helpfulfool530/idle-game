@@ -18,6 +18,7 @@ namespace LiberSilvae
         public static readonly Color Gold = new Color32(0xF7, 0xDC, 0x8A, 255);
 
         static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
+        static readonly HashSet<string> known = new HashSet<string>();
         static Font uncial, roman, italic;
 
         public static Font Uncial => uncial ? uncial : uncial = Resources.Load<Font>("Fonts/UncialAntiqua");
@@ -30,12 +31,26 @@ namespace LiberSilvae
             if (sprites.TryGetValue(name, out var s) && s) return s;
             var file = Resources.Load<TextAsset>("Art/" + name);
             var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = name };
-            tex.LoadImage(file.bytes, true);
+            if (file) tex.LoadImage(file.bytes, true);
+            else
+            {
+                Debug.LogWarning("There is no picture called " + name);
+                tex.SetPixels32(new Color32[4]);
+                tex.Apply(false, true);
+            }
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.filterMode = FilterMode.Bilinear;
             s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 200, 0,
                 SpriteMeshType.FullRect, Vector4.one * (border * 2));
             return sprites[name] = s;
+        }
+
+        /// <summary>Whether there is a picture of this name.</summary>
+        public static bool Has(string name)
+        {
+            if (sprites.TryGetValue(name, out var s) && s || known.Contains(name)) return true;
+            if (!Resources.Load<TextAsset>("Art/" + name)) return false;
+            return known.Add(name);
         }
 
         /// <summary>Lets go of a large picture that is no longer shown.</summary>
@@ -93,6 +108,25 @@ namespace LiberSilvae
             t.raycastTarget = false;
             t.text = text;
             return t;
+        }
+
+        /// <summary>Gives writing a dark edge, so that it can be read over a painting.</summary>
+        public static Text Edged(Text t, float strength = 0.9f)
+        {
+            var edge = t.gameObject.AddComponent<Outline>();
+            edge.effectColor = new Color(0.1f, 0.06f, 0.04f, strength);
+            edge.effectDistance = new Vector2(1.5f, -1.5f);
+            return t;
+        }
+
+        /// <summary>An unseen patch that can be pressed.</summary>
+        public static Button Touch(Transform parent, float x, float y, float w, float h, UnityAction onClick)
+        {
+            var b = Fill(parent, Color.clear, x, y, w, h, true).gameObject.AddComponent<Button>();
+            b.transition = Selectable.Transition.None;
+            b.navigation = new Navigation { mode = Navigation.Mode.None };
+            b.onClick.AddListener(onClick);
+            return b;
         }
 
         /// <summary>Writes one or two lines, broken near the middle so that no word is left alone on the second.</summary>
