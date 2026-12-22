@@ -43,6 +43,7 @@ namespace LiberSeminum
 
         readonly Text season, yearName, sugar, breath, deskCount, deskHint, handNote, aboutTitle, aboutText, compost, pineLife, bossName;
         readonly RectTransform snail, desk, banner;
+        readonly GameObject bossPlate;
         readonly Text bannerTitle, bannerText;
         readonly CanvasGroup bannerFade;
         readonly Gauge pineGauge, bossGauge, breathGauge;
@@ -67,6 +68,7 @@ namespace LiberSeminum
         float fellWhen;
         bool staying;
         readonly List<int> stay = new List<int>();
+        List<int> mayStay = new List<int>();
 
         // ---------- laying out the page ----------
 
@@ -85,11 +87,19 @@ namespace LiberSeminum
             for (int r = 0; r < Field.Rows; r++) rows[r] = Quill.Box(glade, "Row " + r, 0, 0, BW, BH);
             for (int p = 0; p < Field.Plots; p++) trees[p] = MakeTree(p);
             sky = Quill.Box(glade, "Sky", 0, 0, BW, BH);
+            for (int p = 0; p < Field.Plots; p++)
+            {
+                // The count of boughs hangs over everything, or the row in front would hide it.
+                var foot = At(Field.Col(p), Field.Row(p));
+                trees[p].Bough = Quill.Write(sky, Quill.Roman, 20, Quill.Gold, TextAnchor.MiddleCenter, foot.x - 50, foot.y - 6, 100, 24);
+                trees[p].Bough.gameObject.AddComponent<Outline>().effectColor = Quill.Ink;
+            }
             near = new Flourish(sky, BW);
             var touch = Quill.Fill(glade, Color.clear, 0, 0, BW, BH, true).gameObject.AddComponent<Touch>();
             touch.Moved = at => { pointer = ToGlade(at); pointerIn = true; };
             touch.Left = () => { pointerIn = false; over_ = -1; };
             touch.Pressed = at => { pointer = ToGlade(at); PressPlot(PlotAt(pointer)); };
+            bossPlate = Quill.Fill(glade, new Color(0.12f, 0.07f, 0.04f, 0.62f), 314, 4, 532, 60).gameObject;
             bossName = Quill.Write(glade, Quill.Roman, 25, Quill.Cream, TextAnchor.MiddleCenter, 280, 8, 600, 30);
             bossName.gameObject.AddComponent<Shadow>().effectColor = Color.black;
             bossGauge = new Gauge(glade, Quill.Rubric, 330, 40, 500, 16);
@@ -236,8 +246,6 @@ namespace LiberSeminum
             v.Art = Foot(v.Root, "shadow", 100, 100, 0);
             v.Nest = Foot(v.Root, "shadow", 46, 46, 0);
             v.Life = new Gauge(v.Root, Quill.Green, -30, 14, 70, 9);
-            v.Bough = Quill.Write(v.Root, Quill.Roman, 20, Quill.Gold, TextAnchor.MiddleCenter, -45, 0, 100, 24);
-            v.Bough.gameObject.AddComponent<Outline>().effectColor = Quill.Ink;
             return v;
         }
 
@@ -342,8 +350,9 @@ namespace LiberSeminum
                 var t = S.plots[p];
                 bool may = card != null && Card.All[card.card].Sort != Sort.Sky && F.Would(card, p) != Field.Use.No;
                 bool canStay = staying && stay.Contains(p);
-                v.Ring.enabled = canStay || may || card == null && p == over_ && !staying;
-                v.Ring.color = canStay ? Quill.Gold : p == over_ ? (may && F.Would(card, p) == Field.Use.Replace ? new Color(1, 0.35f, 0.25f, 1) : new Color(1, 0.9f, 0.5f, 1)) : new Color(1, 1, 0.85f, 0.45f);
+                bool bright = staying && mayStay.Contains(p);
+                v.Ring.enabled = bright || may || card == null && p == over_ && !staying;
+                v.Ring.color = bright ? canStay ? new Color(1, 0.8f, 0.2f, 1) : new Color(1, 0.95f, 0.75f, 0.6f) : p == over_ ? (may && F.Would(card, p) == Field.Use.Replace ? new Color(1, 0.35f, 0.25f, 1) : new Color(1, 0.9f, 0.5f, 1)) : new Color(1, 1, 0.85f, 0.45f);
                 bool any = !t.Empty;
                 if (v.Art.gameObject.activeSelf != any)
                 {
@@ -368,7 +377,7 @@ namespace LiberSeminum
                 bool caught = weather && !F.Sheltered(p);
                 float lean = v.Shake * 4 * Mathf.Sin(Time.unscaledTime * 40) + (weather && S.season == 2 ? 5 * Mathf.Sin(Time.unscaledTime * 5 + p) * (caught ? 1.6f : 0.6f) : 0);
                 rt.localRotation = Quaternion.Euler(0, 0, lean);
-                v.Art.color = t.asleep > 0 || caught && S.season != 2 ? new Color(0.66f, 0.76f, 1f) : staying && !Chronicle.MayStay().Contains(p) ? new Color(0.55f, 0.5f, 0.45f) : Color.white;
+                v.Art.color = t.asleep > 0 || caught && S.season != 2 ? new Color(0.66f, 0.76f, 1f) : staying && !bright ? new Color(0.4f, 0.36f, 0.33f, 0.55f) : Color.white;
                 v.Shade.rectTransform.sizeDelta = new Vector2(v.Height * 0.7f, 22);
                 v.Gold.gameObject.SetActive(t.gilt);
                 if (t.gilt) v.Gold.rectTransform.sizeDelta = Vector2.one * v.Height * 1.25f;
@@ -454,6 +463,7 @@ namespace LiberSeminum
             foreach (var kv in beasts) if (!kv.Value.Seen) { (gone ??= new List<int>()).Add(kv.Key); Put(kv.Value); }
             if (gone != null) foreach (int id in gone) beasts.Remove(id);
             bossGauge.Root.SetActive(boss != null);
+            bossPlate.SetActive(boss != null);
             bossName.text = boss == null ? "" : boss.Kind.Name + (F.Rage > 1 ? ", raging" : "");
             if (boss != null) bossGauge.Show(boss.hp / boss.max);
         }
@@ -601,7 +611,7 @@ namespace LiberSeminum
             if (staying)
             {
                 if (stay.Remove(p)) { }
-                else if (Chronicle.MayStay().Contains(p))
+                else if (mayStay.Contains(p))
                 {
                     int most = S.won ? 2 : 1;
                     while (stay.Count >= most) stay.RemoveAt(0);
@@ -748,12 +758,12 @@ namespace LiberSeminum
             for (int i = 0; i < 3; i++) pace[i].Choose(pace[i].Label.text == "" ? new[] { "II", ">", ">>" }[i] : pace[i].Label.text, Folio.Game.Pace == i);
             novice.Choose(new[] { "Let a novice help", "Novice plants cards", "Novice does it all" }[Chronicle.S.novice], Chronicle.S.novice > 0);
             sound.Choose(Chronicle.S.mute ? "Sound is off" : "Sound is on", !Chronicle.S.mute);
-            handNote.text = S.hand.Count > 0 ? "" : S.opened == 0 ? "Buy your first packet on the right, then sweep across it to open it."
+            handNote.text = S.hand.Count > 0 ? "" : S.opened == 0 && Chronicle.S.years == 0 ? "Buy your first packet on the right, then sweep across it to open it."
                 : "In the margin: \u201C" + Names.Remark(S.opened * 5 + Chronicle.S.years * 11) + "\u201D";
             compost.text = "Compost";
             if (staying)
             {
-                int most = Math.Min(S.won ? 2 : 1, Chronicle.MayStay().Count);
+                int most = Math.Min(S.won ? 2 : 1, mayStay.Count);
                 stayButton.Set(stay.Count == 0 ? "Choose a tree" : stay.Count < most ? "Keep only this one" : stay.Count == 1 ? "Let it stand for ever" : "Let them stand for ever", stay.Count > 0);
             }
             About();
@@ -837,8 +847,10 @@ namespace LiberSeminum
                 + Row(t.FromSeasons, Scribe.Count(t.Seasons, "season") + " seen through")
                 + Row(t.FromCards, Scribe.Count(t.NewCards, "new card") + " for the herbal")
                 + Row(t.FromWin, "a whole year")
+                + Row(t.FromYear, "one more year of growth")
                 + "\nThe trunk has grown " + Quill.Red(Scribe.Count(t.Rings, "ring")) + ".";
-            bool can = Chronicle.MayStay().Count > 0;
+            mayStay = Chronicle.MayStay();
+            bool can = mayStay.Count > 0, two = S.won && mayStay.Count > 1;
             Folio.Say(S.won ? "The Year Is Done" : "The Year Ends Early", words, can ? "Choose an old tree" : "To the rings", () =>
             {
                 if (!can) { Close(); return; }
@@ -847,7 +859,7 @@ namespace LiberSeminum
                 Folio.Game.Waiting = true;
                 handBox.gameObject.SetActive(false);
                 stayBox.gameObject.SetActive(true);
-                stayWords.text = "Choose " + (S.won && Chronicle.MayStay().Count > 1 ? "two" : "one") + " of the bright ones. Every year after this begins with " + (S.won && Chronicle.MayStay().Count > 1 ? "them" : "it") + " full grown.";
+                stayWords.text = "Choose " + (two ? "two" : "one") + " of the bright ones. Every year after this begins with " + (two ? "them" : "it") + " full grown.";
                 bannerLeft = 0;
                 Refresh();
             });

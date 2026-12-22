@@ -63,12 +63,12 @@ namespace LiberSeminum
                 cards[i].Rt.localScale = Vector3.one * (beast < 0 && i == card ? 1.06f : 1);
             }
             count.text = n + " of " + cards.Length + " cards found";
-            for (int i = 0; i < creatures.Length; i++) creatures[i].color = beast == i ? new Color(1, 0.95f, 0.75f) : Color.white;
+            for (int i = 0; i < creatures.Length; i++) creatures[i].color = !Chronicle.S.met[i] ? Unknown : beast == i ? new Color(1, 0.95f, 0.75f) : Color.white;
             if (beast >= 0) { ShowBeast(BeastKind.All[beast]); return; }
             var c = Card.All[card];
             bool known = Chronicle.S.seen[card];
             art.sprite = Quill.Art(c.IsTree ? CardView.TreeArt(card, 3, 1) : CardView.Picture(card));
-            art.color = known ? Color.white : new Color(0.16f, 0.1f, 0.06f, 0.35f);
+            art.color = known ? Color.white : Unknown;
             title.text = known ? c.Name : "Not yet found";
             latin.text = known ? c.Latin : "";
             does.text = known ? c.Does : "Look for it in the packet of " + Lower(Packet.All[c.Packet].Name) + ".";
@@ -79,17 +79,19 @@ namespace LiberSeminum
             found.text = known ? "From the packet of " + Lower(Packet.All[c.Packet].Name) : "";
         }
 
+        static readonly Color Unknown = new Color(0.16f, 0.1f, 0.06f, 0.35f);
         static string Lower(string the) => "t" + the.Substring(1);
         static string Row(int[] v) => v[0] + ", then " + v[1] + ", " + v[2] + " and " + v[3];
 
         void ShowBeast(BeastKind b)
         {
             art.sprite = Quill.Art((b.Boss ? "boss_" : "beast_") + b.Id);
-            art.color = Color.white;
-            title.text = b.Name;
+            bool met = Chronicle.S.met[beast];
+            art.color = met ? Color.white : Unknown;
+            title.text = met ? b.Name : "Not yet met";
             latin.text = b.Boss ? "It comes at the end of " + Field.SeasonNames[b.From].ToLowerInvariant() : "From " + Field.SeasonNames[b.From].ToLowerInvariant() + (b.Until < 4 ? " until " + Field.SeasonNames[b.Until].ToLowerInvariant() : " to the end of the year");
-            does.text = b.Note;
-            gloss.text = b.Armour > 0 ? "Every blow against it does " + b.Armour + " less, though never less than 1. Many small blows are wasted on it." : "";
+            does.text = met ? b.Note : "";
+            gloss.text = met && b.Armour > 0 ? "Every blow against it does " + b.Armour + " less, though never less than 1. Many small blows are wasted on it." : "";
             table.text = "";
             found.text = b.Boss ? Chronicle.S.beaten[beast] ? "You have driven it off" : "Not yet driven off" : "";
         }

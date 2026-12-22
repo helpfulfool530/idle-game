@@ -66,8 +66,8 @@ namespace LiberSeminum
         public readonly Gifts G;
         public readonly List<Fx> Happened = new List<Fx>();
         readonly bool[] packetsOpen;
-        /// <summary>Set by the chronicle: told of each card drawn and each boss beaten.</summary>
-        public Action<int> Drew, Beat;
+        /// <summary>Set by the chronicle: told of each card drawn, each boss beaten and each creature that comes.</summary>
+        public Action<int> Drew, Beat, Came;
 
         public Field(YearState s, Gifts g, bool[] packetsOpen) { S = s; G = g; this.packetsOpen = packetsOpen; }
 
@@ -584,6 +584,7 @@ namespace LiberSeminum
         {
             double life = Math.Ceiling(BeastKind.All[kind].Life * Hardness);
             S.beasts.Add(new Beast { id = S.nextId++, kind = kind, side = side, y = row, x = (side < 0 ? -1.2 : Cols + 0.2) + side * Roll(100) * 0.006, hp = life, max = life, special = 5 });
+            Came?.Invoke(kind);
         }
 
         void MoveBeasts(double dt)

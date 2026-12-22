@@ -61,9 +61,9 @@ namespace LiberSeminum
             {
                 float x = X + i % 5 * 125, y = 362 + i / 5 * 172;
                 Quill.Picture(Root, "plate", x, y, 119, 164, 6);
-                oldArt[i] = Quill.Fill(Root, Color.white, x + 8, y + 8, 103, 104);
+                oldArt[i] = Quill.Fill(Root, Color.white, x + 8, y + 6, 103, 96);
                 oldArt[i].preserveAspect = true;
-                oldNames[i] = Quill.Write(Root, Quill.Italic, 18, Quill.Ink, TextAnchor.MiddleCenter, x + 2, y + 114, 115, 48);
+                oldNames[i] = Quill.Write(Root, Quill.Italic, 17, Quill.Ink, TextAnchor.MiddleCenter, x + 2, y + 100, 115, 60);
             }
             Quill.Button(Root, X + 500, 534 + 4, 119, 74, 21, () => Folio.ToHerbal()).Label.text = "The\nHerbal";
 

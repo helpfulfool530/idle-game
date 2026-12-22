@@ -145,7 +145,7 @@ namespace LiberSeminum
             new Packet { Name = "The Clearing", From = "Open ground, first trees", Price = 20 },
             new Packet { Name = "The Stream", From = "Wet feet, rich soil", Price = 34 },
             new Packet { Name = "The Deep Wood", From = "Slow, dark and strong", Price = 56 },
-            new Packet { Name = "The High Wood", From = "Berries, birds and one knight", Price = 84 },
+            new Packet { Name = "The High Wood", From = "Berries, birds, a knight", Price = 84 },
         };
     }
 }

@@ -24,7 +24,7 @@ def add(group, name, prompt, size=(1008, 1008)):
 
 # ---------- the creatures of the margins ----------
 for name, words in {
-    "beast_caterpillar_v1": "one fat green caterpillar with yellow stripes and a cross face, walking.",
+    "beast_caterpillar_v2": "one fat green caterpillar with yellow stripes, walking, with a plain green head, two small black eyes, angry eyebrows and a frowning mouth.",
     "beast_snail_v1": "one grey brown snail with a striped spiral shell, creeping.",
     "beast_hare_v1": "one brown hare in full leap, ears back, holding a small sword.",
     "beast_beetle_v1": "one shiny black beetle with large jaws, walking.",
@@ -32,8 +32,8 @@ for name, words in {
     "beast_wolf_v1": "one lean pale blue grey wolf, running, teeth bared.",
     "boss_greatsnail_v1": "one enormous old snail whose spiral shell carries a small stone castle with two towers and red flags.",
     "boss_drake_v1": "one red dragon with bat wings and a curling tail, breathing a long orange flame.",
-    "boss_hareking_v1": "one large brown hare standing upright on its hind legs, with a gold crown, a red cloak and a brass hunting horn.",
-    "boss_wyrm_v1": "one long pale blue serpent dragon without legs, covered in icicles, with a white beard, breathing frost.",
+    "boss_hareking_v2": "one large brown hare standing upright on its hind legs, with a gold crown and a red cloak, blowing a curved brass hunting horn that it holds to its mouth with both front paws.",
+    "boss_wyrm_v2": "one long pale blue serpent dragon without legs, covered in icicles, with a white beard, roaring with its mouth wide open.",
     # ---------- the birds and beasts that help ----------
     "card_tit_v1": "one small blue and yellow titmouse in flight, wings spread.",
     "card_hedgehog_v1": "one round brown hedgehog walking.",

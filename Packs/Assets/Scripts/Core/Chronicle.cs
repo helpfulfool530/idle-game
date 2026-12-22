@@ -46,7 +46,7 @@ namespace LiberSeminum
     {
         public int years, chapter = 1, rings, ringsEver;
         public double played;
-        public bool[] boons = new bool[Boon.All.Count], packets = new bool[Packet.All.Length], seen = new bool[Card.All.Count], beaten = new bool[BeastKind.All.Length];
+        public bool[] boons = new bool[Boon.All.Count], packets = new bool[Packet.All.Length], seen = new bool[Card.All.Count], beaten = new bool[BeastKind.All.Length], met = new bool[BeastKind.All.Length];
         public List<OldTree> old = new List<OldTree>();
         public YearState year;
         public bool inYear, ended, mute;
@@ -54,7 +54,7 @@ namespace LiberSeminum
     }
 
     /// <summary>What one year left behind.</summary>
-    public sealed class Tally { public int Felled, FromFelled, Seasons, FromSeasons, NewCards, FromCards, FromWin, Rings; public bool Won; }
+    public sealed class Tally { public int Felled, FromFelled, Seasons, FromSeasons, NewCards, FromCards, FromWin, FromYear, Rings; public bool Won; }
 
     /// <summary>The forest across the years: old trees that stay, rings carved into boons, packets and cards met.</summary>
     public sealed class Chronicle
@@ -73,9 +73,9 @@ namespace LiberSeminum
         }
 
         public bool Has(string boon) => S.boons[Boon.Find(boon)];
-        Field Bind(YearState y) => new Field(y, new Gifts(Has, S.years > 0), S.packets) { Drew = Met, Beat = Beaten };
+        Field Bind(YearState y) => new Field(y, new Gifts(Has, S.years > 0), S.packets) { Drew = Found, Beat = Beaten, Came = kind => S.met[kind] = true };
 
-        void Met(int card) { if (S.seen[card]) return; S.seen[card] = true; S.year.newCards++; }
+        void Found(int card) { if (S.seen[card]) return; S.seen[card] = true; S.year.newCards++; }
         void Beaten(int beast)
         {
             S.beaten[beast] = true;
@@ -104,7 +104,8 @@ namespace LiberSeminum
             t.FromSeasons = t.Seasons * (2 + y.chapter);
             t.FromCards = y.newCards;
             t.FromWin = y.won ? 5 + 5 * y.chapter : 0;
-            t.Rings = 1 + t.FromFelled + t.FromSeasons + t.FromCards + t.FromWin;
+            t.FromYear = 1;
+            t.Rings = t.FromYear + t.FromFelled + t.FromSeasons + t.FromCards + t.FromWin;
             return t;
         }
 
