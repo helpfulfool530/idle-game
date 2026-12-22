@@ -13,7 +13,10 @@ import cv2
 import numpy as np
 from PIL import Image
 
-ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "Assets", "Resources", "Art")
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "Assets")
+ART = os.path.join(ASSETS, "Resources", "Art")
+# The cover shows while the game loads, so it lies beside the page and not inside the game.
+COVER = os.path.join(ASSETS, "WebGLTemplates", "Manuscript")
 AGES = ("sapling", "young", "mature", "ancient")
 SIZES = {"beast": 192, "boss": 384, "card": 224, "thrush": 128}
 TREE_SIZES = (160, 240, 340, 420)
@@ -33,13 +36,20 @@ def cutout(im):
     flat = band & (np.linalg.norm(lab - np.median(lab[band], 0), axis=2) < 9)
     fit = np.linalg.lstsq(terms[flat][::7], np.concatenate([lab, rgb], 2)[flat][::7], rcond=None)[0]
     ground = terms @ fit
+    off = cv2.GaussianBlur(lab - ground[..., :3], (0, 0), 0.8)
     away = cv2.GaussianBlur(np.linalg.norm(lab - ground[..., :3], axis=2), (0, 0), 0.8)
     clear = away < 9
+    # Beside an outline the ground is often painted a little darker and redder: still ground, where it touches the open ground.
+    shade = clear | ((off[..., 0] > -20) & (off[..., 0] < 9) & (off[..., 1] > -3) & (off[..., 1] < 11) & (off[..., 2] > -5) & (off[..., 2] < 14))
+    count, parts = cv2.connectedComponents(shade.astype(np.uint8), connectivity=4)
+    open_ = np.unique(np.concatenate([parts[0], parts[-1], parts[:, 0], parts[:, -1]]))
+    clear |= shade & np.isin(parts, open_[open_ > 0])
     count, parts, stats, _ = cv2.connectedComponentsWithStats(clear.astype(np.uint8), connectivity=4)
     rim = set(np.unique(np.concatenate([parts[0], parts[-1], parts[:, 0], parts[:, -1]])))
-    for i in range(1, count):  # a small pale spot inside a figure is part of it; a gap of any size is not
+    for i in range(1, count):  # a small pale spot inside a figure is part of it, unless it is just the colour of the ground
         if i not in rim and stats[i, cv2.CC_STAT_AREA] < w * h * 0.0003:
-            clear[parts == i] = False
+            spot = parts == i
+            if stats[i, cv2.CC_STAT_AREA] < 12 or np.median(away[spot]) > 6.5: clear[spot] = False
     count, parts, stats, _ = cv2.connectedComponentsWithStats((~clear).astype(np.uint8), connectivity=8)
     for i in range(1, count):  # specks of the ground
         if stats[i, cv2.CC_STAT_AREA] < w * h * 0.0004:
@@ -102,7 +112,8 @@ def main():
             wide = im.height * 1160 / 612
             if wide < im.width: im = im.crop((round((im.width - wide) / 2), 0, round((im.width + wide) / 2), im.height))
             else: im = im.crop((0, im.height - round(im.width * 612 / 1160), im.width, im.height))
-            total += save("cover.jpg" if name == "cover" else name + ".bytes", im.resize((1160 if name == "cover" else 1450, 612 if name == "cover" else 765), Image.LANCZOS), out, 84)
+            if name == "cover": save("cover.jpg", im.resize((1160, 612), Image.LANCZOS), COVER if out == ART else out, 84)
+            else: total += save(name + ".bytes", im.resize((1450, 765), Image.LANCZOS), out, 84)
             continue
         im = cutout(im)
         if row.get("flip", "").strip() == "yes": im = im.transpose(Image.FLIP_LEFT_RIGHT)
