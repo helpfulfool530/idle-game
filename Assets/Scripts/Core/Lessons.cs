@@ -69,7 +69,7 @@ namespace LiberSilvae
                 y => y.Year > 0.56),
             new Lesson("Thirst in the Frost",
                 "Roots cannot drink ice. When the ground freezes, very little water comes in, while sun and wind still draw it out of the leaves. Needles meet this with a thick coat of wax and pores that shut tight. Broad leaves have no such armour, which is one reason most broadleaved trees drop them before winter.",
-                "In a frost, narrow the pores until it thaws.",
+                "In a frost, watch the water. If it will not last the day, narrow the pores until it thaws.",
                 y => y.Now == Weather.Frost && y.SunHeight > 0),
             new Lesson("Weather for Seeds",
                 "The scales of a pine cone bend as they dry. In damp air the cone shuts, and in dry air it opens and lets its winged seeds go, so they travel on the days when the wind can carry them furthest. The cone does this even after it is dead. Yews trust to birds instead, which eat the red cup and carry off the seed.",

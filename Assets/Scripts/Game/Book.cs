@@ -213,6 +213,9 @@ namespace LiberSilvae
                 words += $"It is the greatest {kind.Name} yet.\nThe forest standeth at {Math.Floor(Grove.OldGrowth * 100 + 1e-9)}% old growth, and its shelter\nhelpeth new trees grow {Math.Round((Grove.Shelter - 1) * 100)}% faster.";
             else if (y.S.seedSugar <= 0) words += "None of its sugar went to seeds.\nNext year, turn some to seeds before autumn.";
             else words += "Spend them on gifts that make\nevery tree after it stronger.";
+            if (!y.S.closed && y.S.seedSugar > 0 && Grove.S.years <= 3)
+                words += y.Broadleaf ? "\n<i>In autumn, call the leaves home before frost or wind can take them.</i>"
+                    : "\n<i>In autumn, " + kind.CloseWord.ToLowerInvariant() + " on a dry or windy day for more seeds.</i>";
             bool done = Grove.OldGrowth >= 1 && !Grove.S.finished;
             Say("Winter", words, done ? "Read on" : "Spend the seeds", () =>
             {

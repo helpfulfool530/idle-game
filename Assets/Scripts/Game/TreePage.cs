@@ -255,6 +255,8 @@ namespace LiberSilvae
                     if (next == Weather.Wind) return "A great wind cometh tomorrow, when seeds go furthest.";
                 }
             }
+            if (autumn && y.Broadleaf && y.Size(Organ.Leaves) < 0.15 * y.S.prime[(int)Organ.Leaves])
+                return "Most of the leaves are gone, and little more sugar will be made. The year may as well be closed.";
             if (y.WaterShort)
                 return y.Now == Weather.Frost
                     ? wise ? "Frost locketh the water in the soil, and the tree draweth its pores in." : "Frost locketh the water in the soil. Narrow the pores until it thaweth."
