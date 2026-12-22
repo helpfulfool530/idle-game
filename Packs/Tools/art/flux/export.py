@@ -23,7 +23,7 @@ SIZES = {"beast": 192, "boss": 384, "card": 224, "thrush": 128}
 TREE_SIZES = (160, 240, 340, 420)
 # The colour each kind turns in autumn, on OpenCV's hue circle of 180, and how much lighter it gets.
 # Alders drop their leaves nearly green, as real ones do.
-AUTUMN = {"birch": (24, 1.6), "hazel": (21, 1.5), "alder": (33, 1.1), "willow": (27, 1.4), "oak": (13, 1.2), "rowan": (4, 1.15), "beech": (10, 1.25)}
+AUTUMN = {"birch": (24, 1.6), "hazel": (21, 1.5), "alder": (33, 1.2), "willow": (25, 1.3), "oak": (14, 1.15), "rowan": (5, 1.15), "beech": (14, 1.2)}
 
 
 def cutout(im):
@@ -66,8 +66,8 @@ def autumn(im, hue, lighter):
     rgba = np.asarray(im.convert("RGBA"))
     hsv = cv2.cvtColor(rgba[..., :3], cv2.COLOR_RGB2HSV).astype(np.float32)
     h, sat, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
-    green = np.clip((h - 22) / 8, 0, 1) * np.clip((100 - h) / 8, 0, 1) * np.clip((sat - 25) / 40, 0, 1)
-    turned = np.stack([np.clip(hue + (h - 48) * 0.18, 0, 179), np.clip(sat * 1.15 + 35, 0, 235), np.clip(v * lighter + 20, 0, 245)], -1)
+    green = np.clip((h - 28) / 7, 0, 1) * np.clip((100 - h) / 8, 0, 1) * np.clip((sat - 25) / 40, 0, 1)
+    turned = np.stack([np.clip(hue + (h - 48) * 0.18, 0, 179), np.clip(sat * 1.25 + 75, 0, 235), np.clip(v * lighter + 20, 0, 245)], -1)
     # The two hues are mixed as colours, not as angles, or the edges would pass through every hue between them.
     before = rgba[..., :3].astype(np.float32)
     after = cv2.cvtColor(turned.round().astype(np.uint8), cv2.COLOR_HSV2RGB).astype(np.float32)
@@ -130,7 +130,7 @@ def main():
     if len(args) > 1:
         folder = os.path.expanduser(args[1])
         tree = lambda name: Image.open(os.path.join(folder, f"tree_{name}.bytes")).convert("RGBA")
-        for kind in sorted({f.split("_")[1] for f in os.listdir(folder) if f.startswith("tree_")}):
+        for kind in sorted({f.split("_")[1] for f in os.listdir(folder) if f.startswith("tree_") and f.endswith("_ancient.bytes")}):
             for i, age in enumerate(AGES):
                 summer = tree(f"{kind}_{age}")
                 total += save(f"tree_{kind}_{i}.bytes", few(stand(summer, TREE_SIZES[i])), out)

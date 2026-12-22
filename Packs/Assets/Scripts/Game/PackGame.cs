@@ -10,7 +10,7 @@ namespace LiberSeminum
     /// </summary>
     public sealed class PackGame : MonoBehaviour
     {
-        const float SaveEvery = 10;
+        const float SaveEvery = 5;
         const double Step = 0.05;
 
         public Chronicle Chronicle { get; private set; }

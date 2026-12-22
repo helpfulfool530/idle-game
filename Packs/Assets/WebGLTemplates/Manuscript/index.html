@@ -33,7 +33,13 @@
     productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
     productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
   }, p => { document.getElementById('bar').style.width = 100 * p + '%'; })
-    .then(() => loading.remove())
+    .then(game => {
+      loading.remove();
+      // Save when the page is hidden, reloaded or closed.
+      const save = () => game.SendMessage('Main Camera', 'Save');
+      document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+      addEventListener('pagehide', save);
+    })
     .catch(e => { document.getElementById('words').textContent = 'The page could not be opened: ' + e; });
 </script>
 </body>

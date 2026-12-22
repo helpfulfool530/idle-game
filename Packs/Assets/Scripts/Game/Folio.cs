@@ -72,7 +72,13 @@ namespace LiberSeminum
             BindNote();
             field.Show(false); rings.Show(false); herbal.Show(false);
 
-            if (Game.Chronicle.S.inYear) { Turn(field); if (Game.Field.S.over) field.YearOver(); }
+            if (Game.Chronicle.S.inYear)
+            {
+                Turn(field);
+                if (Game.Field.S.over) field.YearOver();
+                else Say("The Year Has Waited", "It is " + Quill.Red(Field.SeasonNames[Game.Field.S.season].ToLowerInvariant()) + " in year " + Scribe.Roman(Game.Chronicle.S.years + 1)
+                              + ", and nothing has moved\nsince you laid the book down.", "Go on");
+            }
             else if (Game.Chronicle.S.years == 0) TheBeginning();
             else Turn(rings);
         }

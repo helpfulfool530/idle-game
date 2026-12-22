@@ -17,11 +17,12 @@ namespace LiberSeminum
         sealed class TreeView
         {
             public RectTransform Root;
-            public Image Shade, Gold, Art, Nest, Threads, Ring;
+            public Image Earth, Shade, Gold, Art, Nest, Threads, Ring;
             public Gauge Life;
             public Text Bough;
+            public Outline BoughRim;
             public string Shown = "";
-            public float Pop, Shake, Height = 44;
+            public float Pop, Shake, Height = 44, Clear = 1, Swell;
         }
 
         sealed class BeastView { public RectTransform Rt; public Image Img; public Gauge Life; public float Hurt, LastHp, Step, Size; public Vector2 At; public bool Seen; }
@@ -92,7 +93,8 @@ namespace LiberSeminum
                 // The count of boughs hangs over everything, or the row in front would hide it.
                 var foot = At(Field.Col(p), Field.Row(p));
                 trees[p].Bough = Quill.Write(sky, Quill.Roman, 20, Quill.Gold, TextAnchor.MiddleCenter, foot.x - 50, foot.y - 6, 100, 24);
-                trees[p].Bough.gameObject.AddComponent<Outline>().effectColor = Quill.Ink;
+                trees[p].BoughRim = trees[p].Bough.gameObject.AddComponent<Outline>();
+                trees[p].BoughRim.effectDistance = new Vector2(1.7f, 1.7f);
             }
             near = new Flourish(sky, BW);
             var touch = Quill.Fill(glade, Color.clear, 0, 0, BW, BH, true).gameObject.AddComponent<Touch>();
@@ -239,6 +241,7 @@ namespace LiberSeminum
             v.Root.anchoredPosition = Flip(at);
             v.Root.localScale = Vector3.one * Size(Field.Row(p));
             v.Ring = Foot(v.Root, "plot_ring", 120, 44, 14);
+            v.Earth = Foot(v.Root, "earth", 104, 37, 15);
             v.Shade = Foot(v.Root, "shadow", 96, 26, 10);
             v.Threads = Foot(v.Root, "threads", 96, 40, 14);
             v.Gold = Foot(v.Root, "glow", 190, 190, 40);
@@ -344,6 +347,9 @@ namespace LiberSeminum
             float breathing = 1 + 0.012f * Mathf.Sin((float)(S.breath / Field.Breath) * Mathf.PI * 2);
             var card = held ? HeldOf(held) : chosen ? HeldOf(chosen) : null;
             bool weather = F.Weather;
+            // A tree that stands before the one being looked at lets it show through.
+            int behind = over_ >= 0 && !staying ? over_ + Field.Cols : -1;
+            bool snow = S.season == 3;
             for (int p = 0; p < Field.Plots; p++)
             {
                 var v = trees[p];
@@ -356,7 +362,7 @@ namespace LiberSeminum
                 bool any = !t.Empty;
                 if (v.Art.gameObject.activeSelf != any)
                 {
-                    v.Art.gameObject.SetActive(any); v.Shade.gameObject.SetActive(any);
+                    v.Art.gameObject.SetActive(any); v.Shade.gameObject.SetActive(any); v.Earth.gameObject.SetActive(false);
                     v.Life.Root.SetActive(false); v.Bough.text = "";
                     v.Nest.gameObject.SetActive(false); v.Threads.gameObject.SetActive(false); v.Gold.gameObject.SetActive(false);
                 }
@@ -378,6 +384,10 @@ namespace LiberSeminum
                 float lean = v.Shake * 4 * Mathf.Sin(Time.unscaledTime * 40) + (weather && S.season == 2 ? 5 * Mathf.Sin(Time.unscaledTime * 5 + p) * (caught ? 1.6f : 0.6f) : 0);
                 rt.localRotation = Quaternion.Euler(0, 0, lean);
                 v.Art.color = t.asleep > 0 || caught && S.season != 2 ? new Color(0.66f, 0.76f, 1f) : staying && !bright ? new Color(0.4f, 0.36f, 0.33f, 0.55f) : Color.white;
+                bool before = p == behind || behind >= 0 && t.stage > 1 && (p == behind - 1 && Field.Col(over_) > 0 || p == behind + 1 && Field.Col(over_) < Field.Cols - 1);
+                v.Clear = Mathf.MoveTowards(v.Clear, !before ? 1 : p == behind ? 0.35f : 0.7f, dt * 4);
+                if (v.Clear < 1) { var see = v.Art.color; see.a *= v.Clear; v.Art.color = see; }
+                v.Earth.gameObject.SetActive(t.stage == 0);
                 v.Shade.rectTransform.sizeDelta = new Vector2(v.Height * 0.7f, 22);
                 v.Gold.gameObject.SetActive(t.gilt);
                 if (t.gilt) v.Gold.rectTransform.sizeDelta = Vector2.one * v.Height * 1.25f;
@@ -394,6 +404,12 @@ namespace LiberSeminum
                 if (hurt) v.Life.Show(t.hp / max);
                 string bough = (t.old ? "\u2022" : "") + (t.rings > 0 ? Scribe.Roman(t.rings) : "") + (t.old ? "\u2022" : "");
                 if (v.Bough.text != bough) v.Bough.text = bough;
+                if (bough != "")
+                {
+                    v.Swell = Mathf.Max(0, v.Swell - dt * 1.5f);
+                    v.Bough.rectTransform.localScale = Vector3.one * (1 + 0.9f * v.Swell);
+                    Ink(v.Bough, v.BoughRim, snow);
+                }
             }
             foreach (var (a, b, line) in bonds)
             {
@@ -402,6 +418,14 @@ namespace LiberSeminum
                 line.enabled = on;
                 if (on) line.color = new Color(0.97f, 0.83f, 0.42f, 0.28f + 0.4f * Mathf.Exp(-(float)S.breath * 1.6f));
             }
+        }
+
+        static readonly Color DarkGold = new Color(0.42f, 0.16f, 0.04f), PaleRim = new Color(1, 0.97f, 0.88f);
+        /// <summary>Gold with a dark edge everywhere but on snow, where it is dark with a pale edge.</summary>
+        static void Ink(Text words, Outline rim, bool snow)
+        {
+            words.color = snow ? DarkGold : Quill.Gold;
+            rim.effectColor = snow ? PaleRim : Flourish.DarkRim;
         }
 
         static readonly Dictionary<string, float> BeastSize = new Dictionary<string, float>
@@ -449,7 +473,7 @@ namespace LiberSeminum
                 v.Step += moved * (walking ? (float)kind.Speed * 26 + 3 : 9);
                 float hop = Mathf.Abs(Mathf.Sin(v.Step)) * (kind.Boss ? 5 : 7);
                 v.Rt.anchoredPosition = Flip(v.At - new Vector2(0, hop));
-                if (b.hp < v.LastHp - 0.01f) v.Hurt = 1;
+                if (b.hp < v.LastHp - 0.01f && v.Hurt < 0.05f) v.Hurt = 1;
                 v.LastHp = (float)b.hp;
                 v.Hurt = Mathf.Max(0, v.Hurt - dt * 6);
                 float s = Size(b.y) * (1 + 0.1f * v.Hurt);
@@ -642,7 +666,7 @@ namespace LiberSeminum
                 switch (fx.Kind)
                 {
                     case FxKind.Sugar:
-                        near.Say("+" + fx.Amount, above, Quill.Gold, fx.Amount > 40 ? 28 : 23, 1.3f);
+                        near.Say("+" + fx.Amount, above, S.season == 3 ? DarkGold : S.season == 2 ? Quill.Cream : Quill.Gold, fx.Amount > 40 ? 29 : 24, 1.3f, 34, S.season == 3 ? PaleRim : (Color?)null);
                         over.Fly("mote", OnPage(crown), SugarAt, 0.55f + 0.02f * p, 20, 40);
                         break;
                     case FxKind.Shot:
@@ -664,7 +688,7 @@ namespace LiberSeminum
                         near.Say(Card.StageNames[fx.Amount], above - new Vector2(0, 18), Quill.Cream, 20, 1.5f);
                         Folio.Lute.Pluck(4 + fx.Amount * 2, 0.2f);
                         break;
-                    case FxKind.Ring: v.Pop = 1; near.Say("another bough", above - new Vector2(0, 18), Quill.Cream, 18, 1.3f); break;
+                    case FxKind.Ring: v.Pop = v.Swell = 1; break;
                     case FxKind.Mended: near.Puff("glow", crown, 0.6f, 30, 110, new Color(0.5f, 0.8f, 1, 0.6f)); break;
                     case FxKind.Sown: near.Fly("card_squirrel", at - new Vector2(60, 10), at + new Vector2(60, -10), 0.7f, 50, 30); break;
                     case FxKind.Lost:

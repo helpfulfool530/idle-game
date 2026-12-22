@@ -8,7 +8,7 @@ namespace LiberSeminum
     /// <summary>Short-lived things that move across the page: drops of sugar, resin, birds, torn seals and words.</summary>
     public sealed class Flourish
     {
-        sealed class Piece { public Image Img; public Text Words; public float Age, Life; public Action<Piece, float> Move; public Action Done; public RectTransform Rt; }
+        sealed class Piece { public Image Img; public Text Words; public Outline Rim; public float Age, Life; public Action<Piece, float> Move; public Action Done; public RectTransform Rt; }
 
         readonly Transform parent;
         readonly float width;
@@ -26,7 +26,7 @@ namespace LiberSeminum
             else
             {
                 p = new Piece();
-                if (words) { p.Words = Quill.Write(parent, Quill.Roman, 24, Quill.Ink, TextAnchor.MiddleCenter, 0, 0, 360, 40); p.Rt = p.Words.rectTransform; var rim = p.Words.gameObject.AddComponent<Outline>(); rim.effectColor = new Color(0.12f, 0.06f, 0.03f, 0.9f); rim.effectDistance = new Vector2(1.6f, 1.6f); }
+                if (words) { p.Words = Quill.Write(parent, Quill.Roman, 24, Quill.Ink, TextAnchor.MiddleCenter, 0, 0, 360, 40); p.Rt = p.Words.rectTransform; p.Rim = p.Words.gameObject.AddComponent<Outline>(); p.Rim.effectDistance = new Vector2(1.9f, 1.9f); }
                 else { p.Img = Quill.Fill(parent, Color.white, 0, 0, 10, 10); p.Img.preserveAspect = true; p.Rt = p.Img.rectTransform; }
             }
             p.Rt.gameObject.SetActive(true);
@@ -38,6 +38,8 @@ namespace LiberSeminum
             live.Add(p);
             return p;
         }
+
+        public static readonly Color DarkRim = new Color(0.12f, 0.06f, 0.03f, 1);
 
         static Vector2 On(Vector2 v) => new Vector2(v.x, -v.y);
 
@@ -95,9 +97,10 @@ namespace LiberSeminum
             p.Move(p, 0);
         }
 
-        public void Say(string words, Vector2 at, Color colour, int size = 24, float seconds = 1.1f, float rise = 34)
+        public void Say(string words, Vector2 at, Color colour, int size = 24, float seconds = 1.1f, float rise = 34, Color? rim = null)
         {
             var p = Take(true);
+            p.Rim.effectColor = rim ?? DarkRim;
             p.Words.text = words;
             p.Words.fontSize = size;
             p.Life = seconds;
