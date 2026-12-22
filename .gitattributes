@@ -48,3 +48,6 @@
 # Small files kept in plain git
 Assets/Resources/Fonts/*.ttf !filter !diff !merge -text
 *.bytes -text
+
+# The cover is served as it is, so it stays an ordinary file.
+Assets/WebGLTemplates/Manuscript/cover.jpg -filter -diff -merge -text

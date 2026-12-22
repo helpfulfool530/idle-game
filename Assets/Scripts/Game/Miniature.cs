@@ -36,6 +36,7 @@ namespace LiberSilvae
         readonly Image land, coming, scene;
         readonly HashSet<string> held = new HashSet<string>();
         readonly Image omen;
+        readonly GameObject omenPlate;
         readonly RectTransform picture, sun, sunRays, sunGlow, moon, tree, forest, rain, snow, wind;
         readonly InkGraphic ground, roots, trunk;
         readonly InkGraphic[] standing = new InkGraphic[5];
@@ -121,8 +122,9 @@ namespace LiberSilvae
             for (int i = 0; i < 44; i++) motes.Add(NewMote(flow, i));
 
             // Tomorrow's weather, set in the corner of the earth.
-            omen = Quill.Picture(picture, "weather_clear", 14, H - 86, 58, 58);
-            Quill.Write(omen.transform, Quill.Italic, 18, Quill.Cream, TextAnchor.MiddleCenter, -16, 57, 90, 24, "tomorrow");
+            omenPlate = Quill.Picture(picture, "plate", 8, H - 90, 78, 82, 8).gameObject;
+            omen = Quill.Picture(omenPlate.transform, "weather_clear", 11, 4, 56, 56);
+            Quill.Write(omenPlate.transform, Quill.Italic, 18, Quill.Ink, TextAnchor.MiddleCenter, 0, 57, 78, 22, "tomorrow");
         }
 
         static Pt Scatter(int i) => new Pt(W * (i * 0.618034f % 1), H * (i * 0.754878f % 1));
@@ -199,7 +201,7 @@ namespace LiberSilvae
             foreach (var m in motes) { m.T = 1; m.Look.gameObject.SetActive(false); }
             tree.gameObject.SetActive(ShowsTree && !Unsown);
             forest.gameObject.SetActive(to == Book.Ribbon.Forest);
-            omen.gameObject.SetActive(Alive);
+            omenPlate.SetActive(Alive);
             Backdrop();
             var now = Weather();
             cloudLayer.alpha = now.cloud; rainLayer.alpha = now.rain; snowLayer.alpha = now.snow; windLayer.alpha = now.wind;
@@ -266,7 +268,7 @@ namespace LiberSilvae
                 if (drawn == 1) return;
                 drawn = 1;
                 float[] scale = { 0.72f, 0.70f, 0.78f, 0.64f, 0.64f };
-                const int turf = 0x4F7340;
+                const int turf = 0x3A4D37; // the colour of the painted hills
                 for (int i = 0; i < 5; i++)
                 {
                     int n = i;
@@ -283,7 +285,7 @@ namespace LiberSilvae
                         for (int b = 0; b < 16; b++)
                         {
                             float x = foot * (-1.1f + 2.2f * b / 15);
-                            m.Line(new Pt(x, -5 + b * 7 % 4), new Pt(x + b % 3 - 1, 4 + b * 5 % 7), 1.6f, new LiberSilvae.Ink(0x3F6328));
+                            m.Line(new Pt(x, -5 + b * 7 % 4), new Pt(x + b % 3 - 1, 4 + b * 5 % 7), 1.6f, new LiberSilvae.Ink(0x27382A));
                         }
                     });
                 }
@@ -294,7 +296,7 @@ namespace LiberSilvae
             var state = S.year;
             var y = book.Grove.Year;
             if (Alive && y.DayNumber + 1 < TreeYear.Days) omen.sprite = Quill.Art("weather_" + Skies[(int)y.WeatherOn(y.DayNumber + 1)]);
-            else omen.gameObject.SetActive(false);
+            else omenPlate.SetActive(false);
             // Leaves turn as the light fades, and are down by winter.
             double autumn = y == null ? 1 : (y.Year - 0.66) / 0.33;
             var cover = y == null ? Cover.Snow : y != null && y.Now == LiberSilvae.Weather.Frost ? Cover.Frost : Cover.Grass;
