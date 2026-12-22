@@ -21,8 +21,8 @@ namespace LiberSilvae
         static Font uncial, roman, italic;
 
         public static Font Uncial => uncial ? uncial : uncial = Resources.Load<Font>("Fonts/UncialAntiqua");
-        public static Font Roman => roman ? roman : roman = Resources.Load<Font>("Fonts/IMFellEnglish");
-        public static Font Italic => italic ? italic : italic = Resources.Load<Font>("Fonts/IMFellEnglishItalic");
+        public static Font Roman => roman ? roman : roman = Resources.Load<Font>("Fonts/SilvaeRoman");
+        public static Font Italic => italic ? italic : italic = Resources.Load<Font>("Fonts/SilvaeItalic");
 
         /// <summary>Art is drawn by Tools/art at two pixels per page unit.</summary>
         public static Sprite Art(string name, float border = 0)
@@ -86,6 +86,18 @@ namespace LiberSilvae
             return t;
         }
 
+        /// <summary>Writes one or two lines, broken near the middle so that no word is left alone on the second.</summary>
+        public static void Balance(Text t, string words)
+        {
+            if (t.text.Replace('\n', ' ') == words) return;
+            t.text = words;
+            float wide = t.preferredWidth, room = t.rectTransform.sizeDelta.x;
+            if (wide <= room || wide > room * 1.6f) return;
+            int aim = Mathf.RoundToInt(words.Length * 0.56f), after = words.IndexOf(' ', aim), before = words.LastIndexOf(' ', aim);
+            int at = after < 0 || aim - before < after - aim ? before : after;
+            if (at > 0) t.text = words.Substring(0, at) + "\n" + words.Substring(at + 1);
+        }
+
         public static PlateButton Button(Transform parent, float x, float y, float w, float h, int size, UnityAction onClick)
         {
             var img = Picture(parent, "btn_gold", x, y, w, h, 8, true);
@@ -107,6 +119,24 @@ namespace LiberSilvae
         }
     }
 
+    /// <summary>A bar that fills from the left.</summary>
+    public sealed class Gauge
+    {
+        readonly RectTransform fill;
+        readonly float x, y, w, h;
+
+        public Gauge(Transform parent, Color colour, float x, float y, float w, float h)
+        {
+            Quill.Fill(parent, Quill.Ink, x, y, w, h);
+            this.x = x + 2; this.y = y + 2; this.w = w - 4; this.h = h - 4;
+            Quill.Fill(parent, new Color32(0xD8, 0xC2, 0x90, 255), this.x, this.y, this.w, this.h);
+            fill = Quill.Fill(parent, colour, this.x, this.y, 0, this.h).rectTransform;
+        }
+
+        public float At(double v) => x + w * Mathf.Clamp01((float)v);
+        public void Show(double v) => Quill.Place(fill, x, y, w * Mathf.Clamp01((float)v), h);
+    }
+
     /// <summary>A button that is gilded when it can be used and plain when it cannot.</summary>
     public sealed class PlateButton : MonoBehaviour
     {
@@ -121,6 +151,13 @@ namespace LiberSilvae
             Button.interactable = usable;
             Plate.sprite = Quill.Art(usable ? "btn_gold" : "btn_dim", 8);
             Label.color = usable ? Quill.Ink : Quill.FadedInk;
+        }
+
+        /// <summary>For one of a set: gilded when it is the chosen one, but always usable.</summary>
+        public void Choose(string label, bool chosen)
+        {
+            Label.text = label;
+            Plate.sprite = Quill.Art(chosen ? "btn_gold" : "btn_dim", 8);
         }
     }
 }

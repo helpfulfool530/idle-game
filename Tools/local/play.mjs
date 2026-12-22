@@ -1,27 +1,74 @@
-// Loads a WebGL build in Chrome over DevTools, holds the picture, buys a trunk, saves screenshots.
+// Plays a WebGL build in Chrome over DevTools and saves screenshots.
 // Start Chrome first: flatpak run com.google.Chrome --headless=new --use-angle=vulkan --enable-gpu --remote-debugging-port=9333 --user-data-dir=<repo>/build/local/chrome --no-first-run about:blank
-// BUY=1115,306 node Tools/local/play.mjs 9333 "http://127.0.0.1:8765/?speed=20" build/local/shots
+// Then: node Tools/local/play.mjs 9333 "http://127.0.0.1:8765/?speed=20" build/local/shots "click 1167,769; wait 10; shot spring"
+// Steps, separated by semicolons. Positions are page units: 1600 across, 900 down.
+//   click X,Y [times]    drag X,Y X,Y    wait SECONDS    shot NAME    reload    fps
 import fs from 'fs';
-const [port, url, out] = process.argv.slice(2);
+const [port, url, out, script = 'shot start; fps'] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let t; for (let i = 0; i < 40; i++) { try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type == 'page'); if (t) break; } catch {} await sleep(500); }
-const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
-let id = 0; const wait = {}; const logs = [];
-ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) wait[d.id]?.(d); else if (d.method == 'Runtime.consoleAPICalled') logs.push(d.params.type + ': ' + d.params.args.map(a => a.value ?? a.description).join(' ')); else if (d.method == 'Runtime.exceptionThrown') logs.push('EXCEPTION ' + d.params.exceptionDetails.text + ' ' + (d.params.exceptionDetails.exception?.description ?? '')); };
-const cmd = (method, params = {}) => new Promise(r => { wait[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
+const sleep = s => new Promise(r => setTimeout(r, s * 1000));
+let tab;
+for (let i = 0; i < 40 && !tab; i++) {
+  try { tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type == 'page'); } catch { }
+  if (!tab) await sleep(0.5);
+}
+if (!tab) { console.log('No Chrome answers on port ' + port); process.exit(1); }
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+await new Promise(r => ws.onopen = r);
+let id = 0;
+const waiting = {}, logs = [];
+ws.onmessage = m => {
+  const d = JSON.parse(m.data);
+  if (d.id) waiting[d.id]?.(d);
+  else if (d.method == 'Runtime.consoleAPICalled') logs.push(d.params.type + ': ' + d.params.args.map(a => a.value ?? a.description).join(' '));
+  else if (d.method == 'Runtime.exceptionThrown') logs.push('EXCEPTION ' + d.params.exceptionDetails.text + ' ' + (d.params.exceptionDetails.exception?.description ?? ''));
+};
+const cmd = (method, params = {}) => new Promise(r => { waiting[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
 const js = async e => (await cmd('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result.result?.value;
-const shot = async n => fs.writeFileSync(`${out}/${n}.png`, Buffer.from((await cmd('Page.captureScreenshot')).result.data, 'base64'));
+const mouse = (type, [x, y], buttons) => cmd('Input.dispatchMouseEvent', { type, x, y, button: type == 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: 1 });
+const at = s => s.split(',').map(Number);
+
+async function ready() {
+  const t0 = Date.now();
+  for (let i = 0; i < 120; i++) {
+    await sleep(0.5);
+    if (await js("document.readyState=='complete' && !document.getElementById('loading')")) break;
+    if (i == 119) console.log('did not finish loading');
+  }
+  console.log('loaded in ' + ((Date.now() - t0) / 1000).toFixed(1) + 's');
+  await sleep(2.5);
+}
+
+const does = {
+  // Unity only notices a press after it has seen the mouse arrive.
+  async click(p, times = 1) {
+    p = at(p);
+    await mouse('mouseMoved', p, 0); await sleep(0.08);
+    for (let i = 0; i < times; i++) { await mouse('mousePressed', p, 1); await sleep(0.06); await mouse('mouseReleased', p, 0); await sleep(0.1); }
+  },
+  async drag(a, b) {
+    a = at(a); b = at(b);
+    await mouse('mouseMoved', a, 0); await sleep(0.08); await mouse('mousePressed', a, 1);
+    for (let i = 1; i <= 10; i++) { await mouse('mouseMoved', [a[0] + (b[0] - a[0]) * i / 10, a[1] + (b[1] - a[1]) * i / 10], 1); await sleep(0.03); }
+    await mouse('mouseReleased', b, 0); await sleep(0.1);
+  },
+  wait: s => sleep(Number(s)),
+  async shot(name) { fs.writeFileSync(`${out}/${name}.png`, Buffer.from((await cmd('Page.captureScreenshot')).result.data, 'base64')); },
+  async reload() { await cmd('Page.reload'); await ready(); },
+  async fps() { console.log('fps ' + await js("new Promise(r=>{let n=0,t=performance.now();(function f(){n++;performance.now()-t>2000?r((n/2).toFixed(0)):requestAnimationFrame(f)})()})")); },
+};
+
 await cmd('Runtime.enable'); await cmd('Page.enable');
-await cmd('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-const t0 = Date.now(); await cmd('Page.navigate', { url });
-let ok = false; for (let i = 0; i < 120; i++) { await sleep(500); if (await js("document.readyState=='complete' && !document.getElementById('loading')")) { ok = true; break; } }
-console.log('loaded', ok, ((Date.now() - t0) / 1000).toFixed(1) + 's');
-console.log('gpu', await js("(()=>{const g=document.createElement('canvas').getContext('webgl2');if(!g)return 'no webgl2';const e=g.getExtension('WEBGL_debug_renderer_info');return g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)})()"));
-await sleep(3000); await shot('1-start');
-const mouse = (type, x, y) => cmd('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type == 'mouseReleased' ? 0 : 1, clickCount: 1 });
-const [hx, hy] = (process.env.HOLD ?? '400,350').split(',').map(Number);
-await cmd('Page.bringToFront'); await cmd('Input.dispatchMouseEvent',{type:'mouseMoved',x:hx,y:hy}); await sleep(200); await mouse('mousePressed', hx, hy); await sleep(12000); await mouse('mouseReleased', hx, hy); await sleep(500); await shot('2-held');
-if (process.env.BUY) { const [x, y] = process.env.BUY.split(',').map(Number); await cmd('Input.dispatchMouseEvent',{type:'mouseMoved',x,y}); await sleep(200); await mouse('mousePressed', x, y); await sleep(100); await mouse('mouseReleased', x, y); await sleep(2500); await shot('3-bought'); }
-console.log('fps', await js("new Promise(r=>{let n=0,t=performance.now();(function f(){n++;performance.now()-t>2000?r((n/2).toFixed(0)):requestAnimationFrame(f)})()})"));
-console.log(logs.slice(0, 40).join('\n')); ws.close(); process.exit(0);
+await cmd('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: Number(process.env.SCALE ?? 1), mobile: false });
+await cmd('Page.navigate', { url });
+await cmd('Page.bringToFront');
+await ready();
+for (const step of script.split(';').map(s => s.trim()).filter(Boolean)) {
+  const [name, ...args] = step.split(/\s+/);
+  if (!does[name]) { console.log('No such step: ' + step); process.exit(1); }
+  await does[name](...args);
+}
+const trouble = logs.filter(l => !l.startsWith('log: '));
+console.log(trouble.length ? trouble.slice(0, 40).join('\n') : 'no warnings or errors in the console');
+ws.close();
+process.exit(0);

@@ -2,107 +2,108 @@ using System.Collections.Generic;
 
 namespace LiberSilvae
 {
-    /// <summary>What an upgrade unique to one species does. Rules live in <see cref="Forest"/>.</summary>
-    public enum GiftKind
-    {
-        Resin, Cones, Evergreen,
-        VellumBark, SilverBark, SwiftGrowth,
-        Heartwood, Acorns, Shelter,
-        WeepingBoughs, MorningDew, Riverbank,
-        DeepTime, Elders, Blessing,
-    }
+    /// <summary>Everything a species or a gift can change. Each multiplies one number in <see cref="TreeYear"/>.</summary>
+    public enum Trait { Light, Air, Water, Loss, Upkeep, Spread, Growth, Start, Seeds, Cold }
 
+    /// <summary>A lasting strength bought with seeds. Each level multiplies a trait.</summary>
     public sealed class Gift
     {
-        public readonly GiftKind Kind;
         public readonly string Name, Effect;
-        public readonly double BaseCost, CostGrowth;
+        public readonly Trait Trait;
+        public readonly double PerLevel, BaseCost, CostGrowth;
         public readonly int Max;
 
-        /// <param name="baseCost">Before the species' own cost scale is applied.</param>
-        public Gift(GiftKind kind, string name, string effect, double baseCost, double growth, int max)
+        public Gift(string name, string effect, Trait trait, double perLevel, double cost, double growth, int max)
         {
-            Kind = kind; Name = name; Effect = effect;
-            BaseCost = baseCost; CostGrowth = growth; Max = max;
+            Name = name; Effect = effect; Trait = trait; PerLevel = perLevel; BaseCost = cost; CostGrowth = growth; Max = max;
         }
     }
 
     public sealed class Species
     {
-        public string Id, Name, Latin, Lore, LeafWord;
-        /// <summary>Light needed to sow it.</summary>
-        public double SowCost;
-        /// <summary>Stage the previous species must have reached before this one can be sown.</summary>
-        public int NeedsPreviousStage;
-        /// <summary>Multiplies every growth cost of this species.</summary>
-        public double CostScale;
-        /// <summary>Light per second of a single leaf.</summary>
-        public double LeafLight;
+        public string Id, Name, Latin, Lore, Nature, LeafWord, SeedWord;
+        /// <summary>How it closes its year in autumn, and the same as a condition.</summary>
+        public string CloseWord = "Call leaves home", IfClosed = "if the leaves come home now";
+        public int SeedCost;
+        public (Trait trait, double times)[] Traits;
         public Gift[] Gifts;
+        /// <summary>Colour its leaves turn before they fall; 0 for evergreens.</summary>
+        public int Autumn;
 
-        /// <summary>To add a species: add an entry here, a painter in TreePainter, and a sky in Tools/art.</summary>
+        /// <summary>To add a species: add an entry here, a look in TreePainter, and a sky in Tools/art.</summary>
         public static readonly IReadOnlyList<Species> All = new[]
         {
             new Species
             {
-                Id = "pine", Name = "Pine", Latin = "Pinus", LeafWord = "Needles",
+                Id = "pine", Name = "Pine", Latin = "Pinus", LeafWord = "Needles", SeedWord = "Cones", CloseWord = "Open the cones", IfClosed = "if the cones open today", SeedCost = 0,
                 Lore = "First in the wood, and green when all else sleepeth.",
-                SowCost = 0, NeedsPreviousStage = 0, CostScale = 1, LeafLight = 0.3,
+                Nature = "Thin waxed needles: loses little water and works on in the cold, but gathers light slowly.",
+                Traits = new[] { (Trait.Light, 0.92), (Trait.Loss, 0.75), (Trait.Cold, 1.6) },
                 Gifts = new[]
                 {
-                    new Gift(GiftKind.Resin, "Resin", "Each gathering by hand also yields 1% of thy light per second", 150, 2.6, 10),
-                    new Gift(GiftKind.Cones, "Pine Cones", "The whole forest yields 5% more light", 1500, 2.4, 20),
-                    new Gift(GiftKind.Evergreen, "Evergreen", "Gather 10% more of the light that falls while thou art away", 8000, 4, 5),
+                    new Gift("Waxed Needles", "Loses 8% less water", Trait.Loss, 0.92, 6, 1.7, 5),
+                    new Gift("Winter Green", "Makes 15% more sugar in the cold", Trait.Cold, 1.15, 9, 1.7, 5),
                 },
             },
             new Species
             {
-                Id = "birch", Name = "Birch", Latin = "Betula", LeafWord = "Leaves",
+                Id = "birch", Name = "Birch", Latin = "Betula", LeafWord = "Leaves", SeedWord = "Catkins", SeedCost = 20, Autumn = 0xE0B030,
                 Lore = "Pale as vellum, and swift to claim the open ground.",
-                SowCost = 4000, NeedsPreviousStage = 2, CostScale = 150, LeafLight = 7,
+                Nature = "A pioneer: grows fast in full sun, but burns more sugar to live.",
+                Traits = new[] { (Trait.Light, 1.12), (Trait.Growth, 1.2), (Trait.Upkeep, 1.25) },
                 Gifts = new[]
                 {
-                    new Gift(GiftKind.SwiftGrowth, "Swift Growth", "The Birch yields 30% more light", 120, 2.3, 20),
-                    new Gift(GiftKind.VellumBark, "Vellum Bark", "All growth in the forest costs 3% less", 700, 2.8, 10),
-                    new Gift(GiftKind.SilverBark, "Silver Bark", "Every other tree yields 6% more light", 2500, 2.4, 20),
+                    new Gift("Swift Shoots", "Grows 7% more from the same sugar", Trait.Growth, 1.07, 12, 1.7, 5),
+                    new Gift("Winged Seeds", "Bears 10% more seeds", Trait.Seeds, 1.10, 15, 1.7, 5),
                 },
             },
             new Species
             {
-                Id = "oak", Name = "Oak", Latin = "Quercus", LeafWord = "Leaves",
+                Id = "oak", Name = "Oak", Latin = "Quercus", LeafWord = "Leaves", SeedWord = "Acorns", SeedCost = 50, Autumn = 0xB5652B,
                 Lore = "Slow to rise and slower to fall; a king among trees.",
-                SowCost = 1e6, NeedsPreviousStage = 2, CostScale = 30e3, LeafLight = 300,
+                Nature = "Deep roots find water in drought, and its acorns are many, but it grows slowly.",
+                Traits = new[] { (Trait.Water, 1.4), (Trait.Seeds, 1.3), (Trait.Growth, 0.9) },
                 Gifts = new[]
                 {
-                    new Gift(GiftKind.Heartwood, "Heartwood", "Each ring of the Oak's trunk adds 3% more to its light", 150, 2.6, 15),
-                    new Gift(GiftKind.Acorns, "Acorns", "Once a minute an acorn falls, worth 5 seconds of light", 700, 2.6, 12),
-                    new Gift(GiftKind.Shelter, "Shelter", "The whole forest yields 2% more for each age of the Oak", 2500, 2.6, 15),
+                    new Gift("Taproot", "Draws 12% more water", Trait.Water, 1.12, 25, 1.7, 5),
+                    new Gift("Mast Year", "Bears 12% more seeds", Trait.Seeds, 1.12, 30, 1.7, 5),
                 },
             },
             new Species
             {
-                Id = "willow", Name = "Willow", Latin = "Salix", LeafWord = "Leaves",
+                Id = "willow", Name = "Willow", Latin = "Salix", LeafWord = "Leaves", SeedWord = "Catkins", SeedCost = 100, Autumn = 0xE6C84A,
                 Lore = "She weepeth by the water, and creatures come to listen.",
-                SowCost = 150e6, NeedsPreviousStage = 2, CostScale = 4e6, LeafLight = 20e3,
+                Nature = "Wide pores drink in the air and make sugar quickly, but water pours out of them.",
+                Traits = new[] { (Trait.Air, 1.35), (Trait.Light, 1.15), (Trait.Loss, 1.45), (Trait.Water, 1.15) },
                 Gifts = new[]
                 {
-                    new Gift(GiftKind.WeepingBoughs, "Weeping Boughs", "Each branch of the Willow adds 2% more to its light", 150, 2.5, 15),
-                    new Gift(GiftKind.MorningDew, "Morning Dew", "Gathering by hand yields 50% more", 700, 2.4, 20),
-                    new Gift(GiftKind.Riverbank, "Riverbank", "Creatures of the margin come sooner and bring 20% more", 2500, 2.8, 10),
+                    new Gift("River Roots", "Draws 14% more water", Trait.Water, 1.14, 45, 1.7, 5),
+                    new Gift("Broad Crown", "Branches spread 9% more leaves", Trait.Spread, 1.09, 55, 1.7, 5),
                 },
             },
             new Species
             {
-                Id = "yew", Name = "Yew", Latin = "Taxus", LeafWord = "Needles",
+                Id = "yew", Name = "Yew", Latin = "Taxus", LeafWord = "Needles", SeedWord = "Berries", CloseWord = "Feed the birds", IfClosed = "if the birds feed today", SeedCost = 180,
                 Lore = "Older than the abbey, and it shall outlast the book.",
-                SowCost = 30e9, NeedsPreviousStage = 2, CostScale = 900e6, LeafLight = 2e6,
+                Nature = "Made for shade: its leaves work well beneath each other, and it lives on very little.",
+                Traits = new[] { (Trait.Spread, 1.45), (Trait.Upkeep, 0.7), (Trait.Cold, 1.4), (Trait.Growth, 0.85) },
                 Gifts = new[]
                 {
-                    new Gift(GiftKind.DeepTime, "Deep Time", "The longer the Yew hath stood, the more light it yields", 150, 2.6, 15),
-                    new Gift(GiftKind.Elders, "Elders", "The Yew yields 10% more for each Ancient tree", 700, 2.6, 15),
-                    new Gift(GiftKind.Blessing, "Blessing", "The whole forest yields 8% more light", 2500, 2.4, 20),
+                    new Gift("Shade Leaves", "Branches spread 10% more leaves", Trait.Spread, 1.10, 80, 1.7, 5),
+                    new Gift("Slow Heart", "Burns 10% less sugar to live", Trait.Upkeep, 0.90, 95, 1.7, 5),
                 },
             },
+        };
+
+        /// <summary>Gifts every tree inherits, whatever its kind.</summary>
+        public static readonly IReadOnlyList<Gift> Common = new[]
+        {
+            new Gift("Greater Seed", "Trees begin 20% larger", Trait.Start, 1.20, 4, 1.55, 8),
+            new Gift("Chlorophyll", "Leaves catch 8% more light", Trait.Light, 1.08, 5, 1.6, 8),
+            new Gift("Many Pores", "Leaves take in 8% more air", Trait.Air, 1.08, 5, 1.6, 8),
+            new Gift("Root Fungus", "Roots draw 10% more water", Trait.Water, 1.10, 5, 1.6, 8),
+            new Gift("Heartwood", "Trees burn 7% less sugar to live", Trait.Upkeep, 0.93, 6, 1.6, 8),
+            new Gift("Full Harvest", "Trees bear 12% more seeds", Trait.Seeds, 1.12, 8, 1.7, 8),
         };
     }
 }

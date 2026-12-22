@@ -37,8 +37,11 @@ namespace LiberSilvae
         public static string Duration(double seconds)
         {
             var t = TimeSpan.FromSeconds(seconds);
-            if (t.TotalHours >= 1) return $"{(int)t.TotalHours}h {t.Minutes}m";
-            return t.TotalMinutes >= 1 ? $"{t.Minutes}m" : $"{t.Seconds}s";
+            int hours = (int)t.TotalHours;
+            if (hours == 0) return Count(t.Minutes, "minute");
+            return Count(hours, "hour") + (t.Minutes > 0 ? " and " + Count(t.Minutes, "minute") : "");
         }
+
+        public static string Count(int n, string thing) => n + " " + thing + (n == 1 ? "" : "s");
     }
 }

@@ -9,7 +9,8 @@ static class Preview
 
     public static void Run(string file)
     {
-        int[][] ages = { new[] { 0, 0, 0, 0, 0 }, new[] { 3, 2, 4, 1, 0 }, new[] { 9, 7, 16, 2, 2 }, new[] { 20, 16, 40, 3, 8 }, new[] { 42, 38, 90, 5, 26 } };
+        // roots, trunk, branches, leaves, stage, seeds, autumn (tenths)
+        double[][] ages = { new[] { 1.5, 1.5, 1.5, 1.5, 1, 0, 0 }, new[] { 8.0, 6, 7, 10, 2, 0, 0 }, new[] { 30.0, 22, 28, 40, 3, 6, 0 }, new[] { 90.0, 70, 80, 130, 5, 30, 0 }, new[] { 90.0, 70, 80, 130, 5, 60, 6 } };
         int cols = ages.Length, rows = Species.All.Count, most = 0;
         var px = new float[W * cols * H * rows * 3];
         for (int i = 0; i < px.Length; i += 3)
@@ -22,9 +23,10 @@ static class Preview
             for (int c = 0; c < cols; c++)
             {
                 var a = ages[c];
-                var t = new TreeState { sown = true, trunk = a[0], branches = a[1], leaves = a[2], stage = a[3], gifts = new[] { a[4], 0, 0 } };
+                var t = new TreePainter.Shape(a, a[5], a[6] / 10);
                 var m = new InkMesh { Scale = 0.7f, Origin = new Pt(W / 2, 95) };
-                TreePainter.Ground(m, t.stage, t.trunk == 0, 305, 136);
+                TreePainter.Ground(m, (int)a[4], false, 305, 136);
+                TreePainter.Roots(m, t.Roots, c > 2 ? 3 : 0, r);
                 TreePainter.Tree(m, r, t);
                 most = Math.Max(most, m.Points.Count);
                 Raster(px, W * cols, c * W, r * H, m);

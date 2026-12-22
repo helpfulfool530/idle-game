@@ -30,6 +30,11 @@ namespace LiberSilvae
             R = (byte)(rgb >> 16); G = (byte)(rgb >> 8); B = (byte)rgb; A = (byte)(alpha * 255);
         }
         public Ink Fade(float k) { var c = this; c.A = (byte)(A * k); return c; }
+        public static Ink Blend(Ink a, Ink b, float t)
+        {
+            a.R = (byte)(a.R + (b.R - a.R) * t); a.G = (byte)(a.G + (b.G - a.G) * t); a.B = (byte)(a.B + (b.B - a.B) * t);
+            return a;
+        }
         public Ink Shade(float k)
         {
             var c = this;
