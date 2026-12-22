@@ -11,6 +11,7 @@ namespace LiberSilvae
 
         sealed class Row
         {
+            public Image Icon;
             public Text Name, Effect;
             public PlateButton Buy;
         }
@@ -63,6 +64,8 @@ namespace LiberSilvae
                 int g = i;
                 own[i] = Bind(panel, 6, 68 + i * 44, W - 12, () => { if (Grove.BuyKind(Chosen, g)) Bought(); });
             }
+            Quill.Picture(Leaf, "margin_hare", X + 24, 728, 86, 86);
+            Quill.Picture(Leaf, "margin_squirrel", X + W - 110, 728, 86, 86);
             sow = Quill.Button(Leaf, X + W / 2 - 190, 738, 380, 62, 28, Sow);
         }
 
@@ -70,8 +73,9 @@ namespace LiberSilvae
         {
             var row = new Row
             {
-                Name = Quill.Write(parent, Quill.Roman, 22, Quill.Ink, TextAnchor.MiddleLeft, x + 8, y, 186, 40),
-                Effect = Quill.Write(parent, Quill.Italic, 19, Quill.FadedInk, TextAnchor.MiddleLeft, x + 194, y, w - 318, 40),
+                Icon = Quill.Picture(parent, "gift_wise", x + 2, y + 1, 39, 39),
+                Name = Quill.Write(parent, Quill.Roman, 22, Quill.Ink, TextAnchor.MiddleLeft, x + 48, y, 172, 40),
+                Effect = Quill.Write(parent, Quill.Italic, 19, Quill.FadedInk, TextAnchor.MiddleLeft, x + 220, y, w - 342, 40),
                 Buy = Quill.Button(parent, x + w - 118, y + 1, 114, 38, 20, buy),
             };
             row.Effect.lineSpacing = 0.8f;
@@ -101,8 +105,9 @@ namespace LiberSilvae
 
         public override void Opened() => Chosen = Grove.S.year.species;
 
-        void Show(Row row, string name, int level, string effect, bool full, int cost, bool open)
+        void Show(Row row, string art, string name, int level, string effect, bool full, int cost, bool open)
         {
+            row.Icon.sprite = Quill.Art("gift_" + art);
             row.Name.text = name + (level > 0 ? "  " + Red(Scribe.Roman(level)) : "");
             row.Effect.text = effect;
             row.Buy.gameObject.SetActive(open);
@@ -125,9 +130,9 @@ namespace LiberSilvae
             for (int g = 0; g < Species.Common.Count; g++)
             {
                 var gift = Species.Common[g];
-                Show(gifts[g], gift.Name, s.gifts[g], gift.Effect, s.gifts[g] >= gift.Max, Grove.CommonCost(g), true);
+                Show(gifts[g], gift.Id, gift.Name, s.gifts[g], gift.Effect, s.gifts[g] >= gift.Max, Grove.CommonCost(g), true);
             }
-            Show(gifts[WisePores], "Wise Pores", 0, "The tree minds its own pores", s.wisePores, Grove.WisePoresCost, true);
+            Show(gifts[WisePores], "wise", "Wise Pores", 0, "The tree minds its own pores", s.wisePores, Grove.WisePoresCost, true);
 
             for (int i = 0; i < 5; i++)
             {
@@ -140,7 +145,7 @@ namespace LiberSilvae
             var state = s.kinds[Chosen];
             Quill.Balance(nature, kind.Nature);
             for (int g = 0; g < 2; g++)
-                Show(own[g], kind.Gifts[g].Name, state.gifts[g], kind.Gifts[g].Effect, state.gifts[g] >= kind.Gifts[g].Max, Grove.KindCost(Chosen, g), state.known);
+                Show(own[g], kind.Gifts[g].Id, kind.Gifts[g].Name, state.gifts[g], kind.Gifts[g].Effect, state.gifts[g] >= kind.Gifts[g].Max, Grove.KindCost(Chosen, g), state.known);
             if (state.known) sow.Set("Sow the " + kind.Name, true);
             else sow.Set("Learn the " + kind.Name + " for " + Seeds(kind.SeedCost), s.seeds >= kind.SeedCost);
         }

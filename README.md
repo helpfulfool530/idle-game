@@ -32,7 +32,8 @@ Add `?speed=20` to the address (up to 200) to run years faster. That uses its ow
 | How trees look | `Assets/Scripts/Core/TreePainter.cs` |
 | The pages and their wording | `Assets/Scripts/Game/TreePage.cs`, `WinterPage.cs`, `ForestPage.cs`, `LessonsPage.cs` |
 | The moving picture: sun, weather, water and sugar | `Assets/Scripts/Game/Miniature.cs` |
-| Parchment, borders, skies, icons, the leaf diagram | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
+| Paintings: the land in each season, lesson pictures, emblems, creatures | `Tools/art/flux` (see below) |
+| Parchment, borders, buttons, the leaf diagram | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
 
 `dotnet run --project Tools/check` tests the rules, compares ways of playing one year and one autumn, and simulates whole games to report how long they take. `dotnet run --project Tools/check paint out.ppm` paints every tree at several ages. Neither needs Unity.
 
@@ -48,6 +49,10 @@ Add `?speed=20` to the address (up to 200) to run years faster. That uses its ow
 `Tools/local/build.sh` makes the same WebGL build as GitHub, in a separate copy under `build/`, so the project can stay open in Unity. Add `serve` to play it at http://127.0.0.1:8765/. It expects the editor in `~/UnityEditors`, with Web Build Support and a license activated in Unity Hub.
 
 `Tools/local/play.mjs` plays that build in headless Chrome from a list of steps (click, drag, wait, screenshot). How to run it is at the top of the file.
+
+## Paintings
+
+The paintings are generated with FLUX.3 klein in ComfyUI on a PC with a graphics card, then picked by eye. `Tools/art/flux/silvae_prompts.py` holds every prompt and writes the lists that `batch.py` renders. `picks.csv` says which render was chosen, and `export.py` trims, cuts out and saves the chosen ones as `Assets/Resources/Art/<name>.bytes`. The model's license lets anyone earning under 5 million dollars a year use the pictures, once somebody has looked them over.
 
 ## CI secrets
 

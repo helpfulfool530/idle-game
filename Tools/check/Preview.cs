@@ -25,7 +25,7 @@ static class Preview
                 var a = ages[c];
                 var t = new TreePainter.Shape(a, a[5], a[6] / 10);
                 var m = new InkMesh { Scale = 0.7f, Origin = new Pt(W / 2, 95) };
-                TreePainter.Ground(m, (int)a[4], false, 305, 136);
+                TreePainter.Ground(m, (int)a[4], 305, 136);
                 TreePainter.Roots(m, t.Roots, c > 2 ? 3 : 0, r);
                 TreePainter.Tree(m, r, t);
                 most = Math.Max(most, m.Points.Count);

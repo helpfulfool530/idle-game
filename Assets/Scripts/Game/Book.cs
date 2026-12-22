@@ -28,6 +28,8 @@ namespace LiberSilvae
         Miniature miniature;
         Text initial, title, subtitle, count, countNote, margin;
         GameObject overlay;
+        RectTransform overlayLeaf, overlayFrame;
+        Image overlayArt;
         Text overlayTitle, overlayText;
         PlateButton overlayButton;
         Action overlayThen;
@@ -83,8 +85,12 @@ namespace LiberSilvae
             // The margin under the picture tells of new lessons, and turns to them.
             var touch = Quill.Fill(Spread, Color.clear, Miniature.X, 776, Miniature.W, 44, true);
             touch.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (Newest >= 0) Turn(Ribbon.Lessons); });
+            var leafTouch = Quill.Fill(Spread, Color.clear, Miniature.X, Miniature.Y, Miniature.W, Miniature.H, true);
+            leafTouch.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (turned == Ribbon.Lessons) { lessonsPage.TurnPicture(); Refresh(); } });
             margin = Quill.Write(touch.transform, Quill.Italic, 23, Quill.Ink, TextAnchor.MiddleCenter, 0, 2, Miniature.W, 40);
         }
+
+        public string LessonArt => lessonsPage.Art;
 
         void BindRibbons()
         {
@@ -106,6 +112,10 @@ namespace LiberSilvae
             var shade = Quill.Fill(Spread, new Color(0.08f, 0.04f, 0.02f, 0.72f), -2000, -2000, 5600, 4900, true);
             overlay = shade.gameObject;
             var leaf = Quill.Picture(shade.transform, "leaf_page", 2000 + 420, 2000 + 200, 760, 500, 22);
+            overlayLeaf = leaf.rectTransform;
+            overlayFrame = Quill.Fill(shade.transform, Quill.Gold, 2000 + 176, 2000 + 200, 458, 500).rectTransform;
+            overlayArt = Quill.Fill(overlayFrame, Color.white, 6, 6, 446, 488);
+            Quill.Picture(leaf.transform, "margin_knight", 26, 26, 96, 96);
             overlayTitle = Quill.Write(leaf.transform, Quill.Uncial, 40, Quill.Rubric, TextAnchor.MiddleCenter, 50, 42, 660, 60);
             overlayText = Quill.Write(leaf.transform, Quill.Roman, 27, Quill.Ink, TextAnchor.MiddleCenter, 64, 108, 632, 264);
             overlayText.lineSpacing = 1;
@@ -158,7 +168,7 @@ namespace LiberSilvae
             lessonNews.SetActive(newest >= 0);
             margin.color = newest >= 0 && turned != Ribbon.Lessons ? Quill.Rubric : Quill.Ink;
             margin.text = newest >= 0 && turned != Ribbon.Lessons ? "A new lesson: " + Lesson.All[newest].Title + ". Press here to read it."
-                : turned == Ribbon.Lessons ? "A leaf cut through, and seen from the side"
+                : turned == Ribbon.Lessons ? lessonsPage.Caption
                 : turned == Ribbon.Forest ? "Many kinds together thrive as one kind alone doth not."
                 : Grove.Growing ? "Water riseth in blue, and sugar cometh down in gold."
                 : Species.All[winterPage.Chosen].Lore;
@@ -229,11 +239,15 @@ namespace LiberSilvae
             Grove.S.finished = true;
             Game.Save();
             Say("Explicit Liber Silvae", "Here endeth the Book of the Forest.\n\nFrom one pine seed thou hast raised\nan old growth forest of five kinds,\nin "
-                                         + $"{Scribe.Count(Grove.S.years, "year")} of the wood\nand {Scribe.Duration(Grove.S.played)} of thine own.\n\nThou mayest sow again as long as thou wilt.", "Amen", null);
+                                         + $"{Scribe.Count(Grove.S.years, "year")} of the wood\nand {Scribe.Duration(Grove.S.played)} of thine own.\n\nThou mayest sow again as long as thou wilt.", "Amen", null, "ending");
         }
 
-        void Say(string heading, string words, string button, Action then)
+        void Say(string heading, string words, string button, Action then, string art = null)
         {
+            // With a picture, the two stand side by side.
+            Quill.Place(overlayLeaf, 2000 + (art == null ? 420 : 654), 2000 + 200, 760, 500);
+            overlayFrame.gameObject.SetActive(art != null);
+            if (art != null) overlayArt.sprite = Quill.Art(art);
             overlayTitle.text = heading;
             overlayText.text = words;
             overlayButton.Label.text = button;

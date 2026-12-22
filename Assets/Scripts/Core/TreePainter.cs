@@ -404,7 +404,7 @@ namespace LiberSilvae
         }
 
         /// <summary>The knoll it grows on, with the seed in the earth beneath and flowers that come with age.</summary>
-        public static void Ground(InkMesh m, int stage, bool showSeed, float halfWidth, float depth, Cover cover = Cover.Grass)
+        public static void Ground(InkMesh m, int stage, float halfWidth, float depth, Cover cover = Cover.Grass)
         {
             var knoll = new List<Pt>();
             const int n = 28;
@@ -424,7 +424,6 @@ namespace LiberSilvae
             for (int i = 0; i < 46; i++)
             {
                 float x = -halfWidth + 2 * halfWidth * Spread(i), y = -92 - (depth - 96) * Hash(i, 40);
-                if (showSeed && Math.Abs(x) < 34 && y > -110) continue;
                 m.Line(new Pt(x, y), new Pt(x + 7, y + 1), 1.6f, new Ink(0x5A3620));
             }
 
@@ -446,25 +445,6 @@ namespace LiberSilvae
                 for (int k = 0; k < 5; k++)
                     m.Dot(head + new Pt(0, 3.3f).Turned(k * 1.2566f), 2.1f, new Ink(petals[i % 4]), true, 6);
                 m.Dot(head, 1.7f, new Ink(petals[(i + 3) % 4]), false, 6);
-            }
-
-            if (showSeed)
-            {
-                Pt c = new Pt(0, -66);
-                for (int i = 0; i < 12; i++) // it shines a little, waiting
-                {
-                    Pt d = new Pt(0, 1).Turned(i * 0.5236f);
-                    m.Line(c + d * 27, c + d * (i % 2 == 0 ? 41 : 35), 2, new Ink(0xE2B33C));
-                }
-                var seed = new List<Pt>();
-                for (int i = 0; i < 18; i++)
-                {
-                    double a = i * Math.PI / 9;
-                    float r = 13 + 6 * (float)Math.Max(0, Math.Sin(a));
-                    seed.Add(c + new Pt((float)Math.Cos(a) * 11, (float)Math.Sin(a) * r));
-                }
-                m.Outlined(seed, c, new Ink(0xC98A3C), 2);
-                m.Stroke(InkMesh.Curve(c + new Pt(-5, -5), c + new Pt(-7, 3), c + new Pt(-4, 9), c + new Pt(-1, 13), 6), _ => 1.3f, new Ink(0xF6D79A));
             }
         }
     }

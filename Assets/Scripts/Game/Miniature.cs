@@ -14,6 +14,10 @@ namespace LiberSilvae
         /// <summary>The picture inside its painted frame, in page units.</summary>
         public const float X = 114, Y = 76, W = 612, H = 668;
         const float Soil = 136;
+        /// <summary>The painted land stops short of the bottom, where the game draws its own earth.</summary>
+        const float LandHeight = 588;
+        static readonly string[] Seasons = { "spring", "summer", "autumn", "winter" };
+        static readonly string[] Skies = { "clear", "cloud", "rain", "heat", "frost", "wind" };
 
         enum Kind { Water, Sugar, AirIn, AirOut }
 
@@ -28,7 +32,10 @@ namespace LiberSilvae
         }
 
         readonly Book book;
-        readonly Image sky;
+        /// <summary>The land in this season, the next season coming over it, and a picture that fills the frame.</summary>
+        readonly Image land, coming, scene;
+        readonly HashSet<string> held = new HashSet<string>();
+        readonly Image omen;
         readonly RectTransform picture, sun, sunRays, sunGlow, moon, tree, forest, rain, snow, wind;
         readonly InkGraphic ground, roots, trunk;
         readonly InkGraphic[] standing = new InkGraphic[5];
@@ -45,9 +52,11 @@ namespace LiberSilvae
         public Miniature(Book book)
         {
             this.book = book;
-            sky = Quill.Picture(book.Spread, "sky_pine", X, Y, W, H);
-            picture = sky.rectTransform;
+            picture = Quill.Box(book.Spread, "Miniature", X, Y, W, H);
             picture.gameObject.AddComponent<RectMask2D>();
+            land = Quill.Fill(picture, Color.white, 0, 0, W, LandHeight);
+            coming = Quill.Fill(picture, Color.clear, 0, 0, W, LandHeight);
+            scene = Quill.Fill(picture, Color.white, 0, 0, W, H);
 
             sun = Quill.Box(picture, "Sun", 0, 0, 126, 126);
             glow = Quill.Picture(sun, "glow", -187, -187, 500, 500);
@@ -100,7 +109,6 @@ namespace LiberSilvae
             trunk = InkOn(tree, W / 2, Soil);
 
             forest = Holder("Forest");
-            InkOn(forest, 0, 0).Paint(PaintHills);
             // Back to front.
             Vector2[] spots = { new Vector2(410, 232), new Vector2(82, 220), new Vector2(236, 194), new Vector2(468, 98), new Vector2(306, 62) };
             for (int i = 0; i < 5; i++) standing[i] = InkOn(forest, spots[i].x, spots[i].y);
@@ -111,6 +119,10 @@ namespace LiberSilvae
             var flow = Quill.Box(picture, "Flow", 0, 0, W, H);
             flow.gameObject.AddComponent<Canvas>();
             for (int i = 0; i < 44; i++) motes.Add(NewMote(flow, i));
+
+            // Tomorrow's weather, set in the corner of the earth.
+            omen = Quill.Picture(picture, "weather_clear", 14, H - 86, 58, 58);
+            Quill.Write(omen.transform, Quill.Italic, 18, Quill.Cream, TextAnchor.MiddleCenter, -16, 57, 90, 24, "tomorrow");
         }
 
         static Pt Scatter(int i) => new Pt(W * (i * 0.618034f % 1), H * (i * 0.754878f % 1));
@@ -173,31 +185,6 @@ namespace LiberSilvae
             return m;
         }
 
-        static void PaintHills(InkMesh m)
-        {
-            (float height, float swell, float phase, int colour)[] hills =
-            {
-                (238, 20, 0.6f, 0x86A25A), (182, 24, 2.4f, 0x72934A), (112, 18, 4.4f, 0x5F8440),
-            };
-            foreach (var h in hills)
-            {
-                var p = new List<Pt>();
-                for (int i = 0; i <= 30; i++)
-                {
-                    float x = -6 + (W + 12) * i / 30f;
-                    p.Add(new Pt(x, h.height + h.swell * Mathf.Sin(x * 0.011f + h.phase)));
-                }
-                p.Add(new Pt(W + 6, -6));
-                p.Add(new Pt(-6, -6));
-                m.Outlined(p, new Pt(W / 2, 10), new LiberSilvae.Ink(h.colour), 2);
-                for (int i = 0; i < 40; i++)
-                {
-                    float x = (i * 0.618034f % 1f) * W, y = h.height + h.swell * Mathf.Sin(x * 0.011f + h.phase) - 10 - (i * 37 % 46);
-                    m.Line(new Pt(x, y), new Pt(x + 2, y + 7), 1.3f, new LiberSilvae.Ink(0x3F6328));
-                }
-            }
-        }
-
         // ---------- showing it ----------
 
         GroveState S => book.Grove.S;
@@ -210,9 +197,10 @@ namespace LiberSilvae
             drawn = 0;
             peak = 1;
             foreach (var m in motes) { m.T = 1; m.Look.gameObject.SetActive(false); }
-            tree.gameObject.SetActive(ShowsTree);
+            tree.gameObject.SetActive(ShowsTree && !Unsown);
             forest.gameObject.SetActive(to == Book.Ribbon.Forest);
-            sky.sprite = Quill.Art(to == Book.Ribbon.Forest ? "sky_forest" : to == Book.Ribbon.Lessons ? "sky_lessons" : "sky_" + Species.All[S.year.species].Id);
+            omen.gameObject.SetActive(Alive);
+            Backdrop();
             var now = Weather();
             cloudLayer.alpha = now.cloud; rainLayer.alpha = now.rain; snowLayer.alpha = now.snow; windLayer.alpha = now.wind;
         }
@@ -227,15 +215,58 @@ namespace LiberSilvae
             return (0, 0, ShowsTree && S.years > 0 ? 1 : 0, 0, 0, 0);
         }
 
+        /// <summary>The first page of all, before anything has grown.</summary>
+        bool Unsown => S.years == 0 && !book.Grove.Growing;
+
+        void Hang(Image frame, string art)
+        {
+            if (Shows(frame, art)) return;
+            frame.sprite = Quill.Art(art);
+            // These are large, so only the ones in use are kept.
+            held.Add(art);
+            held.RemoveWhere(old =>
+            {
+                if (Shows(land, old) || Shows(coming, old) || Shows(scene, old)) return false;
+                Quill.Forget(old);
+                return true;
+            });
+        }
+
+        static bool Shows(Image frame, string art) => frame.sprite && frame.sprite.texture.name == art;
+
+        /// <summary>Puts up the painting behind everything: the land of this kind of tree, turning with the seasons, or a scene.</summary>
+        void Backdrop()
+        {
+            string whole = shown == Book.Ribbon.Forest ? "land_forest" : shown == Book.Ribbon.Lessons ? book.LessonArt : Unsown ? "sowing" : null;
+            scene.enabled = whole != null;
+            land.enabled = coming.enabled = whole == null;
+            if (whole != null) { Hang(scene, whole); return; }
+
+            float season = 3;
+            if (book.Grove.Growing)
+            {
+                float year = (float)book.Grove.Year.Year;
+                season = Mathf.SmoothStep(0, 1, (year - 0.27f) / 0.06f) + Mathf.SmoothStep(0, 1, (year - 0.62f) / 0.06f) + Mathf.SmoothStep(0, 1, (year - 0.93f) / 0.05f);
+            }
+            int now = Mathf.Min(3, (int)season);
+            string of = "land_" + Species.All[S.year.species].Id + "_";
+            Hang(land, of + Seasons[now]);
+            coming.enabled = season > now;
+            if (!coming.enabled) return;
+            Hang(coming, of + Seasons[now + 1]);
+            coming.color = new Color(1, 1, 1, season - now);
+        }
+
         public void Refresh()
         {
+            Backdrop();
             if (shown == Book.Ribbon.Lessons) return;
             if (shown == Book.Ribbon.Forest)
             {
                 if (drawn == 1) return;
                 drawn = 1;
                 float[] scale = { 0.72f, 0.70f, 0.78f, 0.64f, 0.64f };
-                int[] turf = { 0x86A25A, 0x86A25A, 0x86A25A, 0x5F8440, 0x5F8440 };
+                const int turf = 0x4F7340;
                 for (int i = 0; i < 5; i++)
                 {
                     int n = i;
@@ -248,7 +279,7 @@ namespace LiberSilvae
                         TreePainter.Tree(m, n, best);
                         // Turf over the foot of the trunk.
                         float foot = 6 + TreePainter.FootOf(n, best);
-                        m.Fill(InkMesh.Ellipse(new Pt(0, -7), foot * 1.15f, 9, 18), new Pt(0, -7), new LiberSilvae.Ink(turf[n]));
+                        m.Fill(InkMesh.Ellipse(new Pt(0, -7), foot * 1.15f, 9, 18), new Pt(0, -7), new LiberSilvae.Ink(turf));
                         for (int b = 0; b < 16; b++)
                         {
                             float x = foot * (-1.1f + 2.2f * b / 15);
@@ -259,29 +290,31 @@ namespace LiberSilvae
                 return;
             }
 
-            bool seed = S.years == 0 && !book.Grove.Growing;
+            if (Unsown) return;
             var state = S.year;
             var y = book.Grove.Year;
+            if (Alive && y.DayNumber + 1 < TreeYear.Days) omen.sprite = Quill.Art("weather_" + Skies[(int)y.WeatherOn(y.DayNumber + 1)]);
+            else omen.gameObject.SetActive(false);
             // Leaves turn as the light fades, and are down by winter.
             double autumn = y == null ? 1 : (y.Year - 0.66) / 0.33;
-            var cover = y == null && !seed ? Cover.Snow : y != null && y.Now == LiberSilvae.Weather.Frost ? Cover.Frost : Cover.Grass;
+            var cover = y == null ? Cover.Snow : y != null && y.Now == LiberSilvae.Weather.Frost ? Cover.Frost : Cover.Grass;
             var shape = new TreePainter.Shape(state.size, y == null ? 0 : y.Seeds - y.Stage, autumn);
-            int stage = seed ? 0 : y != null ? y.Stage : S.kinds[state.species].bestStage;
+            int stage = y != null ? y.Stage : S.kinds[state.species].bestStage;
             int fungus = S.gifts[3];
             int key;
             unchecked
             {
                 key = 17;
-                foreach (int v in new[] { state.species, shape.Trunk, shape.Branches, shape.Leaves, shape.Roots, shape.Fruit, shape.Autumn, stage, fungus, seed ? 1 : 0, (int)cover })
+                foreach (int v in new[] { state.species, shape.Trunk, shape.Branches, shape.Leaves, shape.Roots, shape.Fruit, shape.Autumn, stage, fungus, (int)cover })
                     key = key * 486187739 + v;
             }
             if (key == drawn) return;
             drawn = key;
             int species = state.species;
-            height = seed ? 0 : TreePainter.HeightOf(species, shape);
-            ground.Paint(m => TreePainter.Ground(m, stage, seed, W / 2 + 4, Soil + 4, cover));
-            roots.Paint(m => { if (!seed) TreePainter.Roots(m, shape.Roots, fungus, species); });
-            trunk.Paint(m => { if (!seed) TreePainter.Tree(m, species, shape); });
+            height = TreePainter.HeightOf(species, shape);
+            ground.Paint(m => TreePainter.Ground(m, stage, W / 2 + 4, Soil + 4, cover));
+            roots.Paint(m => TreePainter.Roots(m, shape.Roots, fungus, species));
+            trunk.Paint(m => TreePainter.Tree(m, species, shape));
         }
 
         // ---------- each frame ----------
@@ -290,7 +323,7 @@ namespace LiberSilvae
         {
             if (!Alive || book.Game.Pace > 0) drift += dt; // when time stands still, so does the sky
             sunRays.localRotation = Quaternion.Euler(0, 0, -drift * 6);
-            if (shown == Book.Ribbon.Lessons)
+            if (shown == Book.Ribbon.Lessons || ShowsTree && Unsown)
             {
                 sun.gameObject.SetActive(false);
                 moon.gameObject.SetActive(false);

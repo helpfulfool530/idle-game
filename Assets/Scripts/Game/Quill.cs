@@ -24,7 +24,7 @@ namespace LiberSilvae
         public static Font Roman => roman ? roman : roman = Resources.Load<Font>("Fonts/SilvaeRoman");
         public static Font Italic => italic ? italic : italic = Resources.Load<Font>("Fonts/SilvaeItalic");
 
-        /// <summary>Art is drawn by Tools/art at two pixels per page unit.</summary>
+        /// <summary>Ornaments are drawn by Tools/art, and pictures are painted by FLUX and picked in Tools/art/flux.</summary>
         public static Sprite Art(string name, float border = 0)
         {
             if (sprites.TryGetValue(name, out var s) && s) return s;
@@ -36,6 +36,15 @@ namespace LiberSilvae
             s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 200, 0,
                 SpriteMeshType.FullRect, Vector4.one * (border * 2));
             return sprites[name] = s;
+        }
+
+        /// <summary>Lets go of a large picture that is no longer shown.</summary>
+        public static void Forget(string name)
+        {
+            if (!sprites.TryGetValue(name, out var s)) return;
+            sprites.Remove(name);
+            Object.Destroy(s.texture);
+            Object.Destroy(s);
         }
 
         public static RectTransform Box(Transform parent, string name, float x, float y, float w, float h)
