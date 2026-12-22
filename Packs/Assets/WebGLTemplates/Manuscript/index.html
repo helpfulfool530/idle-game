@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>{{{ PRODUCT_NAME }}}</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #23160f; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none; }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; gap: 18px; text-align: center; background: #23160f; color: #f0e2be; font: italic 22px Georgia, serif; }
+  #loading h1 { margin: 0; font: 44px Georgia, serif; color: #f3d47c; }
+  #loading img { width: min(860px, 80vw, 100vh); border-radius: 6px; margin: auto; }
+  #loading small { font-size: 14px; opacity: .6; }
+  #track { width: min(420px, 70vw); height: 12px; border: 2px solid #d9a83a; padding: 2px; margin: auto; }
+  #bar { height: 100%; width: 0; background: #b3322a; }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="loading"><h1>{{{ PRODUCT_NAME }}}</h1><div id="track"><div id="bar"></div></div><div id="words">The scribe is sealing the packets</div><small>Paintings made with AI (FLUX)</small></div>
+<script src="Build/{{{ LOADER_FILENAME }}}"></script>
+<script>
+  const loading = document.getElementById('loading');
+  createUnityInstance(document.getElementById('unity-canvas'), {
+    dataUrl: 'Build/{{{ DATA_FILENAME }}}',
+    frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
+#if USE_WASM
+    codeUrl: 'Build/{{{ CODE_FILENAME }}}',
+#endif
+    streamingAssetsUrl: 'StreamingAssets',
+    autoSyncPersistentDataPath: true,
+    companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+    productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+    productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+  }, p => { document.getElementById('bar').style.width = 100 * p + '%'; })
+    .then(() => loading.remove())
+    .catch(e => { document.getElementById('words').textContent = 'The page could not be opened: ' + e; });
+</script>
+</body>
+</html>

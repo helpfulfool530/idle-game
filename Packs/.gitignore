@@ -1,0 +1,9 @@
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/UserSettings/
+/build/
+!/Tools/check/check.csproj
+/Tools/check/bin/
+/Tools/check/obj/
