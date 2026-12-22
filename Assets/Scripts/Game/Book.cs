@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -35,8 +34,6 @@ namespace LiberSilvae
         readonly RectTransform[] ribbons = new RectTransform[3];
         readonly Image[] ribbonImages = new Image[3];
         GameObject lessonNews;
-        readonly HashSet<int> unread = new HashSet<int>();
-        int newest = -1;
         float refreshIn, marginGlow;
 
         // ---------- binding the book ----------
@@ -85,7 +82,7 @@ namespace LiberSilvae
 
             // The margin under the picture tells of new lessons, and turns to them.
             var touch = Quill.Fill(Spread, Color.clear, Miniature.X, 776, Miniature.W, 44, true);
-            touch.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (unread.Count > 0) Turn(Ribbon.Lessons); });
+            touch.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (Newest >= 0) Turn(Ribbon.Lessons); });
             margin = Quill.Write(touch.transform, Quill.Italic, 23, Quill.Ink, TextAnchor.MiddleCenter, 0, 2, Miniature.W, 40);
         }
 
@@ -131,7 +128,7 @@ namespace LiberSilvae
             page = to == Ribbon.Forest ? forestPage : to == Ribbon.Lessons ? lessonsPage : Grove.Growing ? (Page)treePage : winterPage;
             Game.Reading = to == Ribbon.Lessons; // no one should lose a tree to reading
             page.Show(true);
-            if (to == Ribbon.Lessons && newest >= 0) lessonsPage.Read(newest);
+            if (to == Ribbon.Lessons && Newest >= 0) lessonsPage.Read(Newest);
             page.Opened();
             miniature.Turned(to);
             for (int i = 0; i < 3; i++)
@@ -157,9 +154,10 @@ namespace LiberSilvae
             refreshIn = 0.1f;
             page.Refresh();
             miniature.Refresh();
-            lessonNews.SetActive(unread.Count > 0);
-            margin.color = unread.Count > 0 ? Quill.Rubric : Quill.Ink;
-            margin.text = unread.Count > 0 && turned != Ribbon.Lessons ? "A new lesson: " + Lesson.All[newest].Title + ". Press here to read it."
+            int newest = Newest;
+            lessonNews.SetActive(newest >= 0);
+            margin.color = newest >= 0 && turned != Ribbon.Lessons ? Quill.Rubric : Quill.Ink;
+            margin.text = newest >= 0 && turned != Ribbon.Lessons ? "A new lesson: " + Lesson.All[newest].Title + ". Press here to read it."
                 : turned == Ribbon.Lessons ? "A leaf cut through, and seen from the side"
                 : turned == Ribbon.Forest ? "Many kinds together thrive as one kind alone doth not."
                 : Grove.Growing ? "Water riseth in blue, and sugar cometh down in gold."
@@ -178,27 +176,22 @@ namespace LiberSilvae
         // ---------- lessons ----------
 
         /// <summary>Looks for anything the tree has just met for the first time.</summary>
-        public void Notice(TreeYear year)
+        public void Notice()
         {
-            var known = Grove.S.lessons;
-            for (int i = 0; i < known.Length; i++)
-            {
-                if (known[i] || !Lesson.All[i].Met(year)) continue;
-                known[i] = true;
-                unread.Add(i);
-                newest = i;
-                marginGlow = 1;
-            }
+            if (Grove.Meet() >= 0) marginGlow = 1;
         }
 
-        public bool Unread(int lesson) => unread.Contains(lesson);
+        public bool Unread(int lesson) => Grove.S.lessons[lesson] && !Grove.S.read[lesson];
+        public void HaveRead(int lesson) => Grove.S.read[lesson] = true;
 
-        public void HaveRead(int lesson)
+        /// <summary>The first lesson that is open but not yet read, or -1.</summary>
+        int Newest
         {
-            unread.Remove(lesson);
-            if (newest != lesson && unread.Count > 0) return;
-            newest = -1;
-            foreach (int i in unread) newest = Math.Max(newest, i);
+            get
+            {
+                for (int i = 0; i < Lesson.All.Count; i++) if (Unread(i)) return i;
+                return -1;
+            }
         }
 
         // ---------- the turn of the year ----------
@@ -213,8 +206,9 @@ namespace LiberSilvae
             int seeds = Grove.Harvest();
             Game.Save();
 
-            string words = $"The {kind.Name} grew to {(stage == TreeYear.Ancient ? "an Ancient" : "a " + TreeYear.StageNames[stage])}, made {Scribe.Number(y.S.sugarMade)} sugar, and let fall\n"
-                           + $"<size=46><color=#9C2620>{seeds} seeds</color></size>\n";
+            string words = $"The {kind.Name} grew to {(stage == TreeYear.Ancient ? "an Ancient" : "a " + TreeYear.StageNames[stage])}.\n"
+                           + $"It made {Scribe.Number(y.S.sugarMade)} sugar, and let fall\n"
+                           + $"<size=46><color=#9C2620>{Scribe.Count(seeds, "seed")}</color></size>\n";
             if (stage > best)
                 words += $"It is the greatest {kind.Name} yet. The forest standeth at {Math.Floor(Grove.OldGrowth * 100 + 1e-9)}% old growth, and its shelter helpeth new trees grow {Math.Round((Grove.Shelter - 1) * 100)}% faster.";
             else if (y.S.seedSugar <= 0) words += "None of its sugar went to seeds. Next year, turn some to seeds before autumn.";
@@ -232,7 +226,7 @@ namespace LiberSilvae
             Grove.S.finished = true;
             Game.Save();
             Say("Explicit Liber Silvae", "Here endeth the Book of the Forest.\n\nFrom one pine seed thou hast raised an old growth forest of five kinds, in "
-                                         + $"{Grove.S.years} years and {Scribe.Duration(Grove.S.played)}.\n\nThou mayest sow again as long as thou wilt.", "Amen", null);
+                                         + $"{Scribe.Count(Grove.S.years, "year")} of the wood, and {Scribe.Duration(Grove.S.played)} of thine.\n\nThou mayest sow again as long as thou wilt.", "Amen", null);
         }
 
         void Say(string heading, string words, string button, Action then)

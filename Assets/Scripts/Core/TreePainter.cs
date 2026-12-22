@@ -41,7 +41,7 @@ namespace LiberSilvae
             {
                 Height = 480, Width = 14, TopWidth = 2, Lean = 20, Low = 0.32f, High = 0.97f,
                 Reach = h => 0.32f * (float)Math.Sin(Math.PI * (0.22 + 0.7 * h)), Angle = h => 0.65f + 0.4f * h, Droop = 0.12f,
-                Bark = 0xF1E9D6, BarkDark = 0xC9BFA8, Leaf = new[] { 0x9DB53A, 0xB9C24A, 0x7E9C36, 0xD9B441 }, LeafSize = 20,
+                Bark = 0xF1E9D6, BarkDark = 0xC9BFA8, Leaf = new[] { 0x9DB53A, 0x8CAB3C, 0x7E9C36, 0xAABD52 }, LeafSize = 20,
             },
             ["oak"] = new Look
             {
@@ -51,7 +51,7 @@ namespace LiberSilvae
             },
             ["willow"] = new Look
             {
-                Height = 370, Width = 28, TopWidth = 8, Lean = 26, Low = 0.55f, High = 1f,
+                Height = 370, Width = 28, TopWidth = 3, Lean = 26, Low = 0.55f, High = 1f,
                 Reach = h => 0.60f - 0.22f * h, Angle = h => 0.75f + 0.45f * h, Droop = 0.34f,
                 Bark = 0x9A8258, BarkDark = 0x705A3A, Leaf = new[] { 0x8FAF5A, 0xA9BF6C, 0x76994E }, LeafSize = 17,
             },
@@ -144,7 +144,7 @@ namespace LiberSilvae
             m.Stroke(trunk, Girth, dark.Fade(0.55f), 0, -1, -0.35f);
             Bark(m, sp.Id, trunk, Girth, girth, height, dark);
 
-            if (sp.Autumn != 0) sprigs = (int)(sprigs * (1 - 0.65 * Math.Max(0, t.Autumn - 5) / 5.0));
+            if (sp.Autumn != 0) sprigs = (int)(sprigs * (1 - 0.95 * Math.Max(0, t.Autumn - 5) / 5.0)); // a few hang on into winter
             if (sprigs > 0) Leaves(m, sp, look, paths, trunk, sprigs, grown, species, t.Autumn / 10f);
             Fruit(m, sp.Id, t.Fruit, paths, grown);
         }
@@ -196,7 +196,7 @@ namespace LiberSilvae
         {
             string id = sp.Id;
             float size = look.LeafSize * (0.5f + 0.5f * grown);
-            int crown = id == "willow" ? 0 : Math.Min(5, sprigs / 5);
+            int crown = Math.Min(id == "willow" ? 7 : 5, sprigs / 5);
             if (id == "willow") sprigs = sprigs * 3 / 4; // each of hers is a whole strand
             for (int j = -crown; j < sprigs; j++)
             {
@@ -228,7 +228,7 @@ namespace LiberSilvae
                         YewFrond(m, at, dir.Turned(lean - 0.85f), k * 0.9f, tint);
                         YewFrond(m, at, dir.Turned(lean), k, tint.Shade(1.1f));
                         break;
-                    case "willow": WillowStrand(m, at, k, tint, j, grown); break;
+                    case "willow": WillowStrand(m, j < 0 ? at + new Pt(9 * grown * (j % 2 == 0 ? 1 : -1) * ((-j) / 2), -2) : at, k, tint, j, grown); break;
                     case "oak":
                         OakLeaf(m, at, dir.Turned(lean + 1.0f), k, tint.Shade(0.88f));
                         OakLeaf(m, at, dir.Turned(lean - 1.0f), k, tint);
@@ -354,8 +354,13 @@ namespace LiberSilvae
                     case "willow":
                         m.Outlined(InkMesh.Ellipse(p, r * 0.6f, r * 1.5f, 10), p, new Ink(0xE8D27A));
                         break;
-                    default: // birch: gilded discs, as gold leaf laid on vellum
-                        m.Dot(p, r * 0.9f, new Ink(0xE2B33C));
+                    default: // birch catkins hang in pairs
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            Pt c = p + new Pt(side * r * 0.65f, -r * 1.5f - side * r * 0.3f);
+                            m.Outlined(InkMesh.Ellipse(c, r * 0.5f, r * 1.7f, 10), c, new Ink(0xC59A45));
+                            for (int k = -1; k <= 1; k++) m.Line(c + new Pt(-r * 0.4f, k * r * 0.8f - r * 0.2f), c + new Pt(r * 0.4f, k * r * 0.8f), 0.9f, new Ink(0x7A5530));
+                        }
                         break;
                 }
             }
@@ -394,7 +399,7 @@ namespace LiberSilvae
         }
 
         /// <summary>The knoll it grows on, with the seed in the earth beneath and flowers that come with age.</summary>
-        public static void Ground(InkMesh m, int stage, bool showSeed, float halfWidth, float depth)
+        public static void Ground(InkMesh m, int stage, bool showSeed, float halfWidth, float depth, bool snow = false)
         {
             var knoll = new List<Pt>();
             const int n = 28;
@@ -404,7 +409,7 @@ namespace LiberSilvae
                 knoll.Add(new Pt(x, -46 * (float)Math.Pow(Math.Abs(x) / halfWidth, 1.7) + 2.5f * (float)Math.Sin(x * 0.045)));
             }
             var body = new List<Pt>(knoll) { new Pt(halfWidth, -depth), new Pt(-halfWidth, -depth) };
-            m.Outlined(body, new Pt(0, -depth * 0.8f), new Ink(0x6F8F3E), m.Pen * 1.3f);
+            m.Outlined(body, new Pt(0, -depth * 0.8f), new Ink(snow ? 0xEEF2F6 : 0x6F8F3E), m.Pen * 1.3f);
 
             // Earth under the turf, with a scalloped edge.
             var earth = new List<Pt>();
@@ -425,6 +430,7 @@ namespace LiberSilvae
                 m.Line(p, p + new Pt(3 * (Hash(i, 42) - 0.5f) * 3, 8), 1.4f, new Ink(0x3F6328));
             }
 
+            if (snow) return; // the flowers sleep
             int[] petals = { 0xC8322B, 0x2F4E9E, 0xF3EBD8, 0xE2B33C };
             for (int i = 0; i < stage * 9; i++)
             {

@@ -26,6 +26,7 @@ namespace LiberSilvae
         public abstract void Refresh();
 
         protected static string An(string noun) => ("AEIOU".IndexOf(noun[0]) >= 0 ? "an " : "a ") + noun;
+        protected static string Seeds(int n) => Scribe.Count(n, "seed");
         protected static string Red(string words) => "<color=#9C2620>" + words + "</color>";
     }
 }

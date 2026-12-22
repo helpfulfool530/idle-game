@@ -39,8 +39,8 @@ namespace LiberSilvae
                 Traits = new[] { (Trait.Light, 0.92), (Trait.Loss, 0.75), (Trait.Cold, 1.6) },
                 Gifts = new[]
                 {
-                    new Gift("Waxed Needles", "The Pine loses 8% less water", Trait.Loss, 0.92, 6, 1.7, 5),
-                    new Gift("Winter Green", "The Pine makes 15% more sugar in the cold seasons", Trait.Cold, 1.15, 9, 1.7, 5),
+                    new Gift("Waxed Needles", "Loses 8% less water", Trait.Loss, 0.92, 6, 1.7, 5),
+                    new Gift("Winter Green", "Makes 15% more sugar in the cold", Trait.Cold, 1.15, 9, 1.7, 5),
                 },
             },
             new Species
@@ -51,8 +51,8 @@ namespace LiberSilvae
                 Traits = new[] { (Trait.Light, 1.12), (Trait.Growth, 1.2), (Trait.Upkeep, 1.25) },
                 Gifts = new[]
                 {
-                    new Gift("Swift Shoots", "The Birch grows 7% more from the same sugar", Trait.Growth, 1.07, 12, 1.7, 5),
-                    new Gift("Winged Seeds", "The Birch bears 10% more seeds", Trait.Seeds, 1.10, 15, 1.7, 5),
+                    new Gift("Swift Shoots", "Grows 7% more from the same sugar", Trait.Growth, 1.07, 12, 1.7, 5),
+                    new Gift("Winged Seeds", "Bears 10% more seeds", Trait.Seeds, 1.10, 15, 1.7, 5),
                 },
             },
             new Species
@@ -63,8 +63,8 @@ namespace LiberSilvae
                 Traits = new[] { (Trait.Water, 1.4), (Trait.Seeds, 1.3), (Trait.Growth, 0.9) },
                 Gifts = new[]
                 {
-                    new Gift("Taproot", "The Oak draws 12% more water", Trait.Water, 1.12, 25, 1.7, 5),
-                    new Gift("Mast Year", "The Oak bears 12% more seeds", Trait.Seeds, 1.12, 30, 1.7, 5),
+                    new Gift("Taproot", "Draws 12% more water", Trait.Water, 1.12, 25, 1.7, 5),
+                    new Gift("Mast Year", "Bears 12% more seeds", Trait.Seeds, 1.12, 30, 1.7, 5),
                 },
             },
             new Species
@@ -75,8 +75,8 @@ namespace LiberSilvae
                 Traits = new[] { (Trait.Air, 1.35), (Trait.Light, 1.15), (Trait.Loss, 1.45), (Trait.Water, 1.15) },
                 Gifts = new[]
                 {
-                    new Gift("River Roots", "The Willow draws 14% more water", Trait.Water, 1.14, 45, 1.7, 5),
-                    new Gift("Broad Crown", "The Willow's branches spread 9% more leaves", Trait.Spread, 1.09, 55, 1.7, 5),
+                    new Gift("River Roots", "Draws 14% more water", Trait.Water, 1.14, 45, 1.7, 5),
+                    new Gift("Broad Crown", "Branches spread 9% more leaves", Trait.Spread, 1.09, 55, 1.7, 5),
                 },
             },
             new Species
@@ -87,8 +87,8 @@ namespace LiberSilvae
                 Traits = new[] { (Trait.Spread, 1.45), (Trait.Upkeep, 0.7), (Trait.Cold, 1.4), (Trait.Growth, 0.85) },
                 Gifts = new[]
                 {
-                    new Gift("Shade Leaves", "The Yew's branches spread 10% more leaves", Trait.Spread, 1.10, 80, 1.7, 5),
-                    new Gift("Slow Heart", "The Yew burns 10% less sugar to live", Trait.Upkeep, 0.90, 95, 1.7, 5),
+                    new Gift("Shade Leaves", "Branches spread 10% more leaves", Trait.Spread, 1.10, 80, 1.7, 5),
+                    new Gift("Slow Heart", "Burns 10% less sugar to live", Trait.Upkeep, 0.90, 95, 1.7, 5),
                 },
             },
         };

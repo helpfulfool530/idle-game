@@ -26,7 +26,7 @@ namespace LiberSilvae
         {
             teaching = Quill.Box(Leaf, "Teaching", 0, 0, 1600, 900).gameObject;
             Quill.Write(teaching.transform, Quill.Uncial, 30, Quill.Rubric, TextAnchor.MiddleLeft, X, 146, W, 40, "How a Tree Is Grown");
-            string[] art = { "icon_leaf", "icon_branch", "icon_root", "icon_seed", "icon_trunk" };
+            string[] art = { "icon_leaf", "icon_branch", "icon_root", "seed_pine", "icon_trunk" };
             string[] words =
             {
                 "Leaves turn <b>light</b>, <b>air</b> and <b>water</b> into sugar. Whichever is scarcest sets the pace.",
@@ -94,14 +94,12 @@ namespace LiberSilvae
                 return;
             }
             Grove.Sow(Chosen, ForestGame.FreshSeed);
-            Book.Game.Pace = 1;
+            if (Book.Game.Pace == 0) Book.Game.Pace = 1;
             Book.Game.Save();
             Book.Turn(Book.Ribbon.Tree);
         }
 
         public override void Opened() => Chosen = Grove.S.year.species;
-
-        static string Seeds(int n) => n + (n == 1 ? " seed" : " seeds");
 
         void Show(Row row, string name, int level, string effect, bool full, int cost, bool open)
         {
@@ -135,7 +133,7 @@ namespace LiberSilvae
             {
                 bool seen = s.kinds[i].known || Grove.CanLearn(i);
                 kinds[i].Choose(seen ? Species.All[i].Name : "Unwritten", Chosen == i);
-                kinds[i].Label.color = s.kinds[i].known ? Quill.Ink : Quill.FadedInk;
+                kinds[i].Label.color = s.kinds[i].known || Chosen == i ? Quill.Ink : Quill.FadedInk;
                 kinds[i].Button.interactable = seen;
             }
             var kind = Species.All[Chosen];

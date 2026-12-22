@@ -13,13 +13,18 @@ namespace LiberSilvae
         /// <summary>What to do with it in the game.</summary>
         public readonly string InPlay;
         public readonly Func<TreeYear, bool> Met;
+        /// <summary>Years to finish before it can open. The first year keeps to what the player needs.</summary>
+        public readonly int AfterYears;
 
-        Lesson(string title, string text, string inPlay, Func<TreeYear, bool> met) { Title = title; Text = text; InPlay = inPlay; Met = met; }
+        Lesson(string title, string text, string inPlay, Func<TreeYear, bool> met, int afterYears = 0)
+        {
+            Title = title; Text = text; InPlay = inPlay; Met = met; AfterYears = afterYears;
+        }
 
         public static readonly IReadOnlyList<Lesson> All = new[]
         {
             new Lesson("The Recipe",
-                "Photosynthesis means \"putting together with light\". Using the energy in sunlight, a leaf turns six parts of carbon dioxide and six parts of water into one part of sugar, and gives off six parts of oxygen.\n\n6 CO2 + 6 H2O + light = C6H12O6 + 6 O2",
+                "Photosynthesis means “putting together with light”. Using the energy in sunlight, a leaf turns six parts of carbon dioxide and six parts of water into one part of sugar, and gives off six parts of oxygen.\n\n6 CO₂ + 6 H₂O + light = C₆H₁₂O₆ + 6 O₂",
                 "Leaves bring light, pores bring carbon dioxide, and roots bring water. Sugar needs all three.",
                 y => y.S.time > 3),
             new Lesson("The Scarcest Thing Rules",
@@ -29,7 +34,7 @@ namespace LiberSilvae
             new Lesson("Why Leaves Are Green",
                 "Chlorophyll is the pigment that catches light. It takes in mostly red and blue light and reflects much of the green, and that reflected green is what reaches your eye.",
                 "The gift of Chlorophyll helps every leaf catch more light.",
-                y => y.S.time > 19),
+                y => y.S.time > 19, 1),
             new Lesson("Night",
                 "Without light, photosynthesis stops. The living cells do not. By day and by night they burn sugar to stay alive, which is called respiration. In forests, plants use up about half of the sugar they make this way.",
                 "A bigger tree burns more each second. Growth that does not pay its way will slow you down.",
@@ -37,7 +42,7 @@ namespace LiberSilvae
             new Lesson("Pores",
                 "A leaf breathes through tiny pores called stomata. Two guard cells beside each pore swell to open it and slacken to close it. Open pores let carbon dioxide in, but they let water out as vapour. Every plant has to trade one for the other.",
                 "Open the pores on cool or rainy days. Narrow them in great heat, or when the trunk runs low.",
-                y => y.S.time > 42),
+                y => y.S.time > 36),
             new Lesson("Leaves in Each Other's Way",
                 "Leaves high in the crown shade the ones below. Past a certain point, extra leaves catch almost no new light but still cost sugar to keep. Branches spread the leaves apart so that more of them see the sky.",
                 "When shading is high, grow branches before more leaves.",
@@ -49,15 +54,15 @@ namespace LiberSilvae
             new Lesson("What Wood Is Made Of",
                 "In the 1600s Jan van Helmont planted a 5 pound willow in 200 pounds of dry soil. After five years of watering, the tree weighed 169 pounds, yet the soil had lost only about 2 ounces. He decided the tree was made of water. We now know that most of its dry weight comes from carbon dioxide in the air.",
                 "Everything your tree builds is built out of sugar.",
-                y => y.Total > 24),
+                y => y.Total > 24, 1),
             new Lesson("Two Workshops",
                 "The work happens inside chloroplasts, in two stages. First, light splits water and charges up small energy carriers. Then the Calvin cycle spends that energy to build sugar from carbon dioxide. The second stage does not use light directly, but it soon stops without the first.",
                 "This is why light and air must keep pace with one another.",
-                y => y.Year > 0.36),
+                y => y.Year > 0.36, 1),
             new Lesson("The Gift of Oxygen",
                 "The oxygen a leaf gives off comes from the water it splits, not from the carbon dioxide it takes in. Nearly all the oxygen in the air we breathe was made this way, by plants, algae and bacteria.",
                 "Every part of sugar your tree makes sends out six parts of oxygen.",
-                y => y.Year > 0.5),
+                y => y.Year > 0.5, 1),
             new Lesson("Seeds or Wood",
                 "Sugar spent on seeds cannot be spent on growing. A tree that seeds too early stays small, and one that waits too long leaves few young. Many trees grow in spring and early summer, then fill their seeds later in the year.",
                 "Grow first, then turn the sugar to seeds before the light fails.",
@@ -65,7 +70,7 @@ namespace LiberSilvae
             new Lesson("Autumn Colours",
                 "As days shorten, many trees break down their chlorophyll and draw its nitrogen back in to use again. Yellow pigments that were hidden all summer then show through. Reds are often made fresh in the last weeks.",
                 "Light and warmth are fading. Evergreens such as pine and yew keep working in the cold.",
-                y => y.Year > 0.68),
+                y => y.Year > 0.7 && Species.All[y.S.species].Autumn != 0, 1),
         };
     }
 }

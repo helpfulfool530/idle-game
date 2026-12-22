@@ -52,12 +52,12 @@ namespace LiberSilvae
                 names[i].text = seen ? Species.All[i].Name : "Unwritten";
                 names[i].color = k.known ? Quill.Ink : Quill.FadedInk;
                 ages[i].text = k.years > 0 ? TreeYear.StageNames[k.bestStage] + ", size " + Math.Floor(k.bestSize) : k.known ? "not yet sown" : "";
-                years[i].text = k.years == 0 ? "" : k.years == 1 ? "1 year" : k.years + " years";
+                years[i].text = k.years == 0 ? "" : Scribe.Count(k.years, "year");
             }
             chronicle.text =
                 "The best tree of each kind standeth here for ever. When all five are Ancient, this is an old growth forest.\n"
                 + $"Its shelter helpeth new trees grow {Math.Round((Grove.Shelter - 1) * 100)}% faster.\n"
-                + $"Tended for {Scribe.Duration(s.played)} over {s.years} {(s.years == 1 ? "year" : "years")}, with {s.seedsEver} seeds gathered.";
+                + $"Tended for {Scribe.Duration(s.played)} over {Scribe.Count(s.years, "year")}, with {Seeds(s.seedsEver)} gathered.";
             anew.Set(sure ? "Truly? Press again to lose all" : "Begin the book anew", true);
         }
     }

@@ -53,4 +53,4 @@ The build needs `UNITY_EMAIL`, `UNITY_PASSWORD` and `UNITY_LICENSE` as repositor
 
 ## Fonts
 
-Uncial Antiqua and IM Fell English, both under the SIL Open Font License (texts beside the fonts).
+Uncial Antiqua, and IM Fell English with the digits of EB Garamond (made by `Tools/art/fonts.py`, named Silvae). All are under the SIL Open Font License, with the texts beside the fonts.

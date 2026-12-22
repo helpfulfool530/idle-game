@@ -22,6 +22,8 @@ namespace LiberSilvae
         public int[] ask = { 2, 1, 1, 3, 0 };
         /// <summary>The tree minds its own pores.</summary>
         public bool selfPores;
+        /// <summary>When this year's last lesson opened.</summary>
+        public double lessonAt = -1000;
     }
 
     /// <summary>

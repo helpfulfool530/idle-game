@@ -21,8 +21,8 @@ namespace LiberSilvae
         static Font uncial, roman, italic;
 
         public static Font Uncial => uncial ? uncial : uncial = Resources.Load<Font>("Fonts/UncialAntiqua");
-        public static Font Roman => roman ? roman : roman = Resources.Load<Font>("Fonts/IMFellEnglish");
-        public static Font Italic => italic ? italic : italic = Resources.Load<Font>("Fonts/IMFellEnglishItalic");
+        public static Font Roman => roman ? roman : roman = Resources.Load<Font>("Fonts/SilvaeRoman");
+        public static Font Italic => italic ? italic : italic = Resources.Load<Font>("Fonts/SilvaeItalic");
 
         /// <summary>Art is drawn by Tools/art at two pixels per page unit.</summary>
         public static Sprite Art(string name, float border = 0)

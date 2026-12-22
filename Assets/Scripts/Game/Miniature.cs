@@ -14,7 +14,6 @@ namespace LiberSilvae
         /// <summary>The picture inside its painted frame, in page units.</summary>
         public const float X = 114, Y = 76, W = 612, H = 668;
         const float Soil = 136;
-        static readonly Color Blue = new Color32(0x8F, 0xD0, 0xFF, 255), Golden = new Color32(0xFF, 0xD8, 0x5A, 255);
 
         enum Kind { Water, Sugar, AirIn, AirOut }
 
@@ -63,6 +62,22 @@ namespace LiberSilvae
                 clouds[i] = Quill.Picture(veil, "cloud", 0, 24 + i * 47 % 110, 190 * size, 92 * size).rectTransform;
             }
 
+            // Weather falls behind the tree, so none of it lands in the soil.
+            rain = Falling("Rain", m =>
+            {
+                for (int i = 0; i < 130; i++)
+                {
+                    var at = Scatter(i);
+                    m.Line(at, at + new Pt(-7, -26), 1.8f, new LiberSilvae.Ink(0xCFE2F5, 0.8f));
+                }
+            });
+            rainLayer = rain.parent.GetComponent<CanvasGroup>();
+            snow = Falling("Snow", m =>
+            {
+                for (int i = 0; i < 150; i++) m.Dot(Scatter(i), 1.6f + 2.2f * (i * 0.37f % 1), new LiberSilvae.Ink(0xFFFFFF, 0.9f), false, 8);
+            });
+            snowLayer = snow.parent.GetComponent<CanvasGroup>();
+
             // The trees have their own canvas, so moving something else never rebuilds them.
             tree = Holder("Tree");
             ground = InkOn(tree, W / 2, Soil);
@@ -72,7 +87,7 @@ namespace LiberSilvae
             forest = Holder("Forest");
             InkOn(forest, 0, 0).Paint(PaintHills);
             // Back to front.
-            Vector2[] spots = { new Vector2(470, 226), new Vector2(118, 214), new Vector2(300, 176), new Vector2(498, 100), new Vector2(128, 84) };
+            Vector2[] spots = { new Vector2(470, 226), new Vector2(118, 214), new Vector2(300, 160), new Vector2(446, 92), new Vector2(170, 80) };
             for (int i = 0; i < 5; i++) standing[i] = InkOn(forest, spots[i].x, spots[i].y);
 
             night = Quill.Fill(picture, new Color(0.03f, 0.05f, 0.2f, 0), 0, 0, W, H);
@@ -81,21 +96,6 @@ namespace LiberSilvae
             var flow = Quill.Box(picture, "Flow", 0, 0, W, H);
             flow.gameObject.AddComponent<Canvas>();
             for (int i = 0; i < 44; i++) motes.Add(NewMote(flow, i));
-
-            rain = Falling("Rain", m =>
-            {
-                for (int i = 0; i < 130; i++)
-                {
-                    var at = Scatter(i);
-                    m.Line(at, at + new Pt(-7, -26), 1.8f, new LiberSilvae.Ink(0xCFE2F5, 0.75f));
-                }
-            });
-            rainLayer = rain.parent.GetComponent<CanvasGroup>();
-            snow = Falling("Snow", m =>
-            {
-                for (int i = 0; i < 150; i++) m.Dot(Scatter(i), 1.6f + 2.2f * (i * 0.37f % 1), new LiberSilvae.Ink(0xFFFFFF, 0.9f), false, 8);
-            });
-            snowLayer = snow.parent.GetComponent<CanvasGroup>();
         }
 
         static Pt Scatter(int i) => new Pt(W * (i * 0.618034f % 1), H * (i * 0.754878f % 1));
@@ -140,16 +140,16 @@ namespace LiberSilvae
             var m = new Mote { Kind = i < 16 ? Kind.Water : i < 32 ? Kind.Sugar : i < 38 ? Kind.AirIn : Kind.AirOut };
             if (i < 32)
             {
-                var img = Quill.Picture(flow, "mote", 0, 0, 20, 20);
-                img.color = m.Kind == Kind.Water ? Blue : Golden;
+                bool water = m.Kind == Kind.Water;
+                var img = Quill.Picture(flow, water ? "drop" : "mote", 0, 0, water ? 15 : 20, water ? 15 : 20);
                 m.Look = img;
             }
             else
             {
-                var t = Quill.Write(flow, Quill.Roman, 22, Quill.Cream, TextAnchor.MiddleCenter, 0, 0, 60, 30,
-                    m.Kind == Kind.AirIn ? "CO<size=15>2</size>" : "O<size=15>2</size>");
+                var t = Quill.Write(flow, Quill.Roman, 23, m.Kind == Kind.AirIn ? new Color32(0xD3, 0xE4, 0xF5, 255) : new Color32(0xFF, 0xF3, 0xB8, 255), TextAnchor.MiddleCenter, 0, 0, 60, 30,
+                    m.Kind == Kind.AirIn ? "CO₂" : "O₂");
                 var edge = t.gameObject.AddComponent<Outline>();
-                edge.effectColor = m.Kind == Kind.AirIn ? new Color(0.1f, 0.1f, 0.2f, 0.85f) : new Color(0.45f, 0.1f, 0.08f, 0.9f);
+                edge.effectColor = new Color(0.12f, 0.07f, 0.05f, 0.95f);
                 m.Look = t;
             }
             m.Rect = m.Look.rectTransform;
@@ -219,7 +219,8 @@ namespace LiberSilvae
             {
                 if (drawn == 1) return;
                 drawn = 1;
-                float[] scale = { 0.72f, 0.70f, 0.78f, 0.74f, 0.74f };
+                float[] scale = { 0.72f, 0.70f, 0.78f, 0.64f, 0.64f };
+                int[] turf = { 0x86A25A, 0x86A25A, 0x72934A, 0x5F8440, 0x5F8440 };
                 for (int i = 0; i < 5; i++)
                 {
                     int n = i;
@@ -229,6 +230,14 @@ namespace LiberSilvae
                         if (k.years == 0) return;
                         m.Scale = scale[n];
                         TreePainter.Tree(m, n, new TreePainter.Shape(k.shape, 0, 0));
+                        // Turf over the foot of the trunk.
+                        float foot = 12 + (float)Math.Min(46, k.shape[1] * 0.7);
+                        m.Fill(InkMesh.Ellipse(new Pt(0, -7), foot * 1.3f, 9, 18), new Pt(0, -7), new LiberSilvae.Ink(turf[n]));
+                        for (int b = 0; b < 16; b++)
+                        {
+                            float x = foot * (-1.1f + 2.2f * b / 15);
+                            m.Line(new Pt(x, -5 + b * 7 % 4), new Pt(x + b % 3 - 1, 4 + b * 5 % 7), 1.6f, new LiberSilvae.Ink(0x3F6328));
+                        }
                     });
                 }
                 return;
@@ -238,7 +247,8 @@ namespace LiberSilvae
             var state = S.year;
             var y = book.Grove.Year;
             // Leaves turn as the light fades, and are down by winter.
-            double autumn = y == null ? 1 : (y.Year - 0.66) / 0.3;
+            double autumn = y == null ? 1 : (y.Year - 0.66) / 0.33;
+            bool winter = y == null && !seed;
             var shape = new TreePainter.Shape(state.size, y == null ? 0 : y.Seeds - y.Stage, autumn);
             int stage = seed ? 0 : y != null ? y.Stage : S.kinds[state.species].bestStage;
             int fungus = S.gifts[3];
@@ -246,14 +256,14 @@ namespace LiberSilvae
             unchecked
             {
                 key = 17;
-                foreach (int v in new[] { state.species, shape.Trunk, shape.Branches, shape.Leaves, shape.Roots, shape.Fruit, shape.Autumn, stage, fungus, seed ? 1 : 0 })
+                foreach (int v in new[] { state.species, shape.Trunk, shape.Branches, shape.Leaves, shape.Roots, shape.Fruit, shape.Autumn, stage, fungus, seed ? 1 : 0, winter ? 1 : 0 })
                     key = key * 486187739 + v;
             }
             if (key == drawn) return;
             drawn = key;
             int species = state.species;
             height = seed ? 0 : TreePainter.HeightOf(species, shape);
-            ground.Paint(m => TreePainter.Ground(m, stage, seed, W / 2 + 4, Soil + 4));
+            ground.Paint(m => TreePainter.Ground(m, stage, seed, W / 2 + 4, Soil + 4, winter));
             roots.Paint(m => { if (!seed) TreePainter.Roots(m, shape.Roots, fungus, species); });
             trunk.Paint(m => { if (!seed) TreePainter.Tree(m, species, shape); });
         }
@@ -287,9 +297,10 @@ namespace LiberSilvae
             }
             else
             {
-                sun.gameObject.SetActive(true);
-                moon.gameObject.SetActive(false);
-                sun.anchoredPosition = new Vector2(shown == Book.Ribbon.Forest ? W * 0.5f : W - 77, -77); // clear of the trees
+                bool starry = shown == Book.Ribbon.Forest; // that sky has stars in it
+                sun.gameObject.SetActive(!starry);
+                moon.gameObject.SetActive(starry);
+                (starry ? moon : sun).anchoredPosition = new Vector2(starry ? W * 0.5f : W - 77, -77); // clear of the trees
             }
 
             var now = Weather();
@@ -298,8 +309,10 @@ namespace LiberSilvae
             rainLayer.alpha += (now.rain - rainLayer.alpha) * ease;
             snowLayer.alpha += (now.snow - snowLayer.alpha) * ease;
             night.color = new Color(0.03f, 0.05f, 0.2f, dark + 0.12f * cloudLayer.alpha + 0.1f * now.snow);
-            float hot = warmth.color.a + (0.16f * now.heat * (1 - dark * 1.6f) - warmth.color.a) * ease;
+            float hot = warmth.color.a + (0.27f * now.heat * (1 - dark * 1.6f) - warmth.color.a) * ease;
             warmth.color = new Color(1, 0.45f, 0.1f, hot);
+
+            sun.localScale = Vector3.one * (1 + 0.9f * hot);
 
             float t = Time.unscaledTime;
             for (int i = 0; i < clouds.Length; i++)
@@ -329,7 +342,7 @@ namespace LiberSilvae
             foreach (var m in motes)
             {
                 if (m.T >= 1) continue;
-                m.T += dt * Mathf.Max(pace, 0) / m.Span;
+                m.T += dt * (Alive ? pace : 1.5f) / m.Span; // what is on its way when winter comes still arrives
                 if (m.T >= 1) { m.Look.gameObject.SetActive(false); continue; }
                 float a = m.T, b = 1 - a;
                 m.Rect.anchoredPosition = b * b * b * m.A + 3 * b * b * a * m.B + 3 * b * a * a * m.C + a * a * a * m.D;

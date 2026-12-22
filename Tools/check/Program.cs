@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using LiberSilvae;
 
@@ -51,8 +52,42 @@ static class Program
         g.S.gifts[1] = Species.Common[1].Max;
         Expect(!g.BuyCommon(1), "a full gift cannot be bought");
         Expect(new Grove(new GroveState { gifts = null, kinds = null, lessons = null, year = null }).S.kinds.Length == 5, "a damaged save still opens");
+        var slept = new Grove(g.S);
+        Expect(!slept.Growing && slept.S.year.size[2] >= 50 && slept.S.year.time >= TreeYear.Length - 1, "last year's tree is still there when the book is reopened in winter");
+        g.S.wisePores = g.S.year.selfPores = false;
+        g.BuyWisePores(); g.Sow(0, 2);
+        Expect(g.S.year.selfPores, "wise pores work from the next tree on");
+        g.S.year.selfPores = false; while (!g.Year.Over) g.Year.Tick(0.1); g.Harvest(); g.Sow(0, 3);
+        Expect(!g.S.year.selfPores, "a player who minds the pores by hand is left to it");
+        Lessons();
         Expect(Lesson.All.All(l => l.Text.Length < 420), "lessons fit their page");
         Expect(Scribe.Roman(1994) == "MCMXCIV" && Scribe.Number(1234567) == "1.23m" && Scribe.Number(0.03) == "0.03", "numbers are written properly");
+    }
+
+    static void Lessons()
+    {
+        var g = new Grove();
+        var opened = new List<int>();
+        double last = -1000, nearest = 1000;
+        for (int year = 0; year < 3; year++)
+        {
+            g.S.kinds[1].known = true;
+            g.Sow(year == 0 ? 0 : 1, year + 1);
+            last = -1000;
+            int met = 0;
+            while (!g.Year.Over)
+            {
+                g.Year.Tick(0.1);
+                if (g.Meet() < 0) continue;
+                nearest = Math.Min(nearest, g.S.year.time - last);
+                last = g.S.year.time;
+                met++;
+            }
+            opened.Add(met);
+            g.Harvest();
+        }
+        Console.WriteLine("      lessons opened each year: " + string.Join(", ", opened));
+        Expect(nearest >= Grove.LessonGap - 0.01 && opened[0] >= 5 && opened[0] <= 8 && g.S.lessons.All(l => l), "lessons come one at a time, and all have opened by the third year");
     }
 
     static void Ask(TreeYear y, params int[] a) => Array.Copy(a, y.S.ask, 5);

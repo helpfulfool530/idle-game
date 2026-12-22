@@ -63,7 +63,7 @@ namespace LiberSilvae
                 {
                     year.Tick(Step);
                     owed -= Step;
-                    book.Notice(year);
+                    book.Notice();
                 }
                 Grove.S.played += dt;
                 if (year.Over) { owed = 0; book.WinterComes(); }

@@ -13,6 +13,7 @@ namespace LiberSilvae
 
         sealed class Row
         {
+            public Image Icon;
             public Text Name, Effect, Share;
             public readonly Image[] Pips = new Image[5];
         }
@@ -25,8 +26,12 @@ namespace LiberSilvae
         readonly PlateButton self;
         readonly Row[] rows = new Row[5];
         readonly PlateButton[] paces = new PlateButton[3];
+        readonly PlateButton toSeeds;
+        readonly Image seedIcon;
+        readonly int[] growing = { 2, 1, 1, 3, 0 };
         double peak = 1;
         float verdictAt;
+        Limit said;
 
         public TreePage(Book book) : base(book, "TreePage")
         {
@@ -36,7 +41,7 @@ namespace LiberSilvae
             Color[] colours = { new Color32(0x7F, 0xA6, 0x4C, 255), new Color32(0xE0, 0xB5, 0x44, 255), new Color32(0xB5, 0x65, 0x2B, 255), new Color32(0xC9, 0xD6, 0xE6, 255) };
             for (int i = 0; i < 4; i++)
                 Quill.Fill(Leaf, colours[i], X + 2 + (W - 4) * ends[i], 148, (W - 4) * (ends[i + 1] - ends[i]), 12);
-            snail = Quill.Picture(Leaf, "snail", X, 128, 42, 28).rectTransform;
+            snail = Quill.Picture(Leaf, "snail", X, 128, 36, 24).rectTransform;
             day = Quill.Write(Leaf, Quill.Italic, 21, Quill.Ink, TextAnchor.MiddleLeft, X, 163, 480, 28);
             left = Quill.Write(Leaf, Quill.Italic, 21, Quill.FadedInk, TextAnchor.MiddleRight, X + 434, 163, 200, 28);
 
@@ -70,8 +75,9 @@ namespace LiberSilvae
 
             Quill.Write(Leaf, Quill.Uncial, 26, Quill.Rubric, TextAnchor.MiddleLeft, X, 430, 260, 36, "Share the Sugar");
             sharing = Quill.Write(Leaf, Quill.Italic, 21, Quill.FadedInk, TextAnchor.MiddleRight, X + 250, 430, W - 254, 36);
-            string[] icons = { "icon_root", "icon_trunk", "icon_branch", "icon_leaf", "icon_seed" };
+            string[] icons = { "icon_root", "icon_trunk", "icon_branch", "icon_leaf", "seed_pine" };
             for (int i = 0; i < 5; i++) rows[i] = Bind(i, 468 + i * 57, icons[i]);
+            seedIcon = rows[4].Icon;
 
             string[] speeds = { "Pause", "I", "II" };
             for (int i = 0; i < 3; i++)
@@ -80,6 +86,17 @@ namespace LiberSilvae
                 paces[i] = Quill.Button(Leaf, X + (i == 0 ? 0 : 38 + i * 72), 760, i == 0 ? 102 : 64, 44, 22, () => { Book.Game.Pace = pace; Refresh(); });
                 paces[i].Label.text = speeds[i];
             }
+            toSeeds = Quill.Button(Leaf, X + W - 246, 760, 246, 44, 21, () =>
+            {
+                var ask = Grove.S.year.ask;
+                if (OnlySeeds(ask)) Array.Copy(growing, ask, 5);
+                else
+                {
+                    Array.Copy(ask, growing, 5);
+                    Array.Copy(new[] { 0, 0, 0, 0, 5 }, ask, 5);
+                }
+                Refresh();
+            });
         }
 
         static Text Note(Transform plate, float y) => Quill.Write(plate, Quill.Italic, 19, Quill.FadedInk, TextAnchor.MiddleLeft, 342, y, 100, 30);
@@ -88,9 +105,9 @@ namespace LiberSilvae
         Row Bind(int organ, float y, string icon)
         {
             var plate = Quill.Picture(Leaf, "plate", X, y, W, 53, 8).transform;
-            Quill.Picture(plate, icon, 10, 6, 41, 41);
             var row = new Row
             {
+                Icon = Quill.Picture(plate, icon, 10, 6, 41, 41),
                 Name = Quill.Write(plate, Quill.Roman, 23, Quill.Ink, TextAnchor.MiddleLeft, 62, 2, 300, 28),
                 Effect = Quill.Write(plate, Quill.Italic, 18, Quill.FadedInk, TextAnchor.MiddleLeft, 62, 27, 310, 22),
                 Share = Quill.Write(plate, Quill.Roman, 22, Quill.Ink, TextAnchor.MiddleRight, 548, 2, 72, 49),
@@ -111,7 +128,14 @@ namespace LiberSilvae
             return row;
         }
 
-        public override void Opened() { verdictAt = 0; peak = 1; }
+        static bool OnlySeeds(int[] ask) => ask[4] > 0 && ask[0] + ask[1] + ask[2] + ask[3] == 0;
+
+        public override void Opened()
+        {
+            verdictAt = 0;
+            peak = 1;
+            if (Grove.Growing) seedIcon.sprite = Quill.Art("seed_" + Species.All[Grove.S.year.species].Id);
+        }
 
         static string Rate(double v) => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -124,7 +148,7 @@ namespace LiberSilvae
             Book.Head("The " + kind.Name, kind.Latin + ", " + (y.Stage == TreeYear.Ancient ? "Ancient" : An(TreeYear.StageNames[y.Stage])),
                 "Size " + Math.Floor(y.Total), y.Stage == TreeYear.Ancient ? "as great as it may be" : TreeYear.StageNames[next] + " at " + TreeYear.StageSize(next));
 
-            snail.anchoredPosition = new Vector2(X + W * (float)y.Year, -141);
+            snail.anchoredPosition = new Vector2(X + 18 + (W - 36) * (float)y.Year, -144);
             day.text = $"{Seasons[y.Season]}, day {Scribe.Roman(y.DayNumber + 1)}: {Skies[(int)y.Now]}, "
                        + (y.DayNumber + 1 >= TreeYear.Days ? "then winter" : (y.WeatherOn(y.DayNumber + 1) == y.Now ? "and the same" : "then " + Skies[(int)y.WeatherOn(y.DayNumber + 1)]) + " tomorrow");
             double wait = (TreeYear.Length - y.S.time) / Math.Max(1, Book.Game.Pace);
@@ -148,10 +172,11 @@ namespace LiberSilvae
             spare.text = over > 0 ? "<color=#2E6B34>To share  " + Rate(over) + "</color>" : Red("None to share");
 
             verdictAt -= 0.1f;
-            if (verdictAt <= 0)
+            if (verdictAt <= 0 || y.Holding != said) // at once for a change of what is scarce, slower for the finer advice
             {
+                said = y.Holding;
                 string words = Verdict(y);
-                if (verdict.text != words) { verdict.text = words; verdictAt = 2.2f; }
+                if (verdict.text != words) { verdict.text = words; verdictAt = 1.5f; }
             }
 
             pores.Show((float)y.S.pores);
@@ -164,11 +189,12 @@ namespace LiberSilvae
             string[] names = { "Roots", "Trunk", "Branches", kind.LeafWord, kind.SeedWord };
             for (int i = 0; i < 5; i++)
             {
-                rows[i].Name.text = names[i] + "  " + Red(i < 4 ? Scribe.Number(y.S.size[i]) : Scribe.Roman(y.Seeds));
+                rows[i].Name.text = names[i] + "  " + Red(i < 4 ? Scribe.Number(y.S.size[i]) : y.Seeds.ToString());
                 rows[i].Effect.text = Effect(y, (Organ)i);
                 rows[i].Share.text = asked == 0 ? "\u2013" : Math.Round(100.0 * y.S.ask[i] / asked) + "%";
                 for (int p = 0; p < 5; p++) rows[i].Pips[p].sprite = Quill.Art(p < y.S.ask[i] ? "pip_full" : "pip_empty");
             }
+            toSeeds.Choose(OnlySeeds(y.S.ask) ? "Go back to growing" : "Send it all to seeds", OnlySeeds(y.S.ask));
             for (int i = 0; i < 3; i++) paces[i].Choose(paces[i].Label.text, Book.Game.Pace == i);
         }
 

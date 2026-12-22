@@ -21,7 +21,8 @@ namespace LiberSilvae
         public int[] gifts = Array.Empty<int>();
         public bool wisePores, finished;
         public KindState[] kinds = Array.Empty<KindState>();
-        public bool[] lessons = Array.Empty<bool>();
+        /// <summary>Which lessons have opened, and which of those have been read.</summary>
+        public bool[] lessons = Array.Empty<bool>(), read = Array.Empty<bool>();
         public YearState year = new YearState();
         public double played;
     }
@@ -39,6 +40,7 @@ namespace LiberSilvae
             S = state ?? new GroveState();
             S.gifts = Fit(S.gifts, Species.Common.Count);
             S.lessons = Fit(S.lessons, Lesson.All.Count);
+            S.read = Fit(S.read, Lesson.All.Count);
             S.kinds = Fit(S.kinds, Species.All.Count);
             for (int i = 0; i < S.kinds.Length; i++)
             {
@@ -47,7 +49,8 @@ namespace LiberSilvae
                 k.shape = Fit(k.shape, 4);
             }
             S.kinds[0].known = true;
-            if (S.year == null || !S.year.alive || S.year.size == null || S.year.size.Length != 4 || S.year.ask == null || S.year.ask.Length != 5)
+            // Last year's tree is kept through the winter, so the book can still show it.
+            if (S.year == null || S.year.species < 0 || S.year.species >= S.kinds.Length || S.year.size == null || S.year.size.Length != 4 || S.year.ask == null || S.year.ask.Length != 5)
                 S.year = new YearState();
             if (S.year.alive) Year = new TreeYear(S.year, TraitsOf(S.year.species));
         }
@@ -90,7 +93,7 @@ namespace LiberSilvae
             var before = S.year;
             var traits = TraitsOf(species);
             S.year = TreeYear.Sow(species, seed, traits);
-            S.year.selfPores = S.wisePores && (before.selfPores || S.years == 0 || before.time == 0);
+            S.year.selfPores = S.wisePores && before.selfPores;
             Year = new TreeYear(S.year, traits);
         }
 
@@ -113,6 +116,25 @@ namespace LiberSilvae
             S.year.alive = false;
             Year = null;
             return seeds;
+        }
+
+        // ---------- lessons ----------
+
+        /// <summary>Lessons keep this many seconds apart, so there is time for each.</summary>
+        public const double LessonGap = 50;
+
+        /// <summary>Opens the first lesson the tree has earned, if it is time for one. Returns it, or -1.</summary>
+        public int Meet()
+        {
+            if (!Growing || S.year.time < S.year.lessonAt + LessonGap) return -1;
+            for (int i = 0; i < S.lessons.Length; i++)
+            {
+                if (S.lessons[i] || S.years < Lesson.All[i].AfterYears || !Lesson.All[i].Met(Year)) continue;
+                S.year.lessonAt = S.year.time;
+                S.lessons[i] = true;
+                return i;
+            }
+            return -1;
         }
 
         // ---------- spending seeds ----------
@@ -147,7 +169,7 @@ namespace LiberSilvae
         public bool BuyWisePores()
         {
             if (S.wisePores || !Pay(WisePoresCost)) return false;
-            return S.wisePores = true;
+            return S.wisePores = S.year.selfPores = true;
         }
 
         /// <summary>Kinds are learned in the order of the book.</summary>
