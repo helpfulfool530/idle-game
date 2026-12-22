@@ -25,6 +25,7 @@ namespace LiberSilvae
         public bool[] lessons = Array.Empty<bool>(), read = Array.Empty<bool>();
         public YearState year = new YearState();
         public double played;
+        public int pace = 1;
     }
 
     /// <summary>What passes from one year to the next: seeds, gifts, and the forest that is left standing.</summary>
@@ -50,7 +51,7 @@ namespace LiberSilvae
             }
             S.kinds[0].known = true;
             // Last year's tree is kept through the winter, so the book can still show it.
-            if (S.year == null || S.year.species < 0 || S.year.species >= S.kinds.Length || S.year.size == null || S.year.size.Length != 4 || S.year.ask == null || S.year.ask.Length != 5)
+            if (S.year == null || S.year.species < 0 || S.year.species >= S.kinds.Length || S.year.size == null || S.year.size.Length != 4 || S.year.prime == null || S.year.prime.Length != 4 || S.year.ask == null || S.year.ask.Length != 5)
                 S.year = new YearState();
             if (S.year.alive) Year = new TreeYear(S.year, TraitsOf(S.year.species));
         }
@@ -105,10 +106,10 @@ namespace LiberSilvae
             var k = S.kinds[S.year.species];
             k.years++;
             k.bestStage = Math.Max(k.bestStage, Year.Stage);
-            if (Year.Total > k.bestSize)
+            if (Year.Greatest > k.bestSize)
             {
-                k.bestSize = Year.Total;
-                Array.Copy(S.year.size, k.shape, 4);
+                k.bestSize = Year.Greatest;
+                Array.Copy(S.year.prime, k.shape, 4);
             }
             S.seeds += seeds;
             S.seedsEver += seeds;

@@ -6,7 +6,7 @@ namespace LiberSilvae
     /// <summary>What the player has learned about photosynthesis. Time waits while this page is open.</summary>
     public sealed class LessonsPage : Page
     {
-        readonly PlateButton[] list = new PlateButton[12];
+        readonly PlateButton[] list = new PlateButton[Lesson.All.Count];
         readonly Text title, text, inPlay;
         int open;
 
@@ -15,7 +15,7 @@ namespace LiberSilvae
             for (int i = 0; i < list.Length; i++)
             {
                 int n = i;
-                list[i] = Quill.Button(Leaf, X + (i % 2) * 320, 140 + i / 2 * 43, 314, 39, 20, () => Read(n));
+                list[i] = Quill.Button(Leaf, X + (i % 2) * 320, 139 + i / 2 * 37, 314, 34, 19, () => Read(n));
             }
             var plate = Quill.Picture(Leaf, "plate", X, 406, W, 396, 8).transform;
             title = Quill.Write(plate, Quill.Uncial, 30, Quill.Rubric, TextAnchor.MiddleLeft, 20, 10, W - 40, 44);

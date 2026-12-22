@@ -77,7 +77,7 @@ namespace LiberSilvae
             initial = Quill.Write(box.transform, Quill.Uncial, 58, Quill.Gold, TextAnchor.MiddleCenter, 0, -2, 84, 84);
             title = Quill.Write(Spread, Quill.Uncial, 40, Quill.Rubric, TextAnchor.MiddleLeft, ColX + 98, 44, 330, 50);
             subtitle = Quill.Write(Spread, Quill.Italic, 23, Quill.Ink, TextAnchor.MiddleLeft, ColX + 100, 92, 380, 32);
-            count = Quill.Write(Spread, Quill.Uncial, 36, Quill.Ink, TextAnchor.MiddleRight, ColX + 330, 44, ColW - 346, 50);
+            count = Quill.Write(Spread, Quill.Roman, 40, Quill.Ink, TextAnchor.MiddleRight, ColX + 330, 44, ColW - 346, 50);
             countNote = Quill.Write(Spread, Quill.Italic, 22, Quill.Ink, TextAnchor.MiddleRight, ColX + 330, 92, ColW - 346, 32);
 
             // The margin under the picture tells of new lessons, and turns to them.
@@ -210,9 +210,9 @@ namespace LiberSilvae
                            + $"It made {Scribe.Number(y.S.sugarMade)} sugar, and let fall\n"
                            + $"<size=46><color=#9C2620>{Scribe.Count(seeds, "seed")}</color></size>\n";
             if (stage > best)
-                words += $"It is the greatest {kind.Name} yet. The forest standeth at {Math.Floor(Grove.OldGrowth * 100 + 1e-9)}% old growth, and its shelter helpeth new trees grow {Math.Round((Grove.Shelter - 1) * 100)}% faster.";
-            else if (y.S.seedSugar <= 0) words += "None of its sugar went to seeds. Next year, turn some to seeds before autumn.";
-            else words += "Spend them on gifts that make every tree after it stronger.";
+                words += $"It is the greatest {kind.Name} yet.\nThe forest standeth at {Math.Floor(Grove.OldGrowth * 100 + 1e-9)}% old growth, and its shelter\nhelpeth new trees grow {Math.Round((Grove.Shelter - 1) * 100)}% faster.";
+            else if (y.S.seedSugar <= 0) words += "None of its sugar went to seeds.\nNext year, turn some to seeds before autumn.";
+            else words += "Spend them on gifts that make\nevery tree after it stronger.";
             bool done = Grove.OldGrowth >= 1 && !Grove.S.finished;
             Say("Winter", words, done ? "Read on" : "Spend the seeds", () =>
             {

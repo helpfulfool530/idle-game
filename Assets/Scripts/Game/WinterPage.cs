@@ -33,7 +33,7 @@ namespace LiberSilvae
                 "Share the sugar among the parts of the tree by pressing the circles beside them.",
                 "Open the pores to take in air. Narrow them when water runs low, for it escapes the same way.",
                 "Grow through spring and summer. Then, before winter, turn the sugar into seeds.",
-                "A year lasts 14 minutes. Its seeds buy gifts that make every tree after it stronger.",
+                "A year lasts about 11 minutes. Its seeds buy gifts that make every tree after it stronger.",
             };
             for (int i = 0; i < 5; i++)
             {

@@ -7,6 +7,8 @@ namespace LiberSilvae
     /// Draws a tree from the size of its parts, so growth shows in the picture as it happens.
     /// The root sits at (0,0); a full-grown tree is about 500 units tall.
     /// </summary>
+    public enum Cover { Grass, Frost, Snow }
+
     public static class TreePainter
     {
         // Beyond these the picture is full, and more would only make it slower to draw.
@@ -45,7 +47,7 @@ namespace LiberSilvae
             },
             ["oak"] = new Look
             {
-                Height = 335, Width = 40, TopWidth = 9, Lean = -14, Low = 0.36f, High = 0.98f,
+                Height = 335, Width = 40, TopWidth = 4, Lean = -14, Low = 0.36f, High = 0.98f,
                 Reach = h => 0.62f - 0.27f * h, Angle = h => 0.12f + 1.0f * h, Droop = -0.10f,
                 Bark = 0x8B6B48, BarkDark = 0x66492F, Leaf = new[] { 0x5E8C3A, 0x4B7A35, 0x7BA045 }, LeafSize = 29,
             },
@@ -57,7 +59,7 @@ namespace LiberSilvae
             },
             ["yew"] = new Look
             {
-                Height = 375, Width = 56, TopWidth = 14, Lean = 6, Low = 0.26f, High = 1f,
+                Height = 375, Width = 56, TopWidth = 7, Lean = 6, Low = 0.26f, High = 1f,
                 Reach = h => 0.66f * (float)Math.Sqrt(Math.Max(0, 1 - h * h * 0.72)), Angle = h => 0.08f + 0.95f * h, Droop = 0.04f,
                 Bark = 0x9B4F3A, BarkDark = 0x6E3227, Leaf = new[] { 0x1F4D3A, 0x2B5E43, 0x183E33 }, LeafSize = 27,
             },
@@ -80,6 +82,9 @@ namespace LiberSilvae
 
         /// <summary>How tall the picture of this tree stands.</summary>
         public static float HeightOf(int species, Shape t) => Looks[Species.All[species].Id].Height * Stature(t.Trunk);
+
+        /// <summary>Half the breadth of the trunk where it meets the ground.</summary>
+        public static float FootOf(int species, Shape t) => Looks[Species.All[species].Id].Width * (0.09f + 0.91f * Math.Min(1.15f, t.Trunk / 40f)) * 1.75f;
 
         /// <summary>What the picture shows, in whole steps, so it is only redrawn when a step is passed.</summary>
         public struct Shape
@@ -399,7 +404,7 @@ namespace LiberSilvae
         }
 
         /// <summary>The knoll it grows on, with the seed in the earth beneath and flowers that come with age.</summary>
-        public static void Ground(InkMesh m, int stage, bool showSeed, float halfWidth, float depth, bool snow = false)
+        public static void Ground(InkMesh m, int stage, bool showSeed, float halfWidth, float depth, Cover cover = Cover.Grass)
         {
             var knoll = new List<Pt>();
             const int n = 28;
@@ -409,7 +414,7 @@ namespace LiberSilvae
                 knoll.Add(new Pt(x, -46 * (float)Math.Pow(Math.Abs(x) / halfWidth, 1.7) + 2.5f * (float)Math.Sin(x * 0.045)));
             }
             var body = new List<Pt>(knoll) { new Pt(halfWidth, -depth), new Pt(-halfWidth, -depth) };
-            m.Outlined(body, new Pt(0, -depth * 0.8f), new Ink(snow ? 0xEEF2F6 : 0x6F8F3E), m.Pen * 1.3f);
+            m.Outlined(body, new Pt(0, -depth * 0.8f), new Ink(cover == Cover.Snow ? 0xEEF2F6 : cover == Cover.Frost ? 0xB4C8B4 : 0x6F8F3E), m.Pen * 1.3f);
 
             // Earth under the turf, with a scalloped edge.
             var earth = new List<Pt>();
@@ -430,7 +435,7 @@ namespace LiberSilvae
                 m.Line(p, p + new Pt(3 * (Hash(i, 42) - 0.5f) * 3, 8), 1.4f, new Ink(0x3F6328));
             }
 
-            if (snow) return; // the flowers sleep
+            if (cover != Cover.Grass) return; // the flowers sleep
             int[] petals = { 0xC8322B, 0x2F4E9E, 0xF3EBD8, 0xE2B33C };
             for (int i = 0; i < stage * 9; i++)
             {

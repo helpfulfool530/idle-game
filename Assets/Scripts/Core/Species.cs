@@ -22,6 +22,8 @@ namespace LiberSilvae
     public sealed class Species
     {
         public string Id, Name, Latin, Lore, Nature, LeafWord, SeedWord;
+        /// <summary>How it closes its year in autumn, and the same as a condition.</summary>
+        public string CloseWord = "Call leaves home", IfClosed = "if the leaves come home now";
         public int SeedCost;
         public (Trait trait, double times)[] Traits;
         public Gift[] Gifts;
@@ -33,7 +35,7 @@ namespace LiberSilvae
         {
             new Species
             {
-                Id = "pine", Name = "Pine", Latin = "Pinus", LeafWord = "Needles", SeedWord = "Cones", SeedCost = 0,
+                Id = "pine", Name = "Pine", Latin = "Pinus", LeafWord = "Needles", SeedWord = "Cones", CloseWord = "Open the cones", IfClosed = "if the cones open today", SeedCost = 0,
                 Lore = "First in the wood, and green when all else sleepeth.",
                 Nature = "Thin waxed needles: loses little water and works on in the cold, but gathers light slowly.",
                 Traits = new[] { (Trait.Light, 0.92), (Trait.Loss, 0.75), (Trait.Cold, 1.6) },
@@ -81,7 +83,7 @@ namespace LiberSilvae
             },
             new Species
             {
-                Id = "yew", Name = "Yew", Latin = "Taxus", LeafWord = "Needles", SeedWord = "Berries", SeedCost = 180,
+                Id = "yew", Name = "Yew", Latin = "Taxus", LeafWord = "Needles", SeedWord = "Berries", CloseWord = "Feed the birds", IfClosed = "if the birds feed today", SeedCost = 180,
                 Lore = "Older than the abbey, and it shall outlast the book.",
                 Nature = "Made for shade: its leaves work well beneath each other, and it lives on very little.",
                 Traits = new[] { (Trait.Spread, 1.45), (Trait.Upkeep, 0.7), (Trait.Cold, 1.4), (Trait.Growth, 0.85) },

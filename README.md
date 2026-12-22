@@ -1,6 +1,6 @@
 # Liber Silvae (working title)
 
-A game of growing trees, in the shape of an illuminated manuscript. You tend one tree through a year of about 14 minutes, keeping light, air and water in step so its leaves can make sugar, and choosing what the sugar grows. Winter turns the year's seeds into lasting gifts, new kinds of tree, and an old growth forest. Built in Unity 6 (6.7 LTS, `6000.7.1f1`).
+A game of growing trees, in the shape of an illuminated manuscript. You tend one tree through a year of about 11 minutes, keeping light, air and water in step so its leaves can make sugar, and choosing what the sugar grows. Winter turns the year's seeds into lasting gifts, new kinds of tree, and an old growth forest. Built in Unity 6 (6.7 LTS, `6000.7.1f1`).
 
 ## Playtest
 
@@ -14,9 +14,11 @@ Add `?speed=20` to the address (up to 200) to run years faster. That uses its ow
 - **Pores** let air in and water out. Open them on cool or rainy days, narrow them in heat.
 - **Five parts ask for sugar**, each with its own job: roots find water, the trunk carries and stores it, branches spread the leaves so they do not shade each other, leaves catch light and take in air, and seeds are what you keep. Every living part burns some sugar, day and night.
 - **Weather and seasons** change what is scarce. Growing in spring and summer and then turning to seeds at about two thirds of the year does best.
+- **Autumn** brings frost, which locks up the water and kills broad leaves. The player chooses the day to close the year: broadleaved trees call their leaves home, pines open their cones in dry air, yews feed the birds. Choosing well is worth a fifth more seeds.
+- **Nights** pass at double speed, because nothing can be made in the dark.
 - **Winter** ends the year. Seeds buy gifts for every tree, gifts for one kind, and new kinds: birch, oak, willow and yew, each with its own nature.
-- The best tree of each kind stays in the forest and shelters the next. When all five kinds have reached Ancient, the forest is old growth. Simulated players get there in 9 to 12 years, about 2 to 3 hours.
-- **Twelve lessons** about photosynthesis open as the tree meets each thing. Time waits while you read.
+- The best tree of each kind stays in the forest and shelters the next. When all five kinds have reached Ancient, the forest is old growth. Simulated players get there in 9 to 12 years, about 2 hours.
+- **Fourteen lessons** about photosynthesis open as the tree meets each thing. Time waits while you read.
 - A year goes on in a hidden browser tab. It waits while the page is closed.
 
 ## Changing it
@@ -32,7 +34,7 @@ Add `?speed=20` to the address (up to 200) to run years faster. That uses its ow
 | The moving picture: sun, weather, water and sugar | `Assets/Scripts/Game/Miniature.cs` |
 | Parchment, borders, skies, icons, the leaf diagram | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
 
-`dotnet run --project Tools/check` tests the rules, compares ways of playing one year, and simulates whole games to report how long they take. `dotnet run --project Tools/check paint out.ppm` paints every tree at several ages. Neither needs Unity.
+`dotnet run --project Tools/check` tests the rules, compares ways of playing one year and one autumn, and simulates whole games to report how long they take. `dotnet run --project Tools/check paint out.ppm` paints every tree at several ages. Neither needs Unity.
 
 ## Open locally (Bazzite / Unity Hub Flatpak)
 

@@ -8,7 +8,7 @@ namespace LiberSilvae
     public sealed class TreePage : Page
     {
         static readonly string[] Seasons = { "Spring", "Summer", "Autumn", "Winter's edge" };
-        static readonly string[] Skies = { "clear skies", "cloud", "rain", "great heat" };
+        static readonly string[] Skies = { "clear skies", "cloud", "rain", "great heat", "frost" };
         static readonly Color Gold = new Color32(0xE2, 0xAE, 0x3A, 255), Sky = new Color32(0x9F, 0xB4, 0xC8, 255), Water = new Color32(0x4A, 0x7E, 0xC0, 255);
 
         sealed class Row
@@ -26,7 +26,8 @@ namespace LiberSilvae
         readonly PlateButton self;
         readonly Row[] rows = new Row[5];
         readonly PlateButton[] paces = new PlateButton[3];
-        readonly PlateButton toSeeds;
+        readonly PlateButton toSeeds, close;
+        float sureFor;
         readonly Image seedIcon;
         readonly int[] growing = { 2, 1, 1, 3, 0 };
         double peak = 1;
@@ -87,7 +88,7 @@ namespace LiberSilvae
                 paces[i] = Quill.Button(Leaf, X + (i == 0 ? 0 : 38 + i * 72), 760, i == 0 ? 102 : 64, 44, 22, () => { Book.Game.Pace = pace; Refresh(); });
                 paces[i].Label.text = speeds[i];
             }
-            toSeeds = Quill.Button(Leaf, X + W - 246, 760, 246, 44, 21, () =>
+            toSeeds = Quill.Button(Leaf, X + W - 374, 760, 182, 44, 20, () =>
             {
                 var ask = Grove.S.year.ask;
                 if (OnlySeeds(ask)) Array.Copy(growing, ask, 5);
@@ -96,6 +97,12 @@ namespace LiberSilvae
                     Array.Copy(ask, growing, 5);
                     Array.Copy(new[] { 0, 0, 0, 0, 5 }, ask, 5);
                 }
+                Refresh();
+            });
+            close = Quill.Button(Leaf, X + W - 184, 760, 184, 44, 20, () =>
+            {
+                if (sureFor > 0) { sureFor = 0; Grove.Year.Close(); return; }
+                sureFor = 4;
                 Refresh();
             });
         }
@@ -133,7 +140,7 @@ namespace LiberSilvae
 
         public override void Opened()
         {
-            verdictAt = 0;
+            verdictAt = sureFor = 0;
             peak = 1;
             if (Grove.Growing) seedIcon.sprite = Quill.Art("seed_" + Species.All[Grove.S.year.species].Id);
         }
@@ -152,7 +159,7 @@ namespace LiberSilvae
             snail.anchoredPosition = new Vector2(X + 18 + (W - 36) * (float)y.Year, -144);
             day.text = $"{Seasons[y.Season]}, day {Scribe.Roman(y.DayNumber + 1)}: {Skies[(int)y.Now]}, "
                        + (y.DayNumber + 1 >= TreeYear.Days ? "then winter" : (y.WeatherOn(y.DayNumber + 1) == y.Now ? "and the same" : "then " + Skies[(int)y.WeatherOn(y.DayNumber + 1)]) + " tomorrow");
-            double wait = (TreeYear.Length - y.S.time) / Math.Max(1, Book.Game.Pace);
+            double wait = (TreeYear.Length - y.S.time) * TreeYear.Wait / TreeYear.Length / Math.Max(1, Book.Game.Pace);
             left.text = Book.Game.Pace == 0 ? "time standeth still" : wait >= 60 ? "winter in " + Math.Ceiling(wait / 60) + " min" : "winter in " + Math.Ceiling(wait) + " s";
 
             // Light and air are drawn to one scale, because the shorter one rules.
@@ -195,7 +202,9 @@ namespace LiberSilvae
                 rows[i].Share.text = asked == 0 ? "\u2013" : Math.Round(100.0 * y.S.ask[i] / asked) + "%";
                 for (int p = 0; p < 5; p++) rows[i].Pips[p].sprite = Quill.Art(p < y.S.ask[i] ? "pip_full" : "pip_empty");
             }
-            toSeeds.Choose(OnlySeeds(y.S.ask) ? "Go back to growing" : "Send it all to seeds", OnlySeeds(y.S.ask));
+            toSeeds.Choose(OnlySeeds(y.S.ask) ? "Back to growing" : "All to seeds", OnlySeeds(y.S.ask));
+            sureFor = Mathf.Max(0, sureFor - 0.1f);
+            close.Set(sureFor > 0 ? "End the year now?" : kind.CloseWord, y.CanClose);
             for (int i = 0; i < 3; i++) paces[i].Choose(paces[i].Label.text, Book.Game.Pace == i);
         }
 
@@ -209,21 +218,39 @@ namespace LiberSilvae
                 case Organ.Leaves:
                     string shade = Math.Round(y.Shade * 100) + "% lost to each other's shade";
                     return y.Shade > 0.45 ? Red(shade) : shade;
-                default: return "seeds, if winter came now";
+                default:
+                    if (!y.CanClose) return "seeds, if winter came now";
+                    int seeds = y.SeedsIfClosed;
+                    return seeds + " " + Species.All[y.S.species].IfClosed;
             }
         }
 
         static string Verdict(TreeYear y)
         {
             string water = y.TrunkNarrow ? "the trunk" : "the roots";
-            if (y.Holding == Limit.Water) return "The tree is dry, and its leaves wilt and fall. Close the pores, and feed " + water + ".";
+            bool falling = y.WaterOut > y.WaterIn, frost = y.Now == Weather.Frost;
+            bool frostNext = !frost && y.DayNumber + 1 < TreeYear.Days && y.WeatherOn(y.DayNumber + 1) == Weather.Frost;
+            if (y.Holding == Limit.Water)
+                return frost ? "The soil is frozen and the tree is dry. Close the pores until it thaweth."
+                    : "The tree is dry, and its leaves wilt and fall. Close the pores, and feed " + water + ".";
             if (y.Holding == Limit.Night) return "Night. Without light no sugar is made, but every living part still burns some.";
-            if (y.S.water < 0.3 * y.Tank && y.WaterOut > y.WaterIn) return "Water is running low. Narrow the pores to save it, or feed " + water + ".";
+            if (y.Broadleaf && frost) return "Frost is killing the leaves. Call home what is left of them.";
+            if (y.Broadleaf && frostNext && y.CanClose) return "Frost cometh tomorrow and will take most of the leaves. It is a good day to call them home.";
+            if (frost && falling && y.S.pores > 0.25) return "Frost locketh the water in the soil. Narrow the pores until it thaweth.";
+            if (falling && (y.S.water < 0.3 * y.Tank || y.DryIn < 14)) return "Water is running low. Narrow the pores to save it, or feed " + water + ".";
             if (y.Holding == Limit.Air)
-                return y.S.pores < 0.93
-                    ? "Air is the scarcest, so light goeth to waste. Open the pores to let more in."
-                    : "Air is the scarcest, though the pores stand wide. More leaves would bring more pores.";
-            if (y.S.pores > y.BestPores + 0.25 && y.WaterOut > y.WaterIn) return "Light is the scarcest. The pores are wider than they need be, and water escapeth.";
+            {
+                if (falling && y.DryIn < 45) return "Air is the scarcest, but there is no water to spare for wider pores. Feed " + water + ".";
+                if (y.S.pores < 0.93) return "Air is the scarcest, so light goeth to waste. Open the pores to let more in.";
+                if (y.Season < 2) return "Air is the scarcest, though the pores stand wide. More leaves would bring more pores.";
+                return "Air is the scarcest, though the pores stand wide. All is well.";
+            }
+            if (y.S.pores > y.BestPores + 0.25 && falling) return "Light is the scarcest. The pores are wider than they need be, and water escapeth.";
+            if (y.Season >= 2)
+                return y.S.ask[4] < y.S.ask[0] + y.S.ask[1] + y.S.ask[2] + y.S.ask[3]
+                    ? "The light is failing. Sugar is better spent on seeds now than on growing."
+                    : "The light is failing with the year, and what sugar is made goeth to the seeds.";
+            if (OnlySeeds(y.S.ask)) return "Light is the scarcest. All the sugar goeth to seeds, so the tree groweth no more.";
             return y.Shade > 0.4
                 ? "Light is the scarcest. The leaves shade each other: feed the branches to spread them."
                 : "Light is the scarcest. More leaves would catch more of it.";

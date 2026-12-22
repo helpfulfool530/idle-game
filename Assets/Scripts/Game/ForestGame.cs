@@ -15,7 +15,7 @@ namespace LiberSilvae
 
         public Grove Grove { get; private set; }
         /// <summary>0 stops the year; 1 is the common pace.</summary>
-        public int Pace = 1;
+        public int Pace { get => Grove.S.pace; set => Grove.S.pace = value; }
         /// <summary>Set while a page that needs reading is open.</summary>
         public bool Reading;
 
@@ -35,6 +35,7 @@ namespace LiberSilvae
             haste = SpeedFromAddress(Application.absoluteURL);
             if (haste != 1) saveKey += "_fast";
             Grove = new Grove(Load());
+            if (Pace < 1 || Pace > 2) Pace = 1;
             lastFrame = Now;
             book = gameObject.AddComponent<Book>();
             book.Open(this);
@@ -58,7 +59,8 @@ namespace LiberSilvae
             var year = Grove.Year;
             if (year != null && !Reading && Pace > 0)
             {
-                owed = Math.Min(owed + dt * Pace * haste, TreeYear.Length);
+                double rate = Pace * haste * (year.SunHeight > 0 ? 1 : TreeYear.NightPace);
+                owed = Math.Min(owed + dt * rate, TreeYear.Length);
                 while (owed >= Step && !year.Over)
                 {
                     year.Tick(Step);

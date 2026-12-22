@@ -46,7 +46,7 @@ namespace LiberSilvae
             new Lesson("Leaves in Each Other's Way",
                 "Leaves high in the crown shade the ones below. Past a certain point, extra leaves catch almost no new light but still cost sugar to keep. Branches spread the leaves apart so that more of them see the sky.",
                 "When shading is high, grow branches before more leaves.",
-                y => y.Shade > 0.38),
+                y => y.S.time > 60 && y.Shade > 0.27),
             new Lesson("Where the Water Goes",
                 "More than nine tenths of the water a plant takes up passes straight through it and out of the leaves. This is called transpiration. As water leaves the top, it pulls more up from the roots through fine tubes in the wood.",
                 "Roots find the water, and the trunk carries and stores it. Either one can be the narrow place.",
@@ -67,10 +67,18 @@ namespace LiberSilvae
                 "Sugar spent on seeds cannot be spent on growing. A tree that seeds too early stays small, and one that waits too long leaves few young. Many trees grow in spring and early summer, then fill their seeds later in the year.",
                 "Grow first, then turn the sugar to seeds before the light fails.",
                 y => y.Year > 0.56),
+            new Lesson("Thirst in the Frost",
+                "Roots cannot drink ice. When the ground freezes, very little water comes in, while sun and wind still draw it out of the leaves. Needles meet this with a thick coat of wax and pores that shut tight. Broad leaves have no such armour, which is one reason most broadleaved trees drop them before winter.",
+                "In a frost, narrow the pores until it thaws.",
+                y => y.Now == Weather.Frost && y.SunHeight > 0),
             new Lesson("Autumn Colours",
                 "As days shorten, many trees break down their chlorophyll and draw its nitrogen back in to use again. Yellow pigments that were hidden all summer then show through. Reds are often made fresh in the last weeks.",
                 "Light and warmth are fading. Evergreens such as pine and yew keep working in the cold.",
-                y => y.Year > 0.7 && Species.All[y.S.species].Autumn != 0, 1),
+                y => y.Year > 0.7 && y.Broadleaf, 1),
+            new Lesson("Calling the Leaves Home",
+                "Before a leaf falls, the tree takes it apart and draws back what it can use again. On average it saves about six tenths of the nitrogen and phosphorus, and next spring's leaves are built with them. Then a layer of cells seals the place where the leaf was joined.",
+                "In autumn a broadleaved tree can call its leaves home for more seeds. Do it before the frost takes them.",
+                y => y.Broadleaf && y.Year > 0.67, 1),
         };
     }
 }

@@ -20,6 +20,7 @@ static class Program
         if (args.Length > 0 && args[0] == "paint") { Preview.Run(args[1]); return 0; }
         Rules();
         Styles();
+        Autumns();
         Whole("tends well", "mind");
         Whole("sets and forgets", "set");
         Console.WriteLine(failures == 0 ? "all checks passed" : failures + " checks failed");
@@ -59,9 +60,44 @@ static class Program
         Expect(g.S.year.selfPores, "wise pores work from the next tree on");
         g.S.year.selfPores = false; while (!g.Year.Over) g.Year.Tick(0.1); g.Harvest(); g.Sow(0, 3);
         Expect(!g.S.year.selfPores, "a player who minds the pores by hand is left to it");
+        Closing();
         Lessons();
         Expect(Lesson.All.All(l => l.Text.Length < 420), "lessons fit their page");
         Expect(Scribe.Roman(1994) == "MCMXCIV" && Scribe.Number(1234567) == "1.23m" && Scribe.Number(0.03) == "0.03", "numbers are written properly");
+    }
+
+    static void Closing()
+    {
+        var g = new Grove();
+        g.S.kinds[1].known = true;
+        g.Sow(1, 5);
+        var y = g.Year;
+        Expect(!y.CanClose, "a year cannot be closed before autumn");
+        while (!y.CanClose) y.Tick(0.1);
+        int now = y.Seeds, closed = y.SeedsIfClosed, stage = y.Stage;
+        while (y.Now != Weather.Frost) y.Tick(0.1);
+        double leaves = y.S.size[3];
+        for (int i = 0; i < 150; i++) y.Tick(0.1);
+        Expect(y.S.size[3] < 0.7 * leaves, "frost kills broad leaves");
+        closed = y.SeedsIfClosed;
+        y.Close();
+        Expect(y.Over && y.Seeds == closed && closed >= now && y.Stage >= stage, "closing the year gives the seeds it promised, and the tree keeps its age");
+        g.Harvest();
+        Expect(g.S.kinds[1].shape[3] > 1, "the forest remembers the tree in full leaf");
+
+        // Wise pores should bring every kind through the worst summers without running dry.
+        double driest = 1;
+        for (int kind = 0; kind < 5; kind++)
+            for (int k = 0; k < 6; k++)
+            {
+                var w = new Grove();
+                w.S.kinds[kind].known = true;
+                w.S.seeds = 20; w.BuyWisePores();
+                w.Sow(kind, 200 + k);
+                Ask(w.Year, 3, 2, 3, 4, 0);
+                while (!w.Year.Over) { w.Year.Tick(0.1); if (w.Year.S.time > 60) driest = Math.Min(driest, w.Year.S.water / w.Year.Tank); }
+            }
+        Expect(driest > 0.02, $"wise pores never let a tree run dry (lowest {driest:0%} of its water)");
     }
 
     static void Lessons()
@@ -104,7 +140,7 @@ static class Program
         return new TreeYear(new YearState
         {
             alive = true, species = s.species, seed = s.seed, time = s.time, water = s.water, sugarMade = s.sugarMade,
-            seedSugar = s.seedSugar, pores = s.pores, size = (double[])s.size.Clone(), ask = (int[])s.ask.Clone(),
+            greatest = s.greatest, seedSugar = s.seedSugar, pores = s.pores, size = (double[])s.size.Clone(), ask = (int[])s.ask.Clone(),
         }, traits);
     }
 
@@ -129,13 +165,42 @@ static class Program
         if (seeding) Ask(y, 0, 0, 0, 0, 5); else Array.Copy(ask, y.S.ask, 5);
     }
 
+    static string Calling = "well";
+    static bool RestInAutumn;
+    static double closedOn;
+
+    // Thinks ahead to winter, and picks the best day to close the year.
+    static int BestDayToClose(TreeYear y, double[] traits)
+    {
+        int best = 0, seeds = -1;
+        for (int day = y.DayNumber; day < TreeYear.Days; day++)
+        {
+            var z = Imagine(y, traits);
+            Ask(z, 0, 0, 0, 0, 5);
+            while (z.DayNumber < day) z.Tick(0.5);
+            if (z.SeedsIfClosed > seeds) { seeds = z.SeedsIfClosed; best = day; }
+        }
+        return best;
+    }
+
     static void Play(Grove g, string how, double seedsFrom = 0.68)
     {
         var y = g.Year;
         var traits = g.TraitsOf(y.S.species);
-        double next = 0;
+        double next = 0, called = 0;
         while (!y.Over)
         {
+            if (how == "mind" && RestInAutumn && y.Year > seedsFrom + 0.02) { y.Tick(0.1); continue; }
+            if (how == "mind" && y.CanClose && y.S.time >= called)
+            {
+                called = y.S.time + 10;
+                if (Calling != "never" && (Calling == "at once" || BestDayToClose(y, traits) <= y.DayNumber))
+                {
+                    closedOn = y.S.time / TreeYear.Day;
+                    y.Close();
+                    break;
+                }
+            }
             if (how == "mind") { if (y.S.time >= next) { Mind(y, traits, seedsFrom); next += 15; } }
             else if (y.Year > seedsFrom) Ask(y, 0, 0, 0, 0, 5);
             else if (how == "leaves") Ask(y, 1, 1, 0, 5, 0);
@@ -152,7 +217,7 @@ static class Program
         for (int k = 0; k < 12; k++)
         {
             var g = new Grove(); g.Sow(0, k); Play(g, how, seedsFrom);
-            a += g.Year.S.sugarMade / 12; b += g.Year.Seeds / 12.0; c += g.Year.Total / 12;
+            a += g.Year.S.sugarMade / 12; b += g.Year.Seeds / 12.0; c += g.Year.Greatest / 12;
         }
         return (a, b, c);
     }
@@ -172,6 +237,38 @@ static class Program
         Expect(Average("mind", 0.7).seeds > Average("mind", 0.3).seeds && Average("mind", 0.7).seeds > Average("mind", 0.92).seeds, "seeding too early or too late does poorly");
     }
 
+    static void Autumns()
+    {
+        Console.WriteLine("\none year of a birch with six gifts, by when the year is closed:");
+        var seeds = new Dictionary<string, double>();
+        foreach (string when in new[] { "never", "at once", "well" })
+        {
+            Calling = when;
+            double sum = 0, days = 0; closedOn = TreeYear.Days;
+            for (int k = 0; k < 8; k++)
+            {
+                var g = new Grove();
+                g.S.kinds[1].known = true;
+                for (int i = 0; i < 6; i++) g.S.gifts[i] = 1;
+                g.Sow(1, 40 + k);
+                Play(g, "mind");
+                sum += g.Year.Seeds / 8.0; days += closedOn / 8;
+            }
+            seeds[when] = sum;
+            Console.WriteLine($"  {when,-8} {sum:0.0} seeds, on day {days + 1:0}");
+        }
+        Calling = "well";
+        double tended = Average("mind").seeds;
+        RestInAutumn = true;
+        Calling = "never";
+        double rested = Average("mind").seeds;
+        RestInAutumn = false;
+        Calling = "well";
+        Console.WriteLine($"  a first pine, tended through autumn: {tended:0.0} seeds, left alone in autumn: {rested:0.0}");
+        Expect(tended > 1.1 * rested, "autumn is worth tending, even for an evergreen");
+        Expect(seeds["well"] > 1.08 * seeds["never"] && seeds["well"] > 1.04 * seeds["at once"], "when to call the leaves home is worth thinking about");
+    }
+
     static void Whole(string label, string how)
     {
         Console.WriteLine($"\na whole game, by someone who {label}:");
@@ -184,7 +281,7 @@ static class Program
             for (int i = 0; i < 5; i++) if (g.S.kinds[i].known && g.S.kinds[i].bestStage < TreeYear.Ancient) kind = i;
             g.Sow(kind, 100 + years);
             Play(g, how);
-            int stage = g.Year.Stage; double size = g.Year.Total;
+            int stage = g.Year.Stage; double size = g.Year.Greatest;
             int seeds = g.Harvest();
             years++;
             for (int i = 1; i < 5; i++) g.Learn(i);
@@ -201,7 +298,7 @@ static class Program
             }
             Console.WriteLine($"  year {years,2}  {Species.All[kind].Name,-6} {TreeYear.StageNames[stage],-11} size {size,4:0}  +{seeds,3} seeds   old growth {g.OldGrowth:0%}");
         }
-        Console.WriteLine($"  {years} years, about {years * TreeYear.Length / 3600:0.0} hours");
+        Console.WriteLine($"  {years} years, about {years * TreeYear.Wait / 3600:0.0} hours");
         Expect(g.OldGrowth >= 1, "the forest can be finished");
     }
 }

@@ -29,18 +29,18 @@ namespace LiberSilvae
 
         readonly Book book;
         readonly Image sky;
-        readonly RectTransform picture, sun, sunRays, moon, tree, forest, rain, snow;
+        readonly RectTransform picture, sun, sunRays, sunGlow, moon, tree, forest, rain, snow;
         readonly InkGraphic ground, roots, trunk;
         readonly InkGraphic[] standing = new InkGraphic[5];
         readonly RectTransform[] clouds = new RectTransform[4];
         readonly CanvasGroup cloudLayer, rainLayer, snowLayer;
-        readonly Image night, warmth;
+        readonly Image night, chill, glow;
         readonly List<Mote> motes = new List<Mote>();
         readonly float[] owed = new float[4];
         double peak = 1;
         Book.Ribbon shown;
         int drawn;
-        float height;
+        float height, drift, heat;
 
         public Miniature(Book book)
         {
@@ -50,6 +50,8 @@ namespace LiberSilvae
             picture.gameObject.AddComponent<RectMask2D>();
 
             sun = Quill.Box(picture, "Sun", 0, 0, 126, 126);
+            glow = Quill.Picture(sun, "glow", -187, -187, 500, 500);
+            sunGlow = glow.rectTransform;
             sunRays = Quill.Picture(sun, "sun_rays", 0, 0, 126, 126).rectTransform;
             Quill.Picture(sun, "sun_face", 0, 0, 126, 126);
             moon = Quill.Picture(picture, "moon", 0, 0, 126, 126).rectTransform;
@@ -87,11 +89,11 @@ namespace LiberSilvae
             forest = Holder("Forest");
             InkOn(forest, 0, 0).Paint(PaintHills);
             // Back to front.
-            Vector2[] spots = { new Vector2(470, 226), new Vector2(118, 214), new Vector2(300, 160), new Vector2(446, 92), new Vector2(170, 80) };
+            Vector2[] spots = { new Vector2(410, 232), new Vector2(82, 220), new Vector2(236, 194), new Vector2(468, 98), new Vector2(306, 62) };
             for (int i = 0; i < 5; i++) standing[i] = InkOn(forest, spots[i].x, spots[i].y);
 
             night = Quill.Fill(picture, new Color(0.03f, 0.05f, 0.2f, 0), 0, 0, W, H);
-            warmth = Quill.Fill(picture, new Color(1, 0.45f, 0.1f, 0), 0, 0, W, H);
+            chill = Quill.Fill(picture, new Color(0.8f, 0.92f, 1, 0), 0, 0, W, H);
 
             var flow = Quill.Box(picture, "Flow", 0, 0, W, H);
             flow.gameObject.AddComponent<Canvas>();
@@ -202,14 +204,14 @@ namespace LiberSilvae
             cloudLayer.alpha = now.cloud; rainLayer.alpha = now.rain; snowLayer.alpha = now.snow;
         }
 
-        (float cloud, float rain, float snow, float heat) Weather()
+        (float cloud, float rain, float snow, float heat, float frost) Weather()
         {
             if (Alive)
             {
                 var w = book.Grove.Year.Now;
-                return (w == LiberSilvae.Weather.Rain || w == LiberSilvae.Weather.Cloud ? 1 : 0, w == LiberSilvae.Weather.Rain ? 1 : 0, 0, w == LiberSilvae.Weather.Heat ? 1 : 0);
+                return (w == LiberSilvae.Weather.Rain || w == LiberSilvae.Weather.Cloud ? 1 : 0, w == LiberSilvae.Weather.Rain ? 1 : 0, 0, w == LiberSilvae.Weather.Heat ? 1 : 0, w == LiberSilvae.Weather.Frost ? 1 : 0);
             }
-            return (0, 0, ShowsTree && S.years > 0 ? 1 : 0, 0);
+            return (0, 0, ShowsTree && S.years > 0 ? 1 : 0, 0, 0);
         }
 
         public void Refresh()
@@ -220,19 +222,20 @@ namespace LiberSilvae
                 if (drawn == 1) return;
                 drawn = 1;
                 float[] scale = { 0.72f, 0.70f, 0.78f, 0.64f, 0.64f };
-                int[] turf = { 0x86A25A, 0x86A25A, 0x72934A, 0x5F8440, 0x5F8440 };
+                int[] turf = { 0x86A25A, 0x86A25A, 0x86A25A, 0x5F8440, 0x5F8440 };
                 for (int i = 0; i < 5; i++)
                 {
                     int n = i;
                     var k = S.kinds[n];
+                    var best = new TreePainter.Shape(k.shape, 0, 0);
                     standing[i].Paint(m =>
                     {
                         if (k.years == 0) return;
                         m.Scale = scale[n];
-                        TreePainter.Tree(m, n, new TreePainter.Shape(k.shape, 0, 0));
+                        TreePainter.Tree(m, n, best);
                         // Turf over the foot of the trunk.
-                        float foot = 12 + (float)Math.Min(46, k.shape[1] * 0.7);
-                        m.Fill(InkMesh.Ellipse(new Pt(0, -7), foot * 1.3f, 9, 18), new Pt(0, -7), new LiberSilvae.Ink(turf[n]));
+                        float foot = 6 + TreePainter.FootOf(n, best);
+                        m.Fill(InkMesh.Ellipse(new Pt(0, -7), foot * 1.15f, 9, 18), new Pt(0, -7), new LiberSilvae.Ink(turf[n]));
                         for (int b = 0; b < 16; b++)
                         {
                             float x = foot * (-1.1f + 2.2f * b / 15);
@@ -248,7 +251,7 @@ namespace LiberSilvae
             var y = book.Grove.Year;
             // Leaves turn as the light fades, and are down by winter.
             double autumn = y == null ? 1 : (y.Year - 0.66) / 0.33;
-            bool winter = y == null && !seed;
+            var cover = y == null && !seed ? Cover.Snow : y != null && y.Now == LiberSilvae.Weather.Frost ? Cover.Frost : Cover.Grass;
             var shape = new TreePainter.Shape(state.size, y == null ? 0 : y.Seeds - y.Stage, autumn);
             int stage = seed ? 0 : y != null ? y.Stage : S.kinds[state.species].bestStage;
             int fungus = S.gifts[3];
@@ -256,14 +259,14 @@ namespace LiberSilvae
             unchecked
             {
                 key = 17;
-                foreach (int v in new[] { state.species, shape.Trunk, shape.Branches, shape.Leaves, shape.Roots, shape.Fruit, shape.Autumn, stage, fungus, seed ? 1 : 0, winter ? 1 : 0 })
+                foreach (int v in new[] { state.species, shape.Trunk, shape.Branches, shape.Leaves, shape.Roots, shape.Fruit, shape.Autumn, stage, fungus, seed ? 1 : 0, (int)cover })
                     key = key * 486187739 + v;
             }
             if (key == drawn) return;
             drawn = key;
             int species = state.species;
             height = seed ? 0 : TreePainter.HeightOf(species, shape);
-            ground.Paint(m => TreePainter.Ground(m, stage, seed, W / 2 + 4, Soil + 4, winter));
+            ground.Paint(m => TreePainter.Ground(m, stage, seed, W / 2 + 4, Soil + 4, cover));
             roots.Paint(m => { if (!seed) TreePainter.Roots(m, shape.Roots, fungus, species); });
             trunk.Paint(m => { if (!seed) TreePainter.Tree(m, species, shape); });
         }
@@ -272,12 +275,13 @@ namespace LiberSilvae
 
         public void Frame(float dt)
         {
-            sunRays.localRotation = Quaternion.Euler(0, 0, -Time.unscaledTime * 6);
+            if (!Alive || book.Game.Pace > 0) drift += dt; // when time stands still, so does the sky
+            sunRays.localRotation = Quaternion.Euler(0, 0, -drift * 6);
             if (shown == Book.Ribbon.Lessons)
             {
                 sun.gameObject.SetActive(false);
                 moon.gameObject.SetActive(false);
-                night.color = warmth.color = Color.clear;
+                night.color = chill.color = Color.clear;
                 return;
             }
 
@@ -309,12 +313,14 @@ namespace LiberSilvae
             rainLayer.alpha += (now.rain - rainLayer.alpha) * ease;
             snowLayer.alpha += (now.snow - snowLayer.alpha) * ease;
             night.color = new Color(0.03f, 0.05f, 0.2f, dark + 0.12f * cloudLayer.alpha + 0.1f * now.snow);
-            float hot = warmth.color.a + (0.27f * now.heat * (1 - dark * 1.6f) - warmth.color.a) * ease;
-            warmth.color = new Color(1, 0.45f, 0.1f, hot);
+            chill.color = new Color(0.8f, 0.92f, 1, chill.color.a + (0.2f * now.frost - chill.color.a) * ease);
+            heat += (now.heat - heat) * ease;
+            glow.color = new Color(1, 1, 1, heat);
+            sunGlow.localScale = Vector3.one * (1 + 0.05f * Mathf.Sin(drift * 2.4f));
 
-            sun.localScale = Vector3.one * (1 + 0.9f * hot);
+            sun.localScale = Vector3.one * (1 + 0.25f * heat);
 
-            float t = Time.unscaledTime;
+            float t = drift;
             for (int i = 0; i < clouds.Length; i++)
             {
                 float x = Mathf.Repeat(t * (9 + 3 * i) + i * 230, W + 280) - 140;
