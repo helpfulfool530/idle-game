@@ -424,7 +424,7 @@ namespace LiberSilvae
                 s.Mark.enabled = book.Chosen == i;
 
                 bool bare = !p.tree.Here;
-                s.Clear.gameObject.SetActive(!p.open && (book.Chosen == i || w.S.sugar >= w.OpenCost) || p.open && bare);
+                s.Clear.gameObject.SetActive(!p.open && w.AtEdge(i) && (book.Chosen == i || w.S.sugar >= w.OpenCost) || p.open && bare);
                 if (!p.open) s.Clear.Set("Clear: " + w.OpenCost, w.CanOpen(i));
                 else if (bare) s.Clear.Set("Sow here", true);
                 s.Name.text = p.tree.Here ? p.tree.Kind.Name : p.open ? "Open ground" : "Wild";

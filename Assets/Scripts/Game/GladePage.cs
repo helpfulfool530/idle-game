@@ -100,7 +100,11 @@ namespace LiberSilvae
             noticeWords = Quill.Write(plaque.transform, Quill.Roman, 21, Quill.Ink, TextAnchor.MiddleCenter, 16, 0, 608, 51);
             var press = notice.AddComponent<Button>();
             press.targetGraphic = plaque;
-            press.onClick.AddListener(() => { if (book.Newest >= 0) book.Turn(Book.Ribbon.Lessons); });
+            press.onClick.AddListener(() =>
+            {
+                if (News(Wood) != null) { newsUntil = 0; Refresh(); }
+                else if (book.Newest >= 0) book.Turn(Book.Ribbon.Lessons);
+            });
         }
 
         PartCard BindPart(Transform row, int i)
@@ -170,14 +174,23 @@ namespace LiberSilvae
             Heading(w);
             Strip(w);
             int newest = Book.Newest;
-            string tell = newest >= 0 ? "A new lesson: " + Red(Lesson.All[newest].Title) + ". Press here to read it." : Guide(w);
+            string tell = News(w) ?? (newest >= 0 ? "A new lesson: " + Red(Lesson.All[newest].Title) + ". Press here to read it." : Guide(w));
             notice.SetActive(tell != null && w.S.offer == 0);
             if (tell != null) noticeWords.text = tell;
         }
 
-        /// <summary>A few words for the first steps of the first wood.</summary>
+        string news;
+        int newsUntil;
+
+        /// <summary>Tells what has just happened in the wood, for a few days or until it is pressed.</summary>
+        public void Tell(string words) { news = words; newsUntil = Wood.S.day + 6; }
+        string News(Wood w) => news != null && w.S.day < newsUntil && newsUntil - w.S.day <= 6 ? news : null;
+
+        /// <summary>A few words for the first steps of the first wood, and later for what the wood still lacks.</summary>
         string Guide(Wood w)
         {
+            if (w.Year >= 5 && w.S.places.FindAll(p => p.logs > 0).Count == 1 && w.S.places.Exists(p => p.tree.Here && p.under.Here && p.logs == 0))
+                return "An old wood has fallen trees in it. Fell one, and what grows beneath it takes its place.";
             if (Codex.S.woods > 0 || w.S.day > 60) return null;
             var first = w.S.places[3].tree;
             if (!first.Here) return "One pine seed is thine. Press “Sow here”, then choose the pine.";
@@ -227,7 +240,9 @@ namespace LiberSilvae
             if (!place.open)
             {
                 title.text = "Wild Ground";
-                words.text = "Clear it, and another tree can grow here.";
+                bool edge = w.AtEdge(at);
+                words.text = edge ? "Clear it, and another tree can grow here." : "The wood spreads from its edge. Clear the place beside it first.";
+                clear.gameObject.SetActive(edge);
                 clear.Set("Clear for " + w.OpenCost + " sugar", w.CanOpen(at));
                 account.text = "Each place has its own light, soil and water. Tall trees beside it already use some of its light.";
                 boons.text = "";
@@ -286,7 +301,7 @@ namespace LiberSilvae
                 int cost = w.SowCost(k);
                 kinds[k].Sow.Set(cost == 0 ? "free" : cost.ToString(), w.CanSow(k, Book.Chosen, under));
             }
-            words.text = n == 1 ? "More kinds can be written into the book after the storm." : under ? "In shade, choose what can live on little light." : "A different kind next door makes both grow better.";
+            words.text = n == 1 ? "More kinds will come with the wind." : under ? "In shade, choose what can live on little light." : "A different kind next door makes both grow better.";
             int show = hovered >= 0 && kinds[hovered].Box.activeSelf ? hovered : -1;
             account.text = show >= 0 ? Red(Kind.All[show].Name) + " (" + Kind.All[show].Latin + ")\n" + Kind.All[show].Words
                 : under ? "The light that slips through the crown above falls here." : "Rest upon a kind to read what it does.";

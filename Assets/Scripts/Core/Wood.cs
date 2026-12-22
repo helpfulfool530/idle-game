@@ -40,6 +40,7 @@ namespace LiberSilvae
     }
 
     /// <summary>What one plant did today, for the picture to show.</summary>
+    [Serializable]
     public struct Deed
     {
         /// <summary>Rays above it that it could have had, rays its branches reached, leaves that were open, rays caught.</summary>
@@ -53,8 +54,13 @@ namespace LiberSilvae
     {
         public List<Place> places = new List<Place>();
         public List<int> friends = new List<int>();
-        public int day, years = 10, sugar = 30, seed, made, rolls, lessonDay = -20;
+        public int day, years = 8, sugar = 40, seed, made, rolls, lessonDay = -20;
         public bool freeSapling, over;
+        /// <summary>What was done yesterday, so that a book opened again still shows it.</summary>
+        public Deed[] treeDeeds = new Deed[0], underDeeds = new Deed[0];
+        public int madeToday, burntToday;
+        /// <summary>Whether an autumn gale has already broken a limb from the greatest tree.</summary>
+        public bool gale;
         /// <summary>A choice that waits: 0 none, 1 a boon for the plant at (offerPlace, offerUnder), 2 a friend.</summary>
         public int offer, offerPlace;
         public bool offerUnder;
@@ -83,17 +89,21 @@ namespace LiberSilvae
         public bool CheapClearing;
         public Func<int, bool> Known = k => k == 0;
 
-        public Deed[] TreeDeeds = new Deed[0], UnderDeeds = new Deed[0];
+        public Deed[] TreeDeeds => S.treeDeeds;
+        public Deed[] UnderDeeds => S.underDeeds;
         /// <summary>Rays that came down on each place, that neighbours took from it, and that reached the ground.</summary>
         public int[] Sun = new int[0], Overhung = new int[0], Ground = new int[0];
-        public int MadeToday, BurntToday;
+        public int MadeToday { get => S.madeToday; private set => S.madeToday = value; }
+        public int BurntToday { get => S.burntToday; private set => S.burntToday = value; }
+        /// <summary>The place where the gale threw down a limb today, or -1.</summary>
+        public int Limb { get; private set; } = -1;
 
         public Wood(WoodState s) { S = s; Fit(); }
 
         void Fit()
         {
             int n = S.places.Count;
-            TreeDeeds = new Deed[n]; UnderDeeds = new Deed[n];
+            if (S.treeDeeds?.Length != n || S.underDeeds?.Length != n) { S.treeDeeds = new Deed[n]; S.underDeeds = new Deed[n]; }
             Sun = new int[n]; Overhung = new int[n]; Ground = new int[n];
         }
 
@@ -101,7 +111,7 @@ namespace LiberSilvae
         /// <summary>The order in which the places of a new wood are cleared: the middle one first.</summary>
         static readonly int[] Outward = { 3, 2, 4, 1, 5, 0, 6 };
         /// <summary>Sugar to clear one more place, by how many are clear already.</summary>
-        static readonly int[] Clearing = { 0, 40, 130, 350, 800, 1700, 3500 };
+        static readonly int[] Clearing = { 0, 35, 120, 320, 700, 1200, 1900 };
 
         public static Wood Begin(int open, int seed)
         {
@@ -206,6 +216,7 @@ namespace LiberSilvae
             var sky = Now;
             int rays = Rays(sky), bright = Rays(Sky.Clear);
             MadeToday = BurntToday = 0;
+            Limb = -1;
 
             for (int i = 0; i < n; i++)
             {
@@ -261,6 +272,7 @@ namespace LiberSilvae
             S.made += MadeToday;
             S.sugar = Math.Max(0, S.sugar + MadeToday - BurntToday);
 
+            if (Season == Season.Autumn && DayOfSeason == 2 && Year >= GaleYear && !S.gale) Gale();
             if (Season == Season.Autumn && DayOfSeason == SeasonDays - 1) LeafFall();
             S.day++;
             if (Year >= S.years) { S.over = true; return; }
@@ -356,6 +368,21 @@ namespace LiberSilvae
             if (Friendly(Friend.Jay)) Sprout(Kind.Find("oak"));
         }
 
+        const int GaleYear = 3;
+
+        /// <summary>Once in a wood, an autumn gale breaks a great limb. The tree lives on, and the limb feeds the soil.</summary>
+        void Gale()
+        {
+            int at = -1;
+            for (int i = 0; i < S.places.Count; i++)
+                if (S.places[i].tree.Here && S.places[i].tree.age >= Kind.Mature && (at < 0 || S.places[i].tree.Growths > S.places[at].tree.Growths)) at = i;
+            if (at < 0) return;
+            S.gale = true;
+            S.places[at].logs++;
+            Enrich(at);
+            Limb = at;
+        }
+
         void Enrich(int i) => S.places[i].rich = Math.Min(Richest, S.places[i].rich + 1);
 
         /// <summary>A sapling comes up by itself, in the first open place or else beneath a tree.</summary>
@@ -431,7 +458,14 @@ namespace LiberSilvae
 
         public int OpenPlaces { get { int n = 0; foreach (var p in S.places) if (p.open) n++; return n; } }
         public int OpenCost => Clearing[Math.Min(OpenPlaces, Places - 1)] / (CheapClearing ? 2 : 1);
-        public bool CanOpen(int place) => !S.over && !S.places[place].open && S.sugar >= OpenCost;
+        /// <summary>A wood grows from its edge: only the wild ground next to a clear place can be cleared.</summary>
+        public bool AtEdge(int place)
+        {
+            if (S.places[place].open) return false;
+            foreach (int j in Next(place)) if (S.places[j].open) return true;
+            return false;
+        }
+        public bool CanOpen(int place) => !S.over && AtEdge(place) && S.sugar >= OpenCost;
         public bool Open(int place)
         {
             if (!CanOpen(place)) return false;
@@ -464,7 +498,7 @@ namespace LiberSilvae
             if (p.age == Kind.Sapling && Friendly(Friend.Owl)) cost /= 2;
             return Math.Max(1, (int)Math.Round(cost));
         }
-        public static double Dearer = 1.6, Base = 1;
+        public static double Dearer = 1.42, Base = 1.3;
 
         /// <summary>Under another tree there is room to wait, but not to grow up, unless the plant belongs there.</summary>
         public bool Waits(int place, bool under)

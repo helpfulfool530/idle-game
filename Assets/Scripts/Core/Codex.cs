@@ -112,10 +112,19 @@ namespace LiberSilvae
             return earth;
         }
 
+        /// <summary>A kind that comes to the wood by itself today, on the wind or with a bird. Returns it, or -1.</summary>
+        public int Arrive()
+        {
+            if (!S.growing) return -1;
+            for (int k = 0; k < Kind.All.Count; k++)
+                if (!S.kinds[k] && Kind.All[k].Arrives > 0 && Wood.S.day >= Kind.All[k].Arrives) { S.kinds[k] = true; return k; }
+            return -1;
+        }
+
         // ---------- lessons ----------
 
         /// <summary>Lessons keep this many days apart, so there is time for each.</summary>
-        public const int LessonGap = 9;
+        public const int LessonGap = 15;
 
         /// <summary>Opens the first lesson the wood has earned, if it is time for one. Returns it, or -1.</summary>
         public int Meet()
@@ -161,7 +170,7 @@ namespace LiberSilvae
 
         public bool WriteKind(int kind)
         {
-            if (S.growing || S.kinds[kind] || !Pay(Kind.All[kind].Page)) return false;
+            if (S.growing || S.kinds[kind] || Kind.All[kind].Arrives > 0 || !Pay(Kind.All[kind].Page)) return false;
             return S.kinds[kind] = true;
         }
     }

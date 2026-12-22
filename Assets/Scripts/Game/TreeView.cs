@@ -108,7 +108,7 @@ namespace LiberSilvae
             float from = Tall[p.age], to = p.age < Kind.Ancient ? Tall[p.age + 1] : from * 1.12f;
             int first = Wood.AgeAt[p.age], next = p.age < Kind.Ancient ? Wood.AgeAt[p.age + 1] : Wood.MostGrowths;
             wanted = (from + (to - from) * 0.42f * (p.Growths - first) / Mathf.Max(1, next - first)) * TallOf(kind) * scale;
-            if (p.age == Kind.Sapling && p.Growths == 0) wanted = 34 * scale;
+            if (p.age == Kind.Sapling && p.Growths == 0) wanted = 58 * scale; // a seedling must show above the grass
             if (kind.UnderOnly && p.age < Kind.Mature) wanted *= 1.35f;
             if (art != shown)
             {

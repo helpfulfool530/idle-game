@@ -81,7 +81,7 @@ namespace LiberSilvae
             Turn(Ribbon.Pages);
             if (Codex.S.woods > 0) return;
             Say("Here Beginneth the Book of the Forest",
-                "Thou hast one pine seed, one clear place in the wild, and ten years until the great storm.\n\nGrow a wood of many kinds that share the light, the water and the soil. "
+                "Thou hast one pine seed, one clear place in the wild, and eight years until the great storm.\n\nGrow a wood of many kinds that share the light, the water and the soil. "
                 + "What the storm fells turns to black earth, and from it the next wood grows greater.", "Sow the first seed", BeginWood, "sowing");
         }
 
@@ -241,6 +241,9 @@ namespace LiberSilvae
         {
             var w = Codex.Wood;
             gladePage.DayDone(w);
+            int came = Codex.Arrive();
+            if (came >= 0) gladePage.Tell(Kind.All[came].Arrival);
+            if (w.Limb >= 0) gladePage.Tell("A gale has broken a great limb from the " + w.S.places[w.Limb].tree.Kind.Name.ToLowerInvariant() + ". Left to lie, it feeds the soil.");
             Codex.Meet();
             Refresh();
             if (w.OldGrowth && !Codex.S.finished) TheEnd();

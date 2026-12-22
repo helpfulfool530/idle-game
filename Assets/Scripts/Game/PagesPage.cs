@@ -95,7 +95,7 @@ namespace LiberSilvae
                 kinds[k].Picture.color = known ? Color.white : new Color(0.35f, 0.28f, 0.2f, 0.6f);
                 kinds[k].Name.text = kind.Name + "  <i><size=19>" + kind.Latin + "</size></i>";
                 kinds[k].Words.text = kind.Words;
-                kinds[k].Buy.gameObject.SetActive(!known);
+                kinds[k].Buy.gameObject.SetActive(!known && kind.Arrives == 0);
                 kinds[k].Buy.Set(kind.Page + " earth", !growing && s.earth >= kind.Page);
             }
             for (int l = 0; l < leaves.Length; l++)
@@ -123,7 +123,7 @@ namespace LiberSilvae
             else
             {
                 marks.text = s.woods == 0 ? "" : Scribe.Count(s.woods, "wood") + " grown so far. The best left " + s.bestEarth + " black earth and had " + s.bestMarks
-                    + " of the 5 marks of old growth: 7 kinds of tree, 5 ancient trees, 4 trees beneath the trees, fallen wood in 2 places, and 7 friends.";
+                    + " of the 5 marks.\nOld growth needs all five in one wood: 7 kinds of tree, 5 ancient trees, 4 trees beneath the trees, fallen wood in 2 places, and 7 friends.";
                 go.Set("Sow a new wood", true);
             }
             anew.Set(sureAnew ? "Truly? All is lost" : "Begin the book anew", true);

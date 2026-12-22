@@ -20,6 +20,7 @@ static class Program
         if (args.Length > 0 && args[0] == "wood") { WoodCheck.Run(args); return 0; }
         Rules();
         WoodCheck.Whole(Expect);
+        WoodCheck.Everyday();
         Console.WriteLine(failures == 0 ? "all checks passed" : failures + " checks failed");
         return failures == 0 ? 0 : 1;
     }
@@ -28,15 +29,16 @@ static class Program
 
     static void Rules()
     {
-        int pine = Kind.Find("pine"), birch = Kind.Find("birch"), hazel = Kind.Find("hazel"), alder = Kind.Find("alder"), beech = Kind.Find("beech");
+        int pine = Kind.Find("pine"), birch = Kind.Find("birch"), hazel = Kind.Find("hazel"), alder = Kind.Find("alder"), beech = Kind.Find("beech"), oak = Kind.Find("oak");
         var c = new Codex();
         Expect(c.S.kinds[pine] && !c.S.kinds[birch] && c.Wood == null, "a new book knows only the pine");
         c.Begin(1);
         var w = c.Wood;
         Expect(w.OpenPlaces == 1 && w.S.places[3].open, "a first wood has one clear place, in the middle");
         Expect(w.SowCost(pine) == 0 && !w.CanSow(birch, 3, false) && !w.CanSow(pine, 0, false) && w.Sow(pine, 3, false), "the first seed is free, and only known kinds can be sown in clear places");
+        int start = w.S.sugar;
         Pass(w, 1);
-        Expect(w.MadeToday == Math.Min(w.LeavesOf(w.At(3, false)), 24) && w.S.sugar == 30 + w.MadeToday - w.BurntToday, "a leaf with a ray and a drink makes one sugar");
+        Expect(w.MadeToday == Math.Min(w.LeavesOf(w.At(3, false)), 24) && w.S.sugar == start + w.MadeToday - w.BurntToday, "a leaf with a ray and a drink makes one sugar");
         w.S.sugar = 1000;
         int leaves = w.LeavesOf(w.At(3, false)), cost = w.GrowCost(w.At(3, false), Part.Leaves), gain = w.GainOf(w.At(3, false), Part.Leaves);
         Expect(w.Grow(3, false, Part.Leaves) && w.S.sugar == 1000 - cost && w.LeavesOf(w.At(3, false)) == leaves + gain && w.GrowCost(w.At(3, false), Part.Leaves) > cost, "a growth costs what it says, adds what it says, and the next costs more");
@@ -47,7 +49,8 @@ static class Program
         Expect(w.S.day == day && !w.Grow(3, false, Part.Leaves), "time waits for the choice");
         w.Choose(1);
         Expect(w.At(3, false).boons.Count == 1 && w.S.offer == 0, "one boon is kept");
-        w.S.sugar = 40;
+        w.S.sugar = w.OpenCost;
+        Expect(!w.CanOpen(1) && w.CanOpen(4), "a wood spreads from its edge");
         Expect(w.Open(2) && w.S.sugar == 0 && !w.CanOpen(4), "clearing a place costs sugar");
         w.Known = k => true;
         Expect(!w.CanSow(hazel, 2, false), "hazel does not grow in the open");
@@ -95,11 +98,11 @@ static class Program
 
         // The storm, and the book.
         Pass(w, 1000);
-        Expect(w.S.over && w.S.day == w.S.years * Wood.YearDays, "the storm comes after ten years");
+        Expect(w.S.over && w.S.day == w.S.years * Wood.YearDays, "the storm comes after eight years");
         int earth = w.BlackEarth;
         Expect(c.Fall() == earth && c.S.earth == earth && c.Wood == null && c.S.woods == 1, "the wood falls to black earth");
         c.S.earth = 500;
-        Expect(c.WriteKind(birch) && c.S.earth == 500 - Kind.All[birch].Page && !c.WriteKind(birch), "a kind is written once, at its price");
+        Expect(c.WriteKind(oak) && c.S.earth == 500 - Kind.All[oak].Page && !c.WriteKind(oak), "a kind is written once, at its price");
         for (int l = 0; l < Leaf.All.Count; l++) while (c.WriteLeaf(l)) c.S.earth = 500;
         Expect(Leaf.All.Select((l, i) => c.S.leaves[i] == l.Prices.Length).All(x => x), "every page can be written, as often as it has prices");
         c.S.survivor = pine;
@@ -108,6 +111,19 @@ static class Program
         Expect(new Codex(new CodexState { kinds = null, leaves = null, lessons = null, read = null, wood = null, growing = true }).S.kinds.Length == Kind.All.Count, "a damaged save still opens");
         var again = new Codex(c.S);
         Expect(again.Wood != null && again.Wood.S.sugar == c.Wood.S.sugar && again.Wood.Choices == 4, "a saved wood goes on where it was");
+
+        // What comes by itself.
+        var d = new Codex();
+        d.Begin(5);
+        d.Wood.Sow(pine, 3, false);
+        Pass(d.Wood, Kind.All[birch].Arrives - 1);
+        bool early = d.Arrive() >= 0;
+        Pass(d.Wood, 1);
+        Expect(!early && d.Arrive() == birch && d.S.kinds[birch] && d.Arrive() < 0 && !d.WriteKind(hazel), "birch comes on the wind in the first autumn, once, and hazel is not for sale");
+        d.Wood.At(3, false).age = Kind.Mature;
+        int limbs = 0, rich = 0;
+        for (int i = 0; i < 160; i++) { Pass(d.Wood, 1); if (d.Wood.Limb == 3) { limbs++; rich = d.Wood.S.places[3].rich; } }
+        Expect(limbs == 1 && d.Wood.S.places[3].logs == 1 && rich == 1 && d.Wood.At(3, false).Here, "one autumn gale leaves fallen wood, and the tree lives on");
 
         // Never stuck: whatever is grown, sugar still comes in over a year.
         var bad = Wood.Begin(1, 11);
