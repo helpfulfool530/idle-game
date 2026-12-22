@@ -18,7 +18,9 @@ public static class BuildScript
         PlayerSettings.WebGL.decompressionFallback = false;
         PlayerSettings.WebGL.dataCaching = true;
         PlayerSettings.runInBackground = true;
-        PlayerSettings.productName = "Idle Game";
+        PlayerSettings.productName = "Liber Silvae";
+        PlayerSettings.WebGL.template = "PROJECT:Manuscript";
+        PlayerSettings.SplashScreen.show = false;
 
         var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
