@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace LiberSeminum
@@ -65,9 +66,19 @@ namespace LiberSeminum
             if (sinceSave > SaveEvery) Save();
         }
 
-        ChronicleState Load()
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")] static extern void KeepSave(string key, string json);
+        [DllImport("__Internal")] static extern string KeptSave(string key);
+#else
+        static void KeepSave(string key, string json) { }
+        static string KeptSave(string key) => "";
+#endif
+
+        /// <summary>The copy in localStorage is the newest; PlayerPrefs hold older saves, and everything outside a browser.</summary>
+        ChronicleState Load() => Read(KeptSave(saveKey)) ?? Read(PlayerPrefs.GetString(saveKey, ""));
+
+        ChronicleState Read(string json)
         {
-            string json = PlayerPrefs.GetString(saveKey, "");
             if (json == "") return null;
             try { return JsonUtility.FromJson<ChronicleState>(json); }
             catch (ArgumentException e)
@@ -82,7 +93,9 @@ namespace LiberSeminum
         public void Save()
         {
             sinceSave = 0;
-            PlayerPrefs.SetString(saveKey, JsonUtility.ToJson(Chronicle.S));
+            string json = JsonUtility.ToJson(Chronicle.S);
+            KeepSave(saveKey, json);
+            PlayerPrefs.SetString(saveKey, json);
             PlayerPrefs.Save();
         }
 

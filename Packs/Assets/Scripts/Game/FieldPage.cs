@@ -241,7 +241,8 @@ namespace LiberSeminum
             v.Root.anchoredPosition = Flip(at);
             v.Root.localScale = Vector3.one * Size(Field.Row(p));
             v.Ring = Foot(v.Root, "plot_ring", 120, 44, 14);
-            v.Earth = Foot(v.Root, "earth", 104, 37, 15);
+            v.Earth = Foot(v.Root, "earth", 80, 27, 11);
+            v.Earth.color = new Color(1, 1, 1, 0.78f);
             v.Shade = Foot(v.Root, "shadow", 96, 26, 10);
             v.Threads = Foot(v.Root, "threads", 96, 40, 14);
             v.Gold = Foot(v.Root, "glow", 190, 190, 40);
