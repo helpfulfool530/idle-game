@@ -16,7 +16,7 @@ namespace LiberSeminum
 
         public HerbalPage(Folio folio) : base(folio, "Herbal")
         {
-            Quill.Write(Root, Quill.Uncial, 40, Quill.Rubric, TextAnchor.MiddleLeft, 48, 20, 400, 50, "The Herbal");
+            Quill.Write(Root, Quill.Roman, 44, Quill.Rubric, TextAnchor.MiddleLeft, 48, 20, 400, 54, "The Herbal");
             count = Quill.Write(Root, Quill.Italic, 23, Quill.Ink, TextAnchor.MiddleRight, 460, 24, 460, 46);
             for (int i = 0; i < cards.Length; i++)
             {
@@ -36,7 +36,7 @@ namespace LiberSeminum
             Quill.Picture(Root, "leaf_page", X, 30, W, 740, 22);
             art = Quill.Fill(Root, Color.white, X + 176, 60, 240, 240);
             art.preserveAspect = true;
-            title = Quill.Write(Root, Quill.Uncial, 40, Quill.Rubric, TextAnchor.MiddleCenter, X + 40, 306, W - 80, 52);
+            title = Quill.Write(Root, Quill.Roman, 40, Quill.Rubric, TextAnchor.MiddleCenter, X + 40, 306, W - 80, 52);
             latin = Quill.Write(Root, Quill.Italic, 23, Quill.FadedInk, TextAnchor.MiddleCenter, X + 40, 352, W - 80, 32);
             does = Quill.Write(Root, Quill.Roman, 25, Quill.Ink, TextAnchor.UpperCenter, X + 46, 394, W - 92, 80);
             gloss = Quill.Write(Root, Quill.Roman, 24, Quill.Ink, TextAnchor.UpperLeft, X + 50, 482, W - 100, 140);

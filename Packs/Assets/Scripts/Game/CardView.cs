@@ -59,7 +59,7 @@ namespace LiberSeminum
             frame.color = Edge(c.Sort);
             art.sprite = Quill.Art(Picture(card));
             art.color = known ? Color.white : new Color(0.16f, 0.1f, 0.06f, 0.35f);
-            title.text = known ? c.Name : "Not yet found";
+            title.text = known ? c.Name : "";
             foot.text = !known ? "" : c.IsTree ? "tree" : c.Sort == Sort.Helper ? "lives in a tree" : c.Sort == Sort.Root ? "for the roots" : "use at once";
             gold.enabled = gilt;
             FaceUp(true);

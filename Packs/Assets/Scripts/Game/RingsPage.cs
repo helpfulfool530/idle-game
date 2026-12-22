@@ -8,8 +8,8 @@ namespace LiberSeminum
     /// <summary>Between years: the cut trunk, where rings are spent on boons that last, and the old trees so far.</summary>
     public sealed class RingsPage : Leaf
     {
-        const float CX = 470, CY = 462;
-        static readonly float[] Radius = { 78, 176, 272, 366 };
+        const float CX = 462, CY = 480, Trunk = 788;
+        static readonly float[] Radius = { 73, 165, 254, 342 };
         static readonly string[] CircleNames = { "The heart", "The second circle", "The third circle", "The bark" };
 
         sealed class Knot { public Image Plate, Icon; public Text Price; public RectTransform Rt; }
@@ -26,7 +26,7 @@ namespace LiberSeminum
         public RingsPage(Folio folio) : base(folio, "Rings")
         {
             Quill.Write(Root, Quill.Uncial, 40, Quill.Rubric, TextAnchor.MiddleLeft, 48, 20, 600, 50, "The Rings of the Trunk");
-            Quill.Picture(Root, "trunk", CX - 422, CY - 422, 844, 844);
+            Quill.Picture(Root, "trunk", CX - Trunk / 2, CY - Trunk / 2, Trunk, Trunk);
             var count = new int[Radius.Length];
             var at = new int[Radius.Length];
             foreach (var b in Boon.All) count[b.Circle]++;
@@ -38,7 +38,7 @@ namespace LiberSeminum
                 float x = CX + Mathf.Cos(turn) * Radius[b.Circle], y = CY + Mathf.Sin(turn) * Radius[b.Circle];
                 var plate = Quill.Picture(Root, "knot", x - 40, y - 40, 80, 80, 0, true);
                 var knot = knots[i] = new Knot { Plate = plate, Rt = plate.rectTransform, Icon = Quill.Picture(plate.transform, IconOf(b), 15, 13, 50, 50) };
-                knot.Price = Quill.Write(plate.transform, Quill.Uncial, 19, Quill.Cream, TextAnchor.MiddleCenter, 0, 60, 80, 24);
+                knot.Price = Quill.Write(plate.transform, Quill.Roman, 21, Quill.Cream, TextAnchor.MiddleCenter, 0, 60, 80, 24);
                 knot.Price.gameObject.AddComponent<Outline>().effectColor = Quill.Ink;
                 plate.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (chosen == k && Chronicle.CanCarve(k)) Carve(); else { chosen = k; Folio.Lute.Pluck(3); } Refresh(); });
             }
@@ -50,7 +50,7 @@ namespace LiberSeminum
             Quill.Picture(Root, "plate", X, 104, W, 196, 6);
             chosenArt = Quill.Fill(Root, Color.white, X + 16, 122, 110, 110);
             chosenArt.preserveAspect = true;
-            title = Quill.Write(Root, Quill.Uncial, 32, Quill.Rubric, TextAnchor.MiddleLeft, X + 144, 114, W - 160, 44);
+            title = Quill.Write(Root, Quill.Roman, 33, Quill.Rubric, TextAnchor.MiddleLeft, X + 144, 114, W - 160, 44);
             does = Quill.Write(Root, Quill.Roman, 25, Quill.Ink, TextAnchor.UpperLeft, X + 144, 162, W - 160, 70);
             cost = Quill.Write(Root, Quill.Italic, 21, Quill.FadedInk, TextAnchor.MiddleLeft, X + 144, 240, 230, 48);
             carve = Quill.Button(Root, X + W - 236, 238, 220, 50, 25, Carve);
@@ -99,7 +99,7 @@ namespace LiberSeminum
         void Refresh()
         {
             var s = Chronicle.S;
-            rings.text = Scribe.Count(s.rings, "ring") + (s.rings == 1 ? " to carve" : " to carve");
+            rings.text = Scribe.Count(s.rings, "ring") + " to carve";
             var b = Boon.All[chosen];
             chosenArt.sprite = Quill.Art(IconOf(b));
             title.text = b.Name;

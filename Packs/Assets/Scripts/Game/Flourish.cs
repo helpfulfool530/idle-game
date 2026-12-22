@@ -11,11 +11,12 @@ namespace LiberSeminum
         sealed class Piece { public Image Img; public Text Words; public float Age, Life; public Action<Piece, float> Move; public Action Done; public RectTransform Rt; }
 
         readonly Transform parent;
+        readonly float width;
         readonly List<Piece> live = new List<Piece>();
         readonly Stack<Piece> images = new Stack<Piece>(), texts = new Stack<Piece>();
         public int Count => live.Count;
 
-        public Flourish(Transform parent) { this.parent = parent; }
+        public Flourish(Transform parent, float width) { this.parent = parent; this.width = width; }
 
         Piece Take(bool words)
         {
@@ -100,6 +101,9 @@ namespace LiberSeminum
             p.Words.text = words;
             p.Words.fontSize = size;
             p.Life = seconds;
+            // Words near a margin are moved in, so that none are cut off.
+            float half = Mathf.Min(p.Words.preferredWidth, 360) / 2 + 8;
+            at.x = Mathf.Clamp(at.x, half, width - half);
             p.Move = (q, t) =>
             {
                 q.Rt.anchoredPosition = On(at - new Vector2(0, rise * t));

@@ -84,12 +84,12 @@ namespace LiberSeminum
             for (int r = 0; r < Field.Rows; r++) rows[r] = Quill.Box(glade, "Row " + r, 0, 0, BW, BH);
             for (int p = 0; p < Field.Plots; p++) trees[p] = MakeTree(p);
             sky = Quill.Box(glade, "Sky", 0, 0, BW, BH);
-            near = new Flourish(sky);
+            near = new Flourish(sky, BW);
             var touch = Quill.Fill(glade, Color.clear, 0, 0, BW, BH, true).gameObject.AddComponent<Touch>();
             touch.Moved = at => { pointer = ToGlade(at); pointerIn = true; };
             touch.Left = () => { pointerIn = false; over_ = -1; };
             touch.Pressed = at => { pointer = ToGlade(at); PressPlot(PlotAt(pointer)); };
-            bossName = Quill.Write(glade, Quill.Uncial, 24, Quill.Cream, TextAnchor.MiddleCenter, 280, 8, 600, 30);
+            bossName = Quill.Write(glade, Quill.Roman, 25, Quill.Cream, TextAnchor.MiddleCenter, 280, 8, 600, 30);
             bossName.gameObject.AddComponent<Shadow>().effectColor = Color.black;
             bossGauge = new Gauge(glade, Quill.Rubric, 330, 40, 500, 16);
 
@@ -97,7 +97,7 @@ namespace LiberSeminum
             banner = Quill.Picture(glade, "banner", 230, 90, 700, 118, 24).rectTransform;
             bannerFade = banner.gameObject.AddComponent<CanvasGroup>();
             bannerFade.blocksRaycasts = false;
-            bannerTitle = Quill.Write(banner, Quill.Uncial, 34, Quill.Rubric, TextAnchor.MiddleCenter, 20, 12, 660, 44);
+            bannerTitle = Quill.Write(banner, Quill.Roman, 36, Quill.Rubric, TextAnchor.MiddleCenter, 20, 12, 660, 44);
             bannerText = Quill.Write(banner, Quill.Roman, 22, Quill.Ink, TextAnchor.MiddleCenter, 24, 54, 652, 50);
             bannerFade.alpha = 0;
 
@@ -136,7 +136,7 @@ namespace LiberSeminum
             desk = Quill.Picture(Root, "desk", SideX, DeskY, SideW, DeskH, 10).rectTransform;
             deskPacket = Quill.Picture(desk, "packet_0", 14, 10, 124, 150);
             deskHint = Quill.Write(desk, Quill.Italic, 22, Quill.Cream, TextAnchor.MiddleCenter, 146, 14, 180, 96);
-            deskCount = Quill.Write(desk, Quill.Uncial, 28, Quill.Gold, TextAnchor.MiddleCenter, 146, 112, 180, 40);
+            deskCount = Quill.Write(desk, Quill.Roman, 26, Quill.Gold, TextAnchor.MiddleCenter, 146, 112, 180, 40);
             var sweepTouch = Quill.Fill(desk, Color.clear, 0, 0, SideW, DeskH, true).gameObject.AddComponent<Touch>();
             sweepTouch.Moved = at =>
             {
@@ -165,7 +165,7 @@ namespace LiberSeminum
             handNote = Quill.Write(handBox, Quill.Italic, 24, Quill.FadedInk, TextAnchor.MiddleCenter, 60, HandY + 40, 1000, 70);
             handNote.transform.SetAsFirstSibling();
             compost = Quill.Write(handBox, Quill.Italic, 18, Quill.Ink, TextAnchor.MiddleCenter, 1080, HandY + 122, 130, 40);
-            over = new Flourish(Quill.Box(Root, "Over", 0, 0, 1600, 900));
+            over = new Flourish(Quill.Box(Root, "Over", 0, 0, 1600, 900), 1600);
             stayButton = Quill.Button(Root, 420, 740, 400, 70, 28, StayDone);
             stayButton.gameObject.SetActive(false);
         }
@@ -232,7 +232,7 @@ namespace LiberSeminum
             v.Art = Foot(v.Root, "shadow", 100, 100, 0);
             v.Nest = Foot(v.Root, "shadow", 46, 46, 0);
             v.Life = new Gauge(v.Root, Quill.Green, -30, 14, 70, 9);
-            v.Bough = Quill.Write(v.Root, Quill.Uncial, 19, Quill.Gold, TextAnchor.MiddleCenter, -45, 0, 100, 24);
+            v.Bough = Quill.Write(v.Root, Quill.Roman, 20, Quill.Gold, TextAnchor.MiddleCenter, -45, 0, 100, 24);
             v.Bough.gameObject.AddComponent<Outline>().effectColor = Quill.Ink;
             return v;
         }
