@@ -15,7 +15,7 @@ namespace LiberSeminum
         public Action<CardView, Vector2> Carried, Dropped;
         public RectTransform Rt { get; private set; }
 
-        Image back, frame, art, gold;
+        Image back, frame, art, gold, badge;
         Text title, foot;
         GameObject face, reverse;
 
@@ -32,6 +32,7 @@ namespace LiberSeminum
             v.art = Quill.Fill(v.face.transform, Color.white, 11, 12, W - 22, 88);
             v.art.preserveAspect = true;
             v.gold = Quill.Picture(v.face.transform, "card_gold", 0, 0, W, H);
+            v.badge = Quill.Picture(v.face.transform, "role_attack", 5, 5, 30, 30);
             v.title = Quill.Write(v.face.transform, Quill.Roman, 19, Quill.Ink, TextAnchor.MiddleCenter, 12, 102, W - 24, 24);
             v.title.resizeTextForBestFit = true;
             v.title.resizeTextMinSize = 10;
@@ -42,6 +43,7 @@ namespace LiberSeminum
         }
 
         public static Color Edge(Sort s) => s == Sort.Tree ? Quill.Green : s == Sort.Helper ? Quill.Rubric : s == Sort.Sky ? Quill.Blue : (Color)new Color32(0xB0, 0x76, 0x1C, 255);
+        public static string Badge(Card c) => "role_" + LiberSeminum.Card.RoleNames[(int)c.Role].ToLowerInvariant();
         public static string Picture(int card) => LiberSeminum.Card.All[card].IsTree ? TreeArt(card, 2, 1) : "card_" + LiberSeminum.Card.All[card].Id;
 
         /// <summary>The picture of a tree at a stage and season, or the nearest there is.</summary>
@@ -60,7 +62,9 @@ namespace LiberSeminum
             art.sprite = Quill.Art(Picture(card));
             art.color = known ? Color.white : new Color(0.16f, 0.1f, 0.06f, 0.35f);
             title.text = known ? c.Name : "";
-            foot.text = !known ? "" : c.IsTree ? "tree" : c.Sort == Sort.Helper ? "lives in a tree" : c.Sort == Sort.Root ? "for the roots" : "use at once";
+            foot.text = !known ? "" : c.Sort == Sort.Sky ? "use at once" : LiberSeminum.Card.RoleNames[(int)c.Role].ToLowerInvariant() + (c.IsTree ? " tree" : c.Sort == Sort.Helper ? " helper" : " root");
+            badge.enabled = known;
+            badge.sprite = Quill.Art(Badge(c));
             gold.enabled = gilt;
             FaceUp(true);
             back.color = gilt ? new Color(1, 0.93f, 0.7f) : Color.white;

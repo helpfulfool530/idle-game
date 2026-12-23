@@ -53,6 +53,11 @@ function noise(g, w, h, strength, blotches, tone) {
   for (let i = 0; i < blotches; i++) { const x = R(0, w), y = R(0, h), r = R(20, 170); const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${tone},${R(.01, .05)})`); q.addColorStop(1, `rgba(${tone},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
   for (let i = 0; i < w * h * strength; i++) { g.fillStyle = rnd() < .5 ? 'rgba(90,60,25,.07)' : 'rgba(255,250,230,.10)'; g.fillRect(R(0, w), R(0, h), R(.4, 2.2), .5); }
 }
+function badge(g, fill, shape) { // ink outside, a pale line inside, then the colour
+  const p = new Path2D(); shape(p); p.closePath();
+  g.save(); g.lineJoin = 'round'; g.strokeStyle = C.ink; g.lineWidth = 6; g.stroke(p); g.fillStyle = C.white; g.fill(p); g.strokeStyle = C.white; g.lineWidth = 2.4; g.stroke(p);
+  g.translate(32, 32); g.scale(.88, .88); g.translate(-32, -32); g.fillStyle = fill; g.fill(p); g.restore();
+}
 function star(g, x, y, r, n = 8, k = .42) { g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n - 1.57, q = i % 2 ? r * k : r; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); }
 const spriteBox = (g, w, h, fill, rim) => { g.fillStyle = C.ink; g.beginPath(); g.roundRect(1, 1, w - 2, h - 2, 5); g.fill(); g.fillStyle = rim; g.beginPath(); g.roundRect(2.5, 2.5, w - 5, h - 5, 4); g.fill(); g.fillStyle = fill; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 2.5); g.fill(); g.strokeStyle = C.ink; g.lineWidth = .8; g.stroke(); };
 const line = (g, w = 1.6, c = C.ink) => { g.strokeStyle = c; g.lineWidth = w; g.lineJoin = g.lineCap = 'round'; };
@@ -123,6 +128,16 @@ window.ART = {
   earth: { w: 130, h: 46, draw(g, w, h) { // the dug ground under a seedling
     for (const [k, c] of [[1, '#2f1c10'], [.93, '#6a4428'], [.68, '#7d5433']]) { g.beginPath(); for (let i = 0; i <= 90; i++) { const a = i / 90 * 6.2832, r = k * (.92 + .05 * Math.sin(a * 3 + 1) + .03 * Math.sin(a * 8)); g.lineTo(w / 2 + Math.cos(a) * r * 60, h / 2 + Math.sin(a) * r * 20); } g.closePath(); g.fillStyle = c; g.fill(); }
     line(g, 1.2, 'rgba(47,28,16,.75)'); for (let i = 0; i < 22; i++) { const a = R(0, 6.28), r = R(.2, .82), x = w / 2 + Math.cos(a) * r * 56, y = h / 2 + Math.sin(a) * r * 17; g.beginPath(); g.moveTo(x - 4, y + 1); g.quadraticCurveTo(x, y - 2.5, x + 4, y + 1); g.stroke(); } } },
+  // ---------- what a card is for: each badge has its own colour, its own outline and its own sign ----------
+  role_attack: { w: 64, h: 64, draw(g) { badge(g, '#b3322a', p => { p.moveTo(32, 3); p.lineTo(61, 32); p.lineTo(32, 61); p.lineTo(3, 32); });
+    g.save(); g.translate(32, 32); g.rotate(Math.PI / 4); for (const [k, c] of [[3.6, '#2a1a10'], [0, '#fbf3dc']]) { g.beginPath(); g.moveTo(0, -23 - k); g.lineTo(4.4 + k, -16); g.lineTo(4.4 + k, 8 - k / 2); g.lineTo(11 + k, 8 - k / 2); g.lineTo(11 + k, 13 + k); g.lineTo(3 + k, 13 + k); g.lineTo(3 + k, 21 + k); g.lineTo(-3 - k, 21 + k); g.lineTo(-3 - k, 13 + k); g.lineTo(-11 - k, 13 + k); g.lineTo(-11 - k, 8 - k / 2); g.lineTo(-4.4 - k, 8 - k / 2); g.lineTo(-4.4 - k, -16); g.closePath(); g.fillStyle = c; g.fill(); } g.restore(); } },
+  role_defense: { w: 64, h: 64, draw(g) { badge(g, '#2b5096', p => { p.moveTo(6, 6); p.lineTo(58, 6); p.lineTo(58, 30); p.bezierCurveTo(58, 46, 44, 56, 32, 61); p.bezierCurveTo(20, 56, 6, 46, 6, 30); });
+    g.beginPath(); g.moveTo(9, 33); g.lineTo(32, 16); g.lineTo(55, 33); g.lineTo(55, 43); g.lineTo(32, 27); g.lineTo(9, 43); g.closePath(); g.save(); g.clip(); g.fillStyle = '#fbf3dc'; g.fillRect(8, 8, 48, 48); g.restore(); line(g, 2.4); g.stroke(); } },
+  role_sugar: { w: 64, h: 64, draw(g) { badge(g, '#4f8a3c', p => p.arc(32, 32, 28.5, 0, 7));
+    g.beginPath(); g.moveTo(32, 9); g.bezierCurveTo(37, 21, 47, 28, 47, 39); g.bezierCurveTo(47, 48, 40, 53.5, 32, 53.5); g.bezierCurveTo(24, 53.5, 17, 48, 17, 39); g.bezierCurveTo(17, 28, 27, 21, 32, 9); g.closePath(); g.fillStyle = '#f6c84a'; g.fill(); line(g, 3); g.stroke();
+    g.beginPath(); g.arc(32, 39, 9.5, 1.9, 3.1); line(g, 3.4, '#fff6cf'); g.stroke(); } },
+  role_support: { w: 64, h: 64, draw(g) { badge(g, '#7a4a94', p => { for (const [x, y] of [[32, 17], [47, 32], [32, 47], [17, 32]]) { p.moveTo(x + 14, y); p.arc(x, y, 14, 0, 7); } });
+    for (const [k, c] of [[3, '#2a1a10'], [0, '#fbf3dc']]) { g.beginPath(); g.rect(27 - k, 14 - k, 10 + 2 * k, 36 + 2 * k); g.rect(14 - k, 27 - k, 36 + 2 * k, 10 + 2 * k); g.fillStyle = c; g.fill(); } } },
   plot_ring: { w: 120, h: 44, draw(g, w, h) { g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - 5, h / 2 - 5, 0, 0, 7); g.fillStyle = 'rgba(255,255,255,.22)'; g.fill(); line(g, 6, 'rgba(30,16,8,.5)'); g.stroke(); line(g, 3.4, '#fff'); g.setLineDash([12, 8]); g.stroke(); } },
   threads: { w: 100, h: 42, draw(g, w, h) { for (let i = 0; i < 13; i++) { const a = i / 13 * 6.28, r = R(.7, 1); for (const [c, k] of [['rgba(42,26,16,.7)', 3], ['#f3cf66', 1.6]]) { line(g, k, c); g.beginPath(); g.moveTo(50, 20); g.quadraticCurveTo(50 + Math.cos(a + .5) * 26 * r, 21 + Math.sin(a + .5) * 10 * r, 50 + Math.cos(a) * 47 * r, 21 + Math.sin(a) * 18 * r); g.stroke(); } } } },
   glow: { w: 100, h: 100, draw(g) { spot(g, 50, [[0, 'rgba(255,255,255,1)'], [.35, 'rgba(255,255,255,.55)'], [1, 'rgba(255,255,255,0)']]); } },

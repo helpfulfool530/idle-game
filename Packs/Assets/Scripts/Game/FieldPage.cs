@@ -17,11 +17,12 @@ namespace LiberSeminum
         sealed class TreeView
         {
             public RectTransform Root;
-            public Image Earth, Shade, Gold, Art, Nest, Threads, Ring;
+            public Image Earth, Shade, Gold, Art, Nest, Threads, Ring, Badge;
             public Gauge Life;
             public Text Bough;
             public Outline BoughRim;
             public string Shown = "";
+            public int Role = -1;
             public float Pop, Shake, Height = 44, Clear = 1, Swell;
         }
 
@@ -54,6 +55,7 @@ namespace LiberSeminum
         readonly Image[] packetArt = new Image[Packet.All.Length];
         readonly PlateButton novice, sound, stayButton;
         readonly RectTransform handBox, stayBox;
+        readonly Image aboutBadge;
         readonly Text stayWords;
         readonly Image handMark;
 
@@ -90,9 +92,10 @@ namespace LiberSeminum
             sky = Quill.Box(glade, "Sky", 0, 0, BW, BH);
             for (int p = 0; p < Field.Plots; p++)
             {
-                // The count of boughs hangs over everything, or the row in front would hide it.
+                // The badge and the count of boughs lie over everything, or the row in front would hide them.
                 var foot = At(Field.Col(p), Field.Row(p));
                 trees[p].Bough = Quill.Write(sky, Quill.Roman, 20, Quill.Gold, TextAnchor.MiddleCenter, foot.x - 50, foot.y - 6, 100, 24);
+                trees[p].Badge = Quill.Picture(sky, "role_attack", foot.x - 50 * Size(Field.Row(p)), foot.y - 10, 26, 26);
                 trees[p].BoughRim = trees[p].Bough.gameObject.AddComponent<Outline>();
                 trees[p].BoughRim.effectDistance = new Vector2(1.7f, 1.7f);
             }
@@ -163,6 +166,7 @@ namespace LiberSeminum
             // What the pointer rests on.
             Quill.Picture(Root, "plate", SideX, 552, SideW, 232, 6);
             aboutTitle = Quill.Write(Root, Quill.Roman, 28, Quill.Rubric, TextAnchor.MiddleLeft, SideX + 12, 558, SideW - 20, 32);
+            aboutBadge = Quill.Picture(Root, "role_attack", SideX + SideW - 42, 557, 36, 36);
             aboutText = Quill.Write(Root, Quill.Roman, 20, Quill.Ink, TextAnchor.UpperLeft, SideX + 12, 592, SideW - 22, 188);
 
             string[] marks = { "II", "\u203A", "\u203A\u203A" };
@@ -363,9 +367,11 @@ namespace LiberSeminum
                     v.Life.Root.SetActive(false); v.Bough.text = "";
                     v.Nest.gameObject.SetActive(false); v.Threads.gameObject.SetActive(false); v.Gold.gameObject.SetActive(false);
                 }
+                v.Badge.enabled = any;
                 if (!any) { v.Shown = ""; continue; }
 
                 var c = Card.All[t.card];
+                if (v.Role != (int)c.Role) { v.Role = (int)c.Role; v.Badge.sprite = Quill.Art(CardView.Badge(c)); }
                 string art = CardView.TreeArt(t.card, t.stage, S.season);
                 if (v.Shown != art) { v.Art.sprite = Quill.Art(art); v.Shown = art; }
                 float next = t.stage < 3 ? Mathf.Clamp01((float)(t.grown / c.Seconds[t.stage])) : 0;
@@ -798,12 +804,13 @@ namespace LiberSeminum
 
         void About()
         {
+            aboutBadge.enabled = false;
             var card = held ? HeldOf(held) : chosen ? HeldOf(chosen) : hovered ? HeldOf(hovered) : null;
             if (card != null)
             {
                 var c = Card.All[card.card];
                 aboutTitle.text = (card.gilt ? "Gilded " : "") + c.Name;
-                string words = c.Does + (card.gilt ? " " + Quill.Red("Gilded: twice the leaves, strength and life.") : "");
+                string words = Purpose(c) + ". " + c.Does + (card.gilt ? " " + Quill.Red("Gilded: twice the leaves, strength and life.") : "");
                 if (over_ >= 0 && (held || chosen)) words += "\n\n" + WouldDo(card, over_);
                 else words += "\n\n" + Quill.Faded("<i>" + c.Gloss + "</i>");
                 aboutText.text = words;
@@ -813,11 +820,19 @@ namespace LiberSeminum
             if (newest >= 0)
             {
                 aboutTitle.text = "New: " + Card.All[newest].Name;
-                aboutText.text = Card.All[newest].Does + "\n\n" + Quill.Faded("<i>" + Card.All[newest].Gloss + "</i>");
+                aboutText.text = Purpose(Card.All[newest]) + ". " + Card.All[newest].Does + "\n\n" + Quill.Faded("<i>" + Card.All[newest].Gloss + "</i>");
                 return;
             }
             aboutTitle.text = "The Wood";
             aboutText.text = "Rest the pointer on a tree or a card to read about it.\n\nTrees of different kinds side by side share their roots, and have more leaves for it.";
+        }
+
+        /// <summary>The role in words, and its badge in the corner.</summary>
+        string Purpose(Card c)
+        {
+            aboutBadge.enabled = true;
+            aboutBadge.sprite = Quill.Art(CardView.Badge(c));
+            return Quill.Tint(Card.RoleNames[(int)c.Role], c.Role);
         }
 
         string WouldDo(Held h, int p)
@@ -843,7 +858,7 @@ namespace LiberSeminum
             var t = S.plots[p];
             var c = Card.All[t.card];
             aboutTitle.text = t.first ? "The First Pine" : t.old && t.name != "" ? t.name : (t.gilt ? "Gilded " : "") + c.Name;
-            string words = Card.StageNames[t.stage] + (t.old ? " " + c.Name.ToLowerInvariant() + ", here for ever" : "") + (t.rings > 0 ? ", " + Scribe.Count(t.rings, "extra bough") : "") + "\n";
+            string words = Purpose(c) + ". " + Card.StageNames[t.stage] + (t.old ? " " + c.Name.ToLowerInvariant() + ", here for ever" : "") + (t.rings > 0 ? ", " + Scribe.Count(t.rings, "extra bough") : "") + "\n";
             int leaves = F.Leaves(p), sun = F.Sun(p);
             words += Quill.Greened(Scribe.Count(leaves, "leaf", "leaves")) + (sun == 0 ? ", fallen for the winter" : ", making " + Scribe.Number(F.Sugar(p)) + " sugar") + "\n";
             if (F.Shaded(p)) words += c.LovesShade ? Quill.Greened("In shade, which it likes") + "\n" : Quill.Red("In shade: half its leaves idle") + "\n";

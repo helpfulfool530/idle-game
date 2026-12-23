@@ -11,7 +11,7 @@ namespace LiberSeminum
         readonly CardView[] cards = new CardView[Card.All.Count];
         readonly Image[] creatures = new Image[BeastKind.All.Length];
         readonly Text count, title, latin, does, gloss, table, found;
-        readonly Image art;
+        readonly Image art, badge;
         int card, beast = -1;
 
         public HerbalPage(Folio folio) : base(folio, "Herbal")
@@ -24,6 +24,12 @@ namespace LiberSeminum
                 cards[i] = CardView.Make(Root, 48 + i % 7 * 125, 82 + i / 7 * 172);
                 cards[i].Pressed = c => { card = k; beast = -1; Folio.Lute.Pluck(k % 9 + 2); Refresh(); };
             }
+            // What the four badges mean, in the free end of the last row.
+            for (int r = 0; r < Card.RoleNames.Length; r++)
+            {
+                Quill.Picture(Root, "role_" + Card.RoleNames[r].ToLowerInvariant(), 572, 432 + r * 38, 34, 34);
+                Quill.Write(Root, Quill.Roman, 21, Quill.Ink, TextAnchor.MiddleLeft, 616, 432 + r * 38, 310, 34, Quill.Tint(Card.RoleNames[r], (Role)r) + ": " + Card.RoleNotes[r]);
+            }
             Quill.Write(Root, Quill.Uncial, 28, Quill.Rubric, TextAnchor.MiddleLeft, 48, 600, 600, 40, "Out of the Margins");
             for (int i = 0; i < creatures.Length; i++)
             {
@@ -35,6 +41,7 @@ namespace LiberSeminum
             const float X = 960, W = 592;
             Quill.Picture(Root, "leaf_page", X, 30, W, 740, 22);
             art = Quill.Fill(Root, Color.white, X + 176, 60, 240, 240);
+            badge = Quill.Picture(Root, "role_attack", X + 40, 54, 64, 64);
             art.preserveAspect = true;
             title = Quill.Write(Root, Quill.Roman, 40, Quill.Rubric, TextAnchor.MiddleCenter, X + 40, 306, W - 80, 52);
             latin = Quill.Write(Root, Quill.Italic, 23, Quill.FadedInk, TextAnchor.MiddleCenter, X + 40, 352, W - 80, 32);
@@ -71,7 +78,9 @@ namespace LiberSeminum
             art.color = known ? Color.white : Unknown;
             title.text = known ? c.Name : "Not yet found";
             latin.text = known ? c.Latin : "";
-            does.text = known ? c.Does : "Look for it in the packet of " + Lower(Packet.All[c.Packet].Name) + ".";
+            badge.enabled = known;
+            badge.sprite = Quill.Art(CardView.Badge(c));
+            does.text = known ? Quill.Tint(Card.RoleNames[(int)c.Role], c.Role) + ". " + c.Does : "Look for it in the packet of " + Lower(Packet.All[c.Packet].Name) + ".";
             gloss.text = known ? c.Gloss : "";
             table.text = known && c.IsTree
                 ? "Leaves " + Row(c.Leaves) + "\nLife " + Row(c.Health) + (c.Strike == Strike.None ? "" : "\n" + (c.Strike == Strike.Bitten ? "Hurts biters by " : "Strikes for ") + Row(c.Power))
@@ -86,6 +95,7 @@ namespace LiberSeminum
         void ShowBeast(BeastKind b)
         {
             art.sprite = Quill.Art((b.Boss ? "boss_" : "beast_") + b.Id);
+            badge.enabled = false;
             bool met = Chronicle.S.met[beast];
             art.color = met ? Color.white : Unknown;
             title.text = met ? b.Name : "Not yet met";

@@ -127,6 +127,8 @@ namespace LiberSeminum
         }
 
         public static string Red(string words) => "<color=#9C2620>" + words + "</color>";
+        static readonly string[] roleInk = { "#9C2620", "#27448C", "#2F6A3C", "#6A3F82" };
+        public static string Tint(string words, Role role) => "<color=" + roleInk[(int)role] + ">" + words + "</color>";
         public static string Faded(string words) => "<color=#5E4530>" + words + "</color>";
         public static string Greened(string words) => "<color=#2F6A3C>" + words + "</color>";
     }

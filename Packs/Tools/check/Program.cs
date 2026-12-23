@@ -89,6 +89,9 @@ static class Program
         Set(f, 7, birch, 1); Must("two neighbours are", f.Sheltered(0));
         f.S.season = 3; Must("a birch makes no sugar in winter, and the pine does", f.Sugar(0) == 0 && f.Sugar(Field.First) > 0);
 
+        string roles = string.Join(" ", Card.All.Where(c => c.IsTree).Select(c => c.Id + ":" + c.Role));
+        Must("the trees have the roles their badges show: " + roles, roles == "pine:Attack birch:Sugar hazel:Attack alder:Support willow:Defense oak:Attack yew:Defense rowan:Attack beech:Sugar");
+
         // A guess shown to the player must be what then happens.
         f = Fresh(); Set(f, 9, birch, 2); Set(f, 11, hazel, 2); Hold(f, alder); int before = f.SugarABreath, gain = f.Gain(f.S.hand[0], 2);
         f.Play(0, 2); Must("the sugar foretold is the sugar given", f.SugarABreath == before + gain);

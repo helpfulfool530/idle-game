@@ -4,6 +4,9 @@ namespace LiberSeminum
 {
     public enum Sort { Tree, Helper, Root, Sky }
 
+    /// <summary>What a card is for, shown by a badge wherever the card or its tree is seen.</summary>
+    public enum Role { Attack, Defense, Sugar, Support }
+
     /// <summary>What a tree or helper does to the creatures that come out of the margins.</summary>
     public enum Strike
     {
@@ -37,6 +40,15 @@ namespace LiberSeminum
         public bool Sticky;
 
         public bool IsTree => Sort == Sort.Tree;
+
+        /// <summary>Follows from what the card does, so that a badge never says anything the rules do not.</summary>
+        public Role Role =>
+            Strike == Strike.Bitten ? Role.Defense
+            : Strike == Strike.Heal || Strike == Strike.Sow || Feeds != null || Sort == Sort.Root || Id == "rain" ? Role.Support
+            : Strike == Strike.None ? Role.Sugar
+            : Role.Attack;
+        public static readonly string[] RoleNames = { "Attack", "Defense", "Sugar", "Support" };
+        public static readonly string[] RoleNotes = { "strikes creatures", "hurts what bites it", "makes the most sugar", "helps the other trees" };
 
         public const int Stages = 4;
         public static readonly string[] StageNames = { "Seedling", "Sapling", "Tree", "Ancient" };
