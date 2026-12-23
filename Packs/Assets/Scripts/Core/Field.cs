@@ -567,30 +567,30 @@ namespace LiberSeminum
         // year, then one for each year of the book; the columns are the seasons. Found by Tools/check tune, for fights of an even length.
         public static readonly double[,] LifeTimes =
         {
-            { 1.2, 3.3, 2.6, 1.6 },
-            { 1.2, 3.3, 2.9, 5.9 },
-            { 2.1, 43, 28, 8.9 },
-            { 3.7, 44, 33, 15 },
-            { 5.1, 44, 33, 15 },
-            { 14, 44, 33, 15 },
+            { 1.2, 3.1, 2.5, 1.6 },
+            { 1.2, 3.1, 2.5, 4 },
+            { 2.2, 43, 29, 8.9 },
+            { 3.8, 43, 32, 14 },
+            { 5, 43, 32, 14 },
+            { 8, 43, 32, 14 },
         };
         public static readonly double[,] BossLife =
         {
-            { 1.8, 3, 7.1, 6.7 },
-            { 2.6, 9, 16, 24 },
-            { 31, 69, 92, 97 },
-            { 47, 87, 130, 140 },
-            { 50, 91, 130, 140 },
-            { 50, 91, 130, 140 },
+            { 1.8, 2.9, 7, 6.4 },
+            { 2.6, 9, 16, 18 },
+            { 31, 69, 92, 95 },
+            { 47, 89, 130, 140 },
+            { 50, 92, 130, 150 },
+            { 50, 88, 120, 130 },
         };
         public static readonly double[,] BossBite =
         {
-            { 6, 3.9, 6, 6 },
-            { 5.2, 1.5, 1.3, 1.2 },
+            { 6, 4, 6, 6 },
+            { 6, 1.2, 1.2, 1.2 },
             { 5.4, 5.4, 5.4, 5.4 },
             { 9, 8.8, 9, 9 },
-            { 12, 6.5, 7.4, 12 },
-            { 15, 6.8, 5, 5 },
+            { 12, 6.8, 8.4, 12 },
+            { 15, 7.3, 5, 5 },
         };
         public static readonly double[] BiteTimes = { 1, 1.2, 1.8, 3, 4, 5 };
         /// <summary>Which row of the tables this year is played by.</summary>
