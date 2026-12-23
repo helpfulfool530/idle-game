@@ -1,6 +1,6 @@
 # Liber Seminum (working title)
 
-The second forest game: an old wood grown from sealed seed packets, in the manner of Booster Pack Heroes and an illuminated manuscript. Its own Unity project (`6000.7.1f1`), beside Liber Silvae and separate from it.
+The second forest game: an old wood grown from sealed seed packets, in the manner of Booster Pack Heroes and an illuminated manuscript. Its own Unity project (`6000.7.1f1`), beside Liber Silvae and separate from it. Once merged to main it is played at https://helpfulfool530.github.io/idle-game/packs/.
 
 ## How it plays
 
