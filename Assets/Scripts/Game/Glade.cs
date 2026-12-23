@@ -34,7 +34,7 @@ namespace LiberSilvae
         {
             public TreeView Tree, Under;
             public RectTransform Roots, UnderRoots;
-            public Image RootsLook, UnderRootsLook, Humus, Beam, Shade, Tuft, Log, Mark;
+            public Image RootsLook, UnderRootsLook, Humus, Beam, Shade, Log, Mark;
             public Text Name, UnderName;
             public PlateButton Clear;
             public Image Need, NeedLook, UnderNeed, UnderNeedLook;
@@ -46,8 +46,12 @@ namespace LiberSilvae
         readonly Image land, coming, earth, frozen, dusk, glow;
         readonly RectTransform[] clouds = new RectTransform[5];
         readonly CanvasGroup cloudLayer, rainLayer, snowLayer;
-        readonly RectTransform sun;
+        readonly RectTransform sun, seedlings;
+        readonly RectTransform[] homes = new RectTransform[Wood.Places];
+        readonly RectTransform beneath;
+        readonly Material frost;
         readonly Spot[] spots = new Spot[Wood.Places];
+        readonly Image[] backBeams = new Image[Wood.Places];
         readonly List<Mote> motes = new List<Mote>();
         readonly Dictionary<int, List<Image>> friends = new Dictionary<int, List<Image>>();
         readonly InkGraphic threads, water;
@@ -92,27 +96,37 @@ namespace LiberSilvae
             });
             snowLayer = snow.parent.GetComponent<CanvasGroup>();
 
+            // The land lies in a pale haze, so that the trees stand out before it, and the light falls behind them.
+            var air = Quill.Fill(picture, new Color(0.97f, 0.95f, 0.86f, 0.3f), 0, 226, W, Turf - 226 + 30);
+            air.sprite = Haze();
+            var back = Holder("Light");
+            for (int i = 0; i < spots.Length; i++) backBeams[i] = Beam(back, i);
+
             // Trees at the back stand a little higher and are painted first.
             var far = Holder("Far trees");
             var near = Holder("Near trees");
             for (int i = 0; i < spots.Length; i++)
             {
                 var s = spots[i] = new Spot();
-                s.Tree = new TreeView(Back(i) ? far : near, i * 1.7f);
-                s.Tree.Root.anchoredPosition = new Vector2(Middle(i), -FootY(i) - 3);
+                s.Tree = new TreeView(Back(i) ? far : near, i * 1.7f, i % 2 == 1);
+                homes[i] = Back(i) ? far : near;
             }
-
-            var ground = Holder("Earth");
-            float earthTall = W * 512 / 1536 * 0.62f;
-            earth = Quill.Fill(ground, Color.white, 0, Turf - 7, W, earthTall);
-            frozen = Quill.Fill(ground, Color.clear, 0, Turf - 7, W, earthTall);
+            beneath = Holder("Trees beneath"); // nearer still, but the same grass hides their feet
             for (int i = 0; i < spots.Length; i++)
             {
-                var s = spots[i];
-                s.Humus = Quill.Picture(ground, "humus", Step * i - 34, Turf + 12, Step + 68, 76);
+                spots[i].Under = new TreeView(beneath, i * 2.3f + 5, i % 4 < 2);
             }
-            water = InkOn(ground);
+
+            frost = new Material(Resources.Load<Shader>("Shaders/Leaves")) { name = "Snow on logs" };
+            frost.SetFloat("_Crown", 0);
+            var cut = Holder("Earth");
+            float earthTall = W * 456 / 1536 * 0.62f; // the soil begins 72 rows down, and the grass above it hides the feet of the trees
+            earth = Quill.Fill(cut, Color.white, 0, Turf - 36, W, earthTall);
+            frozen = Quill.Fill(cut, Color.clear, 0, Turf - 36, W, earthTall);
+            for (int i = 0; i < spots.Length; i++) spots[i].Humus = Quill.Picture(cut, "humus", Step * i - 34, Turf + 12, Step + 68, 76);
+            water = InkOn(Holder("Water"));
             water.Paint(Water);
+            var ground = Holder("Roots");
             threads = InkOn(ground);
             threads.Paint(Threads);
             for (int i = 0; i < spots.Length; i++)
@@ -123,20 +137,16 @@ namespace LiberSilvae
                 s.RootsLook = Quill.Fill(ground, Color.white, Middle(i) - 50, FootY(i) + 2, 100, 60);
                 s.Roots = s.RootsLook.rectTransform;
                 s.Shade = Quill.Picture(ground, "shade", Middle(i) - 60, FootY(i) - 9, 120, 20);
-                s.Tuft = Quill.Picture(ground, "tuft", Middle(i) - 40, FootY(i) - 17, 80, 20);
-                s.Log = Quill.Picture(ground, Quill.Has("thing_log") ? "thing_log" : "tuft", Middle(i) - 90, FootY(i) - 26, 108, 44);
+                s.Log = Quill.Picture(ground, "thing_log", Middle(i) - 90, Turf - 31, 108, 44);
+                s.Log.material = frost;
             }
 
+            seedlings = Holder("Seedlings");
             var low = Holder("Beneath");
             BindFriends(low, ground);
-            for (int i = 0; i < spots.Length; i++)
-            {
-                spots[i].Under = new TreeView(low, i * 2.3f + 5);
-                spots[i].Under.Root.anchoredPosition = new Vector2(UnderX(i), -FootY(i) - 14);
-            }
 
             var light = Holder("Light");
-            for (int i = 0; i < spots.Length; i++) { spots[i].Beam = Quill.Picture(light, "ray", Step * i - 14, -20, Step + 28, Turf + 26); spots[i].Beam.color = Color.clear; }
+            for (int i = 0; i < spots.Length; i++) spots[i].Beam = Beam(light, i);
             dusk = Quill.Fill(light, Color.clear, 0, 0, W, H);
 
             var labels = Holder("Labels");
@@ -144,6 +154,23 @@ namespace LiberSilvae
             for (int i = 0; i < spots.Length; i++) BindLabels(labels, i);
             var flow = Holder("Flow");
             for (int i = 0; i < 40; i++) motes.Add(NewMote(flow, i < 22));
+        }
+
+        static Image Beam(RectTransform on, int i)
+        {
+            var beam = Quill.Picture(on, "ray", Step * i - 14, -20, Step + 28, Turf + 26);
+            beam.color = Color.clear;
+            return beam;
+        }
+
+        /// <summary>White, clear at the top and full from a quarter of the way down.</summary>
+        static Sprite Haze()
+        {
+            const int Tall = 64;
+            var tex = new Texture2D(1, Tall, TextureFormat.RGBA32, false) { name = "haze", wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < Tall; y++) tex.SetPixel(0, y, new Color(1, 1, 1, Mathf.SmoothStep(0, 1, (Tall - y) / (Tall * 0.28f))));
+            tex.Apply(false, true);
+            return Sprite.Create(tex, new Rect(0, 0, 1, Tall), new Vector2(0.5f, 0.5f));
         }
 
         static Pt Scatter(int i) => new Pt(W * (i * 0.618034f % 1), H * (i * 0.754878f % 1));
@@ -209,17 +236,17 @@ namespace LiberSilvae
             for (int k = 0; k < 5; k++)
             {
                 var line = new List<Pt>();
-                float y = Deep - 30 - k * 14f;
+                float y = Deep - 16 - k * 9f; // in the soil, above the water
                 for (int i = 0; i <= 84; i++)
                 {
                     float x = W * i / 84f;
-                    line.Add(new Pt(x, y + 9 * Mathf.Sin(x * 0.021f + k * 1.9f) + 5 * Mathf.Sin(x * 0.057f + k * 4.1f)));
+                    line.Add(new Pt(x, y + 6 * Mathf.Sin(x * 0.021f + k * 1.9f) + 3 * Mathf.Sin(x * 0.057f + k * 4.1f)));
                 }
-                m.Stroke(line.ToArray(), s => 0.6f, new Ink(0xF6F0E0, 0.5f));
+                m.Stroke(line.ToArray(), s => 0.6f, new Ink(0xF6F0E0, 0.32f));
                 for (int i = 3 + k; i < 84; i += 7)
                 {
                     var at = line[i];
-                    m.Line(at, at + new Pt(7 + k % 3 * 4, i % 2 == 0 ? 11 : -11), 0.8f, new Ink(0xF6F0E0, 0.4f));
+                    m.Line(at, at + new Pt(7 + k % 3 * 4, i % 2 == 0 ? 7 : -7), 0.8f, new Ink(0xF6F0E0, 0.26f));
                 }
             }
         }
@@ -234,8 +261,8 @@ namespace LiberSilvae
             Quill.Touch(parent, Step * i, 0, Step, H, () => book.Choose(i, false));
             Quill.Touch(parent, UnderX(i) - 42, FootY(i) - 78, 84, 108, () => book.Choose(i, spots[i].Tree.Here && !(book.Chosen == i && book.ChosenUnder)));
             s.Clear = Quill.Button(parent, mid - 66, Turf - 58, 132, 44, 20, () => book.PressPlace(i));
-            s.Need = Badge(parent, mid - 21, Turf + 26, out s.NeedLook, () => book.Choose(i, false));
-            s.UnderNeed = Badge(parent, UnderX(i) - 17, Turf + 40, out s.UnderNeedLook, () => book.Choose(i, true));
+            s.Need = Badge(parent, Step * i + 12, H - 50, out s.NeedLook, () => book.Choose(i, false));
+            s.UnderNeed = Badge(parent, Step * (i + 1) - 54, H - 50, out s.UnderNeedLook, () => book.Choose(i, true));
         }
 
         static Image Badge(Transform parent, float x, float y, out Image look, UnityEngine.Events.UnityAction press)
@@ -280,11 +307,11 @@ namespace LiberSilvae
                 list.Add(img);
                 img.gameObject.SetActive(false);
             }
-            for (int i = 0; i < 6; i++) Put(Friend.Bluebells, low, 96 + i * 236 + (i % 2) * 40, Turf + 18 + i % 3 * 3, 40, 0, i % 2 == 1);
-            for (int i = 0; i < 6; i++) Put(Friend.Ferns, low, 24 + i * 268, Turf + 20 + i % 2 * 5, 50, 0, i % 2 == 0);
-            for (int i = 0; i < 4; i++) Put(Friend.Moss, low, 190 + i * 352, Turf + 18, 28, 0, i % 2 == 1);
+            for (int i = 0; i < 6; i++) Put(Friend.Bluebells, low, 96 + i * 236 + (i % 2) * 40, Turf + 9 + i % 3 * 2, 40, 0, i % 2 == 1);
+            for (int i = 0; i < 6; i++) Put(Friend.Ferns, low, 24 + i * 268, Turf + 10 + i % 2 * 3, 50, 0, i % 2 == 0);
+            for (int i = 0; i < 4; i++) Put(Friend.Moss, low, 190 + i * 352, Turf + 9, 24, 0, i % 2 == 1);
             for (int i = 0; i < 3; i++) Put(Friend.Fungus, low, 330 + i * 410, Turf + 24, 42);
-            for (int i = 0; i < 4; i++) Put(Friend.Worms, ground, 150 + i * 372, Turf + 86 + i % 2 * 18, 26, i * 13 - 20, i % 2 == 1);
+            for (int i = 0; i < 4; i++) Put(Friend.Worms, ground, 150 + i * 372, Turf + 46 + i % 2 * 12, 17, i * 9 - 14, i % 2 == 1);
             Put(Friend.Jay, low, 548, Turf + 18, 50);
             Put(Friend.Bees, low, W - 50, Turf + 14, 78);
             Put(Friend.Woodpecker, low, 0, 0, 54);
@@ -298,7 +325,7 @@ namespace LiberSilvae
             {
                 bool here = w.S.friends.Contains(pair.Key);
                 if (pair.Key == Friend.Bluebells) here &= w.Season == Season.Spring;
-                if (pair.Key == Friend.Ferns || pair.Key == Friend.Bees || pair.Key == Friend.Fungus) here &= w.Season != Season.Winter;
+                if (pair.Key == Friend.Ferns || pair.Key == Friend.Moss || pair.Key == Friend.Bees || pair.Key == Friend.Fungus) here &= w.Season != Season.Winter && frozen.color.a < 0.5f;
                 foreach (var img in pair.Value) img.gameObject.SetActive(here);
                 if (!here || pair.Key != Friend.Owl && pair.Key != Friend.Woodpecker) continue;
                 // These two keep to the tallest trees.
@@ -314,9 +341,10 @@ namespace LiberSilvae
                 bird.gameObject.SetActive(at >= 0 && spots[at].Tree.Height > 100);
                 if (at < 0) continue;
                 float tall = spots[at].Tree.Height;
+                bird.rectTransform.localScale = Vector3.one * Mathf.Clamp(tall / 300, 0.62f, 1); // a full-sized owl would bend a young tree
                 bird.rectTransform.anchoredPosition = pair.Key == Friend.Owl
                     ? new Vector2(Middle(at) + Mathf.Min(46, tall * 0.16f), -FootY(at) + tall * 0.56f)
-                    : new Vector2(Middle(at) - 13, -FootY(at) + tall * 0.24f);
+                    : new Vector2(Middle(at) + tall * 0.025f, -FootY(at) + tall * 0.36f);
             }
         }
 
@@ -351,8 +379,7 @@ namespace LiberSilvae
             float snowy = now == 3 ? 1 - Mathf.SmoothStep(0, 1, (part - 0.8f) / 0.2f) : now == 2 ? next : 0;
             frozen.enabled = snowy > 0;
             frozen.color = new Color(1, 1, 1, snowy);
-            string tuft = snowy > 0.5f ? "tuft_snow" : "tuft";
-            foreach (var s in spots) if (s.Tuft.sprite.texture.name != tuft) s.Tuft.sprite = Quill.Art(tuft);
+            frost.SetFloat("_Snow", snowy);
         }
 
         static string NeedArt(Short what)
@@ -395,7 +422,7 @@ namespace LiberSilvae
             string art = "roots_" + new[] { "sapling", "young", "mature", "ancient" }[p.age];
             if (!Quill.Has("thing_" + art)) { look.enabled = false; return; }
             look.sprite = Quill.Art("thing_" + art);
-            float wide = Mathf.Min(Step * 1.15f, 34 + p.size[(int)Part.Roots] * 6.2f) * scale, tall = Mathf.Min(Deep - 26, wide * look.sprite.rect.height / look.sprite.rect.width);
+            float wide = Mathf.Min(Step * 1.15f, 64 + p.size[(int)Part.Roots] * 7f) * scale, tall = Mathf.Min(Deep - 26, wide * look.sprite.rect.height / look.sprite.rect.width);
             Quill.Place(at, x - wide / 2, y, wide, tall);
         }
 
@@ -409,17 +436,19 @@ namespace LiberSilvae
             {
                 var s = spots[i];
                 var p = w.S.places[i];
-                float scale = Back(i) ? 0.95f : 1.02f;
-                s.Tree.Show(p.tree, season, p.tree.Here && !w.InLeaf(p.tree), scale);
-                s.Under.Show(p.under, season, p.under.Here && !w.InLeaf(p.under), 0.8f);
+                float scale = (Back(i) ? 0.95f : 1.02f) * (1 + 0.045f * Mathf.Sin(i * 2.1f));
+                // The cards lie over the wood, so a tree that has come of age waits with its new shape until one is chosen.
+                bool waits = w.S.offer == 1 && w.S.offerPlace == i;
+                if (!(waits && !w.S.offerUnder && s.Tree.Here)) s.Tree.Show(p.tree, season, p.tree.Here && !w.InLeaf(p.tree), scale);
+                if (!(waits && w.S.offerUnder && s.Under.Here)) s.Under.Show(p.under, season, p.under.Here && !w.InLeaf(p.under), 0.8f);
+                Stand(s.Tree, homes[i], Middle(i), FootY(i) + 3);
+                Stand(s.Under, beneath, UnderX(i), Turf + 12);
                 ShowRoots(s.RootsLook, s.Roots, p.tree, Middle(i), FootY(i) + 2, 1);
-                ShowRoots(s.UnderRootsLook, s.UnderRoots, p.under, UnderX(i), FootY(i) + 13, 0.7f);
-                s.Shade.enabled = s.Tuft.enabled = p.tree.Here;
+                ShowRoots(s.UnderRootsLook, s.UnderRoots, p.under, UnderX(i), Turf + 10, 0.7f);
+                s.Shade.enabled = p.tree.Here;
                 float foot = 34 + s.Tree.Height * 0.3f;
                 Quill.Place(s.Shade.rectTransform, Middle(i) - foot, FootY(i) - 9, foot * 2, 22);
-                float grass = 26 + s.Tree.Height * 0.2f;
-                Quill.Place(s.Tuft.rectTransform, Middle(i) - grass, FootY(i) - 15, grass * 2, 20);
-                s.Log.enabled = p.logs > 0 && Quill.Has("thing_log");
+                s.Log.enabled = p.logs > 0;
                 s.Humus.color = new Color(1, 1, 1, 0.12f + 0.11f * p.rich);
                 s.Mark.enabled = book.Chosen == i;
 
@@ -435,6 +464,14 @@ namespace LiberSilvae
             }
             PlaceFriends(w);
             threads.enabled = w.S.friends.Contains(Friend.Fungus);
+        }
+
+        /// <summary>A tree stands behind the grass. A seedling would be lost in it, so it stands in front.</summary>
+        void Stand(TreeView tree, RectTransform home, float x, float foot)
+        {
+            var on = tree.Seedling ? seedlings : home;
+            if (tree.Root.parent != on) tree.Root.SetParent(on, false);
+            tree.Root.anchoredPosition = new Vector2(x, tree.Seedling ? -Turf - 4 : -foot);
         }
 
         /// <summary>A plant has just grown.</summary>
@@ -508,7 +545,9 @@ namespace LiberSilvae
                 var s = spots[i];
                 float light = w.S.places[i].open || s.Tree.Here ? (rays - (i < w.Overhung.Length ? w.Overhung[i] : 0)) / 36f : rays / 60f;
                 s.Light += (light - s.Light) * ease;
-                s.Beam.color = new Color(1, 1, 1, Mathf.Clamp01(s.Light) * breath * 0.62f);
+                float glow = Mathf.Clamp01(s.Light) * breath;
+                backBeams[i].color = new Color(1, 1, 1, glow * 0.55f);
+                s.Beam.color = new Color(1, 1, 1, glow * 0.14f);
                 float level = 6 + (Deep - 72) * w.S.places[i].water / (float)Mathf.Max(1, w.HoldOf(w.S.places[i]));
                 s.Level += (level - s.Level) * Mathf.Min(1, dt * 4);
                 moved |= Mathf.Abs(s.Level - s.Drawn) > 0.4f;

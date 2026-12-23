@@ -166,10 +166,6 @@ window.ART = {
     g.globalCompositeOperation = 'destination-in'; const e = g.createLinearGradient(0, 0, w, 0); [[0, 0], [.25, 1], [.75, 1], [1, 0]].forEach(([p, a]) => e.addColorStop(p, `rgba(0,0,0,${a})`)); g.fillStyle = e; g.fillRect(0, 0, w, h);
   } },
   shade: { w: 160, h: 32, draw(g, w, h) { g.translate(w / 2, h / 2); g.scale(1, h / w); const q = g.createRadialGradient(0, 0, 4, 0, 0, w / 2); q.addColorStop(0, 'rgba(20,28,12,.7)'); q.addColorStop(.6, 'rgba(20,28,12,.35)'); q.addColorStop(1, 'rgba(20,28,12,0)'); g.fillStyle = q; g.fillRect(-w / 2, -w / 2, w, w); } },
-  // Grass and snow to stand before the foot of a trunk.
-  ...Object.fromEntries([['tuft', ['#3c6a34', '#5c8a3e', '#2c5030']], ['tuft_snow', ['#eef3f7', '#d5e0ea', '#b4c6d8']]].map(([name, cols]) => [name, { w: 120, h: 28, draw(g, w, h) {
-    for (let i = 0; i < 74; i++) { const x = 8 + (w - 16) * i / 73 + R(-2, 2), k = 1 - Math.abs(x / w - .5) * 1.7, l = 7 + 13 * k * R(.6, 1.1), c = cols[i % 3]; g.beginPath(); g.moveTo(x - 1.8, h); g.quadraticCurveTo(x - .6, h - l * .6, x + R(-4, 4), h - l); g.quadraticCurveTo(x + 1.2, h - l * .5, x + 1.8, h); g.fillStyle = c; g.fill(); g.lineWidth = .6; g.strokeStyle = 'rgba(30,30,20,.55)'; g.stroke(); }
-  } }])),
   // Cards to choose from.
   card: { w: 120, h: 120, draw(g, w, h) {
     g.fillStyle = C.ink; g.beginPath(); g.roundRect(0, 0, w, h, 9); g.fill(); g.fillStyle = gilt(g, 0, 0, w, h); g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 8); g.fill();

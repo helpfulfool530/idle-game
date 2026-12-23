@@ -95,9 +95,9 @@ namespace LiberSilvae
             account.lineSpacing = 1.02f;
             boons = Quill.Write(right, Quill.Italic, 18, Quill.FadedInk, TextAnchor.LowerLeft, 16, 128, 316, 68);
 
-            var plaque = Quill.Picture(Leaf, "card", 480, 128, 640, 52, 14, true);
+            var plaque = Quill.Picture(Leaf, "card", 415, 128, 770, 52, 14, true);
             notice = plaque.gameObject;
-            noticeWords = Quill.Write(plaque.transform, Quill.Roman, 21, Quill.Ink, TextAnchor.MiddleCenter, 16, 0, 608, 51);
+            noticeWords = Quill.Write(plaque.transform, Quill.Roman, 21, Quill.Ink, TextAnchor.MiddleCenter, 16, 0, 738, 51);
             var press = notice.AddComponent<Button>();
             press.targetGraphic = plaque;
             press.onClick.AddListener(() =>
@@ -176,7 +176,13 @@ namespace LiberSilvae
             int newest = Book.Newest;
             string tell = News(w) ?? (newest >= 0 ? "A new lesson: " + Red(Lesson.All[newest].Title) + ". Press here to read it." : Guide(w));
             notice.SetActive(tell != null && w.S.offer == 0);
-            if (tell != null) noticeWords.text = tell;
+            if (tell != null)
+            {
+                noticeWords.text = tell;
+                float tall = noticeWords.preferredHeight > 40 ? 78 : 52; // room for a second line
+                Quill.Place((RectTransform)notice.transform, 415, 128, 770, tall);
+                Quill.Place(noticeWords.rectTransform, 16, 0, 738, tall - 1);
+            }
         }
 
         string news;

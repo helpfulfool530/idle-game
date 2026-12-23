@@ -30,7 +30,7 @@ namespace LiberSilvae
         {
             if (sprites.TryGetValue(name, out var s) && s) return s;
             var file = Resources.Load<TextAsset>("Art/" + name);
-            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = name };
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = name }; // smaller copies as well: a seedling is drawn at a sixth of its size
             if (file) tex.LoadImage(file.bytes, true);
             else
             {
@@ -39,7 +39,8 @@ namespace LiberSilvae
                 tex.Apply(false, true);
             }
             tex.wrapMode = TextureWrapMode.Clamp;
-            tex.filterMode = FilterMode.Bilinear;
+            tex.filterMode = FilterMode.Trilinear;
+            tex.mipMapBias = -0.5f;
             s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 200, 0,
                 SpriteMeshType.FullRect, Vector4.one * (border * 2));
             return sprites[name] = s;

@@ -270,16 +270,17 @@ for name, words, size in (
     ("log", "one fallen tree trunk lying level on its side, grey brown and old, with cushions of green moss on top and three small brown bracket mushrooms", (1152, 640)),
     ("bluebells", "a low wide patch of about nine bluebells in flower with narrow green leaves", (1024, 768)),
     ("ferns", "a low wide clump of five green fern fronds that arch outwards", (1024, 768)),
-    ("moss", "two low grey stones side by side under a thick cushion of bright green moss", (1024, 640)),
+    ("moss", "one low wide soft cushion of bright green moss that has grown over a single flat grey stone, with a few hair thin red brown stalks standing up out of the moss", (1024, 640)),
     ("fungus", "a cluster of five brown and cream woodland mushrooms of different heights, and below them a wide fan of fine white threads", (832, 832)),
-    ("worms", "two plump brown earthworms in gentle curves", (1024, 640)),
+    ("worms", "one long thin earthworm lying in a loose S curve like a dropped piece of cord. It is smooth and dark reddish brown, with many fine rings from end to end and one paler smooth band, and both its ends are plain and pointed", (1024, 640)),
     ("jay", "one jay, a fawn coloured bird with a black tail and a small patch of bright blue on its wing, perched on a twig with an acorn in its beak", (832, 832)),
     ("bees", "one round domed beehive of coiled golden straw with a small dark doorway, and four striped bees flying near it", (832, 832)),
-    ("woodpecker", "one black and white woodpecker with a red cap, clinging upright to a short piece of brown trunk, seen from the side", (832, 832)),
+    ("woodpecker", "one small black and white bird with a long straight beak and a red cap, a great spotted woodpecker, seen from the side. Its body is upright, its stiff tail points straight down, and its two grey feet reach out to the left into the empty air", (832, 832)),
     ("beetles", "one large shining dark brown stag beetle with great branched jaws, seen from above", (832, 832)),
     ("owl", "one brown tawny owl with a round face and dark eyes, sitting upright on a short branch", (832, 832)),
 ):
-    add("things", f"thing_{name}_v1", f"SUBJECT: {words}. {ALONE}", size, 5, THING)
+    # Version 1 of the moss looked like a frog with two stone eyes, the worms had faces, and the woodpecker brought its own post.
+    add("things", f"thing_{name}_v{2 if name in ('moss', 'worms', 'woodpecker') else 1}", f"SUBJECT: {words}. {ALONE}", size, 5, THING)
 
 # ---------- cards: one of three is chosen when a tree reaches a new age, and one of three each spring ----------
 CARD = (832, 1024)

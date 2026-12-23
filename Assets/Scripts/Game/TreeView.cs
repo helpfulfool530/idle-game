@@ -17,17 +17,19 @@ namespace LiberSilvae
         public readonly RectTransform Root;
         readonly RectTransform body;
         readonly Image bare, green, old, halo;
-        readonly Material turn;
+        readonly Material turn, frost;
         string shown = "";
-        float height, wanted, fall, amount, pop, change = 1, sway, shine;
+        float height, wanted, fall, amount, pop, change = 1, sway, shine, snow;
         Color turned = Color.white;
 
         /// <summary>How tall the plant is drawn now.</summary>
         public float Height => height;
         public float Width => body.sizeDelta.x;
         public bool Here { get; private set; }
+        /// <summary>Only just come up: a few needles or two leaves on a stem.</summary>
+        public bool Seedling { get; private set; }
 
-        public TreeView(Transform parent, float phase)
+        public TreeView(Transform parent, float phase, bool mirror)
         {
             if (!leaves) leaves = Resources.Load<Shader>("Shaders/Leaves");
             Root = Quill.Box(parent, "Tree", 0, 0, 10, 10);
@@ -35,6 +37,7 @@ namespace LiberSilvae
             body = Quill.Box(Root, "Body", 0, 0, 10, 10);
             body.anchorMin = body.anchorMax = body.pivot = new Vector2(0.5f, 0);
             body.anchoredPosition = Vector2.zero;
+            if (mirror) body.localScale = new Vector3(-1, 1, 1); // so that two of a kind do not look stamped
             halo = Quill.Picture(Root, "halo", 0, 0, 10, 10);
             halo.rectTransform.SetAsFirstSibling();
             halo.rectTransform.anchorMin = halo.rectTransform.anchorMax = new Vector2(0.5f, 0);
@@ -44,6 +47,10 @@ namespace LiberSilvae
             turn = new Material(leaves) { name = "Leaves" };
             turn.SetFloat("_Phase", phase);
             green.material = turn;
+            frost = new Material(leaves) { name = "Bare" };
+            frost.SetFloat("_Phase", phase);
+            frost.SetFloat("_Crown", 0);
+            bare.material = frost;
             Root.gameObject.SetActive(false);
         }
 
@@ -100,6 +107,7 @@ namespace LiberSilvae
         public void Show(Plant p, float season, bool shut, float scale)
         {
             Here = p.Here;
+            Seedling = p.Here && p.age == Kind.Sapling && p.Growths == 0;
             Root.gameObject.SetActive(p.Here);
             if (!p.Here) { shown = ""; height = 0; return; }
             var kind = p.Kind;
@@ -108,12 +116,19 @@ namespace LiberSilvae
             float from = Tall[p.age], to = p.age < Kind.Ancient ? Tall[p.age + 1] : from * 1.12f;
             int first = Wood.AgeAt[p.age], next = p.age < Kind.Ancient ? Wood.AgeAt[p.age + 1] : Wood.MostGrowths;
             wanted = (from + (to - from) * 0.42f * (p.Growths - first) / Mathf.Max(1, next - first)) * TallOf(kind) * scale;
-            if (p.age == Kind.Sapling && p.Growths == 0) wanted = 58 * scale; // a seedling must show above the grass
+            if (Seedling) wanted = 58 * scale; // a seedling must show above the grass
             if (kind.UnderOnly && p.age < Kind.Mature) wanted *= 1.35f;
             if (art != shown)
             {
-                if (shown == "") height = wanted * 0.25f;
-                else { shine = 1; old.sprite = green.sprite; old.enabled = true; change = 0; } // it has come of age
+                if (shown == "") { height = wanted * 0.25f; change = 1; old.enabled = false; green.color = bare.color = Color.white; }
+                else // it has come of age: the old painting stays until the new one has come up over it
+                {
+                    bool leafless = bare.enabled && fall > 0.5f;
+                    old.sprite = leafless ? bare.sprite : green.sprite;
+                    old.material = leafless ? frost : turn;
+                    old.enabled = true;
+                    shine = 1; change = 0;
+                }
                 shown = art;
                 green.sprite = Quill.Art(art);
                 green.enabled = true;
@@ -129,7 +144,14 @@ namespace LiberSilvae
         void Turning(Kind kind, float season, bool shut, bool hasBare)
         {
             sway = kind.Evergreen ? 1.2f : 1.8f;
-            if (kind.Evergreen) { fall = amount = 0; return; }
+            snow = Mathf.Clamp01((season - 2.9f) / 0.15f) * Mathf.Clamp01((3.98f - season) / 0.1f);
+            if (kind.Evergreen)
+            {
+                fall = 0;
+                amount = Seedling ? 0.6f : 0; // its first needles are painted as green as the grass, so they take the blue of the later ones
+                turned = new Color(0.13f, 0.29f, 0.22f);
+                return;
+            }
             // Buds open over the first days of spring, or stay shut. Autumn colours come on, and the last leaves fall before winter.
             float open = shut ? 0 : Mathf.Clamp01((season - 0.05f) / 0.2f);
             if (season < 1)
@@ -145,7 +167,7 @@ namespace LiberSilvae
                 amount = Mathf.Clamp01((season - 2.05f) / 0.45f);
                 fall = Mathf.Clamp01((season - 2.45f) / 0.5f);
             }
-            if (!hasBare) fall *= 0.55f; // a seedling is not drawn bare, so it keeps a few
+            if (!hasBare) fall = 0; // a seedling is not drawn bare: it keeps its two leaves, withered, until spring
         }
 
         /// <summary>A small leap, when something in it has grown.</summary>
@@ -154,7 +176,7 @@ namespace LiberSilvae
         public void Frame(float dt, float wind)
         {
             if (!Here) return;
-            height += (wanted - height) * Mathf.Min(1, dt * 5);
+            height += (wanted - height) * Mathf.Min(1, dt * (change < 1 ? 2.2f : 5));
             pop = Mathf.Max(0, pop - dt * 2.2f);
             var sprite = green.sprite;
             float wide = sprite ? height * sprite.rect.width / sprite.rect.height : height;
@@ -167,13 +189,17 @@ namespace LiberSilvae
             halo.rectTransform.sizeDelta = Vector2.one * height * 1.7f;
             if (change < 1)
             {
-                change = Mathf.Min(1, change + dt * 1.6f);
-                old.color = new Color(1, 1, 1, 1 - change);
+                change = Mathf.Min(1, change + dt * 0.8f);
+                old.color = new Color(1, 1, 1, Mathf.Clamp01(2 - 2 * change));
+                green.color = bare.color = new Color(1, 1, 1, Mathf.Clamp01(2 * change));
                 if (change >= 1) old.enabled = false;
             }
             float ease = Mathf.Min(1, dt * 2.5f);
             Slide("_Amount", amount, ease);
             Slide("_Fall", fall, ease);
+            Slide("_Snow", snow, ease);
+            frost.SetFloat("_Snow", turn.GetFloat("_Snow"));
+            frost.SetFloat("_Sway", 0.5f * sway * wind * height / 300);
             turn.SetColor("_Turn", Color.Lerp(turn.GetColor("_Turn"), turned, ease));
             turn.SetFloat("_Sway", sway * wind * height / 300);
         }

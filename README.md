@@ -52,7 +52,7 @@ Add `?speed=20` to the address (up to 200) to run the days faster. That uses its
 
 ## Paintings
 
-The paintings are generated with FLUX.3 klein in ComfyUI on a PC with a graphics card, then picked by eye. `Tools/art/flux/silvae_prompts.py` holds every prompt and writes the lists that `batch.py` renders. `picks.csv` says which render was chosen, and `export.py` trims, cuts out and saves the chosen ones as `Assets/Resources/Art/<name>.bytes`. The model's license lets anyone earning under 5 million dollars a year use the pictures, once somebody has looked them over.
+The paintings are generated with FLUX.3 klein in ComfyUI on a PC with a graphics card, then picked by eye. `Tools/art/flux/silvae_prompts.py` holds every prompt and writes the lists that `batch.py` renders. `picks.csv` says which render was chosen, and `export.py --game` trims them, cuts trees and animals off their plain ground and saves them as `<name>.bytes` for `Assets/Resources/Art`. The bare winter trees (`winter_` rows in `picks.csv`) were made by letting FLUX edit the picked summer tree, so both stand exactly in the same place. The model's license lets anyone earning under 5 million dollars a year use the pictures, once somebody has looked them over.
 
 ## CI secrets
 
