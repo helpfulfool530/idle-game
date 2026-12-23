@@ -11,12 +11,13 @@ namespace LiberSeminum
         sealed class Piece { public Image Img; public Text Words; public Outline Rim; public float Age, Life; public Action<Piece, float> Move; public Action Done; public RectTransform Rt; }
 
         readonly Transform parent;
-        readonly float width;
+        readonly float width, grow;
         readonly List<Piece> live = new List<Piece>();
         readonly Stack<Piece> images = new Stack<Piece>(), texts = new Stack<Piece>();
         public int Count => live.Count;
 
-        public Flourish(Transform parent, float width) { this.parent = parent; this.width = width; }
+        /// <summary>grow makes the words larger, for a place that is drawn small.</summary>
+        public Flourish(Transform parent, float width, float grow = 1) { this.parent = parent; this.width = width; this.grow = grow; }
 
         Piece Take(bool words)
         {
@@ -26,7 +27,7 @@ namespace LiberSeminum
             else
             {
                 p = new Piece();
-                if (words) { p.Words = Quill.Write(parent, Quill.Roman, 24, Quill.Ink, TextAnchor.MiddleCenter, 0, 0, 360, 40); p.Rt = p.Words.rectTransform; p.Rim = p.Words.gameObject.AddComponent<Outline>(); p.Rim.effectDistance = new Vector2(1.9f, 1.9f); }
+                if (words) { p.Words = Quill.Write(parent, Quill.Roman, 24, Quill.Ink, TextAnchor.MiddleCenter, 0, 0, 360 * grow, 40); p.Rt = p.Words.rectTransform; p.Rim = p.Words.gameObject.AddComponent<Outline>(); p.Rim.effectDistance = new Vector2(1.9f, 1.9f); }
                 else { p.Img = Quill.Fill(parent, Color.white, 0, 0, 10, 10); p.Img.preserveAspect = true; p.Rt = p.Img.rectTransform; }
             }
             p.Rt.gameObject.SetActive(true);
@@ -102,10 +103,10 @@ namespace LiberSeminum
             var p = Take(true);
             p.Rim.effectColor = rim ?? DarkRim;
             p.Words.text = words;
-            p.Words.fontSize = size;
+            p.Words.fontSize = Mathf.RoundToInt(size * grow);
             p.Life = seconds;
             // Words near a margin are moved in, so that none are cut off.
-            float half = Mathf.Min(p.Words.preferredWidth, 360) / 2 + 8;
+            float half = Mathf.Min(p.Words.preferredWidth, 360 * grow) / 2 + 8;
             at.x = Mathf.Clamp(at.x, half, width - half);
             p.Move = (q, t) =>
             {

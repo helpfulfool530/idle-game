@@ -2,9 +2,10 @@
 // Start Chrome first: flatpak run com.google.Chrome --headless=new --use-angle=vulkan --enable-gpu --remote-debugging-port=9333 --user-data-dir=<repo>/build/local/chrome --no-first-run about:blank
 // Then: node Tools/local/play.mjs 9333 "http://127.0.0.1:8765/?speed=20" build/local/shots "click 1167,769; wait 10; shot spring"
 // Steps, separated by semicolons. Positions are page units: 1600 across, 900 down.
-//   click X,Y [times]    drag X,Y X,Y    wait SECONDS    shot NAME    reload    fps    turn WIDTHxHEIGHT
+//   click X,Y [times]    drag X,Y X,Y [HOLD [SHOTNAME]]    wait SECONDS    shot NAME    reload    fps    turn WIDTHxHEIGHT
 // PHONE=390x664 plays it as a phone of that size with a finger. An upright phone's page is 720 units across.
 //   fresh   forgets every save of the page and starts again      save KEY FILE   puts a save there and opens the game with it
+//   keep KEY FILE   writes the save the game last made into a file
 import fs from 'fs';
 const [port, url, out, script = 'shot start; fps'] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
@@ -61,12 +62,13 @@ const does = {
     await mouse('mouseMoved', p, 0); await sleep(0.08);
     for (let i = 0; i < times; i++) { await mouse('mousePressed', p, 1); await sleep(0.06); await mouse('mouseReleased', p, 0); await sleep(0.1); }
   },
-  async drag(a, b, hold) {
+  async drag(a, b, hold, name) {
     a = at(a); b = at(b);
     if (phone) {
       await finger('touchStart', a); await sleep(0.08);
       for (let i = 1; i <= 14; i++) { await finger('touchMove', [a[0] + (b[0] - a[0]) * i / 14, a[1] + (b[1] - a[1]) * i / 14]); await sleep(0.03); }
       if (hold) await sleep(Number(hold));
+      if (name) await does.shot(name);
       await finger('touchEnd'); await sleep(0.15);
       return;
     }
@@ -87,6 +89,7 @@ const does = {
     await js(`localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(fs.readFileSync(file, 'utf8'))})`);
     await cmd('Page.navigate', { url }); await sleep(0.5); await ready();
   },
+  async keep(key, file) { fs.writeFileSync(file, await js(`localStorage.getItem(${JSON.stringify(key)}) ?? ''`)); },
   async reload() { await cmd('Page.reload'); await ready(); },
   async fps() { console.log('fps ' + await js("new Promise(r=>{let n=0,t=performance.now();(function f(){n++;performance.now()-t>2000?r((n/2).toFixed(0)):requestAnimationFrame(f)})()})")); },
 };

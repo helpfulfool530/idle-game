@@ -14,6 +14,7 @@ The second forest game: an old wood grown from sealed seed packets, in the manne
 - **Four roles**, each with a badge on the card, on the tree and in the Herbal: Attack (red, sword), Defense (blue, shield), Sugar (green, drop), Support (purple, cross). `Card.Role` works the role out from what the card does.
 - **The Herbal** holds every card found, with one true thing about each, most of them about how leaves make sugar.
 - No percentages anywhere: every boon is a whole number of leaves, cards, life or harm.
+- **On a phone** the page stands upright: the glade on top, then what was pressed last, the hand, the packets and the buttons. A packet is opened with a press, and a carried card goes where a point just above the finger is.
 - **The novice** can plant for you, or do everything.
 
 ## Changing it
@@ -26,6 +27,7 @@ The second forest game: an old wood grown from sealed seed packets, in the manne
 | The rules of a year: light, shade, prices, waves, how hard each season is | `Assets/Scripts/Core/Field.cs` |
 | What carries over between years | `Assets/Scripts/Core/Chronicle.cs` |
 | The pages | `Assets/Scripts/Game/FieldPage.cs`, `RingsPage.cs`, `HerbalPage.cs` |
+| The upright pages for phones | `FieldPageTall.cs`, `BindTall` in the other two pages, and `Sheet` in `Quill.cs`, which chooses between wide and upright |
 | Sounds (all made in code) | `Assets/Scripts/Game/Lute.cs` |
 | Page, packets, card frames | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
 | Paintings | `Tools/art/flux` |
@@ -36,4 +38,4 @@ After changing a card or a price, run `Packs/Tools/local/balance.sh`: it does al
 
 ## Build and test
 
-`Packs/Tools/local/build.sh serve` builds on a Linux PC with Unity Hub's Flatpak and serves the game at http://127.0.0.1:8766/. `Tools/local/play.mjs` in the main game can play it from a list of steps. Add `?speed=8` to run faster, and `&rings=60` to start at the trunk with rings to spend; both use a separate save. After adding files under `Assets`, run `python3 Packs/Tools/metas.py`.
+`Packs/Tools/local/build.sh serve` builds on a Linux PC with Unity Hub's Flatpak and serves the game at http://127.0.0.1:8766/. `Tools/local/play.mjs` in the main game can play it from a list of steps, and by touch with `PHONE=390x664`. Add `?speed=8` to run faster, and `&rings=60` to start at the trunk with rings to spend; both use a separate save. After adding files under `Assets`, run `python3 Packs/Tools/metas.py`.

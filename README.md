@@ -20,6 +20,7 @@ Add `?speed=20` to the address (up to 200) to run the days faster. That uses its
 - **Each spring a friend moves in**, chosen from three: bluebells, worms, a jay, an owl and others.
 - **After eight years the storm comes.** The black earth it leaves writes new kinds and lasting help into the book. A wood takes 10 to 15 minutes.
 - **Old growth** is the goal: 8 kinds, 5 ancient trees, 4 trees beneath the trees, fallen wood in 2 places and 7 friends, all in one wood. A careful simulated player gets there in the fifth wood.
+- **On a phone** the book has an upright page of its own, with larger words and buttons. It is laid out anew whenever the window changes between wide and upright.
 - **Eighteen lessons** about photosynthesis and forests open as the wood meets each thing. Time waits while you read, and each one read is worth 2 black earth.
 
 ## Changing it
@@ -32,6 +33,7 @@ Add `?speed=20` to the address (up to 200) to run the days faster. That uses its
 | The lessons | `Assets/Scripts/Core/Lessons.cs` |
 | The wide picture | `Assets/Scripts/Game/Glade.cs`, `TreeView.cs`, and `Assets/Resources/Shaders/Leaves.shader` for the turning leaves |
 | The pages and their wording | `Assets/Scripts/Game/GladePage.cs`, `PagesPage.cs`, `LessonsPage.cs`, `Cards.cs`, `Book.cs` |
+| The upright pages for phones | `GladePageTall.cs`, `PagesPageTall.cs`, and `Sheet` in `Quill.cs`, which chooses between wide and upright |
 | Paintings: trees, glade, animals, cards, lessons | `Tools/art/flux` (see below) |
 | Parchment, frames, buttons, the leaf diagram | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
 
@@ -48,7 +50,7 @@ Add `?speed=20` to the address (up to 200) to run the days faster. That uses its
 
 `Tools/local/build.sh` makes the same WebGL build as GitHub, in a separate copy under `build/`, so the project can stay open in Unity. Add `serve` to play it at http://127.0.0.1:8765/. It expects the editor in `~/UnityEditors`, with Web Build Support and a license activated in Unity Hub.
 
-`Tools/local/play.mjs` plays that build in headless Chrome from a list of steps (click, drag, wait, screenshot). How to run it is at the top of the file.
+`Tools/local/play.mjs` plays that build in headless Chrome from a list of steps (click, drag, wait, screenshot). With `PHONE=390x664` it plays by touch at that screen size. How to run it is at the top of the file.
 
 ## Paintings
 
