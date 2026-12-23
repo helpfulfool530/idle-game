@@ -68,16 +68,41 @@ jobs:
           buildName: WebGL
           buildMethod: BuildScript.BuildWebGL
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: silvae-webgl
+          path: build/WebGL/WebGL
+          retention-days: 7
+
+  packs:
+    name: The packet game
+    uses: ./.github/workflows/packs.yml
+    secrets: inherit
+
+  site:
+    name: Put both games on one site
+    needs: [build, packs]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: silvae-webgl
+          path: site
+      - uses: actions/download-artifact@v8
+        with:
+          name: packs-webgl
+          path: site/packs
+
       - uses: actions/configure-pages@v6
         if: github.ref == 'refs/heads/main'
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: build/WebGL/WebGL
+          path: site
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [rules, build]
+    needs: [rules, site]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:

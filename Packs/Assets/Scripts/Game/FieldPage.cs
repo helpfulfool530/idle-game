@@ -1,0 +1,930 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace LiberSeminum
+{
+    /// <summary>The year itself: the glade, the cards in hand, the packets for sale, and everything that moves.</summary>
+    public sealed class FieldPage : Leaf
+    {
+        // The glade, in page units.
+        const float BX = 40, BY = 74, BW = 1160, BH = 612;
+        const float SideX = 1222, SideW = 340, DeskY = 372, DeskH = 170, HandY = 716;
+        static readonly float[] StageHeight = { 56, 104, 158, 204 };
+        static readonly string[] Lands = { "glade_spring", "glade_summer", "glade_autumn", "glade_winter" };
+
+        sealed class TreeView
+        {
+            public RectTransform Root;
+            public Image Earth, Shade, Gold, Art, Nest, Threads, Ring, Badge;
+            public Gauge Life;
+            public Text Bough;
+            public Outline BoughRim;
+            public string Shown = "";
+            public int Role = -1;
+            public float Pop, Shake, Height = 44, Clear = 1, Swell;
+        }
+
+        sealed class BeastView { public RectTransform Rt; public Image Img; public Gauge Life; public float Hurt, LastHp, Step, Size; public Vector2 At; public bool Seen; }
+        sealed class HandCard { public CardView View; public Vector2 At; public float Wait; public bool Up; }
+
+        Field F => Folio.Game.Field;
+        YearState S => F.S;
+
+        readonly RectTransform glade, ground, sky;
+        readonly RectTransform[] rows = new RectTransform[Field.Rows];
+        readonly Image land, landBefore;
+        readonly TreeView[] trees = new TreeView[Field.Plots];
+        readonly List<(int a, int b, Image line)> bonds = new List<(int, int, Image)>();
+        readonly Dictionary<int, BeastView> beasts = new Dictionary<int, BeastView>();
+        readonly Stack<BeastView> spareBeasts = new Stack<BeastView>();
+        readonly Dictionary<Held, HandCard> hand = new Dictionary<Held, HandCard>();
+        readonly Stack<CardView> spareCards = new Stack<CardView>();
+        readonly Flourish near, over;
+
+        readonly Text season, yearName, sugar, breath, deskCount, deskHint, handNote, aboutTitle, aboutText, compost, pineLife, bossName;
+        readonly RectTransform snail, desk, banner;
+        readonly GameObject bossPlate;
+        readonly Text bannerTitle, bannerText;
+        readonly CanvasGroup bannerFade;
+        readonly Gauge pineGauge, bossGauge, breathGauge;
+        readonly Image deskPacket;
+        readonly PlateButton[] buy = new PlateButton[Packet.All.Length], pace = new PlateButton[3];
+        readonly Text[] packetNames = new Text[Packet.All.Length];
+        readonly Image[] packetArt = new Image[Packet.All.Length];
+        readonly PlateButton novice, sound, stayButton;
+        readonly RectTransform handBox, stayBox;
+        readonly Image aboutBadge;
+        readonly Text stayWords;
+        readonly Image handMark;
+
+        CardView held;               // being dragged
+        CardView chosen;             // picked by a press, waiting for a plot
+        CardView hovered;
+        int over_ = -1;              // the plot under the pointer
+        bool pointerIn;
+        Vector2 pointer;             // in glade units
+        float sweep, sinceOpen, scratchWait, noviceWait, bannerLeft, landFade, refresh, shownSugar;
+        Vector2 sweptFrom;
+        int newest = -1, fellAt = -1;
+        float fellWhen;
+        bool staying;
+        readonly List<int> stay = new List<int>();
+        List<int> mayStay = new List<int>();
+
+        // ---------- laying out the page ----------
+
+        public FieldPage(Folio folio) : base(folio, "Field")
+        {
+            Quill.Picture(Root, "glade_frame", BX - 10, BY - 10, BW + 20, BH + 20);
+            glade = Quill.Box(Root, "Glade", BX, BY, BW, BH);
+            glade.gameObject.AddComponent<RectMask2D>();
+            landBefore = Quill.Picture(glade, Lands[0], 0, 0, BW, BH);
+            land = Quill.Picture(glade, Lands[0], 0, 0, BW, BH);
+            landBefore.preserveAspect = land.preserveAspect = false;
+            ground = Quill.Box(glade, "Ground", 0, 0, BW, BH);
+            for (int p = 0; p < Field.Plots; p++)
+                foreach (int q in Field.Beside(p))
+                    if (q > p) bonds.Add((p, q, Bond(p, q)));
+            for (int r = 0; r < Field.Rows; r++) rows[r] = Quill.Box(glade, "Row " + r, 0, 0, BW, BH);
+            for (int p = 0; p < Field.Plots; p++) trees[p] = MakeTree(p);
+            sky = Quill.Box(glade, "Sky", 0, 0, BW, BH);
+            for (int p = 0; p < Field.Plots; p++)
+            {
+                // The badge and the count of boughs lie over everything, or the row in front would hide them.
+                var foot = At(Field.Col(p), Field.Row(p));
+                trees[p].Bough = Quill.Write(sky, Quill.Roman, 20, Quill.Gold, TextAnchor.MiddleCenter, foot.x - 50, foot.y - 6, 100, 24);
+                trees[p].Badge = Quill.Picture(sky, "role_attack", foot.x - 34 * Size(Field.Row(p)) - 26, foot.y - 10, 26, 26);
+                trees[p].BoughRim = trees[p].Bough.gameObject.AddComponent<Outline>();
+                trees[p].BoughRim.effectDistance = new Vector2(1.7f, 1.7f);
+            }
+            near = new Flourish(sky, BW);
+            var touch = Quill.Fill(glade, Color.clear, 0, 0, BW, BH, true).gameObject.AddComponent<Touch>();
+            touch.Moved = at => { pointer = ToGlade(at); pointerIn = true; };
+            touch.Left = () => { pointerIn = false; over_ = -1; };
+            touch.Pressed = at => { pointer = ToGlade(at); PressPlot(PlotAt(pointer)); };
+            bossPlate = Quill.Fill(glade, new Color(0.12f, 0.07f, 0.04f, 0.62f), 314, 4, 532, 60).gameObject;
+            bossName = Quill.Write(glade, Quill.Roman, 25, Quill.Cream, TextAnchor.MiddleCenter, 280, 8, 600, 30);
+            bossName.gameObject.AddComponent<Shadow>().effectColor = Color.black;
+            bossGauge = new Gauge(glade, Quill.Rubric, 330, 40, 500, 16);
+
+            // The banner that tells of seasons, weather and great beasts.
+            banner = Quill.Picture(glade, "banner", 230, 90, 700, 118, 24).rectTransform;
+            bannerFade = banner.gameObject.AddComponent<CanvasGroup>();
+            bannerFade.blocksRaycasts = false;
+            bannerTitle = Quill.Write(banner, Quill.Roman, 36, Quill.Rubric, TextAnchor.MiddleCenter, 20, 12, 660, 44);
+            bannerText = Quill.Write(banner, Quill.Roman, 22, Quill.Ink, TextAnchor.MiddleCenter, 24, 54, 652, 50);
+            bannerFade.alpha = 0;
+
+            // The year, above the glade.
+            season = Quill.Write(Root, Quill.Roman, 36, Quill.Rubric, TextAnchor.MiddleLeft, 44, 20, 150, 44);
+            yearName = Quill.Write(Root, Quill.Italic, 20, Quill.Ink, TextAnchor.MiddleLeft, 178, 24, 190, 40);
+            Color[] shades = { new Color32(0x8C, 0xAE, 0x5A, 255), new Color32(0x3F, 0x80, 0x45, 255), new Color32(0xC9, 0x7A, 0x2C, 255), new Color32(0xD9, 0xE4, 0xEE, 255) };
+            Quill.Fill(Root, Quill.Ink, TrackX - 2, 42, TrackW + 4, 14);
+            for (int i = 0; i < 4; i++)
+            {
+                Quill.Fill(Root, shades[i], TrackX + i * TrackW / 4, 44, TrackW / 4 - 2, 10);
+                Quill.Fill(Root, new Color(0.16f, 0.1f, 0.06f, 0.5f), TrackX + (i + (float)(Field.WeatherFrom / Field.SeasonLength)) * TrackW / 4, 44, (float)(Field.WeatherFor / Field.SeasonLength) * TrackW / 4, 10);
+            }
+            snail = Quill.Picture(Root, "snail", TrackX, 16, 42, 28).rectTransform;
+            pineLife = Quill.Write(Root, Quill.Roman, 19, Quill.Ink, TextAnchor.MiddleRight, 880, 18, 318, 24);
+            pineGauge = new Gauge(Root, Quill.Green, 960, 44, 238, 14);
+
+            // Sugar.
+            Quill.Picture(Root, "drop_gold", SideX, 22, 48, 48);
+            sugar = Quill.Write(Root, Quill.Roman, 44, Quill.Ink, TextAnchor.MiddleLeft, SideX + 56, 18, 200, 54);
+            breath = Quill.Write(Root, Quill.Italic, 20, Quill.Ink, TextAnchor.MiddleRight, SideX + 150, 22, SideW - 150, 46);
+            breathGauge = new Gauge(Root, new Color32(0xD9, 0xA8, 0x3A, 255), SideX, 74, SideW, 8);
+
+            // The seedsman's packets.
+            for (int i = 0; i < Packet.All.Length; i++)
+            {
+                int k = i;
+                float y = 94 + i * 68;
+                Quill.Picture(Root, "plate", SideX, y, SideW, 64, 6);
+                packetArt[i] = Quill.Picture(Root, "packet_" + i, SideX + 4, y + 3, 50, 58);
+                packetNames[i] = Quill.Write(Root, Quill.Roman, 21, Quill.Ink, TextAnchor.MiddleLeft, SideX + 58, y + 2, 176, 60);
+                buy[i] = Quill.Button(Root, SideX + SideW - 104, y + 10, 98, 44, 23, () => Buy(k));
+            }
+
+            // The desk, where packets wait to be opened.
+            desk = Quill.Picture(Root, "desk", SideX, DeskY, SideW, DeskH, 10).rectTransform;
+            deskPacket = Quill.Picture(desk, "packet_0", 14, 10, 124, 150);
+            deskHint = Quill.Write(desk, Quill.Italic, 22, Quill.Cream, TextAnchor.MiddleCenter, 146, 14, 180, 96);
+            deskCount = Quill.Write(desk, Quill.Roman, 26, Quill.Gold, TextAnchor.MiddleCenter, 146, 112, 180, 40);
+            var sweepTouch = Quill.Fill(desk, Color.clear, 0, 0, SideW, DeskH, true).gameObject.AddComponent<Touch>();
+            sweepTouch.Moved = at =>
+            {
+                if (sweptFrom != Vector2.zero) sweep += (at - sweptFrom).magnitude / Folio.Page.lossyScale.x;
+                sweptFrom = at;
+                if (sweep > 90) Unseal();
+            };
+            sweepTouch.Left = () => { sweptFrom = Vector2.zero; sweep = 0; };
+            sweepTouch.Pressed = at => Unseal();
+
+            // What the pointer rests on.
+            Quill.Picture(Root, "plate", SideX, 552, SideW, 232, 6);
+            aboutTitle = Quill.Write(Root, Quill.Roman, 28, Quill.Rubric, TextAnchor.MiddleLeft, SideX + 12, 558, SideW - 58, 32);
+            aboutBadge = Quill.Picture(Root, "role_attack", SideX + SideW - 42, 557, 36, 36);
+            aboutText = Quill.Write(Root, Quill.Roman, 20, Quill.Ink, TextAnchor.UpperLeft, SideX + 12, 592, SideW - 22, 188);
+            // An old tree with neighbours and a guest has much to tell: the words shrink until they fit.
+            foreach (var t in new[] { aboutTitle, aboutText })
+            {
+                t.resizeTextForBestFit = true;
+                t.resizeTextMinSize = 14;
+                t.resizeTextMaxSize = t.fontSize;
+                t.verticalOverflow = VerticalWrapMode.Truncate;
+            }
+
+            string[] marks = { "II", "\u203A", "\u203A\u203A" };
+            for (int i = 0; i < 3; i++) { int k = i; pace[i] = Quill.Button(Root, SideX + i * 50, 794, 46, 40, 20, () => { Folio.Game.Pace = k; Refresh(); }); }
+            novice = Quill.Button(Root, SideX + 154, 794, SideW - 154, 40, 18, () => { Chronicle.S.novice = (Chronicle.S.novice + 1) % 3; Refresh(); });
+            Quill.Button(Root, SideX, 840, 166, 40, 20, () => { Folio.Game.Save(); Folio.ToHerbal(); }).Label.text = "The Herbal";
+            sound = Quill.Button(Root, SideX + 174, 840, 166, 40, 20, () => { Folio.Mute(); Refresh(); });
+
+            // The hand.
+            handBox = Quill.Box(Root, "Hand", 0, 0, 1600, 900);
+            handMark = Quill.Picture(handBox, "compost", 1094, HandY + 6, 104, 118, 0, true);
+            handMark.gameObject.AddComponent<Touch>().Pressed = at => { if (chosen) { ToCompost(chosen); chosen = null; } };
+            handNote = Quill.Write(handBox, Quill.Italic, 24, Quill.FadedInk, TextAnchor.MiddleCenter, 60, HandY + 40, 1000, 70);
+            handNote.transform.SetAsFirstSibling();
+            compost = Quill.Write(handBox, Quill.Italic, 18, Quill.Ink, TextAnchor.MiddleCenter, 1080, HandY + 122, 130, 40);
+            over = new Flourish(Quill.Box(Root, "Over", 0, 0, 1600, 900), 1600);
+            stayBox = Quill.Box(Root, "Stay", 0, 0, 1600, 900);
+            Quill.Write(stayBox, Quill.Roman, 36, Quill.Rubric, TextAnchor.MiddleCenter, 60, 704, 1120, 46, "Which tree shall stand for ever?");
+            stayWords = Quill.Write(stayBox, Quill.Roman, 23, Quill.Ink, TextAnchor.MiddleCenter, 60, 750, 1120, 34);
+            stayButton = Quill.Button(stayBox, 420, 796, 400, 66, 28, StayDone);
+            stayBox.gameObject.SetActive(false);
+        }
+
+        const float TrackX = 372, TrackW = 500;
+
+        /// <summary>Where a plot or creature stands, in glade units: the foot of it.</summary>
+        static Vector2 At(double x, double y)
+        {
+            float t = (float)y / 2;
+            return new Vector2(BW / 2 + (float)(x - 3) * Mathf.Lerp(142, 158, t), Mathf.Lerp(250, 582, t));
+        }
+        static float Size(double y) => Mathf.Lerp(0.84f, 1.08f, (float)y / 2);
+        static Vector2 OnPage(Vector2 g) => g + new Vector2(BX, BY);
+        static Vector2 Flip(Vector2 v) => new Vector2(v.x, -v.y);
+        static readonly Vector2 SugarAt = new Vector2(SideX + 24, 46);
+        static readonly Vector2 DeskAt = new Vector2(SideX + 76, DeskY + 85);
+
+        Vector2 ToGlade(Vector2 screen)
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(glade, screen, null, out var p);
+            return new Vector2(p.x + BW / 2, BH / 2 - p.y);
+        }
+
+        Vector2 ToPage(Vector2 screen)
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(Root, screen, null, out var p);
+            return new Vector2(p.x + 800, 450 - p.y);
+        }
+
+        static int PlotAt(Vector2 g)
+        {
+            int best = -1;
+            float near = 84;
+            for (int p = 0; p < Field.Plots; p++)
+            {
+                var d = g - (At(Field.Col(p), Field.Row(p)) - new Vector2(0, 38));
+                float far = Mathf.Max(Mathf.Abs(d.x), Mathf.Abs(d.y));
+                if (far < near) { near = far; best = p; }
+            }
+            return best;
+        }
+
+        Image Bond(int p, int q)
+        {
+            Vector2 a = At(Field.Col(p), Field.Row(p)), b = At(Field.Col(q), Field.Row(q));
+            var line = Quill.Fill(ground, Quill.Gold, 0, 0, (b - a).magnitude, 4);
+            line.rectTransform.anchoredPosition = Flip((a + b) / 2);
+            line.rectTransform.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg);
+            return line;
+        }
+
+        TreeView MakeTree(int p)
+        {
+            var at = At(Field.Col(p), Field.Row(p));
+            var v = new TreeView { Root = Quill.Box(rows[Field.Row(p)], "Plot " + p, 0, 0, 10, 10) };
+            v.Root.anchoredPosition = Flip(at);
+            v.Root.localScale = Vector3.one * Size(Field.Row(p));
+            v.Ring = Foot(v.Root, "plot_ring", 120, 44, 14);
+            v.Earth = Foot(v.Root, "earth", 80, 27, 11);
+            v.Earth.color = new Color(1, 1, 1, 0.78f);
+            v.Shade = Foot(v.Root, "shadow", 96, 26, 10);
+            v.Threads = Foot(v.Root, "threads", 96, 40, 14);
+            v.Gold = Foot(v.Root, "glow", 190, 190, 40);
+            v.Gold.color = new Color(1, 0.8f, 0.3f, 0.5f);
+            v.Art = Foot(v.Root, "shadow", 100, 100, 0);
+            v.Nest = Foot(v.Root, "shadow", 46, 46, 0);
+            v.Life = new Gauge(v.Root, Quill.Green, -30, 14, 70, 9);
+            return v;
+        }
+
+        /// <summary>A picture that stands on its foot, sunk below the ground line by a little.</summary>
+        static Image Foot(Transform parent, string art, float w, float h, float sunk)
+        {
+            var img = Quill.Picture(parent, art, 0, 0, w, h);
+            img.rectTransform.pivot = new Vector2(0.5f, 0);
+            img.rectTransform.anchoredPosition = new Vector2(5, -5 - sunk);
+            return img;
+        }
+
+        // ---------- opening ----------
+
+        public override void Opened()
+        {
+            shownSugar = (float)S.sugar;
+            land.sprite = landBefore.sprite = Quill.Art(Lands[S.season]);
+            Refresh();
+        }
+
+        /// <summary>Clears away everything of the year before.</summary>
+        public void Fresh()
+        {
+            near.Clear();
+            over.Clear();
+            foreach (var b in beasts.Values) Put(b);
+            beasts.Clear();
+            foreach (var c in hand.Values) Put(c.View);
+            hand.Clear();
+            held = chosen = hovered = null;
+            newest = -1;
+            staying = false;
+            stay.Clear();
+            stayBox.gameObject.SetActive(false);
+            handBox.gameObject.SetActive(true);
+            foreach (var t in trees) { t.Shown = ""; t.Pop = 0; }
+        }
+
+        void Put(BeastView b) { b.Rt.gameObject.SetActive(false); spareBeasts.Push(b); }
+        void Put(CardView c) { c.gameObject.SetActive(false); spareCards.Push(c); }
+
+        // ---------- each frame ----------
+
+        public override void Frame(float dt, float moved)
+        {
+            if (S.plots[0] == null) return;
+            Novice(moved);
+            Tell();
+            sinceOpen += dt;
+            over_ = pointerIn && !held ? PlotAt(pointer) : held ? over_ : -1;
+            if (pointerIn && !held && moved > 0 && (scratchWait -= dt) <= 0)
+            {
+                // The pointer is a pen: it scratches whatever it rests on.
+                scratchWait = 0.3f;
+                double y = Mathf.InverseLerp(250, 582, pointer.y + 26) * 2, x = 3 + (pointer.x - BW / 2) / Mathf.Lerp(142, 158, (float)y / 2);
+                if (F.Scratch(x, y)) { Folio.Lute.Scratch(); near.Puff("scratch", pointer, 0.25f, 34, 46, Quill.Ink); }
+            }
+            PlaceTrees(dt, moved);
+            PlaceBeasts(dt, moved);
+            PlaceHand(dt);
+            near.Frame(dt);
+            over.Frame(dt);
+
+            landFade = Mathf.Max(0, landFade - dt / 1.5f);
+            land.color = new Color(1, 1, 1, 1 - landFade);
+            bannerLeft -= dt;
+            bannerFade.alpha = Mathf.Clamp01(Mathf.Min(bannerLeft * 2, 1));
+            shownSugar = Mathf.Lerp(shownSugar, (float)S.sugar, 1 - Mathf.Exp(-9 * dt));
+            sugar.text = Scribe.Number(Mathf.Abs(shownSugar - (float)S.sugar) < 1 ? S.sugar : shownSugar);
+            breathGauge.Show(S.breath / Field.Breath);
+            float along = (S.season + (S.bossOut ? 1 : (float)(S.seasonTime / Field.SeasonLength))) / 4;
+            snail.anchoredPosition = new Vector2(TrackX + along * TrackW - 4, -31 + (moved > 0 ? Mathf.Sin(Time.unscaledTime * 3) : 0));
+            deskPacket.rectTransform.localScale = Vector3.one * (1 + (S.waiting.Count > 0 ? 0.03f * Mathf.Sin(Time.unscaledTime * 4) + 0.1f * sweep / 90 : 0));
+            if ((refresh -= dt) <= 0) Refresh();
+            if (S.over && !staying && !Folio.Reading && Chronicle.S.inYear) YearOver();
+        }
+
+        void Novice(float moved)
+        {
+            if (Chronicle.S.novice == 0 || moved <= 0 || held || S.over || (noviceWait -= moved) > 0) return;
+            noviceWait = 1.1f;
+            if (S.hand.Count > 0) { Steward.PlayOne(F); return; }
+            if (Chronicle.S.novice < 2) return;
+            if (S.waiting.Count > 0) { Unseal(); return; }
+            int next = Steward.Packet(F);
+            if (next >= 0) Buy(next);
+        }
+
+        void PlaceTrees(float dt, float moved)
+        {
+            float breathing = 1 + 0.012f * Mathf.Sin((float)(S.breath / Field.Breath) * Mathf.PI * 2);
+            var card = held ? HeldOf(held) : chosen ? HeldOf(chosen) : null;
+            bool weather = F.Weather;
+            // A tree that stands before the one being looked at lets it show through.
+            int behind = over_ >= 0 && !staying ? over_ + Field.Cols : -1;
+            bool snow = S.season == 3;
+            for (int p = 0; p < Field.Plots; p++)
+            {
+                var v = trees[p];
+                var t = S.plots[p];
+                bool may = card != null && Card.All[card.card].Sort != Sort.Sky && F.Would(card, p) != Field.Use.No;
+                bool canStay = staying && stay.Contains(p);
+                bool bright = staying && mayStay.Contains(p);
+                v.Ring.enabled = bright || may || card == null && p == over_ && !staying;
+                v.Ring.color = bright ? canStay ? new Color(1, 0.8f, 0.2f, 1) : new Color(1, 0.95f, 0.75f, 0.6f) : p == over_ ? (may && F.Would(card, p) == Field.Use.Replace ? new Color(1, 0.35f, 0.25f, 1) : new Color(1, 0.9f, 0.5f, 1)) : new Color(1, 1, 0.85f, 0.45f);
+                bool any = !t.Empty;
+                if (v.Art.gameObject.activeSelf != any)
+                {
+                    v.Art.gameObject.SetActive(any); v.Shade.gameObject.SetActive(any); v.Earth.gameObject.SetActive(false);
+                    v.Life.Root.SetActive(false); v.Bough.text = "";
+                    v.Nest.gameObject.SetActive(false); v.Threads.gameObject.SetActive(false); v.Gold.gameObject.SetActive(false);
+                }
+                v.Badge.enabled = any;
+                if (!any) { v.Shown = ""; continue; }
+
+                var c = Card.All[t.card];
+                if (v.Role != (int)c.Role) { v.Role = (int)c.Role; v.Badge.sprite = Quill.Art(CardView.Badge(c)); }
+                string art = CardView.TreeArt(t.card, t.stage, S.season);
+                if (v.Shown != art) { v.Art.sprite = Quill.Art(art); v.Shown = art; }
+                float next = t.stage < 3 ? Mathf.Clamp01((float)(t.grown / c.Seconds[t.stage])) : 0;
+                float tall = StageHeight[t.stage] * (1 + 0.3f * next) * (t.first ? 1.12f : 1) + Mathf.Min(24, t.rings * 1.5f);
+                v.Height = Mathf.Lerp(v.Height, tall, 1 - Mathf.Exp(-5 * dt));
+                v.Pop = Mathf.Max(0, v.Pop - dt * 2);
+                v.Shake = Mathf.Max(0, v.Shake - dt * 3);
+                float swell = 1 + 0.35f * v.Pop * Mathf.Sin(v.Pop * Mathf.PI * 2.5f);
+                var rt = v.Art.rectTransform;
+                rt.sizeDelta = new Vector2(v.Height * 1.1f, v.Height);
+                rt.localScale = new Vector3(breathing * (2 - swell), swell, 1);
+                bool caught = weather && !F.Sheltered(p);
+                float lean = v.Shake * 4 * Mathf.Sin(Time.unscaledTime * 40) + (weather && S.season == 2 ? 5 * Mathf.Sin(Time.unscaledTime * 5 + p) * (caught ? 1.6f : 0.6f) : 0);
+                rt.localRotation = Quaternion.Euler(0, 0, lean);
+                v.Art.color = t.asleep > 0 || caught && S.season != 2 ? new Color(0.66f, 0.76f, 1f) : staying && !bright ? new Color(0.4f, 0.36f, 0.33f, 0.55f) : Color.white;
+                bool before = p == behind || behind >= 0 && t.stage > 1 && (p == behind - 1 && Field.Col(over_) > 0 || p == behind + 1 && Field.Col(over_) < Field.Cols - 1);
+                v.Clear = Mathf.MoveTowards(v.Clear, !before ? 1 : p == behind ? 0.35f : 0.7f, dt * 4);
+                if (v.Clear < 1) { var see = v.Art.color; see.a *= v.Clear; v.Art.color = see; }
+                v.Earth.gameObject.SetActive(t.stage == 0);
+                v.Shade.rectTransform.sizeDelta = new Vector2(v.Height * 0.7f, 22);
+                v.Gold.gameObject.SetActive(t.gilt);
+                if (t.gilt) v.Gold.rectTransform.sizeDelta = Vector2.one * v.Height * 1.25f;
+                v.Threads.gameObject.SetActive(t.threads);
+                v.Nest.gameObject.SetActive(t.helper >= 0);
+                if (t.helper >= 0)
+                {
+                    v.Nest.sprite = Quill.Art("card_" + Card.All[t.helper].Id);
+                    v.Nest.rectTransform.anchoredPosition = new Vector2(5 + v.Height * 0.3f, -5 + (Card.All[t.helper].Strike == Strike.Row ? -8 : v.Height * 0.42f) + 2 * Mathf.Sin(Time.unscaledTime * 2.2f + p));
+                }
+                int max = F.MaxHealth(p);
+                bool hurt = t.hp < max - 0.5;
+                v.Life.Root.SetActive(hurt);
+                if (hurt) v.Life.Show(t.hp / max);
+                string bough = (t.old ? "\u2022" : "") + (t.rings > 0 ? Scribe.Roman(t.rings) : "") + (t.old ? "\u2022" : "");
+                if (v.Bough.text != bough) v.Bough.text = bough;
+                if (bough != "")
+                {
+                    v.Swell = Mathf.Max(0, v.Swell - dt * 1.5f);
+                    v.Bough.rectTransform.localScale = Vector3.one * (1 + 0.9f * v.Swell);
+                    Ink(v.Bough, v.BoughRim, snow);
+                }
+            }
+            foreach (var (a, b, line) in bonds)
+            {
+                var s = S.plots[a]; var o = S.plots[b];
+                bool on = !s.Empty && !o.Empty && s.card != o.card && (s.stage > 1 || o.stage > 1);
+                line.enabled = on;
+                if (on) line.color = new Color(0.97f, 0.83f, 0.42f, 0.28f + 0.4f * Mathf.Exp(-(float)S.breath * 1.6f));
+            }
+        }
+
+        static readonly Color DarkGold = new Color(0.42f, 0.16f, 0.04f), PaleRim = new Color(1, 0.97f, 0.88f);
+        /// <summary>Gold with a dark edge everywhere but on snow, where it is dark with a pale edge.</summary>
+        static void Ink(Text words, Outline rim, bool snow)
+        {
+            words.color = snow ? DarkGold : Quill.Gold;
+            rim.effectColor = snow ? PaleRim : Flourish.DarkRim;
+        }
+
+        static readonly Dictionary<string, float> BeastSize = new Dictionary<string, float>
+        {
+            { "caterpillar", 46 }, { "snail", 58 }, { "hare", 66 }, { "beetle", 44 }, { "stag", 124 }, { "wolf", 98 },
+            { "greatsnail", 190 }, { "drake", 220 }, { "hareking", 200 }, { "wyrm", 240 },
+        };
+
+        void PlaceBeasts(float dt, float moved)
+        {
+            foreach (var v in beasts.Values) v.Seen = false;
+            Beast boss = null;
+            // The creatures leave the page while an old tree is chosen.
+            if (!staying) foreach (var b in S.beasts)
+            {
+                var kind = b.Kind;
+                if (kind.Boss) boss = b;
+                if (!beasts.TryGetValue(b.id, out var v))
+                {
+                    if (spareBeasts.Count > 0) v = spareBeasts.Pop();
+                    else
+                    {
+                        v = new BeastView { Img = Quill.Picture(rows[0], "shadow", 0, 0, 10, 10) };
+                        v.Rt = v.Img.rectTransform;
+                        v.Rt.pivot = new Vector2(0.5f, 0);
+                        v.Life = new Gauge(v.Rt, Quill.Rubric, 0, -8, 40, 7);
+                    }
+                    beasts[b.id] = v;
+                    v.Size = BeastSize[kind.Id];
+                    v.Img.sprite = Quill.Art((kind.Boss ? "boss_" : "beast_") + kind.Id);
+                    v.Rt.sizeDelta = new Vector2(v.Size, v.Size);
+                    v.At = At(b.x, b.y);
+                    v.LastHp = (float)b.hp;
+                    v.Hurt = 0;
+                    v.Rt.gameObject.SetActive(true);
+                }
+                v.Seen = true;
+                int row = Mathf.Clamp(Mathf.RoundToInt((float)b.y), 0, 2);
+                if (v.Rt.parent != rows[row]) v.Rt.SetParent(rows[row], false);
+                float spread = kind.Boss ? 0 : 1;
+                var to = At(b.x, b.y) + new Vector2((b.id * 37 % 23 - 11) * spread, (b.id * 53 % 19 - 5) * spread + 8);
+                float went = (to - v.At).magnitude;
+                v.At = Vector2.Lerp(v.At, to, 1 - Mathf.Exp(-14 * dt));
+                bool walking = went > 0.05f * v.Size * dt;
+                v.Step += moved * (walking ? (float)kind.Speed * 26 + 3 : 9);
+                float hop = Mathf.Abs(Mathf.Sin(v.Step)) * (kind.Boss ? 5 : 7);
+                v.Rt.anchoredPosition = Flip(v.At - new Vector2(0, hop));
+                if (b.hp < v.LastHp - 0.01f && v.Hurt < 0.05f) v.Hurt = 1;
+                v.LastHp = (float)b.hp;
+                v.Hurt = Mathf.Max(0, v.Hurt - dt * 6);
+                float s = Size(b.y) * (1 + 0.1f * v.Hurt);
+                v.Rt.localScale = new Vector3(b.side < 0 ? s : -s, s, 1);
+                v.Img.color = b.slow > 0 ? new Color(1, 0.86f, 0.55f) : Color.Lerp(Color.white, new Color(1, 0.45f, 0.4f), v.Hurt);
+                bool show = b.hp < b.max && !kind.Boss;
+                v.Life.Root.SetActive(show);
+                if (show) v.Life.Show(b.hp / b.max);
+            }
+            List<int> gone = null;
+            foreach (var kv in beasts) if (!kv.Value.Seen) { (gone ??= new List<int>()).Add(kv.Key); Put(kv.Value); }
+            if (gone != null) foreach (int id in gone) beasts.Remove(id);
+            bossGauge.Root.SetActive(boss != null);
+            bossPlate.SetActive(boss != null);
+            bossName.text = boss == null ? "" : boss.Kind.Name + (F.Rage > 1 ? ", raging" : "");
+            if (boss != null) bossGauge.Show(boss.hp / boss.max);
+        }
+
+        Held HeldOf(CardView v) { foreach (var kv in hand) if (kv.Value.View == v) return kv.Key; return null; }
+
+        void PlaceHand(float dt)
+        {
+            // Cards that were played by any means leave; new ones arrive from the desk.
+            List<Held> gone = null;
+            foreach (var kv in hand) if (!S.hand.Contains(kv.Key)) (gone ??= new List<Held>()).Add(kv.Key);
+            if (gone != null) foreach (var h in gone)
+            {
+                var v = hand[h].View;
+                if (held == v) held = null;
+                if (chosen == v) chosen = null;
+                if (hovered == v) hovered = null;
+                Put(v);
+                hand.Remove(h);
+            }
+            int n = S.hand.Count, fresh = 0;
+            float gap = n < 2 ? 0 : Mathf.Min(120, (1040 - CardView.W) / (n - 1));
+            for (int i = 0; i < n; i++)
+            {
+                var h = S.hand[i];
+                if (!hand.TryGetValue(h, out var c))
+                {
+                    var view = spareCards.Count > 0 ? spareCards.Pop() : MakeHandCard();
+                    view.gameObject.SetActive(true);
+                    view.Show(h.card, h.gilt);
+                    view.FaceUp(false);
+                    c = hand[h] = new HandCard { View = view, At = DeskAt, Wait = 0.12f * fresh++ };
+                }
+                if (!c.Up)
+                {
+                    if ((c.Wait -= dt) > -0.22f) { if (c.Wait > 0) { c.View.Rt.anchoredPosition = Flip(c.At); c.View.Rt.localScale = Vector3.one * 0.9f; continue; } }
+                    else
+                    {
+                        c.Up = true;
+                        c.View.FaceUp(true);
+                        if (h.gilt) { Folio.Lute.Gild(); over.Puff("glow", c.At, 0.9f, 80, 330, new Color(1, 0.85f, 0.35f, 0.9f)); }
+                        else Folio.Lute.Pluck(3 + i * 2 % 9);
+                    }
+                }
+                var to = new Vector2(48 + CardView.W / 2 + i * gap, HandY + CardView.H / 2 - (c.View == hovered || c.View == chosen ? 16 : 0));
+                if (c.View != held) c.At = Vector2.Lerp(c.At, to, 1 - Mathf.Exp(-13 * dt));
+                c.View.Rt.anchoredPosition = Flip(c.At);
+                float flip = c.Up ? 1 : Mathf.Abs(Mathf.Cos(Mathf.Clamp01(-c.Wait / 0.22f) * Mathf.PI / 2)) + 0.05f;
+                float s = c.View == held ? 0.72f : 1;
+                c.View.Rt.localScale = new Vector3(s * flip, s, 1);
+                if (c.View != held && c.View.Rt.GetSiblingIndex() != i + 3) c.View.Rt.SetSiblingIndex(i + 3);
+            }
+        }
+
+        CardView MakeHandCard()
+        {
+            var v = CardView.Make(handBox, 0, 0);
+            v.Entered = c => { hovered = c; Refresh(); };
+            v.Left = c => { if (hovered == c) hovered = null; };
+            v.Pressed = c => { chosen = chosen == c ? null : c; Folio.Lute.Pluck(2); };
+            v.Lifted = c => { held = c; chosen = null; c.Rt.SetAsLastSibling(); };
+            v.Carried = (c, at) =>
+            {
+                if (held != c) return;
+                foreach (var h in hand.Values) if (h.View == c) h.At = ToPage(at);
+                var g = ToGlade(at);
+                over_ = g.x > 0 && g.y > 0 && g.x < BW && g.y < BH ? PlotAt(g) : -1;
+                refresh = 0;
+            };
+            v.Dropped = (c, at) =>
+            {
+                if (held != c) return;
+                held = null;
+                var g = ToGlade(at);
+                var page = ToPage(at);
+                if (g.x > 0 && g.y > 0 && g.x < BW && g.y < BH) PlayOn(c, PlotAt(g));
+                else if (page.x > 1070 && page.x < SideX && page.y > HandY - 20) ToCompost(c);
+            };
+            return v;
+        }
+
+        // ---------- what the player does ----------
+
+        void Buy(int packet)
+        {
+            if (!F.Buy(packet)) return;
+            over.Fly("packet_" + packet, new Vector2(SideX + 30, 124 + packet * 68), DeskAt, 0.25f, 70, 20);
+            Folio.Lute.Pluck(1 + packet * 2);
+            Refresh();
+        }
+
+        void Unseal()
+        {
+            if (sinceOpen < 0.18f) return;
+            if (S.waiting.Count == 0) { sweep = 0; return; }
+            int packet = S.waiting[0];
+            var before = new bool[Card.All.Count];
+            Chronicle.S.seen.CopyTo(before, 0);
+            var drawn = F.Unseal();
+            sweep = 0;
+            if (drawn == null) { deskHint.text = "Your hand is full.\nPlant some cards first."; return; }
+            sinceOpen = 0;
+            foreach (var h in drawn) if (!before[h.card]) newest = h.card;
+            Folio.Lute.Tear();
+            over.Toss("packet_top", DeskAt - new Vector2(0, 40), new Vector2(-90, -240), 0.8f, 110, 0.4f);
+            over.Toss("packet_foot", DeskAt + new Vector2(0, 30), new Vector2(70, -90), 0.7f, 120, -0.2f);
+            for (int i = 0; i < 7; i++) over.Toss("wax", DeskAt, new Vector2(UnityEngine.Random.Range(-220, 220), UnityEngine.Random.Range(-330, -90)), 0.7f, UnityEngine.Random.Range(10, 22), 1);
+            over.Puff("packet_" + packet, DeskAt, 0.2f, 120, 160, new Color(1, 1, 1, 0.5f));
+            Refresh();
+        }
+
+        void PlayOn(CardView v, int p)
+        {
+            var h = HeldOf(v);
+            if (h == null) return;
+            if (p >= 0 && Card.All[h.card].IsTree && F.Would(h, p) == Field.Use.Replace && S.plots[p].stage > 0 && (fellAt != p || Time.unscaledTime - fellWhen > 6))
+            {
+                fellAt = p;
+                fellWhen = Time.unscaledTime;
+                near.Say("Let go here again to fell it", At(Field.Col(p), Field.Row(p)) - new Vector2(0, 90), new Color(1, 0.75f, 0.6f), 24, 2.6f);
+                trees[p].Shake = 1;
+                Folio.Lute.Thud();
+                return;
+            }
+            fellAt = -1;
+            if (!F.Play(S.hand.IndexOf(h), p)) { Folio.Lute.Thud(); return; }
+            if (Card.All[h.card].Sort == Sort.Sky) over.Puff("glow", OnPage(new Vector2(BW / 2, 160)), 1.2f, 200, 1500, h.card == Card.Find("rain") ? new Color(0.5f, 0.7f, 1, 0.7f) : new Color(1, 0.85f, 0.4f, 0.8f));
+            Folio.Lute.Pluck(5);
+            Refresh();
+        }
+
+        void ToCompost(CardView v)
+        {
+            var h = HeldOf(v);
+            if (h == null) return;
+            int worth = F.CompostWorth(h.card);
+            if (!F.Compost(S.hand.IndexOf(h))) return;
+            over.Say("+" + worth, new Vector2(1146, HandY), Quill.Rubric);
+            Folio.Lute.Pluck(0);
+        }
+
+        void PressPlot(int p)
+        {
+            if (p < 0) return;
+            if (staying)
+            {
+                if (stay.Remove(p)) { }
+                else if (mayStay.Contains(p))
+                {
+                    int most = S.won ? 2 : 1;
+                    while (stay.Count >= most) stay.RemoveAt(0);
+                    // Two of one kind may not stay if that would make three.
+                    if (Chronicle.OldOf(S.plots[p].card) + stay.FindAll(q => S.plots[q].card == S.plots[p].card).Count < Chronicle.OfAKind) stay.Add(p);
+                }
+                Folio.Lute.Pluck(6);
+                Refresh();
+                return;
+            }
+            if (!chosen) return;
+            var c = chosen;
+            chosen = null;
+            PlayOn(c, p);
+        }
+
+        // ---------- what has happened ----------
+
+        void Tell()
+        {
+            foreach (var fx in F.Happened)
+            {
+                var at = At(fx.X, fx.Y);
+                int p = Mathf.Clamp(Mathf.RoundToInt((float)fx.Y), 0, 2) * Field.Cols + Mathf.Clamp(Mathf.RoundToInt((float)fx.X), 0, Field.Cols - 1);
+                var v = trees[p];
+                var crown = at - new Vector2(0, v.Height * 0.6f * Size(fx.Y));
+                var above = at - new Vector2(0, v.Height * Size(fx.Y) + 12);
+                switch (fx.Kind)
+                {
+                    case FxKind.Sugar:
+                        near.Say("+" + fx.Amount, above, S.season == 3 ? DarkGold : S.season == 2 ? Quill.Cream : Quill.Gold, fx.Amount > 40 ? 29 : 24, 1.3f, 34, S.season == 3 ? PaleRim : (Color?)null);
+                        over.Fly("mote", OnPage(crown), SugarAt, 0.55f + 0.02f * p, 20, 40);
+                        break;
+                    case FxKind.Shot:
+                    case FxKind.Burst: Shoot(fx, crown); break;
+                    case FxKind.Row:
+                        bool knight = Card.All[fx.Card].Id == "knight";
+                        near.Fly(knight ? "card_knight" : "card_hedgehog", at - new Vector2(BW, 24), at + new Vector2(BW, -24), 1.1f, knight ? 110 : 44, 0, knight ? 0 : -4);
+                        break;
+                    case FxKind.Bite: v.Shake = 1; near.Puff("scratch", at - new Vector2(0, 20), 0.3f, 40, 70, Quill.Green); break;
+                    case FxKind.Felled:
+                        bool boss = BeastKind.All[fx.Card].Boss;
+                        near.Puff("blot", at - new Vector2(0, 18), boss ? 1.4f : 0.6f, boss ? 90 : 26, boss ? 420 : 66, new Color(0.16f, 0.1f, 0.06f, 0.8f));
+                        if (boss) { near.Say("+" + fx.Amount, at - new Vector2(0, 60), Quill.Gold, 40, 2); Folio.Lute.Turn(); }
+                        break;
+                    case FxKind.Planted: v.Pop = 1; v.Height = 20; Folio.Lute.Pluck(5); break;
+                    case FxKind.Grew:
+                        v.Pop = 1;
+                        near.Puff("glow", crown, 0.7f, 40, 190, new Color(0.9f, 1, 0.5f, 0.7f));
+                        near.Say(Card.StageNames[fx.Amount], above - new Vector2(0, 18), Quill.Cream, 20, 1.5f);
+                        Folio.Lute.Pluck(4 + fx.Amount * 2, 0.2f);
+                        break;
+                    case FxKind.Ring: v.Pop = v.Swell = 1; break;
+                    case FxKind.Mended: near.Puff("glow", crown, 0.6f, 30, 110, new Color(0.5f, 0.8f, 1, 0.6f)); break;
+                    case FxKind.Sown: near.Fly("card_squirrel", at - new Vector2(60, 10), at + new Vector2(60, -10), 0.7f, 50, 30); break;
+                    case FxKind.Lost:
+                        near.Say("The " + Card.All[fx.Card].Name.ToLowerInvariant() + " is eaten", at - new Vector2(0, 40), new Color(1, 0.6f, 0.5f), 22, 1.8f);
+                        for (int i = 0; i < 6; i++) near.Toss("leaf_fall", at - new Vector2(0, 40), new Vector2(UnityEngine.Random.Range(-150, 150), UnityEngine.Random.Range(-260, -80)), 0.9f, 20, 1.5f, Quill.Green);
+                        Folio.Lute.Thud();
+                        break;
+                    case FxKind.Leaves:
+                        for (int i = 0; i < 5; i++) near.Toss("leaf_fall", crown, new Vector2(UnityEngine.Random.Range(-120, 120), UnityEngine.Random.Range(-200, 0)), 1.5f, 22, 1, new Color(0.95f, 0.6f, 0.2f));
+                        near.Say("+" + Scribe.Number(fx.Amount), crown, Quill.Gold, 26, 2);
+                        break;
+                    case FxKind.Scorch:
+                        for (int i = 1; i <= 3; i++) near.Puff("glow", at + new Vector2(fx.Amount * i * 130, -40), 0.5f + 0.15f * i, 60, 210, new Color(1, 0.45f, 0.1f, 0.95f));
+                        break;
+                    case FxKind.Horn: Folio.Lute.Horn(); near.Say("He sounds his horn", at - new Vector2(0, 190), Quill.Cream, 22, 1.6f); break;
+                    case FxKind.Cold: near.Puff("glow", at - new Vector2(0, 40), 1, 100, 680, new Color(0.7f, 0.88f, 1, 0.8f)); break;
+                    case FxKind.Packet: over.Fly("packet_" + fx.Card, OnPage(at), DeskAt, 0.8f, 64, 90, 1); Folio.Lute.Pluck(9); break;
+                    case FxKind.Season:
+                        landBefore.sprite = land.sprite;
+                        land.sprite = Quill.Art(Lands[fx.Amount]);
+                        landFade = 1;
+                        Banner(Field.SeasonNames[fx.Amount], SeasonWords[fx.Amount]);
+                        Folio.Lute.Turn();
+                        Folio.Game.Save();
+                        break;
+                    case FxKind.Boss: Banner(BeastKind.All[fx.Amount].Name, BeastKind.All[fx.Amount].Note); Folio.Lute.Horn(); break;
+                    case FxKind.Weather:
+                        Banner(Field.WeatherNames[fx.Amount], "Trees with fewer than two others beside them " + Field.WeatherHarm[fx.Amount] + ".");
+                        Folio.Lute.Pluck(1);
+                        break;
+                }
+            }
+            F.Happened.Clear();
+        }
+
+        static readonly string[] SeasonWords =
+        {
+            "",
+            "The sun is high: every leaf makes twice as much sugar.",
+            "The light is going. Drive off the last beast before the leaves fall.",
+            "Bare trees make no sugar. Only pines and yews are still at work.",
+        };
+
+        void Shoot(Fx fx, Vector2 from)
+        {
+            var to = At(fx.X2, fx.Y2) - new Vector2(0, 20);
+            switch (Card.All[fx.Card].Id)
+            {
+                case "tit": near.Fly("card_tit", from, to, 0.5f, 34, 24, 0, null, null, true); break;
+                case "owl": near.Fly("card_owl", from, to, 0.8f, 74, 40, 0, null, null, true); break;
+                case "rowan": near.Fly("thrush", from, to, 0.7f, 42, 30, 0, null, null, true); break;
+                case "oak": near.Fly("shot_acorn", from, to, 0.42f, 30, 90, 1.5f, null, () => { near.Puff("blot", to, 0.35f, 30, 120, new Color(0.45f, 0.28f, 0.1f, 0.7f)); Folio.Lute.Thud(); }); break;
+                case "hazel": near.Fly("shot_nut", from, to, 0.22f, 18, 18, 1); break;
+                default: near.Fly("shot_resin", from, to, 0.28f, 22, 26, 0.5f); break;
+            }
+        }
+
+        void Banner(string title, string words)
+        {
+            bannerTitle.text = title;
+            bannerText.text = words;
+            bannerLeft = 5;
+        }
+
+        // ---------- words and numbers ----------
+
+        void Refresh()
+        {
+            refresh = 0.12f;
+            season.text = Field.SeasonNames[S.season];
+            yearName.text = "in year " + Scribe.Roman(Chronicle.S.years + 1) + (S.chapter > 1 ? ", book " + Scribe.Roman(S.chapter) : "");
+            breath.text = "+" + Scribe.Number(F.SugarABreath) + "\nevery breath";
+            var first = S.plots[Field.First];
+            pineLife.text = "The First Pine  " + Math.Max(0, Math.Ceiling(first.hp)) + " of " + F.MaxHealth(Field.First);
+            double pine = first.hp / F.MaxHealth(Field.First);
+            pineGauge.Show(pine);
+            pineGauge.Tint(pine < 0.35 ? Quill.Rubric : Quill.Green);
+            for (int i = 0; i < buy.Length; i++)
+            {
+                bool open = F.Open(i);
+                packetArt[i].color = open ? Color.white : new Color(0.62f, 0.56f, 0.5f, 0.75f);
+                packetNames[i].text = open ? Packet.All[i].Name + "\n<size=16><i>" + Packet.All[i].From + "</i></size>" : "<size=17><i>Drive off " + BossOf(i).Replace("The ", "the ") + " to open this</i></size>";
+                buy[i].gameObject.SetActive(open);
+                if (open) buy[i].Set(Scribe.Number(F.Price(i)), S.sugar >= F.Price(i) && !S.over);
+            }
+            bool any = S.waiting.Count > 0;
+            deskPacket.enabled = any;
+            if (any) deskPacket.sprite = Quill.Art("packet_" + S.waiting[0]);
+            deskCount.text = S.waiting.Count > 1 ? S.waiting.Count + " waiting" : "";
+            deskHint.text = !any ? "Bought packets\nwait here" : S.hand.Count + F.G.CardsInPacket > Field.HandSize ? "Your hand is full.\nPlant some cards first." : "Sweep across it\nto break the seal";
+            for (int i = 0; i < 3; i++) pace[i].Choose(pace[i].Label.text == "" ? new[] { "II", ">", ">>" }[i] : pace[i].Label.text, Folio.Game.Pace == i);
+            novice.Choose(new[] { "Let a novice help", "Novice plants cards", "Novice does it all" }[Chronicle.S.novice], Chronicle.S.novice > 0);
+            sound.Choose(Chronicle.S.mute ? "Sound is off" : "Sound is on", !Chronicle.S.mute);
+            handNote.text = S.hand.Count > 0 ? "" : S.opened == 0 && Chronicle.S.years == 0 ? "Buy your first packet on the right, then sweep across it to open it."
+                : "In the margin: \u201C" + Names.Remark(S.opened * 5 + Chronicle.S.years * 11) + "\u201D";
+            compost.text = "Compost";
+            if (staying)
+            {
+                int most = Math.Min(S.won ? 2 : 1, mayStay.Count);
+                stayButton.Set(stay.Count == 0 ? "Choose a tree" : stay.Count < most ? "Keep only this one" : stay.Count == 1 ? "Let it stand for ever" : "Let them stand for ever", stay.Count > 0);
+            }
+            About();
+        }
+
+        static string BossOf(int packet)
+        {
+            foreach (var b in BeastKind.All) if (b.Boss && b.From == packet - 1) return b.Name;
+            return "";
+        }
+
+        void About()
+        {
+            aboutBadge.enabled = false;
+            var card = held ? HeldOf(held) : chosen ? HeldOf(chosen) : hovered ? HeldOf(hovered) : null;
+            if (card != null)
+            {
+                var c = Card.All[card.card];
+                aboutTitle.text = (card.gilt ? "Gilded " : "") + c.Name;
+                string words = Purpose(c) + ". " + c.Does + (card.gilt ? " " + Quill.Red("Gilded: twice the leaves, strength and life.") : "");
+                if (over_ >= 0 && (held || chosen)) words += "\n\n" + WouldDo(card, over_);
+                else words += "\n\n" + Quill.Faded("<i>" + c.Gloss + "</i>");
+                aboutText.text = words;
+                return;
+            }
+            if (over_ >= 0 && !S.plots[over_].Empty) { AboutTree(over_); return; }
+            if (newest >= 0)
+            {
+                aboutTitle.text = "New: " + Card.All[newest].Name;
+                aboutText.text = Purpose(Card.All[newest]) + ". " + Card.All[newest].Does + "\n\n" + Quill.Faded("<i>" + Card.All[newest].Gloss + "</i>");
+                return;
+            }
+            aboutTitle.text = "The Wood";
+            aboutText.text = "Rest the pointer on a tree or a card to read about it.\n\nTrees of different kinds side by side share their roots, and have more leaves for it.";
+        }
+
+        /// <summary>The role in words, and its badge in the corner.</summary>
+        string Purpose(Card c)
+        {
+            aboutBadge.enabled = true;
+            aboutBadge.sprite = Quill.Art(CardView.Badge(c));
+            return Quill.Tint(Card.RoleNames[(int)c.Role], c.Role);
+        }
+
+        string WouldDo(Held h, int p)
+        {
+            var c = Card.All[h.card];
+            var t = S.plots[p];
+            if (c.Sort == Sort.Sky) return Quill.Greened("Let go anywhere on the wood to use it.");
+            string old = t.Empty ? "" : Card.All[t.card].Name.ToLowerInvariant();
+            int gain = F.Gain(h, p);
+            string sugarToo = c.IsTree ? "\n" + (gain >= 0 ? Quill.Greened("+" + gain + " sugar every breath") : Quill.Red(gain + " sugar every breath")) : "";
+            switch (F.Would(h, p))
+            {
+                case Field.Use.Plant: return "Plant it here." + sugarToo;
+                case Field.Use.Grow: return (c.IsTree ? t.stage < 3 ? "This " + old + " grows into " + (t.stage == 2 ? "an " : "a ") + Card.StageNames[t.stage + 1].ToLowerInvariant() + (t.stage < 2 ? "." : " tree.") : "This " + old + " grows another bough." : "Another of its kind joins it.") + sugarToo;
+                case Field.Use.Lay: return "It will live in this " + old + ".";
+                case Field.Use.Replace: return c.IsTree ? Quill.Red("The " + old + " is felled to make room.") + sugarToo : Quill.Red("It takes the place of the " + Card.All[t.helper].Name.ToLowerInvariant() + ".");
+                default: return Quill.Red(c.IsTree ? "This tree cannot be felled." : t.Empty ? "It needs a tree." : "There are threads here already.");
+            }
+        }
+
+        void AboutTree(int p)
+        {
+            var t = S.plots[p];
+            var c = Card.All[t.card];
+            aboutTitle.text = t.first ? "The First Pine" : t.old && t.name != "" ? t.name : (t.gilt ? "Gilded " : "") + c.Name;
+            string words = Purpose(c) + ". " + Card.StageNames[t.stage] + (t.old ? " " + c.Name.ToLowerInvariant() + ", here for ever" : "") + (t.rings > 0 ? ", " + Scribe.Count(t.rings, "extra bough") : "") + "\n";
+            int leaves = F.Leaves(p), sun = F.Sun(p);
+            words += Quill.Greened(Scribe.Count(leaves, "leaf", "leaves")) + (sun == 0 ? ", fallen for the winter" : ", making " + Scribe.Number(F.Sugar(p)) + " sugar") + "\n";
+            if (F.Shaded(p)) words += c.LovesShade ? Quill.Greened("In shade, which it likes") + "\n" : Quill.Red("In shade: half its leaves idle") + "\n";
+            int kinds = F.Kinds(p);
+            if (t.stage > 1 && kinds > 0) words += Scribe.Count(kinds, "other kind") + " beside it: +" + Scribe.Count(kinds * F.G.MixedWood, "leaf", "leaves") + "\n";
+            if (!F.Sheltered(p)) words += Quill.Red("Stands open to the weather") + "\n";
+            if (F.Power(p) > 0) words += (c.Strike == Strike.Bitten ? "Hurts biters by " : "Strikes for ") + F.Power(p) + (F.Lent(p) > 0 && t.stage > 0 ? ", helped by its neighbours" : "") + "\n";
+            if (t.helper >= 0) words += Card.All[t.helper].Name + (t.helperRank > 0 ? " " + Scribe.Roman(t.helperRank + 1) : "") + (Card.All[t.helper].Strike == Strike.Heal ? ": mends " + F.HelperPower(p) * 2 : Card.All[t.helper].Strike == Strike.Sow ? " lives here" : ": strikes for " + F.HelperPower(p)) + "\n";
+            words += "Life " + Math.Ceiling(t.hp) + " of " + F.MaxHealth(p);
+            aboutText.text = words;
+        }
+
+        // ---------- the end of the year ----------
+
+        public void YearOver()
+        {
+            var t = Chronicle.Count();
+            Folio.Game.Save();
+            if (S.won) Folio.Lute.Turn(); else Folio.Lute.Sad();
+            string words = (S.won ? "The wood has come through winter.\n\n" : "The First Pine has fallen in " + Field.SeasonNames[S.season].ToLowerInvariant() + ".\nIts seed is still in the ground.\n\n")
+                + Row(t.FromFelled, Scribe.Count(t.Felled, "creature") + " driven off")
+                + Row(t.FromSeasons, Scribe.Count(t.Seasons, "season") + " seen through")
+                + Row(t.FromCards, Scribe.Count(t.NewCards, "new card") + " for the herbal")
+                + Row(t.FromWin, "a whole year")
+                + Row(t.FromYear, "one more year of growth")
+                + "\nThe trunk has grown " + Quill.Red(Scribe.Count(t.Rings, "ring")) + ".";
+            mayStay = Chronicle.MayStay();
+            bool can = mayStay.Count > 0, two = S.won && mayStay.Count > 1;
+            Folio.Say(S.won ? "The Year Is Done" : "The Year Ends Early", words, can ? "Choose an old tree" : "To the rings", () =>
+            {
+                if (!can) { Close(); return; }
+                staying = true;
+                stay.Clear();
+                Folio.Game.Waiting = true;
+                handBox.gameObject.SetActive(false);
+                stayBox.gameObject.SetActive(true);
+                stayWords.text = "Choose " + (two ? "two" : "one") + " of the bright ones. Every year after this begins with " + (two ? "them" : "it") + " full grown.";
+                bannerLeft = 0;
+                Refresh();
+            });
+        }
+
+        static string Row(int rings, string what) => rings <= 0 ? "" : what + ": " + Quill.Red("+" + rings) + "\n";
+
+        void StayDone()
+        {
+            if (stay.Count == 0) return;
+            staying = false;
+            Close();
+        }
+
+        void Close()
+        {
+            Chronicle.End(stay, () => Names.Next(Chronicle.S.old));
+            Fresh();
+            Folio.Game.Save();
+            Folio.ToRings();
+            if (Chronicle.IsOldGrowth && !Chronicle.S.ended) Folio.TheEnd();
+        }
+    }
+}
