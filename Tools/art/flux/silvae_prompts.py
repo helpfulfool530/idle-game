@@ -171,6 +171,172 @@ for name, subject in {
 }.items():
     add("creatures", f"margin_{name}_v{VERSION.get(name, 1)}", f"{subject} {ON_PAPER}", (1024, 1024), 8, ICON)
 
+# ---------- the trees at every age ----------
+# Cut out by colour, so the ground must be one that no tree has: gaps in the crown have to clear as well as the outside.
+GROUND = "pale rose pink"
+TREES = {
+    "pine": ("a knee high Scots pine sapling with one straight thin stem and a few whorls of long blue green needles",
+             "a young Scots pine shaped like a neat cone, with regular whorls of branches and blue green needles",
+             "a tall Scots pine with a straight orange brown trunk that is bare of branches for its whole lower half, and rounded clouds of dark blue green needles in the upper half",
+             "a huge ancient Scots pine with a thick cracked orange red trunk, a few great crooked limbs high up and a broad flat topped crown of dark blue green needle clouds"),
+    "birch": ("a slender birch sapling with a thin reddish brown stem and a few bright green toothed leaves",
+              "a slim young silver birch with a thin white trunk and light upward branches full of little bright green leaves",
+              "a tall graceful silver birch with a white trunk marked with black diamonds and fine hanging branch tips full of little green leaves",
+              "an ancient silver birch with a thick black cracked foot, a white upper trunk, bracket fungus on the bark and long weeping branches of green leaves"),
+    "oak": ("an oak sapling with a thin brown stem and a dozen lobed green leaves",
+            "a young oak with a straight grey brown trunk and a rounded crown of lobed green leaves",
+            "a great oak with a stout grey brown trunk, wide level branches and a broad domed crown of lobed green leaves",
+            "an ancient oak with an immensely thick gnarled trunk, a dark hollow in it, a low wide crown of green leaves and two bare silver branches like antlers at the top"),
+    "willow": ("a willow sapling of a few thin upright yellow green shoots with long narrow silver green leaves",
+               "a young willow with a slim grey trunk that forks into several upright branches, their thin tips hanging down, with many small narrow silver green leaves",
+               "a large weeping willow with a deeply furrowed grey trunk and long hanging curtains of narrow silver green leaves",
+               "an ancient willow with a short, very thick, hollow, leaning trunk and a great tangled crown of long hanging silver green branches"),
+    "yew": ("a yew sapling with a thin reddish stem and flat sprays of dark green needles",
+            "a young yew, a dense dark green cone of needles on a red brown trunk",
+            "a broad yew with a short fluted red brown trunk and a dense rounded crown of very dark green needles with little red berries",
+            "an ancient yew with an enormous hollow twisted red brown trunk of many fused stems and a low wide crown of very dark green needles"),
+    "beech": ("a very young beech, only a thin smooth grey whip of a stem with four short twigs and about twelve large oval pale green leaves",
+              "a young beech with a smooth silver grey trunk and an oval crown of fresh green leaves",
+              "a tall beech with a smooth silver grey trunk and a huge dense domed crown of small plain oval green leaves",
+              "an ancient beech with a massive smooth grey trunk folded like cloth, spreading surface roots and a very wide crown of small plain oval green leaves"),
+    "alder": ("a very young alder, only a straight thin whip of a stem with four short twigs and about twelve large round dark green leaves",
+              "a young alder with a greenish brown trunk and a narrow cone shaped crown of round dark green leaves",
+              "a tall alder with a dark furrowed trunk and a narrow oval crown of round dark green leaves with little dark cones",
+              "an ancient alder with three thick dark trunks rising from one foot with bare arching roots, and a ragged crown of round dark green leaves"),
+    "hazel": ("a very young hazel, only two thin bare stems side by side with about ten large round soft green leaves",
+              "a young hazel bush without a trunk: five slim brown stems stand side by side, rise straight from the ground and spread like a fan, with round soft green leaves",
+              "a large hazel bush without a trunk: about twelve slim brown stems rise side by side straight from the ground and arch outwards like a fountain, with round soft green leaves and clusters of brown nuts",
+              "an ancient hazel bush without a trunk: dozens of stems, old thick ones and new thin ones, rise from one very wide low foot of bare brown wood and arch outwards like a fountain under a broad crown of round soft green leaves"),
+    "rowan": ("a very young rowan, only one thin grey whip of a stem with six large feathery leaves, each of many paired narrow green leaflets",
+              "a young rowan with a slim smooth grey trunk and an upright oval crown of feathery green leaves",
+              "a graceful rowan with a smooth grey trunk and a rounded crown of feathery green leaves with many small flat clusters of tiny orange red berries",
+              "an ancient rowan with two thick leaning grey trunks from one foot and an open crooked crown of feathery green leaves with small flat clusters of tiny orange red berries"),
+}
+TREE = ("A new, original painted tree for a storybook, in the manner of a fifteenth century illuminated manuscript: flat opaque gouache in "
+        "natural colours, crisp dark brown ink outlines, leaves painted in clear separate clusters, simple shapes. No text, no lettering.")
+AGES = ("sapling", "young", "mature", "ancient")
+TALL = {"pine", "birch", "alder"}
+
+
+TREE_VERSION = {n: 2 for n in ("pine_mature pine_ancient willow_young beech_sapling beech_mature beech_ancient alder_sapling alder_ancient hazel_sapling "
+                              "hazel_young hazel_mature hazel_ancient rowan_sapling rowan_mature rowan_ancient").split()}  # the rest are at 1
+TREE_VERSION["hazel_ancient"] = 3
+
+
+def tree(name, words, size):
+    foot = "The foot of its stems stands" if name.startswith("hazel") else "The foot of its trunk stands"
+    add("trees", f"tree_{name}_v{TREE_VERSION.get(name, 1)}", f"SUBJECT: {words}. It is one whole living tree seen straight from the front, upright and "
+        f"alone, centered on a plain flat {GROUND} background that is the same colour everywhere. {foot} at the bottom centre "
+        "of the picture with a few short root tops. Its whole crown is inside the picture with open space around it.", size, 4, TREE)
+
+
+for kind, ages in TREES.items():
+    for age, words in zip(AGES, ages):
+        old = age in ("mature", "ancient")
+        tree(f"{kind}_{age}", words, (960, 1344) if old and kind in TALL else (1152, 1152) if old else (896, 1152))
+for name, words in {  # a tree that is only days old has no trunk, and must not hear the word
+    "needle": "one short slender pale green stem, a little pink near its foot, with no side shoots. From its very top seven long thin soft green needles, fine as hairs, fan out like the ribs of an umbrella",
+    "leaf": "one thin bare pale green stem with no side shoots. At its very top it carries exactly two smooth round green seed leaves, spread like open "
+            "hands, and between them one tiny folded new leaf",
+}.items():
+    add("trees", f"tree_sprout_{name}_v{3 if name == 'needle' else 2}", f"SUBJECT: one tiny seedling a few days old, drawn very large: {words}. Nothing else grows on the stem. It stands "
+        f"upright and alone, centered on a plain flat {GROUND} background that is the same colour everywhere. The stem ends at the bottom centre of the "
+        "picture.", (832, 832), 4, TREE.replace("painted tree", "painted seedling").replace("leaves painted in clear separate clusters, ", ""))
+
+# ---------- the glade: one wide picture that every tree stands in ----------
+# The four seasons share their words and seeds, as the lands do. The game's own earth hides the lowest third.
+for season, words in SEASONS.items():
+    add("glade", f"glade_{season}_v1",
+        "SUBJECT: a very wide quiet forest clearing. The upper half is open flat decorative sky in one even colour, deep ultramarine, covered with a "
+        "neat repeating pattern of tiny gold lozenges. Across the middle, small and far away, run rolling hills with round little woods and one tiny "
+        "village. In front of them lies one broad level empty meadow that fills the whole lower half from side to side, smooth and bare of trees. "
+        f"{words} {EMPTY}", (1536, 640), 10, WIDE)
+for season, turf in {"summer": "a thin strip of short green grass", "winter": "a thin strip of smooth white snow"}.items():
+    add("glade", f"earth_{season}_v1",
+        f"SUBJECT: the ground of a wood cut straight down and seen from the side, very wide. Along the very top runs {turf}, level from side to side. Below it "
+        "lies deep dark brown earth, soft and crumbly, with a few small round stones. Towards the bottom the earth turns paler and holds more grey stones. "
+        "The earth is quiet and even and fills everything below the strip.", (1536, 512), 8, WIDE)
+
+# Things that stand in the glade, cut out by colour like the trees.
+THING = TREE.replace("painted tree", "painted picture").replace("leaves painted in clear separate clusters, ", "")
+ALONE = f"It stands alone, centered on a plain flat {GROUND} background that is the same colour everywhere, with open space around it."
+ROOTS = ("seen from the side as if the earth were cut away. They all begin at one point at the top centre of the picture and grow downwards "
+         "and outwards, splitting again and again until they are as fine as hairs")
+for name, words, size in (
+    ("roots_sapling", f"six thin pale brown roots of a very young plant, {ROOTS}", (832, 832)),
+    ("roots_young", f"the brown roots of a young tree, {ROOTS}", (1024, 768)),
+    ("roots_mature", f"the strong brown roots of a tall tree, {ROOTS}. They spread twice as wide as they are deep", (1216, 768)),
+    ("roots_ancient", f"the mighty thick twisted brown roots of an ancient tree, {ROOTS}. They spread twice as wide as they are deep", (1344, 768)),
+    ("log", "one fallen tree trunk lying level on its side, grey brown and old, with cushions of green moss on top and three small brown bracket mushrooms", (1152, 640)),
+    ("bluebells", "a low wide patch of about nine bluebells in flower with narrow green leaves", (1024, 768)),
+    ("ferns", "a low wide clump of five green fern fronds that arch outwards", (1024, 768)),
+    ("moss", "one low wide soft cushion of bright green moss that has grown over a single flat grey stone, with a few hair thin red brown stalks standing up out of the moss", (1024, 640)),
+    ("fungus", "a cluster of five brown and cream woodland mushrooms of different heights, and below them a wide fan of fine white threads", (832, 832)),
+    ("worms", "one long thin earthworm lying in a loose S curve like a dropped piece of cord. It is smooth and dark reddish brown, with many fine rings from end to end and one paler smooth band, and both its ends are plain and pointed", (1024, 640)),
+    ("jay", "one jay, a fawn coloured bird with a black tail and a small patch of bright blue on its wing, perched on a twig with an acorn in its beak", (832, 832)),
+    ("bees", "one round domed beehive of coiled golden straw with a small dark doorway, and four striped bees flying near it", (832, 832)),
+    ("woodpecker", "one small black and white bird with a long straight beak and a red cap, a great spotted woodpecker, seen from the side. Its body is upright, its stiff tail points straight down, and its two grey feet reach out to the left into the empty air", (832, 832)),
+    ("beetles", "one large shining dark brown stag beetle with great branched jaws, seen from above", (832, 832)),
+    ("owl", "one brown tawny owl with a round face and dark eyes, sitting upright on a short branch", (832, 832)),
+):
+    # Version 1 of the moss looked like a frog with two stone eyes, the worms had faces, and the woodpecker brought its own post.
+    add("things", f"thing_{name}_v{2 if name in ('moss', 'worms', 'woodpecker') else 1}", f"SUBJECT: {words}. {ALONE}", size, 5, THING)
+
+# ---------- cards: one of three is chosen when a tree reaches a new age, and one of three each spring ----------
+CARD = (832, 1024)
+for name, subject in {
+    # what a tree can grow
+    "many_leaves": "the crown of a tree seen from very near, filled to every edge with hundreds of bright green leaves, one behind another, in full sunshine.",
+    "shade_leaves": "a few very broad thin dark green leaves spread flat in the dim blue green shade under a high dark crown. One narrow sunbeam comes down from above and lights "
+                    "the largest of them.",
+    "waxed_leaves": "a twig of thick glossy dark green leaves that shine like polished leather. Round clear blue water drops stand on them and roll off. Hot pale yellow sky.",
+    "early_leaves": "one branch with its first small bright green leaves just unfolding from brown buds, while the woods behind it are still bare and grey and patches of snow "
+                    "lie on the ground.",
+    "wide_branches": "one broad tree on a hill whose long level branches reach out to both sides and touch the left and right edges of the picture, low and very wide.",
+    "high_branches": "a tall tree with a long bare trunk and a small light crown at the very top of the picture. Slanting golden sunbeams pass under the crown and fall on a small "
+                     "green tree and flowers at its foot.",
+    "deep_roots": "a small tree at the top of the picture on a line of grass. Below it the brown earth is cut away, and one long strong root runs straight down through earth "
+                  "and stones to a blue underground stream at the very bottom.",
+    "wide_roots": "a small tree at the top of the picture on a line of grass. Below it the brown earth is cut away, and many long level roots spread just under the grass "
+                  "to the left and right edges of the picture.",
+    "stout_trunk": "the lower part of one immensely thick tree trunk with furrowed bark, cut open at its front so that a store of clear blue water can be seen inside it.",
+    "tall_trunk": "one very tall straight tree whose crown rises high into the sky above a round green wood of much smaller trees.",
+    "slow_heart": "the cut end of a great log with many fine even rings, pale outside and deep red at the centre. In the middle a small snail sleeps in its shell. Moss lies below.",
+    "far_seeds": "many small winged brown seeds blow on curling ribbons of wind from a tree on the left over green hills, and one seed has just sprouted in the earth on the right.",
+    # what comes to live in the wood
+    "bluebells": "the floor of a wood in early spring under slim trees whose branches are still bare. A thick carpet of bluebells covers the ground in soft sunshine.",
+    "ferns": "a shady wood floor full of tall arching green ferns between two dark trunks, with small spots of sunlight on the fronds.",
+    "moss": "old stones, roots and the foot of a tree covered in deep soft bright green moss, with many tiny clear water drops on it.",
+    "fungus": "three brown toadstools stand on the grass at the top. Below them the brown earth is cut away, and a net of fine white threads joins the roots of a "
+              "tree on the left to the roots of a tree on the right.",
+    "worms": "the brown earth of a wood cut away. Three plump earthworms wind through their tunnels, and one of them pulls a fallen yellow leaf down from the grass at the top.",
+    "jay": "a jay, a fawn coloured bird with a black tail and a small patch of bright blue on its wing, stands on brown autumn leaves and pushes an acorn into the ground.",
+    "bees": "a round domed beehive of coiled golden straw stands on a wooden stool under a branch full of white blossom, and many striped bees fly in and out.",
+    "woodpecker": "a black and white woodpecker with a red cap clings to the side of a brown tree trunk beside a neat round hole.",
+    "beetles": "a large shining dark brown stag beetle with great branched jaws walks along an old mossy fallen log.",
+    "owl": "a brown tawny owl with a round face sits on a branch before a big full moon in a dark blue sky. A small vole hides in the grass far below.",
+}.items():
+    add("cards", f"card_{name}_v1", f"SUBJECT: {subject}", CARD, 6)
+
+# ---------- lessons about the whole wood ----------
+for name, subject in {
+    "storeys": "a wood seen from the side with four storeys of green. Tall wide trees fill the top, smaller trees stand under them, round bushes stand under those, and ferns and "
+               "flowers cover the ground. Golden sunbeams come down from the sky, bright at the top and fewer and thinner at each storey.",
+    "gap": "a dense dark wood with one opening in the middle, where a great tree has fallen and lies on the ground. A broad shaft of golden light falls through the opening on the "
+           "fallen trunk, and many bright green young trees grow up around it.",
+    "nitrogen": "an alder tree beside a stream, with the earth cut away below it to show its roots. Clusters of small round orange nodules, like tiny berries, sit on the roots. "
+                "The grass and flowers around the tree are rich and green.",
+    "threads": "two trees of different kinds on green grass with the brown earth cut away below them. A net of fine white threads wraps their roots, reaches far out through the "
+               "earth to small blue drops of water, and bears two red toadstools above the ground.",
+    "deadwood": "an old fallen mossy trunk in a wood, full of life: mushrooms on its bark, a stag beetle on top, a small bird at a hole, ferns beside it and a row of tiny green tree "
+                "seedlings growing along its back.",
+}.items():
+    add("lessons", f"lesson_{name}_v1", f"SUBJECT: {subject} {EMPTY if name != 'deadwood' else ''}".strip(), seeds=8)
+add("book", "storm_v1", "SUBJECT: a great storm over a wood at dusk. Dark blue clouds curl across the whole sky, tall trees bend far over to the right, one great tree falls with its "
+    f"roots torn out of the earth, and leaves fly on the wind. {EMPTY}", (1344, 768), 10)
+add("book", "black_earth_v1", "SUBJECT: after a storm. Old fallen mossy trunks lie on deep black earth under a clear pale gold morning sky, and all over the black earth stand small "
+    f"bright green seedlings. {EMPTY}", (1344, 768), 10)
+
 # ---------- the book itself ----------
 add("book", "border_tall_v2", "one long curling green vine with blue and red flowers, small strawberries and scattered gold dots "
     "climbs from the bottom to the top of the picture, painted straight on bare cream vellum. Bare vellum lies open on both sides of it.", (400, 1536), 12, VINE)
