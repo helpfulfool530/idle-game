@@ -160,6 +160,7 @@ namespace LiberSilvae
         {
             if (sureToFell != Book.Chosen) { sureToFell = Book.Chosen; Refresh(); return; }
             bool under = Book.ChosenUnder;
+            if (!Wood.S.over && Wood.S.offer == 0) Glade.Felling(Book.Chosen, under);
             if (Wood.Fell(Book.Chosen, under) && under) Book.Choose(Book.Chosen, false);
             Changed();
         }

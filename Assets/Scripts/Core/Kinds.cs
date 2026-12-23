@@ -43,7 +43,7 @@ namespace LiberSilvae
                 Words = "Keeps its needles, so it works in every season, even winter." },
             new Kind { Id = "birch", Name = "Birch", Latin = "Betula", Nature = Nature.Litter, Lets = 10, Height = 1,
                 First = new[] { 3, 3, 3 }, Adds = new[] { 0, 0, 0 }, Price = 6, Arrives = 5,
-                Arrival = "Birch seeds have blown in on the wind. Clear a place beside the pine, and sow birch there.",
+                Arrival = "Birch seeds have blown in. Clear a place beside the pine and sow birch there.",
                 Words = "Quick and cheap. Lets much light through, and each autumn its leaves make the soil richer here and next door." },
             new Kind { Id = "hazel", Name = "Hazel", Latin = "Corylus", Nature = Nature.EarlyLeaf, UnderOnly = true, Height = -9,
                 First = new[] { 2, 3, 2 }, Adds = new[] { 0, 0, 0 }, Price = 6, Arrives = 50,

@@ -21,6 +21,8 @@ namespace LiberSilvae
         string shown = "";
         float height, wanted, fall, amount, pop, change = 1, sway, shine, snow;
         Color turned = Color.white;
+        Image felled;
+        float tipped = 2, tipTo, heir, aside;
 
         /// <summary>How tall the plant is drawn now.</summary>
         public float Height => height;
@@ -109,7 +111,7 @@ namespace LiberSilvae
             Here = p.Here;
             Seedling = p.Here && p.age == Kind.Sapling && p.Growths == 0;
             Root.gameObject.SetActive(p.Here);
-            if (!p.Here) { shown = ""; height = 0; return; }
+            if (!p.Here) { shown = ""; height = heir = aside = 0; return; }
             var kind = p.Kind;
             string art = PaintingOf(p, kind);
             if (!Quill.Has(art)) art = "tree_" + kind.Id + "_sapling";
@@ -120,7 +122,7 @@ namespace LiberSilvae
             if (kind.UnderOnly && p.age < Kind.Mature) wanted *= 1.35f;
             if (art != shown)
             {
-                if (shown == "") { height = wanted * 0.25f; change = 1; old.enabled = false; green.color = bare.color = Color.white; }
+                if (shown == "") { height = Mathf.Max(heir, wanted * 0.25f); heir = 0; change = 1; old.enabled = false; green.color = bare.color = Color.white; }
                 else // it has come of age: the old painting stays until the new one has come up over it
                 {
                     bool leafless = bare.enabled && fall > 0.5f;
@@ -170,12 +172,55 @@ namespace LiberSilvae
             if (!hasBare) fall = 0; // a seedling is not drawn bare: it keeps its two leaves, withered, until spring
         }
 
+        /// <summary>
+        /// The axe: the tree that stood here tips over beside whatever is shown next. heir is the height of the plant beneath
+        /// it that takes its place, or 0, and aside is how far off that one stood.
+        /// </summary>
+        public void Topple(float side, float heir, float aside)
+        {
+            if (!Here) return;
+            if (!felled)
+            {
+                felled = Quill.Box(Root.parent, "Felled", 0, 0, 10, 10).gameObject.AddComponent<Image>();
+                felled.raycastTarget = false;
+                felled.rectTransform.anchorMin = felled.rectTransform.anchorMax = Root.anchorMin;
+                felled.rectTransform.pivot = new Vector2(0.5f, 0);
+            }
+            bool leafless = bare.enabled && fall > 0.5f;
+            var rt = felled.rectTransform;
+            rt.SetParent(Root.parent, false);
+            rt.anchoredPosition = Root.anchoredPosition;
+            rt.sizeDelta = body.sizeDelta;
+            rt.localScale = body.localScale;
+            felled.sprite = leafless ? bare.sprite : green.sprite;
+            felled.material = new Material(leafless ? frost : turn);
+            felled.enabled = true;
+            tipped = 0;
+            tipTo = side < 0 ? 86 : -86;
+            this.heir = heir;
+            this.aside = aside;
+            shown = "";
+        }
+
+        void Tip(float dt)
+        {
+            if (tipped >= 2) return;
+            tipped = Mathf.Min(2, tipped + dt * 1.1f);
+            float down = Mathf.Clamp01(tipped);
+            felled.rectTransform.localRotation = Quaternion.Euler(0, 0, tipTo * down * down * down); // slowly at first, like any tree
+            felled.color = new Color(1, 1, 1, Mathf.Clamp01((1.7f - tipped) * 2));
+            if (tipped >= 2) { felled.enabled = false; Object.Destroy(felled.material); }
+        }
+
         /// <summary>A small leap, when something in it has grown.</summary>
         public void Leap() => pop = 1;
 
         public void Frame(float dt, float wind)
         {
+            Tip(dt);
             if (!Here) return;
+            aside = Mathf.Abs(aside) < 0.5f ? 0 : aside * Mathf.Exp(-dt * 1.6f);
+            body.anchoredPosition = new Vector2(aside, 0);
             height += (wanted - height) * Mathf.Min(1, dt * (change < 1 ? 2.2f : 5));
             pop = Mathf.Max(0, pop - dt * 2.2f);
             var sprite = green.sprite;

@@ -38,7 +38,7 @@ namespace LiberSilvae
             public Text Name, UnderName;
             public PlateButton Clear;
             public Image Need, NeedLook, UnderNeed, UnderNeedLook;
-            public float Level, Drawn, Light;
+            public float Level, Drawn, Light, Lies;
         }
 
         readonly Book book;
@@ -449,6 +449,7 @@ namespace LiberSilvae
                 float foot = 34 + s.Tree.Height * 0.3f;
                 Quill.Place(s.Shade.rectTransform, Middle(i) - foot, FootY(i) - 9, foot * 2, 22);
                 s.Log.enabled = p.logs > 0;
+                if (p.logs == 0) s.Lies = 0;
                 s.Humus.color = new Color(1, 1, 1, 0.12f + 0.11f * p.rich);
                 s.Mark.enabled = book.Chosen == i;
 
@@ -456,7 +457,7 @@ namespace LiberSilvae
                 s.Clear.gameObject.SetActive(!p.open && w.AtEdge(i) && (book.Chosen == i || w.S.sugar >= w.OpenCost) || p.open && bare);
                 if (!p.open) s.Clear.Set("Clear: " + w.OpenCost, w.CanOpen(i));
                 else if (bare) s.Clear.Set("Sow here", true);
-                s.Name.text = p.tree.Here ? p.tree.Kind.Name : p.open ? "Open ground" : "Wild";
+                s.Name.text = p.tree.Here ? p.tree.Kind.Name : p.open ? p.under.Here ? "Open" : "Open ground" : "Wild";
                 s.Name.color = p.open ? Quill.Cream : new Color(0.93f, 0.86f, 0.7f, 0.6f);
                 s.UnderName.text = p.under.Here ? "over " + p.under.Kind.Name.ToLowerInvariant() : "";
                 ShowNeed(w, s.Need, s.NeedLook, i, false);
@@ -482,6 +483,16 @@ namespace LiberSilvae
             float x = under ? UnderX(place) : Middle(place);
             for (int k = 0; k < 5; k++)
                 Send(null, new Vector2(x, -FootY(place) + view.Height * 0.5f), new Vector2(x + UnityEngine.Random.Range(-70, 70), -FootY(place) + view.Height * UnityEngine.Random.Range(0.4f, 1.1f)), 0.7f, k * 0.03f);
+        }
+
+        /// <summary>A plant is about to be felled. It tips over, away from the middle, and the one beneath it moves into the light.</summary>
+        public void Felling(int place, bool under)
+        {
+            var s = spots[place];
+            var heir = book.Codex.Wood.S.places[place].under;
+            bool takes = !under && heir.Here && !heir.Kind.UnderOnly;
+            float side = under ? UnderX(place) - Middle(place) : takes ? Middle(place) - UnderX(place) : place - Wood.Places / 2 + 0.5f;
+            (under ? s.Under : s.Tree).Topple(side, takes ? s.Under.Height : 0, takes ? UnderX(place) - Middle(place) : 0);
         }
 
         /// <summary>A day is over: what each plant made rises from its crown.</summary>
@@ -551,6 +562,8 @@ namespace LiberSilvae
                 float level = 6 + (Deep - 72) * w.S.places[i].water / (float)Mathf.Max(1, w.HoldOf(w.S.places[i]));
                 s.Level += (level - s.Level) * Mathf.Min(1, dt * 4);
                 moved |= Mathf.Abs(s.Level - s.Drawn) > 0.4f;
+                s.Lies = Mathf.Min(1, s.Lies + dt);
+                s.Log.color = new Color(1, 1, 1, Mathf.Clamp01(s.Lies * 4 - 3)); // it lies there once the tree is down
                 s.Tree.Frame(dt, wet ? 2 : 1);
                 s.Under.Frame(dt, wet ? 1.6f : 0.8f);
             }
