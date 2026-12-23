@@ -76,6 +76,14 @@ namespace LiberSilvae
         void Tri(int a, int b, int c) { Triangles.Add(a); Triangles.Add(b); Triangles.Add(c); }
         void Quad(int a, int b, int c, int d) { Tri(a, b, c); Tri(a, c, d); }
 
+        /// <summary>Fills all that lies between two lines of equally many points, from one colour to the other.</summary>
+        public void Band(IReadOnlyList<Pt> above, IReadOnlyList<Pt> below, Ink top, Ink bottom)
+        {
+            int first = Points.Count;
+            for (int i = 0; i < above.Count; i++) { Add(above[i], top); Add(below[i], bottom); }
+            for (int i = 0; i + 1 < above.Count; i++) Quad(first + i * 2, first + i * 2 + 1, first + i * 2 + 3, first + i * 2 + 2);
+        }
+
         /// <summary>Fills a shape every point of which can be seen from <paramref name="centre"/>.</summary>
         public void Fill(IReadOnlyList<Pt> shape, Pt centre, Ink colour, float grow = 0)
         {
