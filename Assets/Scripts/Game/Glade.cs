@@ -59,17 +59,45 @@ namespace LiberSilvae
         static readonly float[] Across = Enumerable.Range(0, 113).Select(i => W * i / 112).ToArray();
         float drift, heat;
 
+        // On an upright page the picture is wider than its window, and moves along behind it.
+        readonly Reel reel;
+        readonly float scale = 1, seen = W, big = 1; // big is how much larger the writing is
+        float aim = float.NaN;
+        /// <summary>How much of the picture lies to the left of the window, in the picture's own units.</summary>
+        float Left => reel ? W / 2 - picture.anchoredPosition.x / scale : 0;
+        float SunX => Left + seen - 150;
+
         static float Middle(int place) => Step * (place + 0.5f);
         static bool Back(int place) => place % 2 == 0;
         static float FootY(int place) => Turf + (Back(place) ? 2 : 10);
         /// <summary>What grows beneath a tree stands a little nearer, and to one side.</summary>
         static float UnderX(int place) => Middle(place) + (place < Wood.Places / 2 + (Back(place) ? 1 : 0) ? 62 : -62);
 
-        public Glade(Book book, Transform parent)
+        /// <summary>The whole picture in its frame, or as much of it as fits into a window that is given.</summary>
+        public Glade(Book book, Transform parent, float x = X, float y = Y, float w = W, float h = H)
         {
             this.book = book;
-            picture = Quill.Box(parent, "Glade", X, Y, W, H);
-            picture.gameObject.AddComponent<RectMask2D>();
+            var window = Quill.Box(parent, "Glade", x, y, w, h);
+            window.gameObject.AddComponent<RectMask2D>();
+            picture = Quill.Box(window, "Picture", 0, 0, W, H);
+            if (w != W)
+            {
+                scale = h / H;
+                seen = w / scale;
+                big = Mathf.Clamp(1.25f / scale, 1, 1.5f);
+                var frame = Quill.Fill(parent, Quill.Ink, x - 5, y - 5, w + 10, h + 10);
+                Quill.Fill(frame.transform, new Color32(0xD9, 0xA8, 0x3A, 255), 1, 1, w + 8, h + 8);
+                frame.transform.SetSiblingIndex(window.GetSiblingIndex());
+                picture.localScale = new Vector3(scale, scale, 1);
+                picture.anchoredPosition = new Vector2(W * scale / 2, -h / 2);
+                window.gameObject.AddComponent<Image>().color = Color.clear; // so that a finger can take hold of it
+                reel = window.gameObject.AddComponent<Reel>();
+                reel.viewport = window;
+                reel.content = picture;
+                reel.vertical = false;
+                reel.scrollSensitivity = 60;
+                reel.movementType = ScrollRect.MovementType.Clamped;
+            }
             float landTall = W * 640 / 1536;
             land = Quill.Fill(picture, Color.white, 0, -26, W, landTall);
             coming = Quill.Fill(picture, Color.clear, 0, -26, W, landTall);
@@ -256,11 +284,11 @@ namespace LiberSilvae
             var s = spots[i];
             float mid = Middle(i);
             s.Mark = Quill.Fill(parent, Quill.Gold, Step * i + 10, H - 7, Step - 20, 4);
-            s.Name = Quill.Edged(Quill.Write(parent, Quill.Roman, 21, Quill.Cream, TextAnchor.MiddleCenter, Step * i, H - 34, Step, 26));
-            s.UnderName = Quill.Edged(Quill.Write(parent, Quill.Italic, 18, Quill.Cream, TextAnchor.MiddleCenter, Step * i, H - 56, Step, 24));
+            s.Name = Quill.Edged(Quill.Write(parent, Quill.Roman, Mathf.RoundToInt(21 * big), Quill.Cream, TextAnchor.MiddleCenter, Step * i, H - 8 - 26 * big, Step, 26 * big));
+            s.UnderName = Quill.Edged(Quill.Write(parent, Quill.Italic, Mathf.RoundToInt(18 * big), Quill.Cream, TextAnchor.MiddleCenter, Step * i, H - 8 - 48 * big, Step, 24 * big));
             Quill.Touch(parent, Step * i, 0, Step, H, () => book.Choose(i, false));
             Quill.Touch(parent, UnderX(i) - 42, FootY(i) - 78, 84, 108, () => book.Choose(i, spots[i].Tree.Here && !(book.Chosen == i && book.ChosenUnder)));
-            s.Clear = Quill.Button(parent, mid - 66, Turf - 58, 132, 44, 20, () => book.PressPlace(i));
+            s.Clear = Quill.Button(parent, mid - 66 * big, Turf - 14 - 44 * big, 132 * big, 44 * big, Mathf.RoundToInt(20 * big), () => book.PressPlace(i));
             s.Need = Badge(parent, Step * i + 12, H - 50, out s.NeedLook, () => book.Choose(i, false));
             s.UnderNeed = Badge(parent, Step * (i + 1) - 54, H - 50, out s.UnderNeedLook, () => book.Choose(i, true));
         }
@@ -276,12 +304,12 @@ namespace LiberSilvae
             return b;
         }
 
-        static Mote NewMote(Transform flow, bool words)
+        Mote NewMote(Transform flow, bool words)
         {
             var m = new Mote();
             if (words)
             {
-                m.Words = Quill.Edged(Quill.Write(flow, Quill.Roman, 27, Quill.Gold, TextAnchor.MiddleCenter, 0, 0, 120, 34));
+                m.Words = Quill.Edged(Quill.Write(flow, Quill.Roman, Mathf.RoundToInt(27 * big), Quill.Gold, TextAnchor.MiddleCenter, 0, 0, 160, 34 * big));
                 m.Look = m.Words;
             }
             else m.Look = Quill.Picture(flow, "mote", 0, 0, 24, 24);
@@ -401,7 +429,8 @@ namespace LiberSilvae
             return what == Short.Leaves || what == Short.Branches || what == Short.Roots;
         }
 
-        void ShowNeed(Wood w, Image badge, Image look, int place, bool under)
+        /// <summary>A badge with the sign of what a plant lacks. It is gilded when there is sugar enough to grow that.</summary>
+        public static void ShowNeed(Wood w, Image badge, Image look, int place, bool under)
         {
             var p = w.At(place, under);
             var what = under ? w.UnderDeeds[place].Short : w.TreeDeeds[place].Short;
@@ -506,7 +535,7 @@ namespace LiberSilvae
                     var view = u == 0 ? spots[i].Tree : spots[i].Under;
                     float x = u == 0 ? Middle(i) : UnderX(i), y = -FootY(i) + view.Height * (u == 0 ? 0.82f : 0.95f);
                     Send("+" + made, new Vector2(x, y), new Vector2(x, y + 44), 1.15f, i * 0.025f);
-                    if (u == 0) Send(null, new Vector2(x, y), new Vector2(W - 150, 30), 0.9f, 0.1f + i * 0.04f);
+                    if (u == 0) Send(null, new Vector2(x, y), new Vector2(SunX, 30), 0.9f, 0.1f + i * 0.04f);
                 }
         }
 
@@ -526,12 +555,44 @@ namespace LiberSilvae
             }
         }
 
+        // ---------- moving the picture along ----------
+
+        /// <summary>Brings a place into the window, with some of what stands beside it. At once, it goes to the middle.</summary>
+        public void LookAt(int place, bool atOnce = false)
+        {
+            if (!reel) return;
+            if (atOnce)
+            {
+                aim = float.NaN;
+                Slide(Mathf.Clamp(Middle(place) - seen / 2, 0, W - seen));
+                return;
+            }
+            float from = Middle(place) - Step, to = Middle(place) + Step, left = float.IsNaN(aim) ? Left : aim;
+            if (to - from > seen) left = Middle(place) - seen / 2;
+            else if (from < left) left = from;
+            else if (to > left + seen) left = to - seen;
+            else return;
+            aim = Mathf.Clamp(left, 0, W - seen);
+            reel.StopMovement();
+        }
+
+        void Follow(float dt)
+        {
+            if (!reel || float.IsNaN(aim)) return;
+            float left = Mathf.Lerp(Left, aim, Mathf.Min(1, dt * 9));
+            if (reel.Held || Mathf.Abs(left - aim) < 0.5f) aim = float.NaN; // a finger that takes the picture leads it
+            if (!reel.Held) Slide(left);
+        }
+
+        void Slide(float left) => picture.anchoredPosition = new Vector2((W / 2 - left) * scale, picture.anchoredPosition.y);
+
         // ---------- each frame ----------
 
         public void Frame(float dt)
         {
             var w = book.Codex.Wood;
             if (w == null) return;
+            Follow(dt);
             bool still = book.Game.Still;
             if (!still) drift += dt;
             var sky = w.Now;
@@ -545,7 +606,7 @@ namespace LiberSilvae
             sun.localScale = Vector3.one * (1 + 0.2f * heat);
             sunRays.localRotation = Quaternion.Euler(0, 0, -drift * 8);
             float lift = new[] { 0, 14, 0, -26 }[(int)w.Season];
-            sun.anchoredPosition = new Vector2(sun.anchoredPosition.x, Mathf.Lerp(sun.anchoredPosition.y, -77 + lift, ease));
+            sun.anchoredPosition = new Vector2(SunX + 59, Mathf.Lerp(sun.anchoredPosition.y, -77 + lift, ease));
             dusk.color = new Color(0.08f, 0.1f, 0.24f, 0.10f * cloudLayer.alpha + (w.Season == Season.Winter ? 0.08f : 0));
 
             // One slow breath of light for each day.

@@ -20,6 +20,9 @@ namespace LiberSilvae
         public int Chosen { get; private set; } = 3;
         public bool ChosenUnder { get; private set; }
 
+        /// <summary>Which of the three shelves of the lasting pages is shown on an upright page.</summary>
+        public int Shelf;
+
         Ribbon turned;
         Page page;
         GladePage gladePage;
@@ -32,10 +35,15 @@ namespace LiberSilvae
         Text overlayTitle, overlayText;
         PlateButton overlayButton;
         Action overlayThen;
+        (string heading, string words, string button, string art) overlaySaid;
         readonly RectTransform[] ribbons = new RectTransform[3];
         readonly Image[] ribbonImages = new Image[3];
-        GameObject lessonNews;
-        float refreshIn;
+        readonly PlateButton[] tabs = new PlateButton[3];
+        GameObject lessonNews, canvas;
+        float refreshIn, misfit;
+
+        /// <summary>On an upright page the ribbons lie along the foot, from here down.</summary>
+        public static float TabsY => Sheet.H - 86;
 
         /// <summary>Whether something lies over the picture that must be answered first.</summary>
         public bool Waiting => overlay.activeSelf || cards.Shown;
@@ -51,14 +59,28 @@ namespace LiberSilvae
             if (!FindAnyObjectByType<EventSystem>())
                 new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
 
-            var canvas = new GameObject("Book", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            Sheet.Fit();
+            Lay();
+            Restart();
+        }
+
+        /// <summary>Lays out every page for the window as it is now.</summary>
+        void Lay()
+        {
+            if (canvas)
+            {
+                canvas.SetActive(false);
+                Destroy(canvas);
+            }
+            EventSystem.current.pixelDragThreshold = Sheet.Slip;
+            canvas = new GameObject("Book", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvas.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1600, 900);
+            scaler.referenceResolution = new Vector2(Sheet.W, Sheet.H);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
-            Spread = Quill.Box(canvas.transform, "Spread", 0, 0, 1600, 900);
+            Spread = Quill.Box(canvas.transform, "Spread", 0, 0, Sheet.W, Sheet.H);
             Spread.anchorMin = Spread.anchorMax = new Vector2(0.5f, 0.5f);
             Spread.anchoredPosition = Vector2.zero;
 
@@ -69,7 +91,20 @@ namespace LiberSilvae
             BindRibbons();
             cards = new Cards(this);
             BindOverlay();
-            Restart();
+        }
+
+        /// <summary>The window has changed its shape, as when a phone is turned: the same page is laid out anew.</summary>
+        void LayAgain()
+        {
+            bool said = overlay.activeSelf;
+            var then = overlayThen;
+            int lesson = lessonsPage.Reading;
+            Sheet.Fit();
+            Lay();
+            page = null;
+            Turn(turned);
+            if (turned == Ribbon.Lessons && lesson >= 0) lessonsPage.Read(lesson);
+            if (said) Say(overlaySaid.heading, overlaySaid.words, overlaySaid.button, then, overlaySaid.art);
         }
 
         /// <summary>Opens the book where it was left, or at its very beginning.</summary>
@@ -87,6 +122,18 @@ namespace LiberSilvae
 
         void BindRibbons()
         {
+            if (Sheet.Tall)
+            {
+                string[] names = { "The Wood", "The Book", "Lessons" };
+                for (int i = 0; i < 3; i++)
+                {
+                    var target = (Ribbon)i;
+                    tabs[i] = Quill.Button(Spread, 16 + i * 231, TabsY, 226, 74, 27, () => Turn(target));
+                    tabs[i].Label.text = names[i];
+                }
+                lessonNews = Quill.Picture(tabs[2].transform, "mote", 184, 4, 34, 34).gameObject;
+                return;
+            }
             string[] letters = { "W", "B", "L" };
             for (int i = 0; i < 3; i++)
             {
@@ -102,7 +149,7 @@ namespace LiberSilvae
 
         void BindOverlay()
         {
-            var shade = Quill.Fill(Spread, new Color(0.08f, 0.04f, 0.02f, 0.74f), -2000, -2000, 5600, 4900, true);
+            var shade = Quill.Fill(Spread, new Color(0.08f, 0.04f, 0.02f, 0.74f), -2000, -2000, 5600, 4900 + Sheet.H - 900, true);
             overlay = shade.gameObject;
             overlayFrame = Quill.Picture(shade.transform, "card", 0, 0, 100, 100, 14).rectTransform;
             overlayArt = Quill.Fill(overlayFrame, Color.white, 10, 10, 80, 80);
@@ -127,25 +174,54 @@ namespace LiberSilvae
             const float O = 2000;
             bool has = Quill.Has(art);
             var sprite = has ? Quill.Art(art) : null;
-            bool wide = has && sprite.rect.width > sprite.rect.height;
-            float artW = wide ? 640 : 446, artH = has ? artW * sprite.rect.height / sprite.rect.width : 0;
-            float leafH = wide ? 400 : 500;
-            Quill.Place(overlayLeaf, O + (has && !wide ? 654 : 420), O + (wide ? 62 + artH + 16 : 200), 760, leafH);
-            overlayFrame.gameObject.SetActive(has);
-            if (has)
-            {
-                Quill.Place(overlayFrame, O + (wide ? 800 - artW / 2 - 10 : 176), O + (wide ? 46 : 200 + 250 - artH / 2 - 10), artW + 20, artH + 20);
-                Quill.Place(overlayArt.rectTransform, 10, 10, artW, artH);
-                overlayArt.sprite = sprite;
-            }
-            Quill.Place(overlayTitle.rectTransform, 40, wide ? 22 : 34, 680, wide ? 54 : 100);
-            Quill.Place(overlayText.rectTransform, 60, wide ? 78 : 130, 640, wide ? 230 : 260);
-            Quill.Place((RectTransform)overlayButton.transform, 230, wide ? 316 : 404, 300, 60);
+            overlaySaid = (heading, words, button, art);
             overlayTitle.text = heading;
             overlayText.text = words;
             overlayButton.Label.text = button;
             overlayThen = then;
             overlay.SetActive(true);
+            overlayFrame.gameObject.SetActive(has);
+            if (has) overlayArt.sprite = sprite;
+            if (Sheet.Tall) { SayTall(O, sprite); return; }
+            bool wide = has && sprite.rect.width > sprite.rect.height;
+            float artW = wide ? 640 : 446, artH = has ? artW * sprite.rect.height / sprite.rect.width : 0;
+            float leafH = wide ? 400 : 500;
+            Quill.Place(overlayLeaf, O + (has && !wide ? 654 : 420), O + (wide ? 62 + artH + 16 : 200), 760, leafH);
+            if (has)
+            {
+                Quill.Place(overlayFrame, O + (wide ? 800 - artW / 2 - 10 : 176), O + (wide ? 46 : 200 + 250 - artH / 2 - 10), artW + 20, artH + 20);
+                Quill.Place(overlayArt.rectTransform, 10, 10, artW, artH);
+            }
+            Quill.Place(overlayTitle.rectTransform, 40, wide ? 22 : 34, 680, wide ? 54 : 100);
+            Quill.Place(overlayText.rectTransform, 60, wide ? 78 : 130, 640, wide ? 230 : 260);
+            Quill.Place((RectTransform)overlayButton.transform, 230, wide ? 316 : 404, 300, 60);
+        }
+
+        /// <summary>On an upright page the picture is always above, and the leaf is as tall as its words.</summary>
+        void SayTall(float o, Sprite art)
+        {
+            const float LeafW = 688;
+            Quill.Place(overlayTitle.rectTransform, 44, 0, LeafW - 88, 10);
+            Quill.Place(overlayText.rectTransform, 44, 0, LeafW - 88, 10);
+            float title = overlayTitle.preferredHeight, text = overlayText.preferredHeight, leafH = 44 + title + 24 + text + 30 + 80 + 40;
+            float artW = 0, artH = 0;
+            if (art)
+            {
+                float fit = Mathf.Min(640 / art.rect.width, Mathf.Min(560, Sheet.H - leafH - 60) / art.rect.height);
+                artW = art.rect.width * fit;
+                artH = art.rect.height * fit;
+            }
+            float y = o + (Sheet.H - leafH - (art ? artH + 32 : 0)) / 2;
+            if (art)
+            {
+                Quill.Place(overlayFrame, o + (Sheet.W - artW) / 2 - 10, y, artW + 20, artH + 20);
+                Quill.Place(overlayArt.rectTransform, 10, 10, artW, artH);
+                y += artH + 32;
+            }
+            Quill.Place(overlayLeaf, o + (Sheet.W - LeafW) / 2, y, LeafW, leafH);
+            Quill.Place(overlayTitle.rectTransform, 44, 44, LeafW - 88, title);
+            Quill.Place(overlayText.rectTransform, 44, 68 + title, LeafW - 88, text);
+            Quill.Place((RectTransform)overlayButton.transform, (LeafW - 400) / 2, 98 + title + text, 400, 80);
         }
 
         // ---------- turning pages ----------
@@ -158,6 +234,7 @@ namespace LiberSilvae
             page = to == Ribbon.Pages ? pagesPage : to == Ribbon.Lessons ? (Page)lessonsPage : gladePage;
             Game.Reading = to != Ribbon.Wood; // no one should lose a day to reading
             page.Show(true);
+            if (to == Ribbon.Lessons) lessonsPage.Shut();
             if (to == Ribbon.Lessons && Newest >= 0) lessonsPage.Read(Newest);
             page.Opened();
             Refresh();
@@ -198,6 +275,12 @@ namespace LiberSilvae
             for (int i = 0; i < 3; i++)
             {
                 bool chosen = i == (int)turned;
+                if (Sheet.Tall)
+                {
+                    tabs[i].gameObject.SetActive(i != 0 || Codex.Wood != null);
+                    tabs[i].Choose(tabs[i].Label.text, chosen);
+                    continue;
+                }
                 ribbons[i].gameObject.SetActive(i != 0 || Codex.Wood != null);
                 ribbonImages[i].color = chosen ? RibbonColours[i] : Color.Lerp(RibbonColours[i], new Color(0.35f, 0.27f, 0.2f), 0.45f);
                 ribbons[i].anchoredPosition = new Vector2((chosen ? 1522 : 1530) + 36, ribbons[i].anchoredPosition.y);
@@ -207,6 +290,8 @@ namespace LiberSilvae
         void Update()
         {
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            misfit = Sheet.Misfits ? misfit + dt : 0;
+            if (misfit > 0.25f) { misfit = 0; LayAgain(); } // once the window has come to rest
             if ((refreshIn -= dt) <= 0) Refresh();
             page.Frame(dt);
             cards.Frame(dt);

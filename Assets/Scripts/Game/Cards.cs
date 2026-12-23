@@ -6,7 +6,10 @@ namespace LiberSilvae
     /// <summary>Three cards or four, turned over one by one. Time waits until one is chosen.</summary>
     public sealed class Cards
     {
-        const float CardW = 250, CardH = 430;
+        const float O = 2000; // the shade reaches this far beyond the page
+        static float CardW => Sheet.Tall ? 680 : 250;
+        /// <summary>On an upright page the cards lie one above another, with the picture beside the words.</summary>
+        static float CardH => Sheet.Tall ? Mathf.Min(250, (Sheet.H - 196) / 4 - 14) : 430;
 
         sealed class Card
         {
@@ -28,23 +31,35 @@ namespace LiberSilvae
         public Cards(Book book)
         {
             this.book = book;
-            var shade = Quill.Fill(book.Spread, new Color(0.07f, 0.04f, 0.02f, 0.66f), -2000, -2000, 5600, 4900, true);
+            var shade = Quill.Fill(book.Spread, new Color(0.07f, 0.04f, 0.02f, Sheet.Tall ? 0.86f : 0.66f), -2000, -2000, 5600, 4900 + Sheet.H - 900, true);
             box = shade.gameObject;
-            title = Quill.Edged(Quill.Write(shade.transform, Quill.Uncial, 42, Quill.Gold, TextAnchor.MiddleCenter, 2000 + 200, 2000 + 120, 1200, 60));
-            under = Quill.Edged(Quill.Write(shade.transform, Quill.Italic, 26, Quill.Cream, TextAnchor.MiddleCenter, 2000 + 200, 2000 + 178, 1200, 40));
+            float wide = Sheet.Tall ? 680 : 1200, left = O + (Sheet.W - wide) / 2;
+            title = Quill.Edged(Quill.Write(shade.transform, Quill.Uncial, 42, Quill.Gold, TextAnchor.MiddleCenter, left, O + 120, wide, 60));
+            under = Quill.Edged(Quill.Write(shade.transform, Quill.Italic, 26, Quill.Cream, TextAnchor.MiddleCenter, left, O + 178, wide, Sheet.Tall ? 70 : 40));
             for (int i = 0; i < 4; i++)
             {
                 int n = i;
                 var c = cards[i] = new Card();
                 c.Rect = Quill.Box(shade.transform, "Card", 0, 0, CardW, CardH);
-                var back = Quill.Picture(c.Rect, "card_back", 0, 0, CardW, CardH);
+                var back = Quill.Picture(c.Rect, Sheet.Tall ? "card_back_wide" : "card_back", 0, 0, CardW, CardH);
                 c.Back = back.gameObject;
                 var face = Quill.Picture(c.Rect, "card", 0, 0, CardW, CardH, 14, true);
                 c.Face = face.gameObject;
-                c.Picture = Quill.Fill(face.transform, Color.white, 13, 13, CardW - 26, (CardW - 26) * 590 / 480f - 12);
-                c.Part = Quill.Edged(Quill.Write(face.transform, Quill.Italic, 19, Quill.Cream, TextAnchor.MiddleLeft, 22, 246, 200, 28));
-                c.Name = Quill.Write(face.transform, Quill.Uncial, 24, Quill.Rubric, TextAnchor.MiddleCenter, 10, 281, CardW - 20, 34);
-                c.Words = Quill.Write(face.transform, Quill.Roman, 19, Quill.Ink, TextAnchor.UpperCenter, 18, 315, CardW - 36, 86);
+                if (Sheet.Tall)
+                {
+                    float tall = CardH - 26, across = tall * 480 / 590f, x = 13 + across + 22;
+                    c.Picture = Quill.Fill(face.transform, Color.white, 13, 13, across, tall);
+                    c.Part = Quill.Write(face.transform, Quill.Italic, 24, Quill.FadedInk, TextAnchor.MiddleRight, CardW - 172, 20, 150, 36);
+                    c.Name = Quill.Write(face.transform, Quill.Uncial, 32, Quill.Rubric, TextAnchor.MiddleLeft, x, 18, CardW - x - 100, 40);
+                    c.Words = Quill.Write(face.transform, Quill.Roman, 27, Quill.Ink, TextAnchor.UpperLeft, x, 66, CardW - x - 22, CardH - 80);
+                }
+                else
+                {
+                    c.Picture = Quill.Fill(face.transform, Color.white, 13, 13, CardW - 26, (CardW - 26) * 590 / 480f - 12);
+                    c.Part = Quill.Edged(Quill.Write(face.transform, Quill.Italic, 19, Quill.Cream, TextAnchor.MiddleLeft, 22, 246, 200, 28));
+                    c.Name = Quill.Write(face.transform, Quill.Uncial, 24, Quill.Rubric, TextAnchor.MiddleCenter, 10, 281, CardW - 20, 34);
+                    c.Words = Quill.Write(face.transform, Quill.Roman, 19, Quill.Ink, TextAnchor.UpperCenter, 18, 315, CardW - 36, 86);
+                }
                 c.Words.lineSpacing = 0.96f;
                 var b = face.gameObject.AddComponent<Button>();
                 b.targetGraphic = face;
@@ -76,13 +91,19 @@ namespace LiberSilvae
                 under.text = says + "Choose who comes to live in the wood.";
             }
             int count = w.S.choices.Count;
-            float gap = CardW + 34, from = 2000 + 800 - (count - 1) * gap / 2;
+            float gap = CardW + 34, from = O + Sheet.W / 2 - (count - 1) * gap / 2;
+            float step = CardH + 14, top = O + Mathf.Max(168, (Sheet.H - count * step) / 2 + 60);
+            if (Sheet.Tall)
+            {
+                Quill.Place(title.rectTransform, O + 20, top - 148, 680, 56);
+                Quill.Place(under.rectTransform, O + 20, top - 88, 680, 70);
+            }
             for (int i = 0; i < cards.Length; i++)
             {
                 var c = cards[i];
                 c.Rect.gameObject.SetActive(i < count);
                 if (i >= count) continue;
-                c.Rect.anchoredPosition = new Vector2(from + i * gap, -(2000 + 450));
+                c.Rect.anchoredPosition = Sheet.Tall ? new Vector2(O + Sheet.W / 2, -(top + i * step + CardH / 2)) : new Vector2(from + i * gap, -(O + 450));
                 c.Turn = -0.35f - i * 0.16f;
                 c.Over = false;
                 c.Face.SetActive(false);
@@ -121,8 +142,8 @@ namespace LiberSilvae
                 bool face = t > 0.5f;
                 if (c.Face.activeSelf != face) { c.Face.SetActive(face); c.Back.SetActive(!face); }
                 float turn = Mathf.Max(0.02f, Mathf.Abs(Mathf.Cos(t * Mathf.PI)));
-                float rise = c.Turn >= 1 && c.Over ? 1.05f : 1, now = Mathf.Lerp(c.Rect.localScale.y, rise, Mathf.Min(1, dt * 12));
-                c.Rect.localScale = new Vector3(turn * now, now, 1);
+                float rise = c.Turn >= 1 && c.Over ? Sheet.Tall ? 1.02f : 1.05f : 1, now = Mathf.Lerp(c.Rect.localScale.y, rise, Mathf.Min(1, dt * 12));
+                c.Rect.localScale = Sheet.Tall ? new Vector3(now, turn * now, 1) : new Vector3(turn * now, now, 1);
             }
         }
     }

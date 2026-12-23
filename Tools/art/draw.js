@@ -130,7 +130,24 @@ function frame(g, fx, fy, fw, fh, b, nx, ny) {
   g.fillStyle = C.ink; g.fillRect(fx + b - 1.5, fy + b - 1.5, fw - 2 * b + 3, fh - 2 * b + 3);
 }
 
+function cardBack(g, w, h) {
+  g.fillStyle = C.ink; g.beginPath(); g.roundRect(0, 0, w, h, 9); g.fill(); g.fillStyle = gilt(g, 0, 0, w, h); g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 8); g.fill();
+  g.save(); g.beginPath(); g.roundRect(9, 9, w - 18, h - 18, 4); g.clip(); sky('#7a2a24', '#4a1512', 'rgba(222,178,72,.5)', (g, x, y) => fleur(g, x, y, .9))(g, w, h); g.restore();
+  g.strokeStyle = C.ink; g.lineWidth = 1.5; g.beginPath(); g.roundRect(9, 9, w - 18, h - 18, 4); g.stroke();
+  g.beginPath(); g.arc(w / 2, h / 2, 52, 0, 7); g.fillStyle = gilt(g, w / 2 - 52, h / 2 - 52, 104, 104); g.fill(); g.stroke(); g.beginPath(); g.arc(w / 2, h / 2, 44, 0, 7); g.fillStyle = C.blueDark; g.fill(); g.stroke();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; leaf(g, w / 2 + Math.cos(a) * 8, h / 2 + Math.sin(a) * 8, a, 1.7, i % 2 ? C.gold : C.green); } bezant(g, w / 2, h / 2, 8);
+}
+
 window.ART = {
+  // The upright page of a phone. It is stretched to the height of the window.
+  page_tall: { w: 720, h: 1400, scale: 1.25, jpg: true, draw(g, w, h) {
+    g.fillStyle = '#5b2018'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = C.goldDark; g.lineWidth = 1.6; g.strokeRect(3.5, 3.5, w - 7, h - 7);
+    const X = 6, Y = 6, W = w - 12, H = h - 12; g.save(); g.beginPath(); g.rect(X, Y, W, H); g.clip(); g.fillStyle = C.page; g.fillRect(X, Y, W, H);
+    noise(g, w, h, .05, 200, '150,100,40'); noise(g, w, h, .01, 70, '255,248,225');
+    for (const [x0, y0, x1, y1] of [[X, 0, X + 40, 0], [X + W, 0, X + W - 40, 0], [0, Y, 0, Y + 40], [0, Y + H, 0, Y + H - 40]]) { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, 'rgba(120,75,30,.3)'); q.addColorStop(1, 'rgba(120,75,30,0)'); g.fillStyle = q; g.fillRect(X, Y, W, H); }
+    g.restore();
+  } },
   // One picture on the left, writing on the right.
   book: { w: 1600, h: 900, jpg: true, draw(g, w, h) {
     onVellum(g, w, h, (X, Y, W, H) => {
@@ -171,13 +188,8 @@ window.ART = {
     g.fillStyle = C.ink; g.beginPath(); g.roundRect(0, 0, w, h, 9); g.fill(); g.fillStyle = gilt(g, 0, 0, w, h); g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 8); g.fill();
     g.fillStyle = C.ink; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 4); g.fill(); g.fillStyle = '#f3e6c4'; g.beginPath(); g.roundRect(9.5, 9.5, w - 19, h - 19, 3); g.fill();
   } },
-  card_back: { w: 260, h: 412, jpg: true, draw(g, w, h) {
-    g.fillStyle = C.ink; g.beginPath(); g.roundRect(0, 0, w, h, 9); g.fill(); g.fillStyle = gilt(g, 0, 0, w, h); g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 8); g.fill();
-    g.save(); g.beginPath(); g.roundRect(9, 9, w - 18, h - 18, 4); g.clip(); sky('#7a2a24', '#4a1512', 'rgba(222,178,72,.5)', (g, x, y) => fleur(g, x, y, .9))(g, w, h); g.restore();
-    g.strokeStyle = C.ink; g.lineWidth = 1.5; g.beginPath(); g.roundRect(9, 9, w - 18, h - 18, 4); g.stroke();
-    g.beginPath(); g.arc(w / 2, h / 2, 52, 0, 7); g.fillStyle = gilt(g, w / 2 - 52, h / 2 - 52, 104, 104); g.fill(); g.stroke(); g.beginPath(); g.arc(w / 2, h / 2, 44, 0, 7); g.fillStyle = C.blueDark; g.fill(); g.stroke();
-    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; leaf(g, w / 2 + Math.cos(a) * 8, h / 2 + Math.sin(a) * 8, a, 1.7, i % 2 ? C.gold : C.green); } bezant(g, w / 2, h / 2, 8);
-  } },
+  card_back: { w: 260, h: 412, jpg: true, draw: cardBack },
+  card_back_wide: { w: 680, h: 236, scale: 1.25, jpg: true, draw: cardBack }, // for the upright page
   badge: { w: 56, h: 56, draw(g) { g.beginPath(); g.arc(28, 28, 25, 0, 7); g.fillStyle = '#f3e6c4'; g.fill(); g.lineWidth = 2; g.strokeStyle = C.ink; g.stroke(); } },
   badge_gold: { w: 56, h: 56, draw(g) { g.beginPath(); g.arc(28, 28, 25, 0, 7); g.fillStyle = gilt(g, 3, 3, 50, 50); g.fill(); g.lineWidth = 2; g.strokeStyle = C.ink; g.stroke(); g.beginPath(); g.arc(28, 28, 20.5, 0, 7); g.fillStyle = '#fbf0d2'; g.fill(); g.lineWidth = 1; g.stroke(); } },
   halo: { w: 80, h: 80, draw(g) { const q = g.createRadialGradient(40, 40, 3, 40, 40, 40); q.addColorStop(0, 'rgba(255,236,160,.9)'); q.addColorStop(.35, 'rgba(255,220,120,.42)'); q.addColorStop(1, 'rgba(255,215,110,0)'); g.fillStyle = q; g.fillRect(0, 0, 80, 80); } },
