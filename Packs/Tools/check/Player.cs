@@ -6,7 +6,7 @@ using LiberSeminum;
 /// <summary>One boss fight: who, how long it took, how low the First Pine was brought, and how many trees were lost.</summary>
 sealed class Fight { public int Page, Year, Season, TreesLost; public double Seconds, PineLow = 1, ByPen; public bool Won; }
 
-sealed class YearPlayed { public double Minutes; public bool Won; public int Season, Rings, Opened, Carved, Page; public List<Fight> Fights = new(); public int[] Quiet = { -1, -1, -1, -1 }; public bool FellQuietly; }
+sealed class YearPlayed { public double Minutes; public bool Won; public int Season, Rings, Opened, Carved, Page; public List<Fight> Fights = new(); public int[] Quiet = { -1, -1, -1, -1 }; public bool FellQuietly; public double Spare, Cards; }
 
 /// <summary>A way of playing: how long each act takes, how often a card lands in a poor place, and how much of a boss fight the quill is held on the boss.</summary>
 sealed class Style { public string Name; public double Act, Clumsy, Pen; }
@@ -45,6 +45,8 @@ static class Player
             }
             else if (f.S.bossOut) fight = new Fight { Page = f.Page, Year = c.S.years + 1, Season = f.S.season };
             f.Happened.Clear();
+            int top = Packet.All.Length - 1; while (!f.Open(top)) top--;
+            if (f.S.sugar > 2 * f.Price(top)) year.Spare += 0.1;
             if (f.S.over) { year.FellQuietly = !f.S.won && (year.Fights.Count == 0 || year.Fights[^1].Won || year.Fights[^1].Season != f.S.season); break; }
             if (fight != null && (scratch -= 0.1) <= 0)
             {
@@ -62,6 +64,7 @@ static class Player
                 act = style.Act;
                 if (f.S.hand.Count > 0)
                 {
+                    year.Cards++;
                     if (chance.NextDouble() < style.Clumsy) Fumble(f, chance);
                     else Steward.PlayOne(f);
                 }

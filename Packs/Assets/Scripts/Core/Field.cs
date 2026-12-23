@@ -176,7 +176,22 @@ namespace LiberSeminum
             var c = Card.All[t.card];
             if (c.Strike == Strike.None) return 0;
             int n = c.Power[t.stage] + G.Power[t.card] + t.rings * (c.Power[3] / 5 + 1);
+            if (t.stage > 0) n += (int)Math.Ceiling(Lent(p) * (c.Every > 0 ? c.Every : 1));
             return t.gilt ? n * 2 : n;
+        }
+
+        /// <summary>What the trees beside this one lend it for every second of fighting.</summary>
+        public int Lent(int p)
+        {
+            int n = 0;
+            foreach (int q in Beside(p))
+            {
+                var o = S.plots[q];
+                if (o.Empty || Card.All[o.card].Lends == null) continue;
+                int lends = Card.All[o.card].Lends[o.stage];
+                n += o.gilt ? lends * 2 : lends;
+            }
+            return n;
         }
 
         public int HelperPower(int p)
@@ -189,11 +204,12 @@ namespace LiberSeminum
         // ---------- packets and cards ----------
 
         public bool Open(int packet) => packetsOpen[packet];
+        public static double Dearer = 0.25;
         public int Price(int packet)
         {
             int n = 0;
             foreach (int b in S.bought) n += b;
-            return Math.Max(5, Packet.All[packet].Price * (20 + n * (n + 5)) / 20 - G.Cheaper);
+            return Math.Max(5, (int)(Packet.All[packet].Price * (20L + n * (n + 5) + (long)(n * n * n * Dearer)) / 20) - G.Cheaper);
         }
 
         public bool Buy(int packet)
@@ -551,30 +567,30 @@ namespace LiberSeminum
         // year, then one for each year of the book; the columns are the seasons. Found by Tools/check tune, for fights of an even length.
         public static readonly double[,] LifeTimes =
         {
-            { 1.1, 2, 3, 2.4 },
-            { 1.1, 2, 6.6, 9 },
-            { 3.3, 24, 22, 10 },
-            { 3.3, 24, 22, 14 },
-            { 3.3, 24, 22, 14 },
-            { 3.3, 24, 22, 14 },
+            { 1.2, 3.3, 2.6, 1.7 },
+            { 1.2, 3.3, 3.3, 7.1 },
+            { 2.1, 42, 31, 8.7 },
+            { 3.8, 44, 33, 12 },
+            { 4.5, 44, 33, 12 },
+            { 12, 44, 33, 12 },
         };
         public static readonly double[,] BossLife =
         {
-            { 1.3, 1.9, 6, 6.4 },
-            { 6.4, 16, 32, 43 },
-            { 21, 45, 69, 91 },
-            { 28, 57, 99, 140 },
-            { 30, 62, 110, 150 },
-            { 31, 62, 110, 150 },
+            { 1.8, 3.2, 7.2, 6.6 },
+            { 3.5, 15, 23, 29 },
+            { 30, 68, 90, 94 },
+            { 48, 88, 130, 140 },
+            { 49, 89, 130, 150 },
+            { 49, 89, 130, 150 },
         };
         public static readonly double[,] BossBite =
         {
-            { 2.3, 3, 3, 3 },
-            { 2.3, 3, 3, 3 },
-            { 3.6, 5.4, 5.4, 5.4 },
-            { 6.5, 8.8, 9, 9 },
-            { 9.7, 8.8, 9, 15 },
-            { 13, 11, 9, 15 },
+            { 3, 3, 3, 3 },
+            { 2.8, 0.74, 0.6, 1.3 },
+            { 5.4, 5.4, 5.4, 5.4 },
+            { 9, 9, 9, 9 },
+            { 15, 6.1, 6.3, 15 },
+            { 24, 6, 4, 4 },
         };
         public static readonly double[] BiteTimes = { 1, 1.2, 1.8, 3, 5, 8 };
         /// <summary>Which row of the tables this year is played by.</summary>

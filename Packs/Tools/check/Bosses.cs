@@ -12,8 +12,12 @@ static class Bosses
     public static int Run(string[] args)
     {
         int games = args.Length > 1 ? int.Parse(args[1]) : 300;
-        if (args[0] == "cards") { Cards(games); return 0; }
-        if (args[0] == "tune") Tune(games, args.Length > 2 ? int.Parse(args[2]) : 20);
+        if (args[0] == "cards") { Cards(games, args.Skip(2).ToArray()); return 0; }
+        if (args[0] == "tune")
+        {
+            Tune(games, args.Length > 2 ? int.Parse(args[2]) : 20);
+            if (args.Contains("write")) Write();
+        }
         Report(Play(games, 0), args.Contains("-v"));
         return 0;
     }
@@ -34,7 +38,7 @@ static class Bosses
     }
 
     /// <summary>What each card is worth: whole games without it, and with three times as many of it.</summary>
-    static void Cards(int games)
+    static void Cards(int games, string[] only)
     {
         (double won, double minutes, double fights) Worth()
         {
@@ -46,7 +50,7 @@ static class Bosses
         var plain = Worth();
         Console.WriteLine($"as it is: {plain.won:0} of 100 years won, {plain.minutes:0} minutes to the end, {plain.fights:0.0} of 100 fights won");
         Console.WriteLine("card            without it: years  minutes  fights     three times as many: years  minutes  fights");
-        foreach (var c in Card.All)
+        foreach (var c in Card.All.Where(c => only.Length == 0 || only.Contains(c.Id)))
         {
             int weight = c.Weight;
             c.Weight = 0; var none = Worth();
@@ -60,8 +64,9 @@ static class Bosses
 
     /// <summary>The fights we want, for all three kinds of player together: how many seconds, and how many of a hundred are won.</summary>
     static int Pages => Field.LifeTimes.GetLength(0);
-    static readonly double[] Seconds = { 26, 29, 34, 40 };
-    static readonly double[,] Won = { { .97, .93, .87, .75 }, { .97, .93, .87, .78 }, { .97, .94, .90, .82 }, { .97, .94, .90, .82 }, { .97, .94, .90, .82 }, { .97, .94, .90, .82 } };
+    static double Seconds(int page, int s) => (page == 1 ? new double[] { 17, 20, 25, 30 } : new double[] { 26, 29, 34, 40 })[s];
+    // Page 1 is met only by those who lost their first year, so it is kinder.
+    static readonly double[,] Won = { { .97, .93, .87, .75 }, { .98, .96, .93, .88 }, { .97, .94, .90, .82 }, { .97, .94, .90, .82 }, { .97, .94, .90, .82 }, { .97, .94, .90, .82 } };
     /// <summary>Trees eaten in the quiet part of each season, before the great beast comes.</summary>
     static readonly double[] Eaten = { 0.7, 1.2, 1.8, 2.5 };
 
@@ -88,11 +93,11 @@ static class Bosses
                     if (f.Count < 20) continue;
                     // A lost fight counts as a long one, for the player was not getting through.
                     double mid = Mid(f.Select(a => a.Won ? a.Seconds : 120)), won = (double)f.Count(a => a.Won) / f.Count;
-                    life[ch, s] *= Math.Clamp(Math.Pow(Seconds[s] / mid, strength) * Math.Exp(strength * 1.2 * (won - Won[ch, s])), 0.6, 1.7);
+                    life[ch, s] *= Math.Clamp(Math.Pow(Seconds(ch, s) / mid, strength) * Math.Exp(strength * 1.2 * (won - Won[ch, s])), 0.6, 1.7);
                     bite[ch, s] *= Math.Clamp(Math.Exp(strength * 2.5 * (won - Won[ch, s])), 0.6, 1.6);
                     // A bite that fells the First Pine at once is no fight either.
                     bite[ch, s] = Math.Clamp(bite[ch, s], Field.BiteTimes[ch] / 2, Field.BiteTimes[ch] * 3);
-                    off += Math.Abs(Math.Log(mid / Seconds[s])) + 2 * Math.Abs(won - Won[ch, s]);
+                    off += Math.Abs(Math.Log(mid / Seconds(ch, s))) + 2 * Math.Abs(won - Won[ch, s]);
                 }
             // A later year is never easier than the one before.
             for (int ch = 1; ch < Pages; ch++) for (int s = 0; s < 4; s++) { waves[ch, s] = Math.Max(waves[ch, s], waves[ch - 1, s]); life[ch, s] = Math.Max(life[ch, s], life[ch - 1, s]); }
@@ -111,6 +116,21 @@ static class Bosses
             Console.WriteLine(new[] { "LifeTimes", "BossLife", "BossBite" }[t]);
             for (int ch = 0; ch < Pages; ch++) Console.WriteLine("            { " + string.Join(", ", Enumerable.Range(0, 4).Select(s => tables[t][ch, s].ToString())) + " },");
         }
+    }
+
+    /// <summary>Puts the numbers found into the game itself, so that nobody has to copy them.</summary>
+    static void Write()
+    {
+        const string file = "Assets/Scripts/Core/Field.cs";
+        string text = System.IO.File.ReadAllText(file);
+        foreach (var (name, table) in new[] { ("LifeTimes", Field.LifeTimes), ("BossLife", Field.BossLife), ("BossBite", Field.BossBite) })
+        {
+            int from = text.IndexOf("double[,] " + name + " ="), to = text.IndexOf("};\n", from);
+            var rows = Enumerable.Range(0, Pages).Select(ch => "            { " + string.Join(", ", Enumerable.Range(0, 4).Select(s => table[ch, s].ToString(System.Globalization.CultureInfo.InvariantCulture))) + " },\n");
+            text = text[..from] + "double[,] " + name + " =\n        {\n" + string.Concat(rows) + "        " + text[to..];
+        }
+        System.IO.File.WriteAllText(file, text);
+        Console.WriteLine("written into " + file);
     }
 
     /// <summary>Two figures are enough.</summary>
@@ -146,13 +166,13 @@ static class Bosses
                     var w = f.Where(a => a.Won).Select(a => a.Seconds).ToList();
                     Console.WriteLine($"{ch,3}  {Names[s],-12} {who?.Name ?? "everyone",-11} {f.Count,4}  {100.0 * w.Count / f.Count,4:0}   {Mid(w, .1),4:0} {Mid(w),4:0} {Mid(w, .9),4:0}      {Mid(f.Select(a => a.PineLow)),5:0.00}       {f.Average(a => a.TreesLost),5:0.0}       {100 * f.Average(a => a.ByPen),4:0}");
                 }
-        Console.WriteLine("page   lost before the boss came, of a hundred (sp/su/au/wi)    trees lost before it    years won%  minutes");
+        Console.WriteLine("page   lost before the boss came, of a hundred (sp/su/au/wi)    trees lost before it    years won%  minutes  packets  cards a minute  sugar to spare%");
         for (int ch = 0; ch < Pages; ch++)
         {
             var y = all.SelectMany(a => a.years).Where(a => a.Page == ch).ToList();
             if (y.Count < 5) continue;
             string By(Func<int, double> f) => string.Join(" ", Enumerable.Range(0, 4).Select(s => f(s).ToString("0.0").PadLeft(5)));
-            Console.WriteLine($"{ch,3}    {By(s => 100.0 * y.Count(a => a.FellQuietly && a.Season == s) / Math.Max(1, y.Count(a => a.Quiet[s] >= 0)))}    {By(s => y.Where(a => a.Quiet[s] >= 0).Select(a => (double)a.Quiet[s]).DefaultIfEmpty().Average())}    {100.0 * y.Count(a => a.Won) / y.Count,5:0}   {Mid(y.Select(a => a.Minutes)),5:0.0}");
+            Console.WriteLine($"{ch,3}    {By(s => 100.0 * y.Count(a => a.FellQuietly && a.Season == s) / Math.Max(1, y.Count(a => a.Quiet[s] >= 0)))}    {By(s => y.Where(a => a.Quiet[s] >= 0).Select(a => (double)a.Quiet[s]).DefaultIfEmpty().Average())}    {100.0 * y.Count(a => a.Won) / y.Count,5:0}   {Mid(y.Select(a => a.Minutes)),5:0.0}    {y.Average(a => a.Opened),5:0}       {y.Average(a => a.Cards / a.Minutes),5:0.0}        {100 * y.Average(a => a.Spare / 60 / a.Minutes),5:0}");
         }
         foreach (var who in Player.People)
         {

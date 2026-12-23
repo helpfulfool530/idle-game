@@ -47,6 +47,14 @@ namespace LiberSeminum
             return -1;
         }
 
+        /// <summary>More sugar than the next two packets cost.</summary>
+        static bool Rich(Field f)
+        {
+            int top = LiberSeminum.Packet.All.Length - 1;
+            while (top > 0 && !f.Open(top)) top--;
+            return f.S.sugar > 2 * f.Price(top);
+        }
+
         /// <summary>How many kinds in a packet the old growth lacks, and has no Ancient tree of on the page to choose from.</summary>
         static int Lacking(Field f, int packet)
         {
@@ -85,12 +93,15 @@ namespace LiberSeminum
                 if (o.Empty) continue;
                 score += o.card != h.card ? 1 : 0.3;
                 if (c.Feeds != null || Card.All[o.card].Feeds != null && o.card != h.card) score += 1;
+                if (c.Lends != null && Card.All[o.card].Strike != Strike.None || guard && Card.All[o.card].Lends != null) score += 1;
                 if (o.stage >= 2) score += c.LovesShade ? 1 : -1;
             }
             if (use == Field.Use.Replace)
             {
                 var was = Card.All[t.card];
-                double worth = was.Leaves[t.stage] + was.Power[t.stage] + t.rings * 6, would = c.Leaves[2] + c.Power[2];
+                // With sugar to spare, more leaves are worth little beside a tree that fights.
+                double leaf = Rich(f) ? 0.3 : 1;
+                double worth = was.Leaves[t.stage] * leaf + was.Power[t.stage] + t.rings * 6, would = c.Leaves[2] * leaf + c.Power[2];
                 // Many kinds together do best, so only a common tree makes way, and best of all for a kind the wood lacks.
                 int same = 0, mine = 0;
                 foreach (var o in f.S.plots) { if (o.card == h.card) mine++; if (o.card == t.card) same++; }

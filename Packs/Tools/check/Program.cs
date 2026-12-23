@@ -8,7 +8,7 @@ using LiberSeminum;
 ///     dotnet run -c Release --project Packs/Tools/check [games] [-v]
 ///     dotnet run -c Release --project Packs/Tools/check bosses [games]    how every boss fight goes
 ///     dotnet run -c Release --project Packs/Tools/check tune [games] [rounds]    finds boss numbers for the fights we want
-///     dotnet run -c Release --project Packs/Tools/check cards [games]    what each card is worth
+///     dotnet run -c Release --project Packs/Tools/check cards [games] [birch oak ...]    what each card is worth
 /// </summary>
 static class Program
 {
@@ -83,7 +83,11 @@ static class Program
         f = Fresh(); Set(f, 0, birch, 2); alone = f.Leaves(0); Set(f, 1, hazel, 1);
         Must("a grown tree has one more leaf for a different kind beside it", f.Leaves(0) == alone + 1);
         f = Fresh(); Set(f, 0, birch, 1); alone = f.Leaves(0); Set(f, 1, alder, 1);
-        Must("an alder feeds the tree beside it", f.Leaves(0) == alone + 1);
+        Must("an alder feeds the tree beside it", f.Leaves(0) == alone + Card.All[alder].Feeds[1]);
+        f = Fresh(); Set(f, 0, hazel, 2); alone = f.Power(0); Set(f, 1, birch, 2);
+        Must("a birch lends strength to a hazel beside it", f.Power(0) > alone);
+        f = Fresh(); Set(f, 0, birch, 2); Set(f, 1, birch, 2);
+        Must("a tree that does not fight borrows no strength", f.Power(0) == 0);
         f = Fresh(); Set(f, 0, birch, 1); Set(f, 1, birch, 1);
         Must("one neighbour is no shelter", !f.Sheltered(0));
         Set(f, 7, birch, 1); Must("two neighbours are", f.Sheltered(0));

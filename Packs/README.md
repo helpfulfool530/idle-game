@@ -8,9 +8,10 @@ The second forest game: an old wood grown from sealed seed packets, in the manne
 - **Leaves make sugar** every breath (4 seconds). In summer each leaf makes twice as much. In winter only pines and yews have leaves.
 - **Sugar buys packets.** Sweep across a packet to break its seal. Every packet bought makes the next one dearer. One card in 25 is gilded and counts double.
 - **Cards are planted by hand** on a page of three rows and seven columns. A second card of a kind grows a tree by one stage: seedling, sapling, tree, ancient. After that each card adds a bough.
-- **Neighbours matter.** A grown tree has one more leaf for each different kind beside it. Alders feed the trees beside them. Tall trees shade short ones, which halves most and helps hazel, beech and yew. A tree with two others beside it is sheltered from the weather, which strikes once each season.
+- **Neighbours matter.** A grown tree has one more leaf for each different kind beside it. Alders feed the trees beside them. Birch, beech and alder lend sugar by the root, so fighting trees beside them strike harder. Tall trees shade short ones, which halves most and helps hazel, beech and yew. A tree with two others beside it is sheltered from the weather, which strikes once each season.
 - **Creatures come out of both margins** and eat their way to the First Pine. Trees and the animals living in them drive them off. A boss closes each season and, the first time, opens the next kind of packet.
 - **After the year** one Ancient tree (two, if the year was seen through) stays for ever and starts every later year full grown. The trunk's new rings buy lasting boons. Nine old trees, no more than two of a kind, are an old growth forest and the end of the book: about an hour.
+- **Four roles**, each with a badge on the card, on the tree and in the Herbal: Attack (red, sword), Defense (blue, shield), Sugar (green, drop), Support (purple, cross). `Card.Role` works the role out from what the card does.
 - **The Herbal** holds every card found, with one true thing about each, most of them about how leaves make sugar.
 - No percentages anywhere: every boon is a whole number of leaves, cards, life or harm.
 - **The novice** can plant for you, or do everything.
@@ -29,7 +30,9 @@ The second forest game: an old wood grown from sealed seed packets, in the manne
 | Page, packets, card frames | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
 | Paintings | `Tools/art/flux` |
 
-`dotnet run --project Packs/Tools/check` plays whole games with a simple automatic player and reports how long each year takes and where it ends. Add `40 -v` for forty games and a diary of the first.
+`dotnet run --project Packs/Tools/check` plays whole games with a simple automatic player and reports how long each year takes and where it ends. Add `40 -v` for forty games and a diary of the first. `bosses` measures every boss fight, `tune [games] [rounds] write` searches for fair boss numbers and puts them into `Field.cs`, and `cards [games] [ids]` tells what each card is worth.
+
+After changing a card or a price, run `Packs/Tools/local/balance.sh`: it does all three and the checks, and prints a short report. The three tables in `Field.cs` (`LifeTimes`, `BossLife`, `BossBite`) have one row for the very first year and one for each chapter of the book.
 
 ## Build and test
 
