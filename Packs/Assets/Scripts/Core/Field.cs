@@ -567,32 +567,32 @@ namespace LiberSeminum
         // year, then one for each year of the book; the columns are the seasons. Found by Tools/check tune, for fights of an even length.
         public static readonly double[,] LifeTimes =
         {
-            { 1.2, 3.3, 2.6, 1.7 },
-            { 1.2, 3.3, 3.3, 7.1 },
-            { 2.1, 42, 31, 8.7 },
-            { 3.8, 44, 33, 12 },
-            { 4.5, 44, 33, 12 },
-            { 12, 44, 33, 12 },
+            { 1.2, 3.3, 2.6, 1.6 },
+            { 1.2, 3.3, 2.9, 5.9 },
+            { 2.1, 43, 28, 8.9 },
+            { 3.7, 44, 33, 15 },
+            { 5.1, 44, 33, 15 },
+            { 14, 44, 33, 15 },
         };
         public static readonly double[,] BossLife =
         {
-            { 1.8, 3.2, 7.2, 6.6 },
-            { 3.5, 15, 23, 29 },
-            { 30, 68, 90, 94 },
-            { 48, 88, 130, 140 },
-            { 49, 89, 130, 150 },
-            { 49, 89, 130, 150 },
+            { 1.8, 3, 7.1, 6.7 },
+            { 2.6, 9, 16, 24 },
+            { 31, 69, 92, 97 },
+            { 47, 87, 130, 140 },
+            { 50, 91, 130, 140 },
+            { 50, 91, 130, 140 },
         };
         public static readonly double[,] BossBite =
         {
-            { 3, 3, 3, 3 },
-            { 2.8, 0.74, 0.6, 1.3 },
+            { 6, 3.9, 6, 6 },
+            { 5.2, 1.5, 1.3, 1.2 },
             { 5.4, 5.4, 5.4, 5.4 },
-            { 9, 9, 9, 9 },
-            { 15, 6.1, 6.3, 15 },
-            { 24, 6, 4, 4 },
+            { 9, 8.8, 9, 9 },
+            { 12, 6.5, 7.4, 12 },
+            { 15, 6.8, 5, 5 },
         };
-        public static readonly double[] BiteTimes = { 1, 1.2, 1.8, 3, 5, 8 };
+        public static readonly double[] BiteTimes = { 1, 1.2, 1.8, 3, 4, 5 };
         /// <summary>Which row of the tables this year is played by.</summary>
         public int Page => Math.Min(S.trial >= 0 ? S.trial : S.chapter, LifeTimes.GetLength(0) - 1);
         public double Hardness => LifeTimes[Page, S.season];

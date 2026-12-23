@@ -46,7 +46,7 @@ namespace LiberSeminum
             title = Quill.Write(Root, Quill.Roman, 40, Quill.Rubric, TextAnchor.MiddleCenter, X + 40, 306, W - 80, 52);
             latin = Quill.Write(Root, Quill.Italic, 23, Quill.FadedInk, TextAnchor.MiddleCenter, X + 40, 352, W - 80, 32);
             does = Quill.Write(Root, Quill.Roman, 25, Quill.Ink, TextAnchor.UpperCenter, X + 46, 394, W - 92, 80);
-            gloss = Quill.Write(Root, Quill.Roman, 24, Quill.Ink, TextAnchor.UpperLeft, X + 50, 482, W - 100, 140);
+            gloss = Quill.Write(Root, Quill.Roman, 24, Quill.Ink, TextAnchor.UpperLeft, X + 50, 502, W - 100, 130);
             gloss.lineSpacing = 1;
             table = Quill.Write(Root, Quill.Italic, 21, Quill.FadedInk, TextAnchor.UpperLeft, X + 50, 640, W - 100, 100);
             found = Quill.Write(Root, Quill.Italic, 21, Quill.FadedInk, TextAnchor.MiddleLeft, X, 790, 330, 60);

@@ -32,7 +32,8 @@ static class Bosses
                 var f = fights.Where(a => a.Page == page && a.Season == s).ToList();
                 if (f.Count < 20) continue;
                 double mid = Mid(f.Select(a => a.Seconds)), won = 100.0 * f.Count(a => a.Won) / f.Count;
-                yield return ($"{Names[s]}, page {page}: the middle fight lasts 15 to 60 seconds (it is {mid:0})", mid >= 15 && mid <= 60);
+                int least = page == 1 ? 10 : 15;   // kinder to those who lost their first year
+                yield return ($"{Names[s]}, page {page}: the middle fight lasts {least} to 60 seconds (it is {mid:0})", mid >= least && mid <= 60);
                 yield return ($"{Names[s]}, page {page}: 60 of 100 fights or more are won (it is {won:0})", won >= 60);
             }
     }
@@ -96,7 +97,7 @@ static class Bosses
                     life[ch, s] *= Math.Clamp(Math.Pow(Seconds(ch, s) / mid, strength) * Math.Exp(strength * 1.2 * (won - Won[ch, s])), 0.6, 1.7);
                     bite[ch, s] *= Math.Clamp(Math.Exp(strength * 2.5 * (won - Won[ch, s])), 0.6, 1.6);
                     // A bite that fells the First Pine at once is no fight either.
-                    bite[ch, s] = Math.Clamp(bite[ch, s], Field.BiteTimes[ch] / 2, Field.BiteTimes[ch] * 3);
+                    bite[ch, s] = Math.Clamp(bite[ch, s], Field.BiteTimes[ch], Field.BiteTimes[ch] * (ch < 2 ? 6 : 3));
                     off += Math.Abs(Math.Log(mid / Seconds(ch, s))) + 2 * Math.Abs(won - Won[ch, s]);
                 }
             // A later year is never easier than the one before.

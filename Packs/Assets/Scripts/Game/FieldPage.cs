@@ -95,7 +95,7 @@ namespace LiberSeminum
                 // The badge and the count of boughs lie over everything, or the row in front would hide them.
                 var foot = At(Field.Col(p), Field.Row(p));
                 trees[p].Bough = Quill.Write(sky, Quill.Roman, 20, Quill.Gold, TextAnchor.MiddleCenter, foot.x - 50, foot.y - 6, 100, 24);
-                trees[p].Badge = Quill.Picture(sky, "role_attack", foot.x - 50 * Size(Field.Row(p)), foot.y - 10, 26, 26);
+                trees[p].Badge = Quill.Picture(sky, "role_attack", foot.x - 34 * Size(Field.Row(p)) - 26, foot.y - 10, 26, 26);
                 trees[p].BoughRim = trees[p].Bough.gameObject.AddComponent<Outline>();
                 trees[p].BoughRim.effectDistance = new Vector2(1.7f, 1.7f);
             }
@@ -165,9 +165,17 @@ namespace LiberSeminum
 
             // What the pointer rests on.
             Quill.Picture(Root, "plate", SideX, 552, SideW, 232, 6);
-            aboutTitle = Quill.Write(Root, Quill.Roman, 28, Quill.Rubric, TextAnchor.MiddleLeft, SideX + 12, 558, SideW - 20, 32);
+            aboutTitle = Quill.Write(Root, Quill.Roman, 28, Quill.Rubric, TextAnchor.MiddleLeft, SideX + 12, 558, SideW - 58, 32);
             aboutBadge = Quill.Picture(Root, "role_attack", SideX + SideW - 42, 557, 36, 36);
             aboutText = Quill.Write(Root, Quill.Roman, 20, Quill.Ink, TextAnchor.UpperLeft, SideX + 12, 592, SideW - 22, 188);
+            // An old tree with neighbours and a guest has much to tell: the words shrink until they fit.
+            foreach (var t in new[] { aboutTitle, aboutText })
+            {
+                t.resizeTextForBestFit = true;
+                t.resizeTextMinSize = 14;
+                t.resizeTextMaxSize = t.fontSize;
+                t.verticalOverflow = VerticalWrapMode.Truncate;
+            }
 
             string[] marks = { "II", "\u203A", "\u203A\u203A" };
             for (int i = 0; i < 3; i++) { int k = i; pace[i] = Quill.Button(Root, SideX + i * 50, 794, 46, 40, 20, () => { Folio.Game.Pace = k; Refresh(); }); }
