@@ -73,7 +73,15 @@ namespace LiberSeminum
         }
 
         public bool Has(string boon) => S.boons[Boon.Find(boon)];
-        Field Bind(YearState y) => new Field(y, new Gifts(Has, S.years > 0), S.packets) { Drew = Found, Beat = Beaten, Came = kind => S.met[kind] = true };
+        Field Bind(YearState y)
+        {
+            var f = new Field(y, new Gifts(Has, S.years > 0), S.packets) { Drew = Found, Beat = Beaten, Came = kind => S.met[kind] = true };
+            for (int c = 0; c < Card.All.Count; c++) f.Wanted[c] = Lacks(c);
+            return f;
+        }
+
+        /// <summary>Whether another old tree of this kind may stay.</summary>
+        public bool Lacks(int card) => Card.All[card].IsTree && OldOf(card) < OfAKind;
 
         void Found(int card) { if (S.seen[card]) return; S.seen[card] = true; S.year.newCards++; }
         void Beaten(int beast)
@@ -85,7 +93,7 @@ namespace LiberSeminum
 
         public void Begin(uint seed)
         {
-            var y = new YearState { chapter = S.chapter, dice = seed == 0 ? 1 : seed };
+            var y = new YearState { chapter = S.chapter, trial = S.years == 0 ? 0 : S.chapter, dice = seed == 0 ? 1 : seed };
             for (int i = 0; i < y.plots.Length; i++) y.plots[i] = new Plot();
             S.year = y;
             S.inYear = true;

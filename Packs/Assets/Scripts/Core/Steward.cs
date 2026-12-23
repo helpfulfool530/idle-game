@@ -24,6 +24,43 @@ namespace LiberSeminum
             return true;
         }
 
+        /// <summary>
+        /// The packet to buy now, or -1 to go on saving. The best packet that is open, unless only another one holds kinds that
+        /// the old growth still lacks; and it saves up if that one is near.
+        /// </summary>
+        public static int Packet(Field f)
+        {
+            int all = LiberSeminum.Packet.All.Length, best = -1, most = 0;
+            for (int p = all - 1; p >= 0; p--)
+            {
+                if (!f.Open(p)) continue;
+                int lacks = Lacking(f, p);
+                if (best < 0 || lacks > 0 && most == 0) { best = p; most = lacks; }
+            }
+            for (int i = 0; i <= all; i++)
+            {
+                int p = i == 0 ? best : all - i;
+                if (p < 0 || !f.Open(p)) continue;
+                if (f.S.sugar >= f.Price(p)) return p;
+                if (f.Price(p) < f.S.sugar + f.SugarABreath * 6) return -1;
+            }
+            return -1;
+        }
+
+        /// <summary>How many kinds in a packet the old growth lacks, and has no Ancient tree of on the page to choose from.</summary>
+        static int Lacking(Field f, int packet)
+        {
+            int n = 0;
+            for (int c = 0; c < Card.All.Count; c++)
+            {
+                if (Card.All[c].Packet != packet || !f.Wanted[c]) continue;
+                bool ready = false;
+                foreach (var t in f.S.plots) if (t.card == c && t.stage == 3 && !t.old && !t.first) ready = true;
+                if (!ready) n++;
+            }
+            return n;
+        }
+
         public static double Score(Field f, Held h, int p)
         {
             var c = Card.All[h.card];
@@ -38,10 +75,10 @@ namespace LiberSeminum
             {
                 // Bring young trees on first; after that, thicken the old.
                 double gain = t.stage < 3 ? (c.Leaves[t.stage + 1] - c.Leaves[t.stage]) + (c.Strike != Strike.None ? c.Power[t.stage + 1] - c.Power[t.stage] : 0) : c.Leaves[3] / 4 + 1 + c.Power[3] / 5 + 1;
-                return gain + (t.first ? 3 : 0);
+                return gain + (t.first ? 3 : 0) + (f.Wanted[h.card] && t.stage < 3 ? 3 : 0);
             }
             bool guard = c.Strike != Strike.None;
-            double score = guard ? 6 - Math.Abs(edge - 2) * 1.5 : 7 - edge * 1.5;
+            double score = (f.Wanted[h.card] ? 1 : 0) + (guard ? 6 - Math.Abs(edge - 2) * 1.5 : 7 - edge * 1.5);
             foreach (int q in Field.Beside(p))
             {
                 var o = f.S.plots[q];
@@ -57,6 +94,8 @@ namespace LiberSeminum
                 // Many kinds together do best, so only a common tree makes way, and best of all for a kind the wood lacks.
                 int same = 0, mine = 0;
                 foreach (var o in f.S.plots) { if (o.card == h.card) mine++; if (o.card == t.card) same++; }
+                // A kind that the old growth still lacks is worth a place of its own.
+                if (f.Wanted[h.card] && mine == 0 && (same > 1 || !f.Wanted[t.card])) return 2 - worth * 0.001;
                 if (same < 3 || mine >= 4) return 0;
                 return would > worth * 1.5 + 3 ? 2 - worth * 0.001 : mine == 0 ? 1 - worth * 0.001 : 0;
             }

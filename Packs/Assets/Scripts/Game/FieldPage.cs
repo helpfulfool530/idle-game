@@ -335,12 +335,8 @@ namespace LiberSeminum
             if (S.hand.Count > 0) { Steward.PlayOne(F); return; }
             if (Chronicle.S.novice < 2) return;
             if (S.waiting.Count > 0) { Unseal(); return; }
-            for (int p = Packet.All.Length - 1; p >= 0; p--)
-            {
-                if (!F.Open(p)) continue;
-                if (S.sugar >= F.Price(p)) { Buy(p); return; }
-                if (F.Price(p) < S.sugar + F.SugarABreath * 6) return;
-            }
+            int next = Steward.Packet(F);
+            if (next >= 0) Buy(next);
         }
 
         void PlaceTrees(float dt, float moved)

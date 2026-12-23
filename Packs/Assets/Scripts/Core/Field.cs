@@ -31,6 +31,7 @@ namespace LiberSeminum
     [Serializable]
     public sealed class YearState
     {
+        public int trial = -1;       // 0 in the very first year, then the year of the book: how hard the creatures are
         public int chapter = 1, season, felled, opened, nextId = 1, waves, drops;
         public double time, seasonTime, sugar, breath, sugarMade, nextWave = 8, bossTime;
         public bool bossOut, over, won;
@@ -68,6 +69,8 @@ namespace LiberSeminum
         readonly bool[] packetsOpen;
         /// <summary>Set by the chronicle: told of each card drawn, each boss beaten and each creature that comes.</summary>
         public Action<int> Drew, Beat, Came;
+        /// <summary>The kinds of tree that the old growth still lacks.</summary>
+        public readonly bool[] Wanted = new bool[Card.All.Count];
 
         public Field(YearState s, Gifts g, bool[] packetsOpen) { S = s; G = g; this.packetsOpen = packetsOpen; }
 
@@ -478,7 +481,6 @@ namespace LiberSeminum
         /// <summary>Your own quill: scratches at a creature under it.</summary>
         public bool Scratch(double x, double y)
         {
-            int by = 1 + (int)(Hardness / 3);
             Beast best = null;
             double near = 0.35;
             foreach (var b in S.beasts)
@@ -487,14 +489,19 @@ namespace LiberSeminum
                 if (d < near) { near = d; best = b; }
             }
             if (best == null) return false;
-            Wound(best, by);
+            // On a great beast the quill does a little of the work in every year, never most of it.
+            if (best.Kind.Boss) Take(best, best.max / 400);
+            else Wound(best, 1 + (int)(Hardness / 3));
             return true;
         }
 
-        void Wound(Beast b, int by)
+        void Wound(Beast b, int by) => Take(b, Math.Max(1, by - b.Kind.Armour));
+
+        void Take(Beast b, double by)
         {
             if (b.hp <= 0) return;
-            b.hp -= Math.Max(1, by - b.Kind.Armour);
+            // A raging beast forgets to guard itself, so no fight drags on.
+            b.hp -= by * (b.Kind.Boss ? (1 + Rage) / 2 : 1);
             if (b.hp > 0) return;
             S.beasts.Remove(b);
             S.felled++;
@@ -540,17 +547,39 @@ namespace LiberSeminum
 
         // ---------- the creatures ----------
 
-        /// <summary>How many times its written life a creature has: one row for each year of the book, one column for each season.</summary>
-        static readonly double[,] LifeTimes =
+        // How many times its written life a creature has, and how many times as hard it bites. The first row is the very first
+        // year, then one for each year of the book; the columns are the seasons. Found by Tools/check tune, for fights of an even length.
+        public static readonly double[,] LifeTimes =
         {
-            { 1, 3.5, 11, 26 },
-            { 1.6, 7, 28, 75 },
-            { 2.4, 13, 60, 190 },
-            { 3.6, 24, 120, 450 },
-            { 5.5, 42, 240, 1000 },
+            { 1.1, 2, 3, 2.4 },
+            { 1.1, 2, 6.6, 9 },
+            { 3.3, 24, 22, 10 },
+            { 3.3, 24, 22, 14 },
+            { 3.3, 24, 22, 14 },
+            { 3.3, 24, 22, 14 },
         };
-        int Chapter => Math.Min(S.chapter, LifeTimes.GetLength(0)) - 1;
-        public double Hardness => LifeTimes[Chapter, S.season];
+        public static readonly double[,] BossLife =
+        {
+            { 1.3, 1.9, 6, 6.4 },
+            { 6.4, 16, 32, 43 },
+            { 21, 45, 69, 91 },
+            { 28, 57, 99, 140 },
+            { 30, 62, 110, 150 },
+            { 31, 62, 110, 150 },
+        };
+        public static readonly double[,] BossBite =
+        {
+            { 2.3, 3, 3, 3 },
+            { 2.3, 3, 3, 3 },
+            { 3.6, 5.4, 5.4, 5.4 },
+            { 6.5, 8.8, 9, 9 },
+            { 9.7, 8.8, 9, 15 },
+            { 13, 11, 9, 15 },
+        };
+        public static readonly double[] BiteTimes = { 1, 1.2, 1.8, 3, 5, 8 };
+        /// <summary>Which row of the tables this year is played by.</summary>
+        public int Page => Math.Min(S.trial >= 0 ? S.trial : S.chapter, LifeTimes.GetLength(0) - 1);
+        public double Hardness => LifeTimes[Page, S.season];
 
         /// <summary>A boss that is left too long grows wild, and so do all who follow it.</summary>
         public double Rage => S.bossTime <= 60 ? 1 : 1 + (S.bossTime - 60) / 15;
@@ -567,7 +596,7 @@ namespace LiberSeminum
             if ((S.nextWave -= dt) > 0) return;
             S.nextWave = WaveEvery;
             S.waves++;
-            int budget = 2 + S.waves / 2 + S.season * 5 + (S.chapter - 1) * 3;
+            int budget = 2 + S.waves / 2 + S.season * 5 + (S.chapter - 1) * 2;
             int side = Roll(2) == 0 ? -1 : 1;
             for (int tries = 0; budget > 0 && tries < 40 && S.beasts.Count < 60; tries++)
             {
@@ -582,7 +611,7 @@ namespace LiberSeminum
 
         void Add(int kind, int side, int row)
         {
-            double life = Math.Ceiling(BeastKind.All[kind].Life * Hardness);
+            double life = Math.Ceiling(BeastKind.All[kind].Life * (BeastKind.All[kind].Boss ? BossLife[Page, S.season] : Hardness));
             S.beasts.Add(new Beast { id = S.nextId++, kind = kind, side = side, y = row, x = (side < 0 ? -1.2 : Cols + 0.2) + side * Roll(100) * 0.006, hp = life, max = life, special = 5 });
             Came?.Invoke(kind);
         }
@@ -607,7 +636,7 @@ namespace LiberSeminum
                         // Bitten trees answer once a second, whoever is biting.
                         if ((t.strike -= dt) <= 0) { t.strike = 1; WoundBiters(p); if (!S.beasts.Contains(b)) continue; }
                     }
-                    if (Hurt(p, k.Bite * BiteHardness * dt) && S.over) return;
+                    if (Hurt(p, k.Bite * (k.Boss ? BossBiteHardness : BiteHardness) * dt) && S.over) return;
                     continue;
                 }
                 double step = k.Speed * dt * (b.slow > 0 ? 0.5 : 1);
@@ -616,8 +645,8 @@ namespace LiberSeminum
             }
         }
 
-        double BiteHardness => BiteTimes[Chapter] * Rage;
-        static readonly double[] BiteTimes = { 1, 1.8, 3, 5, 8 };
+        double BiteHardness => BiteTimes[Page] * Rage;
+        double BossBiteHardness => BossBite[Page, S.season] * Rage;
 
         void Leap(Beast b, int p)
         {
@@ -666,7 +695,7 @@ namespace LiberSeminum
                 case "drake":
                     b.special = 6;
                     Happened.Add(new Fx { Kind = FxKind.Scorch, X = b.x, Y = b.y, Amount = -b.side });
-                    for (int c = 0; c < Cols; c++) if ((c - b.x) * -b.side > 0 && (c - b.x) * -b.side < 3) Hurt((int)Math.Round(b.y) * Cols + c, 10 * BiteHardness);
+                    for (int c = 0; c < Cols; c++) if ((c - b.x) * -b.side > 0 && (c - b.x) * -b.side < 3) Hurt((int)Math.Round(b.y) * Cols + c, 10 * BossBiteHardness);
                     break;
                 case "hareking":
                     b.special = 7;
