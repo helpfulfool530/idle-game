@@ -64,7 +64,7 @@ namespace LiberSilvae
 
         public static readonly IReadOnlyList<Goal> All = new[]
         {
-            new Goal { Name = "The Old Field", Site = Site.Glade, Land = "Good soil and an open sky.", Words = "one ancient pine", Count = w => (Greatest(w, 1), 3) },
+            new Goal { Name = "The Old Field", Site = Site.Glade, Land = "Good soil and an open sky.", Words = "one mature pine", Count = w => (Greatest(w, 1), 2) },
             new Goal { Name = "The Stony Bank", Site = Site.Stony, Land = "Thin soil that holds half the water.", Words = "an ancient pine beside an ancient birch", Count = w => (Pair(w), 6) },
             new Goal { Name = "The Windy Corner", Site = Site.Windy, Land = "Each autumn a gale breaks the greatest tree.", Words = "four ancient trees", Count = w => (Greatest(w, 4), 12) },
         };
@@ -138,12 +138,16 @@ namespace LiberSilvae
             w.S.years = Math.Min(FirstYears + S.woods, MostYears) + Times(Leaf.Peace);
             w.S.site = (int)(Goal?.Site ?? Site.Glade);
             w.S.sugar += Leaf.BagHolds * Times(Leaf.Seedbag);
+            if (Can(Power.Soil)) foreach (var p in w.S.places) p.rich = RichFrom;
             Take(w);
             if (Times(Leaf.Survivor) > 0 && S.survivor >= 0) w.Plant(S.survivor);
         }
 
         /// <summary>The first wood is short, the second a year longer, and all after them have five years.</summary>
         public const int FirstYears = 3, MostYears = 5;
+
+        /// <summary>How rich the soil of a new wood is, once the player knows what fallen wood is good for.</summary>
+        public const int RichFrom = 3;
 
         /// <summary>Black earth that the woods which stand send after every storm.</summary>
         public const int StandingGives = 4;

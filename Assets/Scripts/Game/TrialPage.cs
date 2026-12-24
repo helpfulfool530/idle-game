@@ -23,7 +23,7 @@ namespace LiberSilvae
             public RectTransform Window;
             public readonly TreeView[] Trees = new TreeView[2];
             public readonly Image[] Roots = new Image[2];
-            public Image Land, Haze, Earth, Water, Dusk;
+            public Image Land, Earth, Humus, Water, Log, Dusk;
             public readonly Image[] Signs = new Image[5];
             public readonly Text[] Counts = new Text[5];
             public Text Name, Sugar, Day, Rising;
@@ -111,11 +111,13 @@ namespace LiberSilvae
             // The two windows look into one garden, side by side.
             float turf = h * 0.7f, scale = (turf + 4) / 398, wide = Glade.W * scale, from = -Glade.W * scale * 0.24f - index * (w + 12);
             b.Land = Quill.Fill(b.Window, Color.white, from, turf - 398 * scale, wide, Glade.W * 640 / 1536 * scale);
-            b.Haze = Quill.Fill(b.Window, new Color(0.97f, 0.95f, 0.86f, 0.24f), 0, 0, w, turf);
+            Quill.Fill(b.Window, new Color(0.97f, 0.95f, 0.86f, 0.24f), 0, 0, w, turf);
             for (int t = 0; t < 2; t++) b.Trees[t] = new TreeView(b.Window, index * 2.3f + t * 1.7f, t == 1);
             b.Earth = Quill.Fill(b.Window, Color.white, from, turf - 36 * scale, wide, Glade.W * 456 / 1536 * 0.62f * Mathf.Max(scale, (h - turf + 40) / 220));
+            b.Humus = Quill.Picture(b.Window, "humus", -30, turf + 6, w + 60, (h - turf) * 0.7f);
             b.Water = Quill.Fill(b.Window, new Color(0.31f, 0.53f, 0.72f, 0.62f), 0, h, w, 0);
             for (int t = 0; t < 2; t++) b.Roots[t] = Quill.Fill(b.Window, Color.white, 0, 0, 10, 10);
+            b.Log = Quill.Picture(b.Window, "thing_log", w * 0.5f - 136, turf - 40, 132, 54);
             b.Dusk = Quill.Fill(b.Window, Color.clear, 0, 0, w, h);
             b.Name = Quill.Edged(Quill.Write(b.Window, Quill.Italic, small, Quill.Cream, TextAnchor.MiddleCenter, 0, 6, w, small + 12));
             b.Rising = Quill.Edged(Quill.Write(b.Window, Quill.Roman, large, Quill.Gold, TextAnchor.MiddleCenter, 0, 0, w, large + 10));
@@ -260,6 +262,8 @@ namespace LiberSilvae
                 Quill.Place(b.Roots[t].rectTransform, x - wide / 2, turf + 1, wide, tall);
             }
             b.Name.text = name;
+            b.Log.enabled = w.S.places[0].logs > 0;
+            b.Humus.color = new Color(1, 1, 1, 0.2f * w.S.places[0].rich);
             var one = w.S.places[0];
             int[] counts = { w.LeavesOf(one.tree), w.BranchesOf(one.tree), w.RootsOf(one.tree), w.PipeOf(one.tree), one.water };
             for (int k = 0; k < 5; k++)

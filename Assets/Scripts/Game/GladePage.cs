@@ -239,7 +239,7 @@ namespace LiberSilvae
             var first = w.S.places[3].tree;
             if (!first.Here) return "One pine seed is thine. Press “Sow here”, then " + (Sheet.Tall ? "“Sow pine”." : "choose the pine.");
             if (first.Growths == 0) return w.CanGrow(3, false, Part.Leaves) ? "Each day it makes sugar. Spend it below, and grow more leaves." : null;
-            if (Codex.Can(Power.Rings) && first.Rings < Kind.Mature) return "The great storm fells every wood that is not strong enough. Three rings make a pine ancient, and then it will stand.";
+            if (Codex.Can(Power.Rings) && first.Rings < Kind.Mature) return "The great storm fells every wood that is not strong enough. Two rings make a pine mature, and then it can stand.";
             if (Codex.Can(Power.Roots) && first.parts[(int)Part.Roots] == 0) return "Now roots can grow as well. Leaves can only use what the roots bring.";
             return null;
         }

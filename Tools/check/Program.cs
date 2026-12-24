@@ -193,6 +193,7 @@ static class Program
         Expect(Leaf.All.Select((l, i) => c.S.leaves[i] == l.Prices.Length).All(x => x), "every kind of help can be written, as often as it has prices");
         c.S.survivor = pine;
         c.Begin(3);
+        Expect(c.Wood.S.places.TrueForAll(p => p.rich == Codex.RichFrom), "once the last riddle is answered, a new wood begins on richer soil");
         Expect(c.Goal == null && !c.WillStand && c.Wood.OpenPlaces == 2 && c.Wood.At(3, false).age == Kind.Young && c.Wood.S.offer == 0 && c.Wood.S.sugar > 80, "when all stand the player can go on, with all of that help");
         Expect(new Codex(new CodexState { leaves = null, wood = null, growing = true }).S.leaves.Length == Leaf.All.Count, "a damaged save still opens");
         var again = new Codex(c.S);

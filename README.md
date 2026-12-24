@@ -10,15 +10,15 @@ Add `?speed=20` to the address (up to 200) to run the days faster. That uses its
 
 ## How it plays
 
-This is chapter 1 of a longer game, and takes about an hour and a half.
+This is chapter 1 of a longer game, and takes a little over an hour, or longer for whoever reads along.
 
 - **Everything is counted in whole numbers.** Each day the sun sends the same rays down on every place. A leaf with a ray and a drink of water makes one sugar.
 - **Riddles open the game.** When the wood runs into something, such as leaves that bring no more sugar, a riddle appears. In the trial garden two beds are alike. You change one thing in the first, six days pass, and the sugar each bed keeps shows whether it helped. A wrong try costs nothing.
-- **Six powers in this chapter**, each behind its riddle: roots, a sign for what a tree lacks most, branches, trunk rings, cutting back, and company (a second place and birch seeds).
+- **Seven powers in this chapter**, each behind its riddle: roots, a sign for what a tree lacks most, branches, trunk rings, cutting back, company (a second place and birch seeds) and richer soil from fallen wood.
 - **Four parts grow with sugar.** Leaves catch rays, branches reach them, roots draw water, and the trunk carries the water up. The scarcest one holds the tree back.
 - **The trunk grows by rings**, five at most. Each ring carries more water, and the first four bring a new age or a gift, chosen from three cards.
 - **Cutting back** a part returns half its sugar and lowers what the tree burns each day.
-- **Three grounds**, one after another: the old field, the stony bank (soil that holds half the water) and the windy corner (a gale breaks the greatest tree each autumn). Each asks for a number of rings. A wood that has them stands through the storm for good, and from then on sends black earth after every storm.
+- **Three grounds**, one after another: the old field, the stony bank (soil that holds half the water) and the windy corner (a gale breaks the greatest tree each autumn). Each asks for a number of rings: 2, 6 and 12. A wood that has them stands through the storm for good, and from then on sends black earth after every storm.
 - **Other woods fall**, after three years at first and five later. The black earth they leave writes lasting help into the book. Some pages stay sealed until one or two woods stand.
 - **Discoveries** holds the whole story behind each answered riddle, for whoever wants to read it. Time waits meanwhile.
 - **On a phone** the book has an upright page of its own, with larger words and buttons. It is laid out anew whenever the window changes between wide and upright.

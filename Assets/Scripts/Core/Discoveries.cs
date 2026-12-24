@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace LiberSilvae
 {
     /// <summary>Something the player can do only once they have found out why it matters. The last two belong to later chapters.</summary>
-    public enum Power { Roots, Lack, Branches, Rings, Prune, Company, Beneath, Friends }
+    public enum Power { Roots, Lack, Branches, Rings, Prune, Company, Soil, Beneath, Friends }
 
     /// <summary>One thing that can be tried on a plant in the trial garden.</summary>
     public sealed class Remedy
@@ -154,7 +154,7 @@ namespace LiberSilvae
                 Power = Power.Company, Sky = Sky.Clear,
                 Riddle = "The pine catches all the light on its place, and can make no more.",
                 Ask = "Two pines stand side by side in each bed. What could stand beside the first pine instead of the second?",
-                Met = c => c.S.woods > 0 && (Any(c, Short.Light) || c.Wood.S.places.Exists(p => p.tree.age >= Kind.Mature)),
+                Met = c => c.S.standing > 0 && (Any(c, Short.Light) || c.Wood.S.day >= Wood.SeasonDays && c.Wood.Count > 0),
                 Bed = w => { Plant(w, 0, "pine", 1, 12, 12, 12, 80); Plant(w, 1, "pine", 1, 12, 12, 12, 80); },
                 Remedies = new[]
                 {
@@ -165,6 +165,23 @@ namespace LiberSilvae
                 Opens = "Now thou canst clear the ground beside a tree. Birch seeds have blown in on the wind.",
                 Art = "storeys", Title = "Not All Alike",
                 Text = "Trees of different kinds use light, water and soil in different ways and at different times of the year. Side by side they can draw more out of the same ground than trees of one kind.\n\nWhen researchers compared 126 cases from five continents, mixed forests grew about one seventh more than the average of forests with only one kind of tree.",
+            },
+            new Discovery
+            {
+                Power = Power.Soil, Sky = Sky.Clear,
+                Riddle = "Where the gale threw down a limb, the soil has turned darker, and the tree above it does better.",
+                Ask = "Two pines have light and water enough, but the soil beneath them is thin and pale. What will help?",
+                Met = c => c.S.standing > 1 && c.Wood.S.places.Exists(p => p.logs > 0),
+                Bed = w => Plant(w, 0, "pine", 2, 18, 18, 18, 80),
+                Remedies = new[]
+                {
+                    new Remedy { Art = "beetles", Name = "Old Wood", Words = "A fallen trunk, left to rot.", Do = w => { w.S.places[0].logs = 2; w.S.places[0].rich = 4; }, Seen = "It fell apart, and all that it once took from the soil went back to the roots around it." },
+                    new Remedy { Art = "try_empty", Name = "A Clean Floor", Words = "Every twig and leaf raked away.", Do = w => { }, Seen = "It looked neat. What was carried away can feed no one." },
+                    Water("The soil was wet already. It was not water that it lacked."),
+                },
+                Opens = "From now on every new wood begins on richer soil, and gales and felled trees make it richer still.",
+                Art = "deadwood", Title = "Life in Dead Wood",
+                Text = "A tree builds itself mostly from air and water, but it also needs a little nitrogen, phosphorus and other minerals from the soil. When leaves and wood fall, fungi, beetles and countless smaller creatures take them apart, and the minerals go back to the roots.\n\nA fallen tree is not wasted. At least one in four of the species in a forest needs dead wood or old hollow trees at some time in its life.",
             },
         };
     }
