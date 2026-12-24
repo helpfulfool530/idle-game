@@ -1,0 +1,196 @@
+using System;
+using System.IO;
+using Fishing.Core;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+
+namespace Fishing.View
+{
+    /// <summary>Puts the lake, the angler and the screens together, and runs them.</summary>
+    public sealed class Game : MonoBehaviour
+    {
+        public Save Save; public World World; public Trip Trip; public Landscape Land; public SkyView Sky; public WaterView Water; public FishView Fish; public RodView Rod; public Walker Walker; public Hud Hud; public Menu Menu; public Sound Sound; public Camera Eye;
+        /// <summary>The last catch was the heaviest of its kind.</summary>
+        public bool Record; public int Look = 1; public Tour Tour;
+        public bool NearHut => Vector3.Distance(Walker.Feet, Land.Door) < 3.2f;
+
+        float casting, busy, quiet, storeIn, ringIn, feedIn, fast = 0.55f; string busyWith; Action after; bool lamp, armed = true, threw; FishBody held; ParticleSystem drops; GameObject ball; Vector3 ballFrom, ballTo; float ballAt = -1; string file; RenderTexture portrait; string portraitOf; int hideHints;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Begin() { if (FindAnyObjectByType<Game>() == null) new GameObject("Game").AddComponent<Game>(); }
+
+        void Awake()
+        {
+            Application.targetFrameRate = -1; QualitySettings.vSyncCount = 1; Tour = Tour.FromCommandLine(); file = Path.Combine(Application.persistentDataPath, Tour != null ? "tour.json" : "save.json"); if (Tour != null && File.Exists(file)) File.Delete(file);
+            AudioListener.volume = Tour != null ? 0 : PlayerPrefs.GetFloat("volume", 0.8f); Keys.Sensitivity = PlayerPrefs.GetFloat("mouse", 1); Units.Metric = PlayerPrefs.GetInt("metric", 0) == 1;
+            Save = Load() ?? Save.New(Tour != null ? 7 : Environment.TickCount & 0xFFFF); Save.DayBegins(Core.Sky.Day(Save.Hours));
+            World = new World(Save.Seed, Save.Hours); Trip = new Trip(World, Environment.TickCount & 0xFFF); Tied();
+
+            foreach (var c in FindObjectsByType<Camera>(FindObjectsSortMode.None)) Destroy(c.gameObject);
+            var g = new GameObject("eye") { tag = "MainCamera" }; Eye = g.AddComponent<Camera>(); g.AddComponent<AudioListener>(); Eye.nearClipPlane = 0.06f; Eye.farClipPlane = 2200; Eye.clearFlags = CameraClearFlags.SolidColor; Eye.backgroundColor = Color.black; Eye.allowHDR = true; Eye.allowMSAA = true;
+            var more = g.AddComponent<UniversalAdditionalCameraData>(); more.renderPostProcessing = true; more.requiresDepthOption = CameraOverrideOption.On; more.requiresColorOption = CameraOverrideOption.On; more.antialiasing = AntialiasingMode.None; more.dithering = true;
+            Land = new Landscape(); Sky = new SkyView(Eye); Water = new WaterView(Eye); Fish = new FishView(); Rod = new RodView(); Walker = new Walker(Eye, Land); Sound = new Sound(g.transform); Hud = new Hud(); Menu = new Menu(this); Drops(); Quality(PlayerPrefs.GetInt("look", 1));
+            ball = Landscape.Still("feed", Grow.Rock(5).Meshes[0], Art.Plain(new Color(0.36f, 0.25f, 0.14f), 0.95f), null); ball.transform.localScale = Vector3.one * 0.035f; ball.SetActive(false);
+            Hud.Hints = PlayerPrefs.GetInt("hints", 1) == 1; if (Tour == null) Menu.Open(Page.Title); Walker.Go(default, 0.01f, false); Cursors();
+        }
+
+        Save Load() { try { return File.Exists(file) ? JsonUtility.FromJson<Save>(File.ReadAllText(file)) : null; } catch (Exception e) { Debug.LogWarning("The save could not be read: " + e.Message); try { File.Copy(file, file + ".broken", true); } catch { } return null; } }
+
+        public void Store()
+        {
+            Save.Hours = World.Hours; try { File.WriteAllText(file + ".new", JsonUtility.ToJson(Save)); if (File.Exists(file)) File.Delete(file); File.Move(file + ".new", file); } catch (Exception e) { Debug.LogWarning("Could not save: " + e.Message); } storeIn = 20;
+        }
+
+        void OnApplicationQuit() => Store();
+        public void Quit() { Store(); PlayerPrefs.Save(); Application.Quit(); }
+
+        /// <summary>Tells the trip what is tied on now.</summary>
+        public void Tied() { Trip.Rig = Save.Rig; Trip.Rod = Save.Rods[Save.Rod]; Trip.Reel = Save.Reels[Save.Reel]; }
+
+        public void Quality(int k)
+        {
+            Look = k; PlayerPrefs.SetInt("look", k); if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset u) { u.renderScale = k == 0 ? 0.75f : 1; u.msaaSampleCount = k == 0 ? 2 : k == 1 ? 4 : 8; u.shadowDistance = k == 0 ? 60 : k == 1 ? 110 : 160; }
+        }
+
+        public void Rest(float hours)
+        {
+            if (Trip.Doing != Doing.Ready) Trip.BackIn(); World.Pass(hours); Save.DayBegins(Core.Sky.Day(World.Hours)); Store(); Hud.Say($"{Core.Sky.Clock(World.Hours)}, day {Core.Sky.Day(World.Hours) + 1}");
+        }
+
+        public void CloseMenu() { if (Menu.Now == Page.Catch) return; Menu.Close(); armed = false; Cursors(); PlayerPrefs.Save(); Sound.Click(); }
+
+        void Cursors() { bool free = Menu.Now != Page.None; Cursor.visible = free; Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked; }
+
+        void Open(Page p) { if (Menu.Now == p) CloseMenu(); else { Menu.Open(p); Cursors(); } }
+
+        // ---- each frame ----
+
+        void Update()
+        {
+            float dt = Mathf.Min(Time.deltaTime, 0.05f); if (Tour != null) dt = Tour.Step(this, dt); var k = Tour != null ? Tour.Keys : Keys.Read(Menu.Now != Page.None); bool menu = Menu.Now != Page.None;
+            Screens(k); if (menu || Menu.Now != Page.None) { var only = new Keys(); only.Look = Vector2.zero; k = only; }
+            bool still = Menu.Now == Page.Title || Menu.Now == Page.Pause;
+            if (!still) World.Step(dt); int day = Core.Sky.Day(World.Hours); if (day != Save.OrderDay) { Save.DayBegins(day); Hud.Say("A new day. The lodge kitchen has new orders.", Ui.Gold); }
+
+            Walker.Go(k, dt, Trip.Doing == Doing.Fighting); if (Walker.Step > 0) Sound.Step(Walker.Step); if (k.Lamp) { lamp = !lamp; Sky.Lamp(lamp); Sound.Click(); }
+            if (k.Pull == false) armed = true; if (k.Wheel != 0) { Save.Brake = Mathf.Clamp01(Mathf.Round((Save.Brake + k.Wheel * 0.05f) * 20) / 20); Save.Brake = Mathf.Max(0.05f, Save.Brake); Sound.Click(); }
+            bool ready = Trip.Doing == Doing.Ready && busy <= 0 && Menu.Now == Page.None; threw = false; Prepare(dt); if (ready) Aim(k, dt); else if (Trip.Doing != Doing.Ready) casting = 0;
+            if (k.Deeper || k.Shallower) { if (Trip.Doing == Doing.Ready) { Save.Rig.Depth = Mathf.Clamp(Mathf.Round((Save.Rig.Depth + (k.Deeper ? 0.05f : -0.05f)) * 20) / 20, 0.3f, 6); Hud.Say($"The hook hangs {Units.Deep(Save.Rig.Depth)} deep", null, 1.5f); Sound.Click(); } else Hud.Say("Bring the rig in to change its depth"); }
+
+            bool out_ = Trip.Doing == Doing.Waiting || Trip.Doing == Doing.Fighting; float wind = out_ && k.Pull && armed ? k.Fast ? 1 : fast : 0; Rod.Hold(dt, Walker, Trip, k.Raise && out_, casting, threw);
+            var hands = new Hands { Tip = RodView.N(Rod.Tip), Axis = RodView.N(Rod.Axis), Feet = RodView.N(Walker.Feet), Wind = wind, Brake = Save.Brake, Strike = k.RaiseDown && Trip.Doing == Doing.Waiting, Net = k.Net && Trip.Doing == Doing.Fighting }; if (hands.Strike) Sound.Strike();
+            if (!still) Trip.Step(dt, hands); if (k.BackIn && Trip.Doing == Doing.Waiting) Trip.BackIn(); Listen(); Feed(k, dt);
+
+            Rod.Visible(Trip.Doing != Doing.Landed); Rod.Show(dt, Trip, Eye, wind); Rings(dt); Fish.Show(Trip, Eye.transform.position, dt); Hold(dt); Sky.Show(World, Eye.transform, dt); Water.Show(dt); Land.Draw(Eye.transform.position); Hud.Root.gameObject.SetActive(Menu.Now == Page.None || Menu.Now == Page.Catch); Hud.Show(this, dt, casting); Sound.Show(this, Sky, dt, wind);
+            if (Trip.Doing == Doing.Waiting && Trip.Quiet > 40) { quiet -= dt; if (quiet < 0) { quiet = 45; Hud.Think(Trip.Clue()); } } else quiet = 0;
+            storeIn -= dt; if (storeIn < 0) Store();
+        }
+
+        void Screens(in Keys k)
+        {
+            if (Menu.Now == Page.Catch) { if (k.Keep) Keep(true); else if (k.Release || k.Escape) Keep(false); return; }
+            if (k.Escape) { if (Menu.Now == Page.Title) return; if (Menu.Now != Page.None) CloseMenu(); else Open(Page.Pause); return; }
+            if (Menu.Now == Page.Title || Menu.Now == Page.Pause) return; if (Trip.Doing == Doing.Fighting) return;
+            if (k.Tackle) Open(Page.Tackle); else if (k.Journal) Open(Page.Journal); else if (k.Map) Open(Page.Map); else if (k.Use) { if (Menu.Now == Page.Hut) CloseMenu(); else if (NearHut) Open(Page.Hut); else Hud.Say("The hut stands behind the dock. Go to its door to sell, buy, mend and rest."); } else if (k.Help) { Hud.Hints = !Hud.Hints; PlayerPrefs.SetInt("hints", Hud.Hints ? 1 : 0); }
+        }
+
+        /// <summary>Puts on a new hook, float or bait when the old one is gone.</summary>
+        void Prepare(float dt)
+        {
+            if (busy > 0) { busy -= dt; if (busy <= 0) { after?.Invoke(); after = null; busyWith = null; } return; }
+            if (Trip.Doing != Doing.Ready || Menu.Now != Page.None) return; var rig = Save.Rig; string bait = "bait_" + (Bait)rig.Bait; void Do(string what, float seconds, Action then) { busy = seconds; busyWith = what; after = then; Hud.Say(what, Ui.Quiet, seconds); }
+            if (Save.Rods[Save.Rod].Broken || Save.Reels[Save.Reel].Broken) { Nag("The rod or reel is broken. Change it (T), or have it mended at the hut (E)."); return; }
+            if (Trip.LostFloat) { if (Save.Has(rig.FloatId) < 1) { Nag("No more floats of this kind. Choose another (T), or buy some at the hut."); return; } Do("Fitting a new float", 2.2f, () => { if (Save.Use(rig.FloatId)) Trip.LostFloat = false; }); return; }
+            if (Trip.LostHook) { if (Save.Has(rig.HookId) < 1 || Save.Has(rig.LeaderId) < 1) { Nag("No more hooks or leaders of this kind. Choose others (T), or buy some at the hut."); return; } Do("Tying on a new leader and hook", 3, () => { if (Save.Has(rig.HookId) > 0 && Save.Use(rig.LeaderId)) { Save.Use(rig.HookId); Trip.LostHook = false; } }); return; }
+            if (!Trip.Baited) { if (Save.Has(bait) < 1) { Nag("The bait tin is empty. Choose another bait (T), or buy some at the hut."); return; } if (casting <= 0) Do("Baiting the hook", 1.3f, () => { if (Save.Use(bait)) Trip.Baited = true; }); }
+        }
+
+        float nagIn; void Nag(string s) { nagIn -= Time.deltaTime; if (nagIn > 0) return; nagIn = 9; Hud.Say(s, Ui.Gold, 5); }
+        bool CanCast => Trip.Baited && !Trip.LostHook && !Trip.LostFloat && !Save.Rods[Save.Rod].Broken && !Save.Reels[Save.Reel].Broken;
+
+        void Aim(in Keys k, float dt)
+        {
+            if (k.Pull && armed && CanCast) casting = Mathf.Min(1, casting + dt / 1.25f);
+            else if (casting > 0)
+            {
+                var way = Eye.transform.forward; way.y = 0; Trip.Cast(RodView.N(Walker.Feet + Vector3.up * 2.6f + way.normalized * 1.6f), new System.Numerics.Vector2(way.x, way.z), casting); casting = 0; threw = true; armed = false; Sound.Whip();
+            }
+        }
+
+        void Listen()
+        {
+            while (Trip.News.Count > 0)
+            {
+                var n = Trip.News.Dequeue(); var at = RodView.U(n.At);
+                switch (n.What)
+                {
+                    case What.Splash: Water.Ring(at, 0.7f); Spray(at, 10, 0.9f); Sound.Splash(at, 0.12f + n.Size * 0.25f); break;
+                    case What.Touch: Water.Ring(at, 0.16f + 0.1f * Mathf.Min(1, n.Size)); break;
+                    case What.Taken: Water.Ring(at, 0.3f + 0.3f * Mathf.Min(1, n.Size)); Sound.Plop(at, 0.25f); break;
+                    case What.Hooked: Water.Ring(at, 1); Spray(new Vector3(at.x, 0, at.z), 8, 1); Hud.Say("Hooked", Ui.Good, 1.5f); break;
+                    case What.Jump: Water.Ring(at, 1.4f); Spray(new Vector3(at.x, 0, at.z), 40, 2.4f); Sound.Splash(at, 0.5f + n.Size * 0.3f); break;
+                    case What.Broke: Sound.Snap(); Hud.Say(n.Text, Ui.Bad, 6); Water.Ring(at, 1); Store(); break;
+                    case What.Lost: Hud.Say(n.Text, Ui.Bad, 6); Water.Ring(at, 0.8f); break;
+                    case What.Missed: case What.Scared: case What.OnLand: Hud.Say(n.Text); break;
+                    case What.Landed: Sound.Splash(at, 0.4f); Spray(new Vector3(at.x, Mathf.Max(0, at.y), at.z), 26, 1.6f); Record = Save.Note(Trip.InHand); if (Tour == null || !Tour.Plays) { Menu.Open(Page.Catch); Cursors(); } else Tour.Caught(this); break;
+                    case What.Feed: Water.Ring(at, 0.9f); Spray(at, 16, 1.2f); Sound.Splash(at, 0.3f); break;
+                    default: if (!string.IsNullOrEmpty(n.Text)) Hud.Say(n.Text); break;
+                }
+            }
+        }
+
+        public void Keep(bool keep)
+        {
+            var c = Trip.InHand; if (c == null) return; if (keep) { if (Save.Net.Count >= Save.NetHolds) { Hud.Say("The keepnet is full. Sell at the hut, or release this one.", Ui.Gold); return; } Save.Net.Add(c); Sound.Splash(Walker.Feet + Vector3.up, 0.2f); } else Sound.Splash(Walker.Feet + Walker.Eye.transform.forward, 0.35f);
+            held?.Hide(); if (held != null) Destroy(held.Thing); held = null; Trip.BackIn(); Menu.Close(); armed = false; Cursors(); Store();
+        }
+
+        /// <summary>The fish that was landed, held before the eyes.</summary>
+        void Hold(float dt)
+        {
+            if (Trip.InHand == null) return; var c = Trip.InHand; if (held == null || held.Kind != c.Kind) held = new FishBody(c.Kind); var e = Eye.transform; float m = c.Length / 100, far = Mathf.Clamp(m * 1.75f, 0.32f, 1.6f);
+            float t = Time.time; held.Show(e.position + e.forward * far - e.right * far * 0.33f + e.up * (0.01f * Mathf.Sin(t * 1.2f)), Quaternion.Euler(0, 9 * Mathf.Sin(t * 0.5f), 0) * -e.right, m, 0.1f, dt); held.Thing.layer = WaterView.HandLayer;
+        }
+
+        void Rings(float dt)
+        {
+            ringIn -= dt; if (ringIn > 0) return; if (Trip.Doing == Doing.Fighting && Rod.InWater) { ringIn = 0.35f; Water.Ring(Rod.Entry, 0.18f + 0.25f * Mathf.Clamp01(Trip.Fight.Pull / 12)); if (Trip.Fight.At.Y > -0.35f) { var at = RodView.U(Trip.Fight.At); at.y = 0; Water.Ring(at, 0.6f); Spray(at, 5, 1); if (UnityEngine.Random.value < 0.35f) Sound.Splash(at, 0.15f); } }
+            else if (UnityEngine.Random.value < 0.1f + World.Weather.Rain * 6)
+            {
+                // Now and then a fish rises, where there are any.
+                ringIn = World.Weather.Rain > 0.05f ? 0.06f : 0.6f; if (World.Weather.Rain > 0.05f) { var off = UnityEngine.Random.insideUnitCircle * 14; var e = Eye.transform.position + Vector3.Scale(Eye.transform.forward, new Vector3(1, 0, 1)) * 12; Water.Ring(new Vector3(e.x + off.x, 0, e.z + off.y), 0.12f); return; }
+                var s = World.Shoals.All[UnityEngine.Random.Range(0, World.Shoals.All.Count)]; if (s.Depth < 1 && s.Keen > 0.25f && s.Fish.Count > 0) { var at = new Vector3(s.At.X + UnityEngine.Random.Range(-1f, 1f), 0, s.At.Y + UnityEngine.Random.Range(-1f, 1f)); Water.Ring(at, 0.45f); Sound.Plop(at, 0.4f); }
+            }
+            else ringIn = 0.3f;
+        }
+
+        void Feed(in Keys k, float dt)
+        {
+            feedIn -= dt; if (k.Feed && feedIn <= 0)
+            {
+                if (!Save.Use("feed")) { Hud.Say("No groundbait left. The hut sells it."); return; } var e = Eye.transform; float flat = Mathf.Max(0.12f, -e.forward.y), far = Mathf.Clamp((e.position.y) / flat, 4, 22); var way = Vector3.Scale(e.forward, new Vector3(1, 0, 1)).normalized; if (Trip.Doing == Doing.Waiting) { var f = RodView.U(Trip.Float) - Walker.Feet; f.y = 0; if (Vector3.Angle(f, way) < 12) far = Mathf.Min(24, f.magnitude); }
+                ballFrom = e.position + e.right * 0.25f; ballTo = Walker.Feet + way * far; ballTo.y = 0; ballAt = 0; ball.SetActive(true); feedIn = 2; Sound.Whip();
+            }
+            if (ballAt < 0) return; ballAt += dt / 0.9f; ball.transform.position = Vector3.Lerp(ballFrom, ballTo, ballAt) + Vector3.up * (4 * ballAt * (1 - ballAt) * 2.2f); if (ballAt < 1) return; ballAt = -1; ball.SetActive(false);
+            if (Lake.Depth(ballTo.x, ballTo.z) < 0.2f) { Sound.Thud(ballTo); Hud.Say("The groundbait fell on land."); } else Trip.ThrowFeed(new System.Numerics.Vector2(ballTo.x, ballTo.z));
+        }
+
+        void Drops()
+        {
+            var g = new GameObject("spray"); drops = g.AddComponent<ParticleSystem>(); drops.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); var m = drops.main; m.loop = false; m.playOnAwake = false; m.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.75f); m.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.03f); m.gravityModifier = 1; m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = 400; m.startColor = new Color(1, 1, 1, 0.55f); var e = drops.emission; e.enabled = false;
+            var s = drops.shape; s.shapeType = ParticleSystemShapeType.Cone; s.angle = 24; s.radius = 0.05f; g.transform.rotation = Quaternion.LookRotation(Vector3.up); var l = g.GetComponent<ParticleSystemRenderer>(); l.sharedMaterial = Art.Line(new Color(0.9f, 0.94f, 0.96f, 0.7f)); l.renderMode = ParticleSystemRenderMode.Stretch; l.velocityScale = 0.02f; l.lengthScale = 1; l.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        void Spray(Vector3 at, int n, float speed) { drops.transform.position = at; var m = drops.main; m.startSpeed = new ParticleSystem.MinMaxCurve(speed * 0.5f, speed * 1.5f); drops.Emit(n); }
+
+        /// <summary>A picture of one kind of fish for the journal, taken by a small camera high above the lake.</summary>
+        public Texture Portrait(string kind)
+        {
+            if (portrait == null) portrait = new RenderTexture(1320, 450, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; if (portraitOf == kind) return portrait; portraitOf = kind; var body = Landscape.Still("model", FishMaker.Shape(kind), new Material(FishMaker.Skin(kind)), null, false); var at = new Vector3(0, 900, 0); body.transform.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.left)); body.layer = 31;
+            var c = new GameObject("portrait").AddComponent<Camera>(); c.enabled = false; c.cullingMask = 1 << 31; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(0.10f, 0.13f, 0.135f); c.fieldOfView = 17; c.nearClipPlane = 0.1f; c.farClipPlane = 20; c.targetTexture = portrait; c.transform.SetPositionAndRotation(at + new Vector3(0, 0.05f, -1.32f), Quaternion.Euler(2, 0, 0)); c.gameObject.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = false;
+            // Steady studio light, whatever the hour is outside.
+            var names = new[] { "_Zenith", "_Horizon", "_GroundLight", "_Air", "_LampLight" }; var old = new Vector4[names.Length]; for (int i = 0; i < names.Length; i++) old[i] = Shader.GetGlobalVector(names[i]); Shader.SetGlobalVector("_Zenith", new Vector4(1.1f, 1.12f, 1.15f)); Shader.SetGlobalVector("_Horizon", new Vector4(0.75f, 0.75f, 0.73f)); Shader.SetGlobalVector("_GroundLight", new Vector4(0.35f, 0.34f, 0.32f)); Shader.SetGlobalVector("_Air", Vector4.zero); Shader.SetGlobalVector("_LampLight", Vector4.zero); var sun = RenderSettings.sun; bool lit = sun.enabled; sun.enabled = false;
+            c.Render(); sun.enabled = lit; for (int i = 0; i < names.Length; i++) Shader.SetGlobalVector(names[i], old[i]); DestroyImmediate(c.gameObject); DestroyImmediate(body); return portrait;
+        }
+    }
+}

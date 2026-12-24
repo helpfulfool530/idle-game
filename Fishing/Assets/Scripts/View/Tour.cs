@@ -1,0 +1,66 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using Fishing.Core;
+using UnityEngine;
+
+namespace Fishing.View
+{
+    /// <summary>
+    /// Plays the game from a list of steps, for tests without a person: Fishing -tour steps.txt -shots folder. One step a
+    /// line, such as "hour 6", "stand 0 -60 10 5", "wait 3", "cast 0.8", "fish 120", "open Hut 1", "keep 1", "shot name".
+    /// </summary>
+    public sealed class Tour
+    {
+        readonly List<string[]> steps = new List<string[]>(); readonly string shots; int at; float left, fishing, strikeIn = -1, held; string shotName; int shotIn; public Keys Keys; float speed = 1; float worst, sum; int frames, caught, lost;
+        /// <summary>The script itself keeps what it catches, so that no card stops it.</summary>
+        public bool Plays => fishing > 0;
+
+        Tour(string file, string shots) { this.shots = shots; Directory.CreateDirectory(shots); foreach (var l in File.ReadAllLines(file)) { var t = l.Trim(); if (t.Length > 0 && t[0] != '#') steps.Add(t.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)); } }
+
+        public static Tour FromCommandLine()
+        {
+            var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-tour"), j = Array.IndexOf(a, "-shots"); if (i < 0 || i + 1 >= a.Length) return null; return new Tour(a[i + 1], j > 0 && j + 1 < a.Length ? a[j + 1] : "shots");
+        }
+
+        static float F(string[] s, int i, float other = 0) => i < s.Length && float.TryParse(s[i], NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : other;
+
+        public float Step(Game g, float dt)
+        {
+            Keys = new Keys(); float real = Time.unscaledDeltaTime; if (Time.frameCount > 30) { frames++; sum += real; worst = Mathf.Max(worst, real); }
+            if (shotIn > 0) { if (--shotIn == 0) { ScreenCapture.CaptureScreenshot(Path.Combine(shots, shotName + ".png")); left = 0.3f; } return 0.0001f; }
+            if (left > 0) { left -= real; return dt; }
+            if (fishing > 0) { fishing -= dt * speed; Fish(g, dt); if (fishing <= 0) { Debug.Log($"TOUR fished: caught {caught}, lost {lost}, keepnet {g.Save.Net.Count}, money {g.Save.Money:0.00}"); speed = 1; Time.timeScale = 1; } return dt; }
+            if (held > 0) { held -= dt; Keys.Pull = held > 0; return dt; }
+            if (at >= steps.Count) { Debug.Log($"TOUR done: {frames} frames, mean {1000 * sum / Mathf.Max(1, frames):0.0} ms, worst {1000 * worst:0} ms"); at = int.MaxValue - 1; Application.Quit(); return dt; } if (at > steps.Count) return dt;
+            var s = steps[at++]; Debug.Log("TOUR " + string.Join(" ", s));
+            switch (s[0])
+            {
+                case "hour": { float h = F(s, 1), now = (float)Core.Sky.HourOfDay(g.World.Hours); g.World.Pass(Mathf.Repeat(h - now, 24)); break; } case "days": g.World.Pass(24 * F(s, 1)); break;
+                case "stand": g.Walker.Put(F(s, 1), F(s, 2), F(s, 3), F(s, 4, 4)); break; case "wait": left = F(s, 1, 1); break; case "shot": shotName = s[1]; shotIn = 4; break;
+                case "cast": held = Mathf.Max(0.05f, F(s, 1, 0.8f) * 1.25f); Keys.Pull = true; break; case "open": g.Menu.Open((Page)Enum.Parse(typeof(Page), s[1]), (int)F(s, 2)); break; case "close": g.Menu.Close(); break;
+                case "fish": fishing = F(s, 1, 60); caught = lost = 0; break; case "depth": g.Save.Rig.Depth = F(s, 1, 1.2f); break; case "bait": g.Save.Rig.Bait = (int)(Bait)Enum.Parse(typeof(Bait), s[1]); g.Trip.Baited = true; break; case "money": g.Save.Money = F(s, 1); break;
+                case "strike": Keys.Raise = Keys.RaiseDown = true; break; case "lamp": Keys.Lamp = true; break; case "zoom": left = F(s, 1, 1); Keys.Zoom = true; break; case "look": g.Quality((int)F(s, 1)); break; case "stats": Debug.Log($"TOUR frames {frames}, mean {1000 * sum / Mathf.Max(1, frames):0.0} ms, worst {1000 * worst:0} ms"); frames = 0; sum = worst = 0; break;
+                case "hook": { g.Trip.Doing = Doing.Ready; var kind = Species.Find(s[1]); float kg = F(s, 2, kind.Usual); var e = g.Walker.Eye.transform.forward; var p = g.Walker.Feet + new Vector3(e.x, 0, e.z).normalized * F(s, 3, 9); g.Trip.Fight = new Fight(kind, kg, new System.Numerics.Vector3(p.x, -0.5f, p.z), F(s, 3, 9), g.Trip.Rod, g.Trip.Reel, g.Trip.Rig.Leader, g.Trip.Rig.Hook, new Rand(5)); g.Trip.Doing = Doing.Fighting; break; }
+                case "show": { var kind = Species.Find(s[1]); float kg = F(s, 2, kind.Usual); g.Trip.InHand = new Catch { Kind = kind.Id, Weight = kg, Length = kind.Length(kg), Hours = g.World.Hours, Depth = 1.2f }; g.Trip.Doing = Doing.Landed; g.Menu.Open(Page.Catch); break; } case "keep": g.Keep(F(s, 1, 1) > 0); break;
+                case "fight": fishing = F(s, 1, 20); break; default: Debug.LogWarning("TOUR does not know " + s[0]); break;
+            }
+            return dt;
+        }
+
+        /// <summary>A simple angler: casts, strikes when the float has been under for a moment, and plays the fish by the load.</summary>
+        void Fish(Game g, float dt)
+        {
+            var t = g.Trip; switch (t.Doing)
+            {
+                case Doing.Ready: if (t.Baited) { held += dt; Keys.Pull = held < 0.7f; if (held > 0.9f) held = 0; } break;
+                case Doing.Waiting: held = 0; if (Mathf.Abs(t.Dip) > 0.035f) { if (strikeIn < 0) strikeIn = 0.45f; strikeIn -= dt; if (strikeIn <= 0) { Keys.Raise = Keys.RaiseDown = true; strikeIn = -1; } } else strikeIn = -1; if (!t.Baited) Keys.BackIn = true; break;
+                case Doing.Fighting: { var f = t.Fight; Keys.Raise = true; Keys.Pull = f.Load < 0.65f; if (f.Load > 0.8f && g.Save.Brake > 0.1f) Keys.Wheel = -1; else if (f.Slip > 0.02f && f.Load < 0.35f && g.Save.Brake < 0.9f) Keys.Wheel = 1; Keys.Net = f.Nettable(RodView.N(g.Walker.Feet)); break; }
+            }
+            if (t.Doing != Doing.Fighting) Keys.Raise &= t.Doing == Doing.Waiting;
+        }
+
+        public void Caught(Game g) { caught++; var c = g.Trip.InHand; Debug.Log($"TOUR caught {c.Kind} {c.Weight:0.000} kg"); g.Keep(true); }
+    }
+}

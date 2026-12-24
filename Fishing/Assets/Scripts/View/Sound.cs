@@ -1,0 +1,78 @@
+using System;
+using Fishing.Core;
+using UnityEngine;
+
+namespace Fishing.View
+{
+    /// <summary>All sounds are made from noise and tones when the game starts.</summary>
+    public sealed class Sound
+    {
+        const int Rate = 44100; readonly Rand r = new Rand(77); readonly Transform ear; readonly AudioSource wind, water, rain, night, once, brake; readonly AudioSource[] far = new AudioSource[4]; int next; float bird = 3, frog = 2, tick, lap = 1;
+        readonly AudioClip[] steps, planks, wades, birds, plops, ticks; readonly AudioClip splash, whoosh, snap, click, coin, croak, thud, zip;
+
+        public Sound(Transform ear)
+        {
+            this.ear = ear; AudioSource Loop(AudioClip c) { var s = ear.gameObject.AddComponent<AudioSource>(); s.clip = c; s.loop = true; s.volume = 0; s.spatialBlend = 0; s.Play(); return s; }
+            wind = Loop(Seamless(6, 420, 0.985f, 1.6f)); water = Loop(Lapping()); rain = Loop(Seamless(4, 5200, 0.55f, 0.7f)); night = Loop(Crickets()); brake = Loop(Ratchet()); once = ear.gameObject.AddComponent<AudioSource>(); once.spatialBlend = 0;
+            for (int i = 0; i < far.Length; i++) { var g = new GameObject("voice"); far[i] = g.AddComponent<AudioSource>(); far[i].spatialBlend = 1; far[i].minDistance = 5; far[i].maxDistance = 120; far[i].rolloffMode = AudioRolloffMode.Logarithmic; }
+            steps = Many(4, i => Burst(0.13f, 900 + 160 * i, 26, 0.5f)); planks = Many(4, i => Knock(0.16f, 118 + 13 * i, 30, 0.7f)); wades = Many(3, i => Water(0.35f, 0.5f, 700 + 200 * i)); birds = Many(7, Bird); plops = Many(3, i => Plop(0.16f, 420 + 90 * i)); ticks = Many(3, i => Knock(0.025f, 1700 + 300 * i, 240, 0.35f));
+            splash = Water(1.1f, 1, 1500); whoosh = Whoosh(); snap = Knock(0.12f, 820, 60, 1); click = Knock(0.03f, 900, 190, 0.4f); coin = Ring(); croak = Frog(); thud = Burst(0.22f, 300, 18, 0.9f); zip = Burst(0.3f, 2600, 12, 0.4f);
+        }
+
+        // ---- making ----
+
+        static AudioClip Clip(string n, float[] d) { float m = 1e-4f; foreach (var v in d) m = Mathf.Max(m, Mathf.Abs(v)); for (int i = 0; i < d.Length; i++) d[i] *= 0.9f / m; var c = AudioClip.Create(n, d.Length, 1, Rate, false); c.SetData(d, 0); return c; }
+        static AudioClip[] Many(int n, Func<int, AudioClip> make) { var a = new AudioClip[n]; for (int i = 0; i < n; i++) a[i] = make(i); return a; }
+        float N() => r.Next() * 2 - 1;
+
+        AudioClip Seamless(float seconds, float cut, float _, float slow)
+        {
+            int n = (int)(seconds * Rate), over = Rate / 2; var d = new float[n + over]; float a = Mathf.Exp(-6.283f * cut / Rate), lo = 0, lo2 = 0; for (int i = 0; i < d.Length; i++) { lo = lo * a + N() * (1 - a); lo2 = lo2 * a + lo * (1 - a); float t = i / (float)n; d[i] = lo2 * (0.7f + 0.3f * Mathf.Sin(6.283f * (slow > 1 ? 2 : 1) * t)); }
+            var o = new float[n]; for (int i = 0; i < n; i++) o[i] = i < over ? d[i] * (i / (float)over) + d[n + i] * (1 - i / (float)over) : d[i]; return Clip("air", o);
+        }
+
+        AudioClip Lapping()
+        {
+            int n = 9 * Rate; var d = new float[n]; float lo = 0, hi = 0; for (int k = 0; k < 17; k++) { int at = r.Pick(n); float len = r.Range(0.25f, 0.8f), tone = r.Range(260, 700), loud = r.Range(0.3f, 1); lo = hi = 0; for (int i = 0; i < len * Rate; i++) { float t = i / (float)Rate, e = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / len)); float a = Mathf.Exp(-6.283f * tone * (1 + 0.5f * Mathf.Sin(t * 23 + k)) / Rate); lo = lo * a + N() * (1 - a); hi += (lo - hi) * 0.012f; d[(at + i) % n] += (lo - hi) * e * e * loud; } } return Clip("lapping", d);
+        }
+
+        AudioClip Crickets()
+        {
+            int n = 6 * Rate; var d = new float[n]; for (int c = 0; c < 5; c++) { float f = 3900 + 260 * c, gap = 6f / (9 + c), loud = 1f / (1 + c * 0.8f), start = r.Next() * gap; for (int k = 0; k * gap + 0.2f + start < 6; k++) for (int q = 0; q < 3; q++) { int at = (int)((start + k * gap + q * 0.045f) * Rate); for (int i = 0; i < 0.03f * Rate && at + i < n; i++) { float t = i / (float)Rate; d[at + i] += Mathf.Sin(6.283f * f * t) * Mathf.Sin(Mathf.PI * t / 0.03f) * loud; } } } return Clip("crickets", d);
+        }
+
+        AudioClip Ratchet() { int n = Rate / 2; var d = new float[n]; for (int k = 0; k < 20; k++) { int at = k * n / 20; for (int i = 0; i < 380; i++) d[(at + i) % n] += (N() * 0.5f + Mathf.Sin(i * 0.33f)) * Mathf.Exp(-i / 60f); } return Clip("brake", d); }
+        AudioClip Burst(float s, float cut, float fall, float loud) { int n = (int)(s * Rate); var d = new float[n]; float a = Mathf.Exp(-6.283f * cut / Rate), lo = 0; for (int i = 0; i < n; i++) { float t = i / (float)Rate; lo = lo * a + N() * (1 - a); d[i] = lo * Mathf.Exp(-t * fall) * Mathf.Min(1, t * 260); } return Clip("burst", d); }
+        AudioClip Knock(float s, float f, float fall, float loud) { int n = (int)(s * Rate); var d = new float[n]; for (int i = 0; i < n; i++) { float t = i / (float)Rate; d[i] = (Mathf.Sin(6.283f * f * t) + 0.5f * Mathf.Sin(6.283f * f * 2.37f * t) + 0.35f * N()) * Mathf.Exp(-t * fall) * loud; } return Clip("knock", d); }
+        AudioClip Plop(float s, float f) { int n = (int)(s * Rate); var d = new float[n]; float ph = 0; for (int i = 0; i < n; i++) { float t = i / (float)n; ph += 6.283f * f * (1 + 1.6f * t * t) / Rate; d[i] = Mathf.Sin(ph) * Mathf.Exp(-t * 5) * Mathf.Min(1, t * 40); } return Clip("plop", d); }
+        AudioClip Water(float s, float loud, float cut) { int n = (int)(s * Rate); var d = new float[n]; float lo = 0, hi = 0; for (int i = 0; i < n; i++) { float t = i / (float)n, a = Mathf.Exp(-6.283f * cut * (1.5f - t) / Rate); lo = lo * a + N() * (1 - a); hi += (lo - hi) * 0.03f; d[i] = (lo - hi) * Mathf.Exp(-t * 5) * Mathf.Min(1, t * 60); } for (int k = 0; k < 12; k++) { int at = (int)(n * r.Range(0.05f, 0.7f)); float f = r.Range(500, 1500), ph = 0; for (int i = 0; i < 2600 && at + i < n; i++) { float t = i / 2600f; ph += 6.283f * f * (1 + t) / Rate; d[at + i] += Mathf.Sin(ph) * Mathf.Exp(-t * 6) * 0.09f * (1 - at / (float)n); } } return Clip("water", d); }
+        AudioClip Whoosh() { int n = (int)(0.5f * Rate); var d = new float[n]; float lo = 0, hi = 0; for (int i = 0; i < n; i++) { float t = i / (float)n, e = Mathf.Sin(Mathf.PI * Mathf.Pow(t, 0.7f)), a = Mathf.Exp(-6.283f * (500 + 2600 * e) / Rate); lo = lo * a + N() * (1 - a); hi += (lo - hi) * 0.05f; d[i] = (lo - hi) * e * e; } return Clip("whoosh", d); }
+        AudioClip Ring() { int n = Rate / 2; var d = new float[n]; foreach (var (f, at) in new[] { (2450f, 0f), (3270f, 0.07f) }) for (int i = (int)(at * Rate); i < n; i++) { float t = i / (float)Rate - at; d[i] += (Mathf.Sin(6.283f * f * t) + 0.4f * Mathf.Sin(6.283f * f * 2.76f * t)) * Mathf.Exp(-t * 14); } return Clip("coin", d); }
+        AudioClip Frog() { int n = (int)(0.55f * Rate); var d = new float[n]; for (int i = 0; i < n; i++) { float t = i / (float)Rate, pulse = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(6.283f * 31 * t), 3); d[i] = (Mathf.Sin(6.283f * 640 * t + 2 * Mathf.Sin(6.283f * 105 * t)) + 0.5f * Mathf.Sin(6.283f * 1290 * t)) * pulse * Mathf.Sin(Mathf.PI * t / 0.55f); } return Clip("frog", d); }
+
+        /// <summary>Seven small birds, each with a phrase of whistles or trills of its own.</summary>
+        AudioClip Bird(int kind)
+        {
+            var q = new Rand((ulong)(kind * 91 + 5)); int notes = 2 + q.Pick(5); float len = 0; var parts = new (float from, float to, float s, float gap, float trill)[notes]; float home = q.Range(2300, 4800);
+            for (int i = 0; i < notes; i++) { parts[i] = (home * q.Range(0.75f, 1.3f), home * q.Range(0.75f, 1.3f), q.Range(0.06f, 0.34f), q.Range(0.03f, 0.14f), q.Next() < 0.35f ? q.Range(18, 42) : 0); len += parts[i].s + parts[i].gap; }
+            var d = new float[(int)((len + 0.1f) * Rate)]; int at = 0; foreach (var p in parts) { float ph = 0; int n = (int)(p.s * Rate); for (int i = 0; i < n; i++) { float t = i / (float)n; ph += 6.283f * (Mathf.Lerp(p.from, p.to, t) + (p.trill > 0 ? 340 * Mathf.Sin(6.283f * p.trill * i / Rate) : 0)) / Rate; d[at + i] = (Mathf.Sin(ph) + 0.12f * Mathf.Sin(2 * ph)) * Mathf.Pow(Mathf.Sin(Mathf.PI * t), 0.6f); } at += n + (int)(p.gap * Rate); }
+            return Clip("bird", d);
+        }
+
+        // ---- playing ----
+
+        void At(AudioClip c, Vector3 where, float loud, float pitch = 1) { var s = far[next = (next + 1) % far.Length]; s.transform.position = where; s.pitch = pitch; s.PlayOneShot(c, loud); }
+        public void Click() => once.PlayOneShot(click, 0.35f); public void Coin() => once.PlayOneShot(coin, 0.3f); public void Whip() => once.PlayOneShot(whoosh, 0.4f); public void Snap() { once.PlayOneShot(snap, 0.8f); once.PlayOneShot(zip, 0.3f); } public void Strike() => once.PlayOneShot(whoosh, 0.25f); public void Thud(Vector3 at) => At(thud, at, 0.6f);
+        public void Splash(Vector3 at, float size) => At(splash, at, Mathf.Clamp(0.12f + size * 0.6f, 0.1f, 1), Mathf.Clamp(1.5f - size * 0.5f, 0.7f, 1.6f)); public void Plop(Vector3 at, float loud) => At(plops[r.Pick(3)], at, loud, r.Range(0.9f, 1.15f));
+        public void Step(int on) { var set = on == 2 ? planks : on == 3 ? wades : steps; once.PlayOneShot(set[r.Pick(set.Length)], on == 2 ? 0.28f : on == 3 ? 0.3f : 0.2f); }
+
+        public void Show(Game g, SkyView sky, float dt, float winding)
+        {
+            var p = ear.position; float shore = Mathf.Clamp01(1 - Mathf.Max(0, Lake.FromShore(p.x, p.z)) / 22), ease = 1 - Mathf.Exp(-dt * 2); void To(AudioSource s, float v) => s.volume = Mathf.Lerp(s.volume, v, ease);
+            To(wind, 0.05f + 0.34f * sky.Wind); To(water, shore * (0.07f + 0.16f * sky.Wind)); To(rain, Mathf.Clamp01(sky.Rain * 1.4f) * 0.4f); To(night, sky.Night * 0.07f * (1 - Mathf.Clamp01(sky.Rain * 3))); wind.pitch = 0.9f + 0.25f * sky.Wind;
+            float hour = (float)Sky.HourOfDay(g.World.Hours), dawn = Mathf.Exp(-Mathf.Pow((hour - 5.6f) / 1.7f, 2)) + 0.35f * Mathf.Exp(-Mathf.Pow((hour - 19.8f) / 1.5f, 2)); bird -= dt; if (bird < 0) { bird = r.Range(1.5f, 9) / (0.4f + 2.2f * dawn); if (sky.Night < 0.7f && sky.Rain < 0.2f) At(birds[r.Pick(birds.Length)], p + new Vector3(r.Range(-40, 40), r.Range(6, 18), r.Range(-40, 40)), r.Range(0.25f, 0.6f), r.Range(0.94f, 1.06f)); }
+            frog -= dt; if (frog < 0) { frog = r.Range(0.7f, 5); if (sky.Night > 0.35f) { var b = Lake.ShorePoint(3.14f + r.Range(-0.5f, 0.5f)); At(croak, new Vector3(b.X, 0.2f, b.Y), 0.7f, r.Range(0.85f, 1.15f)); } }
+            float slip = g.Trip.Fight?.Slip ?? 0; brake.volume = Mathf.Lerp(brake.volume, slip > 0.01f ? 0.35f : 0, 1 - Mathf.Exp(-dt * 18)); brake.pitch = Mathf.Clamp(0.5f + slip * 1.5f, 0.5f, 2.4f); tick -= dt * winding; if (winding > 0 && tick <= 0) { tick = 0.075f; once.PlayOneShot(ticks[r.Pick(3)], 0.10f); } lap -= dt;
+        }
+    }
+}
