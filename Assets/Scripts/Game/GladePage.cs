@@ -73,7 +73,7 @@ namespace LiberSilvae
             {
                 int p = i;
                 pace[i] = Quill.Button(Leaf, 1136 + i * 41, 42, 38, 40, 20, () => { if (p == 3) Hurry(); else Go(p); });
-                pace[i].Label.fontSize = i == 3 ? 27 : 19;
+                pace[i].Label.fontSize = pace[i].Size = i == 3 ? 27 : 19;
                 if (i == 3) pace[i].Label.rectTransform.anchoredPosition += new Vector2(0, 2); // the sign sits low in its line
             }
             Quill.Picture(Leaf, "mote", 1302, 42, 40, 40);
@@ -84,7 +84,11 @@ namespace LiberSilvae
             var left = Quill.Picture(Leaf, "plate", 64, StripY, 262, StripH, 8).transform;
             treeTab = Quill.Button(left, 10, 10, 242, 40, 20, () => Book.Choose(Book.Chosen, false));
             underTab = Quill.Button(left, 10, 54, 242, 40, 20, () => Book.Choose(Book.Chosen, true));
-            land = Quill.Write(left, Quill.Italic, 18, Quill.FadedInk, TextAnchor.MiddleLeft, 14, 52, 238, 44);
+            land = Quill.Write(left, Quill.Italic, 17, Quill.FadedInk, TextAnchor.MiddleLeft, 14, 51, 240, 46);
+            land.resizeTextForBestFit = true; // some grounds need more words than others
+            land.resizeTextMinSize = 12;
+            land.resizeTextMaxSize = 17;
+            land.verticalOverflow = VerticalWrapMode.Truncate;
             soil = Quill.Write(left, Quill.Roman, 19, Quill.Ink, TextAnchor.MiddleLeft, 14, 98, 240, 26);
             water = new Gauge(left, new Color32(0x4F, 0x86, 0xC8, 255), 12, 126, 238, 20);
             covered = Quill.Edged(Quill.Write(left, Quill.Italic, 16, Quill.Cream, TextAnchor.MiddleCenter, 12, 125, 238, 20), 0.7f);
@@ -345,7 +349,7 @@ namespace LiberSilvae
             underTab.gameObject.SetActive(beneath && place.tree.Here);
             if (land) { land.enabled = !beneath; land.text = Codex.Goal != null ? Codex.Goal.Land : Goal.All[0].Land; }
             bool deep = w.Can(Power.Deep);
-            soil.text = (deep ? "Rich " : "Rich soil ") + place.rich + " of " + Wood.Richest + ",  water " + place.water + (deep ? ",  deep " + w.S.deep : "");
+            Quill.Snug(soil, (deep ? "Rich " : "Rich soil ") + place.rich + " of " + Wood.Richest + ",  water " + place.water + (deep ? ",  deep " + w.S.deep : ""), Sheet.Tall ? 24 : 19);
             covered.text = !w.Can(Power.Cover) ? "" : place.cover > 0 ? "covered for " + Scribe.Count(place.cover, "day") : "bare ground";
             ShowSwitches(w);
             water.Show(place.water / (double)w.HoldOf(place));

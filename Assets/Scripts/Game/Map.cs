@@ -48,6 +48,7 @@ namespace LiberSilvae
             {
                 bool open = i <= now;
                 signs[i].Choose(Numerals[i], i == chosen);
+                signs[i].Label.horizontalOverflow = HorizontalWrapMode.Overflow;
                 signs[i].Button.interactable = open;
                 signs[i].Plate.color = new Color(1, 1, 1, open ? 1 : 0.55f);
                 signs[i].Label.color = open ? Quill.Ink : new Color(0.3f, 0.2f, 0.12f, 0.6f);

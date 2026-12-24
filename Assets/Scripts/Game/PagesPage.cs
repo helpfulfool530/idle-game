@@ -15,6 +15,7 @@ namespace LiberSilvae
         {
             public Image Picture;
             public Text Name, Words, State;
+            public int Size; // of its name
             public readonly Image[] Pips = new Image[MostRings];
         }
 
@@ -83,7 +84,7 @@ namespace LiberSilvae
 
         Ground BindGround(Transform on, int i, float x, float y, float w, float h, float art, int name, int words, int state)
         {
-            var g = new Ground();
+            var g = new Ground { Size = name - 6 };
             var plate = Quill.Picture(on, "plate", x, y, w, h, 8).transform;
             g.Picture = Quill.Fill(plate, Color.white, 12, 12, art, h - 24);
             g.Picture.preserveAspect = true;
@@ -101,7 +102,7 @@ namespace LiberSilvae
         /// <summary>The same in a low row, for the page with the map.</summary>
         Ground BindRow(int i, float x, float y, float w, float h)
         {
-            var g = new Ground();
+            var g = new Ground { Size = 21 };
             var plate = Quill.Picture(Leaf, "plate", x, y, w, h, 8).transform;
             g.Picture = Quill.Fill(plate, Color.white, 9, 9, 119, h - 18);
             g.Picture.preserveAspect = true;
@@ -190,7 +191,7 @@ namespace LiberSilvae
                 string art = Quill.Has(GroundArt[n]) ? GroundArt[n] : TreeView.Portrait(Kind.Find(n % 3 == 1 ? "birch" : "pine"), Kind.Ancient);
                 g.Picture.sprite = Quill.Art(art);
                 g.Picture.color = stands ? Color.white : now ? new Color(1, 1, 1, 0.75f) : Unseen;
-                g.Name.text = stands || now ? goal.Name : "Ground Not Yet Seen";
+                Quill.Snug(g.Name, stands || now ? goal.Name : "Ground Not Yet Seen", g.Size);
                 g.Words.text = stands && told == i ? goal.Story : stands || now ? goal.Land + " It asks for " + goal.Words + "." : "It opens when the wood before it stands.";
                 g.State.text = stands ? Sheet.Tall ? Red("It stands for good") + ": " + Codex.StandingGives + " black earth each storm" : Red(told == i ? "It stands for good" : "It stands. Press to read of it")
                     : !now ? "" : have >= want ? Red("It will stand through the storm.") : grows ? have + " of " + want + " rings have grown" : "Thy next wood grows here";

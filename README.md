@@ -10,22 +10,29 @@ Add `?speed=20` to the address (up to 200) to run the days faster. That uses its
 
 ## How it plays
 
-This is chapter 1 of a longer game, and takes a little over an hour, or longer for whoever reads along.
+These are the first three of eight chapters. In simulation each takes about an hour, or longer for whoever reads along.
 
 - **Everything is counted in whole numbers.** Each day the sun sends the same rays down on every place. A leaf with a ray and a drink of water makes one sugar.
 - **Riddles open the game.** When the wood runs into something, such as leaves that bring no more sugar, a riddle appears. In the trial garden two beds are alike. You change one thing in the first, six days pass, and the sugar each bed keeps shows whether it helped. A wrong try costs nothing. Each riddle is told as a scene in which everything stands for a part of the tree, such as bakers (leaves) who wait for water bearers (roots), and all that is needed to work out the answer is counted out beside the bed.
-- **Seven powers in this chapter**, each behind its riddle: roots, a sign for what a tree lacks most, branches, trunk rings, cutting back, company (a second place and birch seeds) and richer soil from fallen wood.
+- **Two riddles have two right answers** (how to live through a drought, and who fills a gap). You take one of them, and it gives a lasting advantage of its own.
 - **Four parts grow with sugar.** Leaves catch rays, branches reach them, roots draw water, and the trunk carries the water up. The scarcest one holds the tree back.
 - **The trunk grows by rings**, five at most. Each ring carries more water, and the first four bring a new age or a gift, chosen from three cards.
-- **Cutting back** takes two growths off a part, once a season for each tree. The tree burns less, and what is cut off pays for a part of its next ring. So idle leaves, or the whole crown when the storm is near, can become a ring.
-- **Three grounds**, one after another: the old field, the stony bank (soil that holds half the water) and the windy corner (a gale breaks the greatest tree each autumn). Each asks for a number of rings: 2, 6 and 12. A wood that has them stands through the storm for good, and from then on sends black earth after every storm.
-- **Other woods fall**, after three years at first and five later. The black earth they leave writes lasting help into the book. Some pages stay sealed until one or two woods stand.
+- **Cutting back** takes two growths off a part, once a season for each tree. What is cut off pays for a part of the next ring, or covers the ground so that the sun takes no water from it.
+- **Nine grounds**, three in each chapter, one after another. Each has a rule of its own and asks for a number of rings. A wood that has them stands through the storm for good, and from then on sends black earth after every storm.
+- **Other woods fall.** The black earth they leave writes lasting help into the book. From the second chapter on, a fallen wood also feeds the next one on the same ground, and that one begins under a sign of the almanac: a blessing with a price, chosen from two (`Portents.cs`).
 - **»** beside the pace lets the days hurry by, eight times as fast, until something new can be bought, a riddle or a gift waits, or the storm is ten days off. With two bars pressed as well, the wood can be played one decision at a time.
+- **The valley** is a map in bare ink, which takes on colour as chapters are reached. A press on a chapter shows its grounds, and a press on a wood that stands tells its story again.
 - **Sound** is made in code from plucked strings and noise (`Lute.cs`, no sound files) and can be turned off on the book page.
 - **Discoveries** holds the whole story behind each answered riddle, for whoever wants to read it. Time waits meanwhile.
 - **On a phone** the book has an upright page of its own, with larger words and buttons. It is laid out anew whenever the window changes between wide and upright.
 
-The rules for seven more kinds of tree, growing beneath trees, and friends of the wood are still in the code, closed until later chapters open them (`Power` in `Discoveries.cs`).
+| Chapter | What it is about | What its riddles open |
+|---|---|---|
+| 1. The Seed | What a tree is made of | roots, the sign of what a tree lacks, branches, rings, cutting back, company and birch, rich soil |
+| 2. The Thirsty Hill | Water: how it leaves a tree, and how a tree comes by it | narrow pores, covered ground, deep roots, juniper, wax, nurse trees and rowan |
+| 3. The Dark Valley | Light: who has it, and who does without | hazel beneath trees, shade leaves, leaning, gaps, raised crowns, beech |
+
+The rules for four more kinds of tree and for the friends of the wood are still in the code, closed until later chapters open them (`Power` in `Discoveries.cs`).
 
 ## Changing it
 
@@ -33,15 +40,17 @@ The rules for seven more kinds of tree, growing beneath trees, and friends of th
 |---|---|
 | How a wood lives: light, water, weather, prices, length of a year | `Assets/Scripts/Core/Wood.cs` |
 | Kinds of tree, the cards and the friends | `Assets/Scripts/Core/Kinds.cs` |
-| What each ground asks for, what carries over between woods, and its prices | `Assets/Scripts/Core/Codex.cs` |
-| The riddles, trials and the pages about them | `Assets/Scripts/Core/Discoveries.cs` |
+| What each ground asks for, the scribe's story, and the chapters on the map | `Assets/Scripts/Core/Grounds.cs` |
+| What carries over between woods, and its prices | `Assets/Scripts/Core/Codex.cs` |
+| The signs of the almanac | `Assets/Scripts/Core/Portents.cs` |
+| The riddles, trials and the pages about them | `Assets/Scripts/Core/Discoveries.cs`, `DiscoveriesHill.cs`, `DiscoveriesValley.cs` |
 | The wide picture | `Assets/Scripts/Game/Glade.cs`, `TreeView.cs`, and `Assets/Resources/Shaders/Leaves.shader` for the turning leaves |
-| The pages and their wording | `Assets/Scripts/Game/GladePage.cs`, `TrialPage.cs`, `TrialClues.cs`, `PagesPage.cs`, `DiscoveriesPage.cs`, `Cards.cs`, `Book.cs` |
+| The pages and their wording | `Assets/Scripts/Game/GladePage.cs`, `GladeCrafts.cs`, `Map.cs`, `TrialPage.cs`, `TrialClues.cs`, `PagesPage.cs`, `DiscoveriesPage.cs`, `Cards.cs`, `Book.cs` |
 | The upright pages for phones | `GladePageTall.cs`, `TrialPageTall.cs`, `PagesPageTall.cs`, and `Sheet` in `Quill.cs`, which chooses between wide and upright |
 | Paintings: trees, glade, animals, cards, lessons | `Tools/art/flux` (see below) |
 | Parchment, frames, buttons, the leaf diagram | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
 
-`dotnet run --project Tools/check` tests the rules, tries every remedy in every trial, and plays the whole chapter with a simulated everyday player who never looks ahead. It shows how long each ground takes, when each new thing comes and how much of the time is waiting. Add `chapter 200` for more games, `cut 200` to compare players who cut back with one who never does, or `worth 12` to see how much sugar a careful player loses by never growing one of the four parts. None of it needs Unity.
+`dotnet run --project Tools/check` tests the rules, tries every remedy in every trial, and plays every chapter with a simulated everyday player who never looks ahead. It shows how long each ground takes, when each new thing comes and how much of the time is waiting. Add `chapter 200` for more games, `cut 200` to compare players who cut back with one who never does, or `worth 12` to see how much sugar a careful player loses by never growing one of the four parts. None of it needs Unity.
 
 ## Open locally (Bazzite / Unity Hub Flatpak)
 

@@ -243,7 +243,7 @@ namespace LiberSilvae
                 o.Picture.sprite = Quill.Has(art) ? Quill.Art(art) : null;
                 o.Picture.color = !o.Picture.sprite ? new Color(0.16f, 0.20f, 0.36f) : can || chosen ? Color.white : new Color(0.62f, 0.58f, 0.52f);
                 o.Plate.color = can || chosen ? Color.white : new Color(0.86f, 0.82f, 0.74f);
-                o.Name.text = r.Name;
+                Quill.Snug(o.Name, r.Name, Sheet.Tall ? 30 : 20);
                 o.Words.text = r.Words;
                 o.Mark.text = chosen ? over ? Trial.Found ? "It helped" : "No help" : "In the first bed" : failed ? "No help" : helped ? "It helped" : "";
                 o.Press.interactable = can;
@@ -336,7 +336,7 @@ namespace LiberSilvae
                 b.Day.color = Quill.Ink;
                 bool any = Trial.PlantOf(Trial.Left).Here, hot = Trial.Left.Dry && Trial.Of.Sky == Sky.Heat;
                 b.Sugar.text = was.Made + " sugar a day";
-                b.Day.text = !any ? "Nobody stands in the gap." : (Small ? "The " + Who(Trial.Left) + " burns " + was.Burnt + " to stay alive."
+                b.Day.text = !any ? "Nobody stands in the gap." : (was.Burnt == 0 ? "On such a day it does no work at all." : Small ? "The " + Who(Trial.Left) + " burns " + was.Burnt + " to stay alive."
                     : stand == 1 ? "It burns " + was.Burnt + (was.Burnt <= was.Made && was.Made > 0 ? " of them" : "") + " to stay alive." : "The first tree burns " + was.Burnt + " of them.")
                     + (hot ? Trial.Left.S.narrow ? "\nEach sugar takes one ray and one water." : "\nIn this heat, each sugar takes two water." : "\nEach sugar takes one ray and one water.");
                 return;

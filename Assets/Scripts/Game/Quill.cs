@@ -147,6 +147,16 @@ namespace LiberSilvae
             return t;
         }
 
+        /// <summary>Writes one line that must fit: a long one is written smaller, and is never broken or cut off.</summary>
+        public static void Snug(Text t, string words, int size)
+        {
+            if (t.text == words && t.fontSize <= size) return;
+            t.text = words;
+            t.fontSize = size;
+            float room = t.rectTransform.rect.width, wide = t.preferredWidth;
+            if (room > 0 && wide > room) t.fontSize = Mathf.Max(10, Mathf.FloorToInt(size * room / wide));
+        }
+
         /// <summary>An unseen patch that can be pressed.</summary>
         public static Button Touch(Transform parent, float x, float y, float w, float h, UnityAction onClick)
         {
@@ -204,6 +214,7 @@ namespace LiberSilvae
             var img = Picture(parent, "btn_gold", x, y, w, h, 8, true);
             var b = img.gameObject.AddComponent<PlateButton>();
             b.Plate = img;
+            b.Size = size;
             b.Label = Write(img.transform, Roman, size, Ink, TextAnchor.MiddleCenter, 4, 0, w - 8, h);
             var at = b.Label.rectTransform; // the words stay in the middle when the button changes its size
             at.anchorMin = Vector2.zero; at.anchorMax = Vector2.one;
@@ -247,10 +258,12 @@ namespace LiberSilvae
         public Image Plate;
         public Text Label;
         public Button Button;
+        public int Size;
 
         public void Set(string label, bool usable)
         {
-            Label.text = label;
+            if (label.IndexOf('\n') < 0) { Label.text = label; Label.fontSize = Size; }
+            else Quill.Snug(Label, label, Size); // lines that were broken on purpose are not broken again
             if (Button.interactable == usable) return;
             Button.interactable = usable;
             Plate.sprite = Quill.Art(usable ? "btn_gold" : "btn_dim", 8);

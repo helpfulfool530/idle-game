@@ -88,7 +88,7 @@ static class WoodCheck
     }
 
     /// <summary>As many trees as each goal seems to ask for, and one to spare.</summary>
-    static readonly int[] Aims = { 2, 3, 3, 4, 4, 4, 4, 4, 4 }, Wants = { 2, 3, 5, 4, 4, 5, 3, 4, 4 };
+    static readonly int[] Aims = { 2, 3, 3, 4, 4, 4, 4, 4, 4 }, Wants = { 2, 3, 5, 5, 5, 5, 3, 4, 4 };
 
     static bool Press(Codex c, Random rng)
     {

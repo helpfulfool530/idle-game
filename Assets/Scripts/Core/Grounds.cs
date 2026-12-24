@@ -89,9 +89,9 @@ namespace LiberSilvae
             new Goal { Name = "The Windy Corner", Site = Site.Windy, Land = "Each autumn a gale breaks the greatest tree.", Words = "four ancient trees", Count = w => (Greatest(w, 4), 12),
                 Story = "The candles in the chapel no longer blow out when the door is opened. Brother Anselm has taken an old map from the chest, and laid a pine cone on it, so that it stays flat." },
 
-            new Goal { Name = "The Sunny Slope", Site = Site.Slope, Years = 3, Land = "The sun takes water from bare ground, and on hot days leaves lose twice as much.", Words = "three trees of four rings", Count = w => (Greatest(w, 3, 4), 12),
+            new Goal { Name = "The Sunny Slope", Site = Site.Slope, Years = 3, Land = "The sun takes water from bare ground, and on hot days leaves lose twice as much.", Words = "four trees of four rings", Count = w => (Greatest(w, 4, 4), 16),
                 Story = "A shepherd has moved her flock up from the plain. She says that the grass under the trees stays green a month longer. At night she hears an owl, and she asked the novice what it was." },
-            new Goal { Name = "The Cracked Rock", Site = Site.Rock, Years = 3, Land = "Rain runs straight through it, into the deep.", Words = "three trees of four rings, each with a deep root", Count = w => (Best(w, 3, p => p.tree.tap ? Rings(p.tree, 4) : 0), 12),
+            new Goal { Name = "The Cracked Rock", Site = Site.Rock, Years = 3, Land = "Rain runs straight through it, into the deep.", Words = "four trees of four rings, each with a deep root", Count = w => (Best(w, 4, p => p.tree.tap ? Rings(p.tree, 4) : 0), 16),
                 Story = "Old Wat, who burnt charcoal here as a boy, has climbed the hill on two sticks. He put his hand on the bark, and wept, and would not say why. Then he showed the novice where the deep cracks run." },
             new Goal { Name = "The Long Summer", Site = Site.Drought, Years = 3, Land = "No rain falls here from spring to autumn.", Words = "four trees of four rings, of three kinds", Count = w => (Mixed(w, 4, 3, 4), 16),
                 Story = "“We cut this hill bare in eleven winters,” said Old Wat, “for the glass furnace. It made the blue window in the chapel. I never could look at it.” The next morning he looked at it." },
