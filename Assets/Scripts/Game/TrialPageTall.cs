@@ -16,6 +16,7 @@ namespace LiberSilvae
             ask.lineSpacing = 0.95f;
             float below = 3 * (OfferH + 8), y = Book.TabsY - 10 - below, bed = Mathf.Min(560, y - 186 - 172);
             for (int i = 0; i < 2; i++) beds[i] = BindBed(24 + i * 342, 186, 330, bed, 25, 38);
+            BindClues(374, 186, 322, bed + 160, 23);
             y = Mathf.Min(y, 186 + bed + 172);
             for (int i = 0; i < 3; i++)
             {

@@ -27,7 +27,8 @@ namespace LiberSilvae
             public readonly Image[] Signs = new Image[5];
             public readonly Text[] Counts = new Text[5];
             public Text Name, Sugar, Day, Rising;
-            public float W, H, Level, Rise = 1;
+            public float X, Y, W, H, Level, Rise = 1;
+            public GameObject All;
         }
 
         sealed class Offer
@@ -59,6 +60,7 @@ namespace LiberSilvae
             days = Quill.Write(Leaf, Quill.Italic, 23, Quill.Ink, TextAnchor.MiddleRight, 480, 48, 206, 46);
             sky = Quill.Picture(Leaf, "weather_clear", 694, 48, 46, 46);
             for (int i = 0; i < 2; i++) beds[i] = BindBed(104 + i * 324, 106, 312, 470, 23, 34);
+            BindClues(436, 106, 304, 590, 21);
 
             heading = Quill.Write(Leaf, Quill.Italic, 25, Quill.Rubric, TextAnchor.MiddleLeft, 856, 46, 646, 66);
             ask = Quill.Write(Leaf, Quill.Roman, 25, Quill.Ink, TextAnchor.UpperLeft, 856, 120, 646, 104);
@@ -102,11 +104,12 @@ namespace LiberSilvae
         /// <summary>A bed w wide, with its picture as tall as is asked, and three lines of writing below it.</summary>
         Bed BindBed(float x, float y, float w, float h, int small, int large)
         {
-            var b = new Bed { W = w, H = h };
             int index = beds[0] == null ? 0 : 1;
-            var frame = Quill.Fill(Leaf, Quill.Ink, x - 3, y - 3, w + 6, h + 6).transform;
+            var home = Quill.Box(Leaf, "Bed and words", 0, 0, Sheet.W, Sheet.H);
+            var b = new Bed { X = x, Y = y, W = w, H = h, All = home.gameObject };
+            var frame = Quill.Fill(home, Quill.Ink, x - 3, y - 3, w + 6, h + 6).transform;
             Quill.Fill(frame, new Color32(0xD9, 0xA8, 0x3A, 255), 1, 1, w + 4, h + 4);
-            b.Window = Quill.Box(Leaf, "Bed", x, y, w, h);
+            b.Window = Quill.Box(home, "Bed", x, y, w, h);
             b.Window.gameObject.AddComponent<RectMask2D>();
             // The two windows look into one garden, side by side.
             float turf = h * 0.7f, scale = (turf + 4) / 398, wide = Glade.W * scale, from = -Glade.W * scale * 0.24f - index * (w + 12);
@@ -125,15 +128,15 @@ namespace LiberSilvae
             float line = y + h + 12, step = w / 5, icon = small + 7;
             for (int k = 0; k < 5; k++)
             {
-                b.Signs[k] = Quill.Picture(Leaf, Signs[k], x + k * step + 2, line, icon, icon);
+                b.Signs[k] = Quill.Picture(home, Signs[k], x + k * step + 2, line, icon, icon);
                 b.Signs[k].preserveAspect = true;
-                b.Counts[k] = Quill.Write(Leaf, Quill.Roman, small, Quill.Ink, TextAnchor.MiddleLeft, x + k * step + icon + 5, line, step - icon - 5, icon);
+                b.Counts[k] = Quill.Write(home, Quill.Roman, small, Quill.Ink, TextAnchor.MiddleLeft, x + k * step + icon + 5, line, step - icon - 5, icon);
             }
             line += icon + 6;
-            Quill.Picture(Leaf, "mote", x, line, large + 8, large + 8);
-            b.Sugar = Quill.Write(Leaf, Quill.Roman, large, Quill.Ink, TextAnchor.MiddleLeft, x + large + 14, line, w - large - 14, large + 8);
+            Quill.Picture(home, "mote", x, line, large + 8, large + 8);
+            b.Sugar = Quill.Write(home, Quill.Roman, large, Quill.Ink, TextAnchor.MiddleLeft, x + large + 14, line, w - large - 14, large + 8);
             line += large + 10;
-            b.Day = Quill.Write(Leaf, Quill.Italic, small - 2, Quill.FadedInk, TextAnchor.UpperLeft, x + 2, line, w, 2 * small + 8);
+            b.Day = Quill.Write(home, Quill.Italic, small - 2, Quill.FadedInk, TextAnchor.UpperLeft, x + 2, line, w, 2 * small + 8);
             b.Day.lineSpacing = 0.95f;
             return b;
         }
@@ -193,7 +196,10 @@ namespace LiberSilvae
             ask.text = d.Ask;
             days.text = !tried ? Scribe.Count(LiberSilvae.Trial.Days, "day") + " will pass" : over ? "After " + Trial.Day + " days" : "Day " + (Trial.Day + 1) + " of " + LiberSilvae.Trial.Days;
             sky.sprite = Quill.Art(d.Sky == Sky.Rain ? "weather_rain" : "weather_clear");
-            Show(beds[0], Trial.Changed, Trial.ChangedSugar, tried ? d.Remedies[Trial.Tried].Name : "Try something here");
+            // Until something is tried the beds are alike, so one is enough, and what it shows stands beside it.
+            beds[1].All.SetActive(tried);
+            ShowClues(!tried);
+            Show(beds[0], Trial.Changed, Trial.ChangedSugar, tried ? d.Remedies[Trial.Tried].Name : "Two beds stand like this");
             Show(beds[1], Trial.Left, Trial.LeftSugar, "This one is left alone");
             for (int i = 0; i < 3; i++)
             {
@@ -223,7 +229,7 @@ namespace LiberSilvae
             if (!over)
             {
                 verdict.text = tried ? "Both beds have the same sky, and the same days." : Book.Failed.Count == 0
-                    ? "The beds are alike. Choose one thing to change in the first, and see which bed keeps more sugar." : "The beds are as they were. Choose something else to try.";
+                    ? "Choose one thing to change in the first bed. The second is left alone. After six days, see which has kept more sugar." : "The beds are as they were. Choose something else to try.";
                 aside.Label.text = "Back to the wood";
                 return;
             }
@@ -239,6 +245,12 @@ namespace LiberSilvae
             int sum = 0;
             foreach (var p in w.S.places) sum += p.tree.size[0] + p.tree.size[1] + p.tree.size[2];
             return sum;
+        }
+
+        static int[] Counts(Wood w)
+        {
+            var p = w.S.places[0];
+            return new[] { w.LeavesOf(p.tree), w.BranchesOf(p.tree), w.RootsOf(p.tree), w.PipeOf(p.tree), p.water };
         }
 
         void Show(Bed b, Wood w, int sugar, string name)
@@ -264,16 +276,23 @@ namespace LiberSilvae
             b.Name.text = name;
             b.Log.enabled = w.S.places[0].logs > 0;
             b.Humus.color = new Color(1, 1, 1, 0.2f * w.S.places[0].rich);
-            var one = w.S.places[0];
-            int[] counts = { w.LeavesOf(one.tree), w.BranchesOf(one.tree), w.RootsOf(one.tree), w.PipeOf(one.tree), one.water };
+            int[] counts = Counts(w), alone = Counts(Trial.Left);
             for (int k = 0; k < 5; k++)
             {
-                b.Signs[k].enabled = b.Counts[k].enabled = stand == 1;
+                b.Signs[k].enabled = b.Counts[k].enabled = stand == 1 && Trial.Tried >= 0;
                 b.Counts[k].text = counts[k].ToString();
+                b.Counts[k].color = b == beds[0] && counts[k] > alone[k] ? Quill.Rubric : Quill.Ink; // what was given to it
+            }
+            if (Trial.Tried < 0)
+            {
+                var was = Trial.Yesterday;
+                b.Sugar.text = was.Made + " sugar a day";
+                b.Day.text = (stand == 1 ? "It burns " : "The first tree makes that. It burns ") + was.Burnt + " of them to stay alive.\nEach sugar takes one ray and one water.";
+                return;
             }
             b.Sugar.text = Trial.Day == 0 ? "No sugar yet" : sugar + (Sheet.Tall ? " sugar" : " sugar kept");
             var deed = w.TreeDeeds[0];
-            b.Day.text = Trial.Day == 0 ? stand == 1 ? "leaves, reach, roots, trunk and damp soil" : "two trees, side by side"
+            b.Day.text = Trial.Day == 0 ? ""
                 : "The " + (stand == 1 ? "tree" : "first") + " caught " + deed.Caught + " rays and drank " + deed.Drank + ". It made " + deed.Made + " and burnt " + deed.Burnt + ".";
         }
 

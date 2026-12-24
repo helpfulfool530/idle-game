@@ -42,6 +42,25 @@ static class Program
                 got[r] = t.ChangedSugar; left = t.LeftSugar;
             }
             Expect(got[0] >= left + 6 && got[1] <= left && got[2] <= left, $"{d.Power}: left alone {left}, " + string.Join(", ", d.Remedies.Select((x, i) => x.Name.ToLowerInvariant() + " " + got[i])));
+            Clues(d);
+        }
+    }
+
+    /// <summary>Whoever reads the clues must be able to tell the answer from the other two.</summary>
+    static void Clues(Discovery d)
+    {
+        var t = new Trial(d, 0);
+        var signs = d.Clues.Select(c => c.Sign).ToArray();
+        string seen = $"{d.Power}, its clues: " + string.Join(", ", signs.Select(s => s + " " + t.Count(s)));
+        Wood With(int remedy) { var x = new Trial(d, 0); x.Try(remedy); return x.Changed; }
+        if (signs.Contains(Sign.Kind))
+            Expect(Enumerable.Range(0, 3).All(r => (With(r).S.places[1].tree.Here && With(r).S.places[1].tree.kind != With(r).S.places[0].tree.kind) == (r == 0)), seen + ". Only the answer brings another kind");
+        else if (signs.Contains(Sign.Burnt))
+            Expect(t.Count(Sign.Leaves) > t.Count(Sign.Light) && Enumerable.Range(0, 3).All(r => (t.Count(Sign.Burnt, With(r)) < t.Count(Sign.Burnt)) == (r == 0)), seen + ". Only the answer burns less");
+        else
+        {
+            var least = signs.OrderBy(s => t.Count(s)).ToArray();
+            Expect(t.Count(least[0]) < t.Count(least[1]) && Enumerable.Range(0, 3).All(r => (t.Count(least[0], With(r)) > t.Count(least[0])) == (r == 0)), seen + $". Only the answer adds to the least, {least[0]}");
         }
     }
 

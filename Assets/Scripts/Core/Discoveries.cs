@@ -6,6 +6,16 @@ namespace LiberSilvae
     /// <summary>Something the player can do only once they have found out why it matters. The last two belong to later chapters.</summary>
     public enum Power { Roots, Lack, Branches, Rings, Prune, Company, Soil, Beneath, Friends }
 
+    /// <summary>What can be seen of a bed in the trial garden before anything is tried.</summary>
+    public enum Sign { Light, Leaves, Branches, Trunk, Roots, Soil, Burnt, Rich, Kind }
+
+    /// <summary>One line of what the bed shows. {0} stands for what is counted there.</summary>
+    public sealed class Clue
+    {
+        public Sign Sign;
+        public string Words;
+    }
+
     /// <summary>One thing that can be tried on a plant in the trial garden.</summary>
     public sealed class Remedy
     {
@@ -32,6 +42,10 @@ namespace LiberSilvae
         /// <summary>Two beds alike, and the sky over them.</summary>
         public Action<Wood> Bed;
         public Sky Sky;
+        /// <summary>All that is needed to work out the answer, from the sky down to the soil.</summary>
+        public Clue[] Clues;
+        /// <summary>How to read the clues. It is said at once in the first riddle, and in the others when a try has failed.</summary>
+        public string Hint;
         /// <summary>What can be tried, the answer first. They are laid out in an order of their own each time.</summary>
         public Remedy[] Remedies;
         /// <summary>What the player can do from now on.</summary>
@@ -56,6 +70,11 @@ namespace LiberSilvae
         }
 
         static Plant Tree(Wood w, int place = 0) => w.S.places[place].tree;
+
+        static Clue See(Sign sign, string words) => new Clue { Sign = sign, Words = words };
+        static readonly Clue Sun = See(Sign.Light, "{0} rays fall here each day."), Crown = See(Sign.Leaves, "They can catch {0} rays."),
+            Below = See(Sign.Roots, "They can draw {0} water."), Damp = See(Sign.Soil, "There is {0} water in it.");
+        const string Shortest = "The shortest row holds back all the others.";
         static void Add(Wood w, Part part, int more) => Tree(w).size[(int)part] += more;
 
         static Remedy MoreLeaves(string seen) => new Remedy { Art = "many_leaves", Name = "More Leaves", Words = "Half as many leaves again.", Do = w => Add(w, Part.Leaves, Tree(w).size[0] / 2), Seen = seen };
@@ -71,6 +90,8 @@ namespace LiberSilvae
                 Ask = "Two seedlings stand in full sun on damp soil. Their leaves are pale and dry. What will help?",
                 Met = c => Any(c, Short.Roots),
                 Bed = w => Plant(w, 0, "pine", 0, 6, 9, 3, 60),
+                Clues = new[] { Sun, Crown, Below, Damp },
+                Hint = Shortest,
                 Remedies = new[]
                 {
                     MoreRoots("There was water enough in the soil, and too few roots to draw it."),
@@ -88,6 +109,8 @@ namespace LiberSilvae
                 Ask = "Two young pines with fine leaves and long roots, after days without rain. What will help?",
                 Met = c => c.Wood.S.vain,
                 Bed = w => Plant(w, 0, "pine", 1, 14, 16, 14, 0),
+                Clues = new[] { Sun, Crown, Below, See(Sign.Soil, "It is dry. Only {0} water comes each day.") },
+                Hint = Shortest,
                 Remedies = new[]
                 {
                     Water("Water was the one thing missing, and with it all the rest could work."),
@@ -105,6 +128,8 @@ namespace LiberSilvae
                 Ask = "Two young pines, thick with leaves. The sun is bright and the soil is wet. What will help?",
                 Met = c => Any(c, Short.Branches),
                 Bed = w => Plant(w, 0, "pine", 1, 15, 7, 15, 80),
+                Clues = new[] { Sun, See(Sign.Leaves, "There are {0}, crowded close together."), See(Sign.Branches, "They hold only {0} leaves out in the sun."), Below, Damp },
+                Hint = Shortest,
                 Remedies = new[]
                 {
                     new Remedy { Art = "wide_branches", Name = "Wider Branches", Words = "The same leaves, spread apart.", Do = w => Add(w, Part.Branches, 8), Seen = "The leaves were enough. Spread apart, every one of them saw the sun." },
@@ -122,6 +147,8 @@ namespace LiberSilvae
                 Ask = "Two tall pines with thin trunks. Light, water and roots are all there. What will help?",
                 Met = c => Any(c, Short.Trunk),
                 Bed = w => { Plant(w, 0, "pine", 0, 18, 18, 18, 80); Tree(w).age = Kind.Young; },
+                Clues = new[] { Sun, Crown, See(Sign.Trunk, "It can carry {0} water up."), Below, Damp },
+                Hint = Shortest,
                 Remedies = new[]
                 {
                     new Remedy { Art = "try_ring", Name = "A Thicker Trunk", Words = "One more ring of living wood.", Do = w => { Tree(w).parts[3]++; Tree(w).age++; }, Seen = "Water climbs through the living wood. A thicker trunk carries more of it." },
@@ -139,6 +166,8 @@ namespace LiberSilvae
                 Ask = "Two great pines under dark skies. They catch little, and they burn much. What will help?",
                 Met = c => c.Wood.BurntToday >= 5,
                 Bed = w => { w.S.day = 2 * Wood.SeasonDays; Plant(w, 0, "pine", 3, 27, 27, 27, 80); },
+                Clues = new[] { See(Sign.Light, "Only {0} rays come through the rain."), See(Sign.Leaves, "There are {0}, more than there are rays."), See(Sign.Burnt, "It burns {0} sugar a day to feed all its parts."), Below, Damp },
+                Hint = "Leaves that catch nothing still have to be fed.",
                 Remedies = new[]
                 {
                     new Remedy { Art = "try_prune", Name = "Cut It Back", Words = "A third of the crown and roots is taken off.", Do = w => { for (int i = 0; i < 3; i++) Tree(w).size[i] -= 9; }, Seen = "It caught as much as before, and burnt far less to stay alive." },
@@ -156,6 +185,8 @@ namespace LiberSilvae
                 Ask = "Two pines stand side by side in each bed. What could stand beside the first pine instead of the second?",
                 Met = c => c.S.standing > 0 && (Any(c, Short.Light) || c.Wood.S.day >= Wood.SeasonDays && c.Wood.Count > 0),
                 Bed = w => { Plant(w, 0, "pine", 1, 12, 12, 12, 80); Plant(w, 1, "pine", 1, 12, 12, 12, 80); },
+                Clues = new[] { See(Sign.Leaves, "Each tree catches {0} rays, and there is light to spare."), See(Sign.Kind, "Both are pines. They want the same things at the same time."), See(Sign.Roots, "Each tree can draw {0} water."), See(Sign.Soil, "There is water enough for both.") },
+                Hint = "What would want other things than a pine does?",
                 Remedies = new[]
                 {
                     new Remedy { Art = "try_birch", Name = "A Birch", Words = "Another kind of tree.", Do = w => Plant(w, 1, "birch", 1, 12, 12, 12, 80), Seen = "Two kinds use the light, the water and the soil in two ways, and both grew better for it." },
@@ -173,6 +204,8 @@ namespace LiberSilvae
                 Ask = "Two pines have light and water enough, but the soil beneath them is thin and pale. What will help?",
                 Met = c => c.S.standing > 1 && c.Wood.S.places.Exists(p => p.logs > 0),
                 Bed = w => Plant(w, 0, "pine", 2, 18, 18, 18, 80),
+                Clues = new[] { Sun, Crown, See(Sign.Rich, "{0} of its 8 parts are dark and rich. Nothing lies here to rot."), Below, Damp },
+                Hint = Shortest,
                 Remedies = new[]
                 {
                     new Remedy { Art = "beetles", Name = "Old Wood", Words = "A fallen trunk, left to rot.", Do = w => { w.S.places[0].logs = 2; w.S.places[0].rich = 4; }, Seen = "It fell apart, and all that it once took from the soil went back to the roots around it." },
@@ -224,7 +257,38 @@ namespace LiberSilvae
         }
 
         /// <summary>Clears the garden, so that something else can be tried.</summary>
-        public void Again() { Changed = Bed(); Left = Bed(); ChangedSugar = LeftSugar = Day = 0; Tried = -1; }
+        public void Again()
+        {
+            Changed = Bed(); Left = Bed();
+            ChangedSugar = LeftSugar = Day = 0;
+            Tried = -1;
+            var w = Bed();
+            w.Day();
+            Yesterday = w.TreeDeeds[0];
+        }
+
+        /// <summary>What the first tree of each bed did on the day before anything was tried.</summary>
+        public Deed Yesterday { get; private set; }
+
+        /// <summary>What a clue counts in the bed that is left alone.</summary>
+        public int Count(Sign sign) => Count(sign, Left);
+
+        public int Count(Sign sign, Wood bed)
+        {
+            var p = bed.S.places[0];
+            switch (sign)
+            {
+                case Sign.Light: return Yesterday.Light;
+                case Sign.Leaves: return bed.LeavesOf(p.tree);
+                case Sign.Branches: return bed.BranchesOf(p.tree);
+                case Sign.Trunk: return bed.PipeOf(p.tree);
+                case Sign.Roots: return bed.RootsOf(p.tree);
+                case Sign.Soil: return p.water > 0 ? p.water : Yesterday.Drank; // dry soil has only what comes each day
+                case Sign.Burnt: return bed.BurnOf(p.tree);
+                case Sign.Rich: return p.rich;
+                default: return 0;
+            }
+        }
 
         public void Try(int remedy)
         {
