@@ -1,6 +1,6 @@
 # Liber Silvae (working title)
 
-A game of growing a forest, in the shape of an illuminated manuscript. One pine seed stands in a wide painted glade. Over eight years you clear more places, sow more kinds of tree and grow each one's leaves, branches, roots and trunk, while they all share the same light, water and soil. Then the great storm fells the wood, and the black earth it leaves makes the next one stronger. Built in Unity 6 (6.7 LTS, `6000.7.1f1`).
+A game of growing a forest, in the shape of an illuminated manuscript. You start with one pine seed and can grow nothing but leaves. The wood sets riddles, you find the answers by trying them in a garden, and every answer opens a new power over your trees. After a few years the great storm fells the wood, unless its trees have rings enough to stand for good. Built in Unity 6 (6.7 LTS, `6000.7.1f1`).
 
 ## Playtest
 
@@ -10,18 +10,20 @@ Add `?speed=20` to the address (up to 200) to run the days faster. That uses its
 
 ## How it plays
 
+This is chapter 1 of a longer game, and takes about an hour and a half.
+
 - **Everything is counted in whole numbers.** Each day the sun sends the same rays down on every place. A leaf with a ray and a drink of water makes one sugar.
-- **Seven places stand side by side.** Each holds a tree, something beneath it, and its own soil and water. Only the middle one is clear at first, and the wood spreads from its edge.
-- **The wood shares its light.** Tall trees take rays from above their lower neighbours. What slips through a crown falls on whatever grows below.
-- **Four parts grow with sugar.** Leaves catch rays, branches reach them, roots draw water, and the trunk stores water and lifts the crown. The scarcest one holds the tree back, and a sign beneath the tree shows which.
-- **Four ages.** At each new age a tree is repainted and offers three cards, and one of them is kept.
-- **Mixed woods grow better.** Every different kind beside, above or beneath a plant gives it 2 sugar more a day. Each of the nine kinds also has its own nature.
-- **Birch and hazel come by themselves** in the first wood, on the wind and with a jay. The other kinds are bought with black earth.
-- **Each spring a friend moves in**, chosen from three: bluebells, worms, a jay, an owl and others.
-- **After eight years the storm comes.** The black earth it leaves writes new kinds and lasting help into the book. A wood takes 10 to 15 minutes.
-- **Old growth** is the goal: 8 kinds, 5 ancient trees, 4 trees beneath the trees, fallen wood in 2 places and 7 friends, all in one wood. A careful simulated player gets there in the fifth wood.
+- **Riddles open the game.** When the wood runs into something, such as leaves that bring no more sugar, a riddle appears. In the trial garden two beds are alike. You change one thing in the first, six days pass, and the sugar each bed keeps shows whether it helped. A wrong try costs nothing.
+- **Six powers in this chapter**, each behind its riddle: roots, a sign for what a tree lacks most, branches, trunk rings, cutting back, and company (a second place and birch seeds).
+- **Four parts grow with sugar.** Leaves catch rays, branches reach them, roots draw water, and the trunk carries the water up. The scarcest one holds the tree back.
+- **The trunk grows by rings**, five at most. Each ring carries more water, and the first four bring a new age or a gift, chosen from three cards.
+- **Cutting back** a part returns half its sugar and lowers what the tree burns each day.
+- **Three grounds**, one after another: the old field, the stony bank (soil that holds half the water) and the windy corner (a gale breaks the greatest tree each autumn). Each asks for a number of rings. A wood that has them stands through the storm for good, and from then on sends black earth after every storm.
+- **Other woods fall**, after three years at first and five later. The black earth they leave writes lasting help into the book. Some pages stay sealed until one or two woods stand.
+- **Discoveries** holds the whole story behind each answered riddle, for whoever wants to read it. Time waits meanwhile.
 - **On a phone** the book has an upright page of its own, with larger words and buttons. It is laid out anew whenever the window changes between wide and upright.
-- **Eighteen lessons** about photosynthesis and forests open as the wood meets each thing. Time waits while you read, and each one read is worth 2 black earth.
+
+The rules for seven more kinds of tree, growing beneath trees, and friends of the wood are still in the code, closed until later chapters open them (`Power` in `Discoveries.cs`).
 
 ## Changing it
 
@@ -29,15 +31,15 @@ Add `?speed=20` to the address (up to 200) to run the days faster. That uses its
 |---|---|
 | How a wood lives: light, water, weather, prices, length of a year | `Assets/Scripts/Core/Wood.cs` |
 | Kinds of tree, the cards and the friends | `Assets/Scripts/Core/Kinds.cs` |
-| What carries over between woods, and its prices | `Assets/Scripts/Core/Codex.cs` |
-| The lessons | `Assets/Scripts/Core/Lessons.cs` |
+| What each ground asks for, what carries over between woods, and its prices | `Assets/Scripts/Core/Codex.cs` |
+| The riddles, trials and the pages about them | `Assets/Scripts/Core/Discoveries.cs` |
 | The wide picture | `Assets/Scripts/Game/Glade.cs`, `TreeView.cs`, and `Assets/Resources/Shaders/Leaves.shader` for the turning leaves |
-| The pages and their wording | `Assets/Scripts/Game/GladePage.cs`, `PagesPage.cs`, `LessonsPage.cs`, `Cards.cs`, `Book.cs` |
-| The upright pages for phones | `GladePageTall.cs`, `PagesPageTall.cs`, and `Sheet` in `Quill.cs`, which chooses between wide and upright |
+| The pages and their wording | `Assets/Scripts/Game/GladePage.cs`, `TrialPage.cs`, `PagesPage.cs`, `DiscoveriesPage.cs`, `Cards.cs`, `Book.cs` |
+| The upright pages for phones | `GladePageTall.cs`, `TrialPageTall.cs`, `PagesPageTall.cs`, and `Sheet` in `Quill.cs`, which chooses between wide and upright |
 | Paintings: trees, glade, animals, cards, lessons | `Tools/art/flux` (see below) |
 | Parchment, frames, buttons, the leaf diagram | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
 
-`dotnet run --project Tools/check` tests the rules and plays a whole game with a simulated player who tries each step in a copy of the wood first. Then an everyday player, who never looks ahead, shows how long each wood takes and how much of it is waiting. Add `wood` to compare a careful player with a random one at several points of the game. Neither needs Unity.
+`dotnet run --project Tools/check` tests the rules, tries every remedy in every trial, and plays the whole chapter with a simulated everyday player who never looks ahead. It shows how long each ground takes, when each new thing comes and how much of the time is waiting. Add `chapter 200` for more games, or `worth 12` to see how much sugar a careful player loses by never growing one of the four parts. None of it needs Unity.
 
 ## Open locally (Bazzite / Unity Hub Flatpak)
 
