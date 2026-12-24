@@ -203,7 +203,7 @@ namespace LiberSilvae
             Quill.Place(overlayText.rectTransform, 60, 0, 640, 10);
             Quill.Place(overlayTitle.rectTransform, 40, 0, 680, 10);
             float more = overlayTitle.preferredHeight > 60 ? wide ? 36 : 12 : 0; // a title of two lines
-            float text = Mathf.Max(wide ? 230 : 260, overlayText.preferredHeight), leafH = wide ? 170 + more + text : 240 + more + text;
+            float text = Mathf.Max(wide ? 230 : 260, overlayText.preferredHeight), leafH = wide ? 180 + more + text : 240 + more + text;
             // Long words below a wide picture make the picture smaller.
             float artW = wide ? Mathf.Min(640, (900 - 78 - 20 - leafH) * sprite.rect.width / sprite.rect.height) : 446, artH = has ? artW * sprite.rect.height / sprite.rect.width : 0;
             Quill.Place(overlayLeaf, O + (has && !wide ? 654 : 420), O + (wide ? 62 + artH + 16 : 450 - leafH / 2), 760, leafH);
@@ -214,7 +214,7 @@ namespace LiberSilvae
             }
             Quill.Place(overlayTitle.rectTransform, 40, wide ? 22 : 34, 680, wide ? 54 + more : 100);
             Quill.Place(overlayText.rectTransform, 60, (wide ? 78 : 130) + more, 640, text);
-            Quill.Place((RectTransform)overlayButton.transform, 230, (wide ? 86 : 144) + more + text, 300, 60);
+            Quill.Place((RectTransform)overlayButton.transform, 230, (wide ? 96 : 144) + more + text, 300, 60);
         }
 
         /// <summary>On an upright page the picture is always above, and the leaf is as tall as its words.</summary>
