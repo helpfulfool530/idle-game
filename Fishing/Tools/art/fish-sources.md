@@ -31,7 +31,9 @@ No free photograph shows these fish from the side with their fins spread. FLUX, 
 
 ## Not fish
 
-The hand that carries the catch, the reeds, the water weed, the lily pad and the two faces of the other anglers (`hand`, `reed1` to `reed4`, `weed`, `lily`, `face1`, `face2` in `Assets/Resources/Art`) were made by FLUX from descriptions alone, without any photograph as a reference. The faces show nobody: the people are invented. `cutouts.py` and `cutouts.json` turn those pictures into the files of the game.
+The reeds, the water weed and the lily pad (`reed1` to `reed4`, `weed`, `lily` in `Assets/Resources/Art`) were made by FLUX from descriptions alone, without any photograph as a reference. `cutouts.py` and `cutouts.json` turn those pictures into the files of the game.
+
+The anglers in `Assets/Resources/People` are made by `person.py` from MakeHuman's bodies, clothes, hair and skins, which their authors (Data Collection AB, Joel Palmius, Jonas Hauquier) released under CC0 in September 2020. They were taken from the npm package `ara3d-data` 1.4.0, which is CC0 too. The people are invented.
 
 ## Left out on purpose
 

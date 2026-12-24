@@ -18,7 +18,7 @@ namespace Fishing.View
         /// <summary>The spot where the line meets the water, if it does.</summary>
         public Vector3 Entry; public bool InWater;
 
-        readonly GameObject blank, grip, crank, rotor, left; readonly Mesh blankMesh, line; readonly Transform bobber, hook; readonly GameObject[] baits; readonly Material lineSkin;
+        readonly GameObject blank, grip, drawn; readonly Transform crank, rotor; readonly Person arms; readonly Mesh blankMesh, line; readonly Transform bobber, hook; readonly GameObject[] baits; readonly Material lineSkin;
         Vector3[] rest, restN, bent, bentN; readonly Vector3[] nodes = new Vector3[Nodes + 1]; readonly Vector3[] ways = new Vector3[Nodes + 1]; readonly List<float> rings = new List<float>();
         readonly List<Vector3> path = new List<Vector3>(), p = new List<Vector3>(); readonly List<Color> c = new List<Color>(); readonly List<int> t = new List<int>();
         string madeRod, madeFloat; float length, yaw, pitch, turned, pull, cranking, forward; Vector3 hang, hangSpeed, up, gripAt, force; bool begun;
@@ -28,24 +28,28 @@ namespace Fishing.View
         public RodView()
         {
             blankMesh = new Mesh { name = "blank" }; blankMesh.MarkDynamic(); blank = Landscape.Still("blank", blankMesh, Art.Plain(new Color(0.035f, 0.045f, 0.05f), 0.28f), null);
-            var metal = Art.Plain(new Color(0.42f, 0.43f, 0.45f), 0.3f); var dark = Art.Plain(new Color(0.05f, 0.055f, 0.06f), 0.4f); var cork = Art.Thing(Speckled(new Color(0.47f, 0.35f, 0.23f), new Color(0.22f, 0.14f, 0.09f)), null, 0.9f); cork.SetFloat("_Vary", 0); var glove = Art.Plain(new Color(0.115f, 0.13f, 0.095f), 0.95f); var sleeve = Art.Plain(new Color(0.10f, 0.115f, 0.14f), 0.95f); var skin = Art.Plain(new Color(0.60f, 0.38f, 0.28f), 0.6f);
-            grip = new GameObject("grip"); var g = grip.transform;
+            grip = new GameObject("grip"); (crank, rotor) = Handle(grip.transform); var metal = Metal();
+            arms = new Person("arms"); arms.Layer(WaterView.HandLayer); arms.Bones.Loose = true; Shape s;
 
-            var s = new Shape(); s.Tube(new[] { V(0, 0, -0.40f), V(0, 0, -0.39f), V(0, 0, -0.18f), V(0, 0, -0.06f) }, new[] { 0.014f, 0.0165f, 0.0145f, 0.0145f }, 14, 1, 10, true); s.Tube(new[] { V(0, 0, 0.085f), V(0, 0, 0.12f), V(0, 0, 0.26f), V(0, 0, 0.275f) }, new[] { 0.0145f, 0.0155f, 0.0125f, 0.009f }, 14, 1, 10, true); Landscape.Still("cork", s.Make("cork"), cork, g);
-            s = new Shape(); s.Tube(new[] { V(0, 0, -0.06f), V(0, 0, 0.085f) }, new[] { 0.0125f, 0.0125f }, 12); s.Tube(new[] { V(0, -0.012f, 0.012f), V(0, -0.045f, 0.018f), V(0, -0.075f, 0.03f) }, new[] { 0.008f, 0.007f, 0.011f }, 8); s.Tube(new[] { V(0, -0.085f, -0.022f), V(0, -0.085f, -0.012f), V(0, -0.085f, 0.030f), V(0, -0.085f, 0.038f) }, new[] { 0.012f, 0.023f, 0.026f, 0.02f }, 16, 1, 1, true); s.Tube(new[] { V(0, -0.012f, -0.035f), V(0, -0.012f, 0.06f) }, new[] { 0.005f, 0.005f }, 6); Landscape.Still("seat", s.Make("seat"), dark, g);
-            rotor = new GameObject("rotor"); rotor.transform.SetParent(g, false); rotor.transform.localPosition = V(0, -0.085f, 0.04f); s = new Shape(); s.Tube(new[] { V(0, 0, 0), V(0, 0, 0.018f) }, new[] { 0.027f, 0.029f }, 18, 1, 1, true); foreach (int q in new[] { -1, 1 }) s.Tube(new[] { V(q * 0.027f, 0, 0.01f), V(q * 0.033f, 0, 0.03f), V(q * 0.031f, 0, 0.052f) }, new[] { 0.005f, 0.005f, 0.004f }, 7); var arc = new List<Vector3>(); var thin = new List<float>(); for (int i = 0; i <= 10; i++) { float a = Mathf.PI * i / 10; arc.Add(V(Mathf.Cos(a) * 0.032f, Mathf.Sin(a) * 0.035f, 0.052f + 0.012f * Mathf.Sin(a))); thin.Add(0.0011f); } s.Tube(arc, thin, 5); Landscape.Still("rotor", s.Make("rotor"), metal, rotor.transform);
-            s = new Shape(); s.Tube(new[] { V(0, -0.085f, 0.056f), V(0, -0.085f, 0.061f), V(0, -0.085f, 0.062f), V(0, -0.085f, 0.084f), V(0, -0.085f, 0.085f), V(0, -0.085f, 0.092f) }, new[] { 0.022f, 0.022f, 0.0185f, 0.0185f, 0.0215f, 0.018f }, 20, 1, 1, true); Landscape.Still("spool", s.Make("spool"), Art.Plain(new Color(0.34f, 0.36f, 0.35f), 0.45f), g);
-            crank = new GameObject("crank"); crank.transform.SetParent(g, false); crank.transform.localPosition = V(-0.026f, -0.085f, 0.004f); s = new Shape(); s.Tube(new[] { V(0.01f, 0, 0), V(-0.026f, 0, 0) }, new[] { 0.004f, 0.004f }, 7); s.Tube(new[] { V(-0.024f, 0, 0), V(-0.027f, -0.05f, 0) }, new[] { 0.0045f, 0.0035f }, 7); s.Tube(new[] { V(-0.024f, -0.05f, 0), V(-0.030f, -0.05f, 0), V(-0.052f, -0.05f, 0), V(-0.056f, -0.05f, 0) }, new[] { 0.004f, 0.008f, 0.009f, 0.005f }, 10, 1, 1, true); Landscape.Still("crank", s.Make("crank"), metal, crank.transform);
-
-            // The right hand holds the seat, with the reel's foot between its fingers; the left one turns the handle.
-            var h = new Shape(); var cuff = new Shape(); var tips = new Shape(); Fist(h, tips, cuff, 0.0125f, 1, V(0.07f, -0.20f, -0.36f)); Landscape.Still("glove", h.Make("glove"), glove, g); Landscape.Still("fingers", tips.Make("fingers"), skin, g); Landscape.Still("sleeve", cuff.Make("sleeve"), sleeve, g);
-            left = new GameObject("left hand"); h = new Shape(); cuff = new Shape(); tips = new Shape(); Fist(h, tips, cuff, 0.009f, -1, V(-0.04f, 0.25f, -0.28f)); Landscape.Still("glove", h.Make("glove"), glove, left.transform); Landscape.Still("fingers", tips.Make("fingers"), skin, left.transform); Landscape.Still("sleeve", cuff.Make("sleeve"), sleeve, left.transform);
-
-            line = new Mesh { name = "line" }; line.MarkDynamic(); lineSkin = Art.Line(new Color(0.80f, 0.84f, 0.80f, 1)); var l = Landscape.Still("line", line, lineSkin, null, false);
+            line = new Mesh { name = "line" }; line.MarkDynamic(); lineSkin = Art.Line(new Color(0.80f, 0.84f, 0.80f, 1)); drawn = Landscape.Still("line", line, lineSkin, null, false);
             bobber = new GameObject("float").transform; hook = new GameObject("hook").transform;
             s = new Shape(); var j = new List<Vector3> { V(0, 0.012f, 0), V(0, 0, 0) }; for (int i = 0; i <= 8; i++) { float a = Mathf.PI * i / 8; j.Add(V(0.004f - 0.004f * Mathf.Cos(a), -0.004f - 0.004f * Mathf.Sin(a), 0)); } j.Add(V(0.008f, 0.001f, 0)); var jr = new List<float>(); for (int i = 0; i < j.Count; i++) jr.Add(i == j.Count - 1 ? 0.0001f : 0.0007f); s.Tube(j, jr, 6); s.Tube(new[] { V(0, 0.12f, 0), V(0, 0.122f, 0), V(0, 0.127f, 0), V(0, 0.129f, 0) }, new[] { 0.0008f, 0.0028f, 0.0028f, 0.0008f }, 8); Landscape.Still("hook", s.Make("hook"), metal, hook, false);
             baits = new GameObject[Shop.BaitSize.Length]; for (int i = 0; i < baits.Length; i++) baits[i] = MakeBait((Bait)i, hook);
-            Hand(blank); Hand(grip); Hand(left); Hand(hook.gameObject);
+            Hand(blank); Hand(grip); Hand(hook.gameObject);
+        }
+
+        static Material Metal() => Art.Plain(new Color(0.42f, 0.43f, 0.45f), 0.3f);
+
+        /// <summary>The handle of a rod with its reel, along z, held at the origin. Gives back the parts that turn.</summary>
+        public static (Transform crank, Transform rotor) Handle(Transform g)
+        {
+            var metal = Metal(); var dark = Art.Plain(new Color(0.05f, 0.055f, 0.06f), 0.4f); var cork = Art.Thing(Speckled(new Color(0.47f, 0.35f, 0.23f), new Color(0.22f, 0.14f, 0.09f)), null, 0.9f); cork.SetFloat("_Vary", 0);
+            var s = new Shape(); s.Tube(new[] { V(0, 0, -0.40f), V(0, 0, -0.39f), V(0, 0, -0.18f), V(0, 0, -0.06f) }, new[] { 0.014f, 0.0165f, 0.0145f, 0.0145f }, 14, 1, 10, true); s.Tube(new[] { V(0, 0, 0.085f), V(0, 0, 0.12f), V(0, 0, 0.26f), V(0, 0, 0.275f) }, new[] { 0.0145f, 0.0155f, 0.0125f, 0.009f }, 14, 1, 10, true); Landscape.Still("cork", s.Make("cork"), cork, g);
+            s = new Shape(); s.Tube(new[] { V(0, 0, -0.06f), V(0, 0, 0.085f) }, new[] { 0.0125f, 0.0125f }, 12); s.Tube(new[] { V(0, -0.012f, 0.012f), V(0, -0.045f, 0.018f), V(0, -0.075f, 0.03f) }, new[] { 0.008f, 0.007f, 0.011f }, 8); s.Tube(new[] { V(0, -0.085f, -0.022f), V(0, -0.085f, -0.012f), V(0, -0.085f, 0.030f), V(0, -0.085f, 0.038f) }, new[] { 0.012f, 0.023f, 0.026f, 0.02f }, 16, 1, 1, true); s.Tube(new[] { V(0, -0.012f, -0.035f), V(0, -0.012f, 0.06f) }, new[] { 0.005f, 0.005f }, 6); Landscape.Still("seat", s.Make("seat"), dark, g);
+            var rotor = new GameObject("rotor"); rotor.transform.SetParent(g, false); rotor.transform.localPosition = V(0, -0.085f, 0.04f); s = new Shape(); s.Tube(new[] { V(0, 0, 0), V(0, 0, 0.018f) }, new[] { 0.027f, 0.029f }, 18, 1, 1, true); foreach (int q in new[] { -1, 1 }) s.Tube(new[] { V(q * 0.027f, 0, 0.01f), V(q * 0.033f, 0, 0.03f), V(q * 0.031f, 0, 0.052f) }, new[] { 0.005f, 0.005f, 0.004f }, 7); var arc = new List<Vector3>(); var thin = new List<float>(); for (int i = 0; i <= 10; i++) { float a = Mathf.PI * i / 10; arc.Add(V(Mathf.Cos(a) * 0.032f, Mathf.Sin(a) * 0.035f, 0.052f + 0.012f * Mathf.Sin(a))); thin.Add(0.0011f); } s.Tube(arc, thin, 5); Landscape.Still("rotor", s.Make("rotor"), metal, rotor.transform);
+            s = new Shape(); s.Tube(new[] { V(0, -0.085f, 0.056f), V(0, -0.085f, 0.061f), V(0, -0.085f, 0.062f), V(0, -0.085f, 0.084f), V(0, -0.085f, 0.085f), V(0, -0.085f, 0.092f) }, new[] { 0.022f, 0.022f, 0.0185f, 0.0185f, 0.0215f, 0.018f }, 20, 1, 1, true); Landscape.Still("spool", s.Make("spool"), Art.Plain(new Color(0.34f, 0.36f, 0.35f), 0.45f), g);
+            var crank = new GameObject("crank"); crank.transform.SetParent(g, false); crank.transform.localPosition = V(-0.026f, -0.085f, 0.004f); s = new Shape(); s.Tube(new[] { V(0.01f, 0, 0), V(-0.026f, 0, 0) }, new[] { 0.004f, 0.004f }, 7); s.Tube(new[] { V(-0.024f, 0, 0), V(-0.027f, -0.05f, 0) }, new[] { 0.0045f, 0.0035f }, 7); s.Tube(new[] { V(-0.024f, -0.05f, 0), V(-0.030f, -0.05f, 0), V(-0.052f, -0.05f, 0), V(-0.056f, -0.05f, 0) }, new[] { 0.004f, 0.008f, 0.009f, 0.005f }, 10, 1, 1, true); Landscape.Still("crank", s.Make("crank"), metal, crank.transform);
+            return (crank.transform, rotor.transform);
         }
 
         /// <summary>Cork: pale, with dark pores.</summary>
@@ -57,44 +61,8 @@ namespace Fishing.View
 
         static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
 
-        static Material palm;
-
-        /// <summary>
-        /// The hand that carries a fish of this kind and length at a place before the eyes: a photograph of a palm that the fish lies in, and of a thumb that lies on the fish.
-        /// It belongs to the eyes (x right, y up, z ahead), where the fish is seen from its side with its head to the left.
-        /// </summary>
-        public static GameObject Carry(string kind, float metres, Vector3 at)
-        {
-            var body = FishPicture.Find(kind); if (body == null) return null; if (palm == null) { palm = Art.Leaf("hand", 0.5f, 0, 0, 0, 0); palm.SetFloat("_Vary", 0); palm.SetFloat("_Rough", 0.8f); palm.SetFloat("_Fuller", 0); }
-            // The picture: 580 by 1260 points of 0.359 mm. The belly lies at row 150, the palm's middle in column 352. Small fish lie further forward, so that the thumb leaves their heads free.
-            const float w = 580, h = 1260, size = 0.000359f, belly = 150, middle = 352; var g = body.Girth(0.5f); var s = new Shape(); var n = V(0, 0.45f, -1).normalized; float x0 = at.x - g.ahead * metres + Mathf.Max(0, 0.069f - 0.22f * metres), y0 = at.y + (g.axis - g.deep) * metres;
-            int P(float x, float y, float near) => s.Point(V(x0 + (x - middle) * size, y0 - (y - belly) * size, at.z) * near, n, new Vector2(x / w, 1 - y / h));
-            int i = P(0, 0, 1); P(w, 0, 1); P(w, h, 1); P(0, h, 1); s.Tri(i, i + 1, i + 2); s.Tri(i, i + 2, i + 3);
-            // The thumb with the root of its glove, nearer to the eyes than the fish.
-            float close = 1 - (g.wide * metres + 0.012f) / at.z; i = P(168, 2, close); P(258, 2, close); P(258, 124, close); P(214, 262, close); P(168, 262, close); s.Tri(i, i + 1, i + 2); s.Tri(i, i + 2, i + 3); s.Tri(i, i + 3, i + 4);
-            var hand = Landscape.Still("carrying hand", s.Make("carrying hand", true), palm, null, false); hand.layer = WaterView.HandLayer; return hand;
-        }
-
-        /// <summary>A hand in a fingerless glove around a bar along z.</summary>
-        static void Fist(Shape glove, Shape skin, Shape sleeve, float bar, int side, Vector3 elbow)
-        {
-            float f = 0.0092f;
-            for (int i = 0; i < 4; i++)
-            {
-                float z = 0.045f - 0.0215f * i - (i > 0 ? 0.004f : 0), r = bar + f * 0.9f, start = -0.35f, end = i == 3 ? 3.7f : 4.1f; var a = new List<Vector3>(); var w = new List<float>(); var b = new List<Vector3>(); var bw = new List<float>();
-                for (int k = 0; k <= 12; k++)
-                {
-                    float q = k / 12f, ang = Mathf.Lerp(start, end, q), rr = r + 0.006f * Mathf.Max(0, 1 - q * 4); var at = V(side * Mathf.Cos(ang) * rr * 1.08f, -Mathf.Sin(ang) * rr, z - 0.003f * q); float thick = f * (1.08f - 0.22f * q) * (i == 3 ? 0.88f : 1);
-                    if (k <= 6) { a.Add(at); w.Add(thick * 1.13f); } if (k >= 5) { b.Add(at); bw.Add(k == 12 ? thick * 0.5f : thick); }
-                }
-                glove.Tube(a, w, 9, 1, 1, true); skin.Tube(b, bw, 9, 1, 1, true);
-            }
-            // Palm, thumb and wrist.
-            glove.Tube(new[] { V(side * (bar + 0.012f), 0.012f, 0.058f), V(side * (bar + 0.017f), 0.008f, 0.035f), V(side * (bar + 0.019f), 0.004f, -0.005f), V(side * (bar + 0.017f), -0.002f, -0.045f), V(side * (bar + 0.012f), -0.012f, -0.075f) }, new[] { 0.007f, 0.0165f, 0.0205f, 0.0205f, 0.021f }, 12, 1, 1, true);
-            glove.Tube(new[] { V(side * (bar + 0.012f), 0.012f, -0.03f), V(side * 0.010f, bar + 0.011f, 0.0f), V(side * 0.004f, bar + 0.010f, 0.018f) }, new[] { 0.0145f, 0.0115f, 0.0105f }, 9); skin.Tube(new[] { V(side * 0.004f, bar + 0.010f, 0.016f), V(-side * 0.001f, bar + 0.0095f, 0.040f), V(-side * 0.003f, bar + 0.0085f, 0.052f) }, new[] { 0.0095f, 0.009f, 0.004f }, 9, 1, 1, true);
-            var wrist = V(side * (bar + 0.012f), -0.013f, -0.072f); var to = wrist + elbow; glove.Tube(new[] { wrist + elbow * -0.02f, wrist + elbow * 0.10f, wrist + elbow * 0.17f }, new[] { 0.0205f, 0.0225f, 0.027f }, 12);
-            sleeve.Tube(new[] { wrist + elbow * 0.13f, wrist + elbow * 0.14f, wrist + elbow * 0.22f, wrist + elbow * 0.5f, to }, new[] { 0.024f, 0.034f, 0.0355f, 0.043f, 0.055f }, 14, 1, 1, true);
-        }
+        /// <summary>Holds up a fish that was landed: its middle, the way of its head and of its back. Comes after <see cref="Show"/>.</summary>
+        public void Present(string kind, Vector3 middle, Vector3 ahead, Vector3 back, float metres) { arms.Bones.Rest(); arms.Bones.Solve(); arms.Carry(kind, middle, ahead, back, metres); arms.Show(); }
 
         static GameObject MakeBait(Bait b, Transform parent)
         {
@@ -142,14 +110,18 @@ namespace Fishing.View
             Raised = Mathf.MoveTowards(Raised, raise ? 1 : 0, dt * (raise ? Raised < 0.45f ? 4.5f : 1.8f : 1.6f)); if (threw) forward = 1; forward = Mathf.MoveTowards(forward, 0, dt * 1.5f); Back = Mathf.MoveTowards(Back, power > 0 ? 0.35f + 0.65f * power : 0, dt * (power > 0 ? 3 : 7));
             float low = trip.Doing == Doing.Fighting ? 34 : trip.Doing == Doing.Ready ? 38 : 20, angle = Mathf.Lerp(low, 74, Mathf.SmoothStep(0, 1, Raised)); angle = Mathf.Lerp(angle, 128, Mathf.SmoothStep(0, 1, Back)); angle = Mathf.Lerp(angle, 8, Mathf.Sin(forward * Mathf.PI) * 0.9f);
             var body = Quaternion.Euler(Mathf.Clamp(pitch, -50, 60) * 0.55f, yaw, 0); var level = Quaternion.Euler(Mathf.Clamp(pitch, -40, 55) * 0.35f, yaw, 0);
-            gripAt = who.Eye.transform.position + body * new Vector3(0.205f - 0.03f * Raised + 0.07f * Back, -0.315f + 0.05f * Raised + 0.20f * Back, 0.50f - 0.06f * Raised - 0.28f * Back);
+            gripAt = who.Eye.transform.position + body * new Vector3(0.205f - 0.03f * Raised + 0.07f * Back, -0.285f + 0.05f * Raised + 0.20f * Back, 0.50f - 0.06f * Raised - 0.28f * Back);
             var turn = level * Quaternion.Euler(-angle, -2.4f + 4 * Back, 0); Axis = turn * Vector3.forward; up = turn * Vector3.up; Tip = gripAt + Axis * trip.Rod.Kind.Length;
-            grip.transform.SetPositionAndRotation(gripAt, turn); if (!begun) { begun = true; BentTip = Tip; hang = Tip + Vector3.down * 0.9f; }
+            // The body stands behind the eyes; only its arms are drawn.
+            arms.Root.SetPositionAndRotation(who.Eye.transform.position - body * new Vector3(0, 1.66f, 0.02f), body); grip.transform.SetPositionAndRotation(gripAt, turn); if (!begun) { begun = true; BentTip = Tip; hang = Tip + Vector3.down * 0.9f; }
         }
 
         /// <summary>Draws everything where the model has put it.</summary>
         public void Show(float dt, Trip trip, Camera eye, float wind)
         {
+            // With a fish in the hands the rod lies aside, and so do the line and the hook.
+            bool aside = trip.Doing == Doing.Landed; blank.SetActive(!aside); grip.SetActive(!aside); drawn.SetActive(!aside); if (aside) { bobber.gameObject.SetActive(false); hook.gameObject.SetActive(false); hang = BentTip + Vector3.down; hangSpeed = Vector3.zero; InWater = false; return; }
+
             // How hard the line pulls the tip, and from where.
             Vector3 end = trip.Doing == Doing.Ready || trip.Doing == Doing.Landed ? hang : trip.Doing == Doing.Fighting ? U(trip.Fight.At) : U(trip.Float); float want;
             switch (trip.Doing) { case Doing.Fighting: want = trip.Fight.Pull / 9.81f; break; case Doing.Casting: want = 0.35f * Mathf.Clamp01(1 - trip.Flight * 2); break; case Doing.Waiting: want = 0.05f + (wind > 0 ? 0.12f : 0); break; default: want = trip.Rig.Float.Shot * 0.006f + Back * 0.5f; break; }
@@ -164,9 +136,9 @@ namespace Fishing.View
             blankMesh.vertices = bent; blankMesh.normals = bentN; blankMesh.bounds = new Bounds(gripAt, Vector3.one * 14); BentTip = nodes[Nodes];
 
             // The reel turns, and the left hand with it.
-            float slip = trip.Fight?.Slip ?? 0; turned += dt * wind * 640; crank.transform.localRotation = Quaternion.Euler(turned, 0, 0); rotor.transform.localRotation = Quaternion.Euler(0, 0, turned * 5.1f);
-            cranking = Mathf.MoveTowards(cranking, wind > 0 || trip.Doing == Doing.Fighting ? 1 : 0, dt * 4); float reach = Mathf.SmoothStep(0, 1, cranking); var knob = crank.transform.TransformPoint(new Vector3(-0.043f, -0.05f, 0)); var away = grip.transform.TransformPoint(new Vector3(-0.24f, -0.42f, -0.22f));
-            left.transform.SetPositionAndRotation(Vector3.Lerp(away, knob, reach), grip.transform.rotation * Quaternion.Euler(0, 90, 0) * Quaternion.Euler(0, 0, 200)); left.SetActive(cranking > 0.02f);
+            float slip = trip.Fight?.Slip ?? 0; turned += dt * wind * 640; crank.localRotation = Quaternion.Euler(turned, 0, 0); rotor.localRotation = Quaternion.Euler(0, 0, turned * 5.1f);
+            cranking = Mathf.MoveTowards(cranking, wind > 0 || trip.Doing == Doing.Fighting ? 1 : 0, dt * 4); float reach = Mathf.SmoothStep(0, 1, cranking); var knob = crank.TransformPoint(new Vector3(-0.043f, -0.05f, 0)); var away = grip.transform.TransformPoint(new Vector3(-0.24f, -0.42f, -0.22f));
+arms.Bones.Rest(); arms.Bones.Solve(); arms.Rod(gripAt, Axis, up); arms.Crank(Vector3.Lerp(away, knob, reach), Axis, up); arms.Show();
 
             Line(dt, trip, eye); lineSkin.renderQueue = 3100;
         }
@@ -179,7 +151,7 @@ namespace Fishing.View
             if (idle)
             {
                 // The rig hangs from the tip and swings.
-                float len = trip.Doing == Doing.Landed ? 1.2f : 1.0f; hangSpeed += Vector3.down * 9.8f * dt; hangSpeed *= Mathf.Exp(-dt * 0.9f); var next = hang + hangSpeed * dt; var off = next - from; if (off.magnitude > 6) off = Vector3.down * len; next = from + off.normalized * len; hangSpeed = Vector3.ClampMagnitude((next - hang) / Mathf.Max(dt, 1e-4f), 8); hang = next;
+                float len = 1.0f; hangSpeed += Vector3.down * 9.8f * dt; hangSpeed *= Mathf.Exp(-dt * 0.9f); var next = hang + hangSpeed * dt; var off = next - from; if (off.magnitude > 6) off = Vector3.down * len; next = from + off.normalized * len; hangSpeed = Vector3.ClampMagnitude((next - hang) / Mathf.Max(dt, 1e-4f), 8); hang = next;
                 path.Add(hang); Float(hang, Quaternion.FromToRotation(Vector3.up, (from - hang).normalized), 1); float low = Mathf.Min(1.0f, trip.Rig.Depth); var h = hang + ((hang - from).normalized * 0.6f + Vector3.down * 0.4f).normalized * low; float ground = Landscape.Floor(h.x, h.z) + 0.03f; if (h.y < ground) h.y = ground; path.Add(h); hook.gameObject.SetActive(!trip.LostHook); bobber.gameObject.SetActive(!trip.LostFloat); hook.SetPositionAndRotation(h, Quaternion.Euler(0, eye.transform.eulerAngles.y, 0)); hook.localScale = Vector3.one * 1.6f;
             }
             else if (trip.Doing == Doing.Casting) { var f = U(trip.Float); Sag(from, f, 0.6f + 0.05f * Vector3.Distance(from, f), -10); bobber.gameObject.SetActive(true); Float(f, Quaternion.FromToRotation(Vector3.up, (from - f).normalized), 1.3f); hook.gameObject.SetActive(false); hang = f; hangSpeed = Vector3.zero; }
@@ -216,8 +188,5 @@ namespace Fishing.View
             }
             line.Clear(); line.SetVertices(p); line.SetColors(c); line.SetTriangles(t, 0); line.bounds = new Bounds(at, Vector3.one * 200);
         }
-
-        /// <summary>Hides the hands and the rod, as when a fish is held up.</summary>
-        public void Visible(bool on) { blank.SetActive(on); grip.SetActive(on); if (!on) left.SetActive(false); }
     }
 }

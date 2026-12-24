@@ -1,0 +1,364 @@
+{
+ "tom": {
+  "sex": "male",
+  "race": "caucasian",
+  "age": 0.42,
+  "weight": 0.2,
+  "muscle": 0.2,
+  "tall": -0.08,
+  "skin": "skin_tom",
+  "shape": {
+   "chin/chin-width-incr": 0.4,
+   "nose/nose-hump-incr": 0.4,
+   "head/head-rectangular": 0.4
+  },
+  "wears": [
+   {
+    "name": "eyes",
+    "file": "eyes_high-poly",
+    "picture": "eyes",
+    "kind": "eye"
+   },
+   {
+    "name": "brows",
+    "file": "eyebrows_eyebrow001",
+    "picture": "brow",
+    "kind": "hair"
+   },
+   {
+    "name": "lashes",
+    "file": "eyelashes_eyelashes01",
+    "picture": "lashes",
+    "kind": "hair"
+   },
+   {
+    "name": "clothes",
+    "file": "outfit_male_casualsuit05",
+    "picture": "jacket_green",
+    "bump": "jacket_bump"
+   },
+   {
+    "name": "boots",
+    "file": "shoes_shoes02",
+    "picture": "boots",
+    "kind": "boot"
+   },
+   {
+    "name": "hair",
+    "file": "hair_short04",
+    "picture": "hair_tom",
+    "kind": "hair"
+   },
+   {
+    "name": "hat",
+    "file": "hat_fedora01",
+    "picture": "hat",
+    "bump": "hat_bump"
+   }
+  ]
+ },
+ "ann": {
+  "sex": "female",
+  "race": "caucasian",
+  "age": 0.15,
+  "weight": 0.05,
+  "muscle": 0.15,
+  "tall": 0.08,
+  "skin": "skin_ann",
+  "wears": [
+   {
+    "name": "eyes",
+    "file": "eyes_high-poly",
+    "picture": "eyes",
+    "kind": "eye"
+   },
+   {
+    "name": "brows",
+    "file": "eyebrows_eyebrow001",
+    "picture": "brow",
+    "kind": "hair"
+   },
+   {
+    "name": "lashes",
+    "file": "eyelashes_eyelashes01",
+    "picture": "lashes",
+    "kind": "hair"
+   },
+   {
+    "name": "clothes",
+    "file": "outfit_male_worksuit01",
+    "picture": "bib_olive",
+    "bump": "bib_bump"
+   },
+   {
+    "name": "boots",
+    "file": "shoes_shoes02",
+    "picture": "boots",
+    "kind": "boot"
+   },
+   {
+    "name": "hair",
+    "file": "hair_ponytail01",
+    "picture": "hair_ann",
+    "kind": "hair"
+   }
+  ]
+ },
+ "ray": {
+  "sex": "male",
+  "race": "african",
+  "age": 0.6,
+  "weight": 0.4,
+  "muscle": 0.3,
+  "tall": -0.1,
+  "skin": "skin_ray",
+  "cap": "cap_navy",
+  "wears": [
+   {
+    "name": "eyes",
+    "file": "eyes_high-poly",
+    "picture": "eyes",
+    "kind": "eye"
+   },
+   {
+    "name": "brows",
+    "file": "eyebrows_eyebrow001",
+    "picture": "brow_grey",
+    "kind": "hair"
+   },
+   {
+    "name": "lashes",
+    "file": "eyelashes_eyelashes01",
+    "picture": "lashes",
+    "kind": "hair"
+   },
+   {
+    "name": "clothes",
+    "file": "outfit_male_worksuit01",
+    "picture": "bib_brown",
+    "bump": "bib_bump"
+   },
+   {
+    "name": "boots",
+    "file": "shoes_shoes02",
+    "picture": "boots",
+    "kind": "boot"
+   },
+   {
+    "name": "hair",
+    "file": "hair_short02",
+    "picture": "hair_ray",
+    "kind": "hair"
+   }
+  ]
+ },
+ "mei": {
+  "sex": "female",
+  "race": "asian",
+  "age": 0.12,
+  "weight": -0.1,
+  "muscle": 0.1,
+  "tall": 0.14,
+  "skin": "skin_mei",
+  "cap": "cap_rust",
+  "wears": [
+   {
+    "name": "eyes",
+    "file": "eyes_high-poly",
+    "picture": "eyes",
+    "kind": "eye"
+   },
+   {
+    "name": "brows",
+    "file": "eyebrows_eyebrow001",
+    "picture": "brow",
+    "kind": "hair"
+   },
+   {
+    "name": "lashes",
+    "file": "eyelashes_eyelashes01",
+    "picture": "lashes",
+    "kind": "hair"
+   },
+   {
+    "name": "clothes",
+    "file": "outfit_male_casualsuit05",
+    "picture": "jacket_blue",
+    "bump": "jacket_bump"
+   },
+   {
+    "name": "boots",
+    "file": "shoes_shoes02",
+    "picture": "boots",
+    "kind": "boot"
+   },
+   {
+    "name": "hair",
+    "file": "hair_ponytail01",
+    "picture": "hair_mei",
+    "kind": "hair"
+   }
+  ]
+ },
+ "pictures": {
+  "skin_tom": {
+   "from": "skin_middleage_caucasian_male.jpg",
+   "size": 2048,
+   "quality": 80
+  },
+  "skin_ann": {
+   "from": "skin_middleage_caucasian_female.jpg",
+   "size": 2048,
+   "quality": 80
+  },
+  "skin_ray": {
+   "from": "skin_middleage_african_male.jpg",
+   "size": 2048,
+   "quality": 80
+  },
+  "skin_mei": {
+   "from": "skin_young_asian_female.jpg",
+   "size": 2048,
+   "quality": 80
+  },
+  "eyes": {
+   "from": "eyes_brown.png",
+   "size": 256,
+   "alpha": true
+  },
+  "brow": {
+   "from": "eyebrows_eyebrow001.png",
+   "size": 256,
+   "alpha": true
+  },
+  "brow_grey": {
+   "from": "eyebrows_eyebrow001.png",
+   "size": 256,
+   "alpha": true,
+   "add": 0.32
+  },
+  "lashes": {
+   "from": "eyelashes_eyelashes01.png",
+   "size": 256,
+   "alpha": true
+  },
+  "hair_tom": {
+   "from": "hair_short04.png",
+   "size": 512,
+   "alpha": true
+  },
+  "hair_ann": {
+   "from": "hair_ponytail01.png",
+   "size": 512,
+   "alpha": true
+  },
+  "hair_mei": {
+   "from": "hair_ponytail01.png",
+   "size": 512,
+   "alpha": true,
+   "grey": 1,
+   "tint": [
+    0.3,
+    0.26,
+    0.25
+   ]
+  },
+  "hair_ray": {
+   "from": "hair_short02.png",
+   "size": 512,
+   "alpha": true,
+   "grey": 1,
+   "add": 0.2
+  },
+  "jacket_green": {
+   "from": "outfit_male_casualsuit05.jpg",
+   "size": 1024
+  },
+  "jacket_blue": {
+   "from": "outfit_male_casualsuit05.jpg",
+   "size": 1024,
+   "tint": [
+    0.78,
+    0.88,
+    1.12
+   ]
+  },
+  "jacket_bump": {
+   "from": "outfit_male_casualsuit05_normal.jpg",
+   "size": 1024
+  },
+  "bib_olive": {
+   "from": "outfit_male_worksuit01.jpg",
+   "size": 1024,
+   "grey": 1,
+   "tint": [
+    0.6,
+    0.6,
+    0.44
+   ]
+  },
+  "bib_brown": {
+   "from": "outfit_male_worksuit01.jpg",
+   "size": 1024,
+   "grey": 1,
+   "tint": [
+    0.55,
+    0.47,
+    0.36
+   ]
+  },
+  "bib_bump": {
+   "from": "outfit_male_worksuit01_normal.jpg",
+   "size": 1024
+  },
+  "boots": {
+   "from": "outfit_shoes02.jpg",
+   "size": 512
+  },
+  "hat": {
+   "from": "outfit_fedora01.jpg",
+   "size": 512,
+   "tint": [
+    0.85,
+    0.8,
+    0.62
+   ]
+  },
+  "hat_bump": {
+   "from": "outfit_fedora01_normal.jpg",
+   "size": 512
+  },
+  "cap_navy": {
+   "cloth": [
+    0.12,
+    0.15,
+    0.22
+   ]
+  },
+  "cap_rust": {
+   "cloth": [
+    0.42,
+    0.17,
+    0.08
+   ]
+  }
+ },
+ "arms": {
+  "sex": "male",
+  "race": "caucasian",
+  "age": 0.42,
+  "weight": 0.2,
+  "muscle": 0.35,
+  "tall": -0.08,
+  "skin": "skin_tom",
+  "only": "arms",
+  "wears": [
+   {
+    "name": "clothes",
+    "file": "outfit_male_casualsuit05",
+    "picture": "jacket_green",
+    "bump": "jacket_bump"
+   }
+  ]
+ }
+}

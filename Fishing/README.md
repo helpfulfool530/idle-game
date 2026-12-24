@@ -24,10 +24,11 @@ Cedar Hollow Lake, a made-up lake in the Cascade foothills, fished with a float.
 
 | Path | What |
 | --- | --- |
-| `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `World` is what all share), `Save`, `Party` and `Router` (fishing together) |
-| `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape`, `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Menu`, `Sound`, `MateView` and `Company` (the other anglers), `Tour` (plays by itself from a list of steps) |
+| `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `World` is what all share), `Bones` (how an angler's body bends: hands around a rod, a reel or a fish), `Save`, `Party` and `Router` (fishing together) |
+| `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape`, `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Menu`, `Sound`, `Person`, `MateView` and `Company` (the other anglers), `Tour` (plays by itself from a list of steps) |
 | `Assets/Resources/Shaders/` | Sky, ground, water, plants and things, fish, line. They share `Common.hlsl` |
-| `Assets/Resources/Art/` | Leaves painted by `Tools/art/plants.py`; reeds, water weed, lily pads, the carrying hand and the other anglers' faces, made with FLUX and cut out by `Tools/art/cutouts.py` |
+| `Assets/Resources/Art/` | Leaves painted by `Tools/art/plants.py`; reeds, water weed and lily pads, made with FLUX and cut out by `Tools/art/cutouts.py` |
+| `Assets/Resources/People/` | The four anglers and the player's own arms, with bones and clothes, made by `Tools/art/person.py` from MakeHuman's free bodies; `person.json` says who they are and what they wear |
 | `Assets/Resources/Fish/` | The 11 fish: for each a tracing (`.json`), its colours, its outline and its scales, made by `Tools/art/fish.py`. Where the pictures come from: `Tools/art/fish-sources.md` |
 | `Assets/Editor/` | `Build` (settings and builds), `KitMaker` (turns the downloaded scenery into game assets) |
 | `Tools/art/` | `assets.json` lists the free models and textures (all CC0), `fetch.py` downloads them, `lighten.py` makes trees light enough to draw, `plants.py`, `cutouts.py` and `fish.py` make the pictures in `Assets/Resources` |

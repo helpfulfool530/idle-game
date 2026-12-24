@@ -30,7 +30,7 @@ namespace Fishing.View
         static readonly Dictionary<string, Mesh> shapes = new Dictionary<string, Mesh>(); static readonly Dictionary<string, Material> skins = new Dictionary<string, Material>();
 
         /// <summary>Makes every kind before the game begins: unpacking the pictures of a fish takes a tenth of a second, which would show in the middle of a bite.</summary>
-        public static void Ready() { foreach (var id in looks.Keys) { Shape(id); Skin(id); } foreach (var p in new[] { "hand", "face1", "face2" }) Art.Picture(p); }
+        public static void Ready() { foreach (var id in looks.Keys) { Shape(id); Skin(id); } }
 
         public static Mesh Shape(string id)
         {
