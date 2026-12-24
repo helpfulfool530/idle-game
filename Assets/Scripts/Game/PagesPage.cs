@@ -1,22 +1,32 @@
-using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace LiberSilvae
 {
-    /// <summary>What lasts from wood to wood: the kinds of tree on the left page, and lasting help on the right.</summary>
+    /// <summary>What lasts from wood to wood: the grounds to be won on the left page, and lasting help on the right.</summary>
     public sealed partial class PagesPage : Page
     {
-        sealed class Row
+        static readonly string[] GroundArt = { "wood_field", "wood_bank", "wood_corner" };
+        static readonly Color Line = new Color(0.3f, 0.18f, 0.08f, 0.22f), Unseen = new Color(0.35f, 0.28f, 0.2f, 0.45f);
+
+        /// <summary>A piece of ground: what must grow there, and whether it stands.</summary>
+        sealed class Ground
         {
             public Image Picture;
+            public Text Name, Words, State;
+            public Image[] Pips;
+        }
+
+        sealed class Row
+        {
             public Text Name, Words;
             public PlateButton Buy;
             public Image[] Pips;
         }
 
-        readonly Row[] kinds = new Row[Kind.All.Count], leaves = new Row[LiberSilvae.Leaf.All.Count];
-        Text earth, note, marks;
+        readonly Ground[] grounds = new Ground[Goal.All.Count];
+        readonly Row[] leaves = new Row[LiberSilvae.Leaf.All.Count];
+        Text earth, note, tally;
         PlateButton go, anew;
         bool sure, sureAnew;
 
@@ -28,19 +38,9 @@ namespace LiberSilvae
 
         void BindWide()
         {
-            Quill.Write(Leaf, Quill.Uncial, 34, Quill.Rubric, TextAnchor.MiddleLeft, 108, 50, 500, 46, "The Kinds of Tree");
-            for (int i = 0; i < kinds.Length; i++)
-            {
-                int k = i;
-                float y = 104 + i * 78;
-                var r = kinds[i] = new Row();
-                r.Picture = Quill.Fill(Leaf, Color.white, 104, y + 2, 78, 72);
-                r.Picture.preserveAspect = true;
-                r.Name = Quill.Write(Leaf, Quill.Roman, 24, Quill.Ink, TextAnchor.MiddleLeft, 192, y, 360, 30);
-                r.Words = Quill.Write(Leaf, Quill.Italic, 18, Quill.FadedInk, TextAnchor.UpperLeft, 192, y + 29, 418, 46);
-                r.Buy = Quill.Button(Leaf, 622, y + 16, 118, 42, 20, () => { if (Codex.WriteKind(k)) Wrote(); });
-                Quill.Fill(Leaf, new Color(0.3f, 0.18f, 0.08f, 0.22f), 104, y + 76, 636, 1.2f);
-            }
+            Quill.Write(Leaf, Quill.Uncial, 34, Quill.Rubric, TextAnchor.MiddleLeft, 108, 50, 600, 46, "Woods That Stand for Good");
+            for (int i = 0; i < grounds.Length; i++) grounds[i] = BindGround(Leaf, i, 104, 112 + i * 216, 636, 200, 256, 34, 24, 21);
+            anew = Quill.Button(Leaf, 104, 768, 210, 42, 19, Anew);
 
             Quill.Write(Leaf, Quill.Uncial, 34, Quill.Rubric, TextAnchor.MiddleLeft, 856, 50, 400, 46, "Lasting Help");
             earth = Quill.Write(Leaf, Quill.Roman, 32, Quill.Ink, TextAnchor.MiddleRight, 1160, 46, 340, 42);
@@ -48,21 +48,36 @@ namespace LiberSilvae
             for (int i = 0; i < leaves.Length; i++)
             {
                 int l = i;
-                float y = 112 + i * 59;
+                float y = 112 + i * 66;
                 var r = leaves[i] = new Row();
-                r.Name = Quill.Write(Leaf, Quill.Roman, 23, Quill.Ink, TextAnchor.MiddleLeft, 858, y, 300, 28);
-                r.Words = Quill.Write(Leaf, Quill.Italic, 18, Quill.FadedInk, TextAnchor.UpperLeft, 858, y + 27, 512, 26);
+                r.Name = Quill.Write(Leaf, Quill.Roman, 24, Quill.Ink, TextAnchor.MiddleLeft, 858, y + 2, 300, 30);
+                r.Words = Quill.Write(Leaf, Quill.Italic, 19, Quill.FadedInk, TextAnchor.UpperLeft, 858, y + 32, 516, 28);
                 int times = LiberSilvae.Leaf.All[i].Prices.Length;
                 r.Pips = new Image[times];
-                for (int p = 0; p < times; p++) r.Pips[p] = Quill.Picture(Leaf, "pip_empty", 1356 - (times - p) * 24, y + 3, 22, 22);
-                r.Buy = Quill.Button(Leaf, 1384, y + 6, 118, 42, 20, () => { if (Codex.WriteLeaf(l)) Wrote(); });
-                Quill.Fill(Leaf, new Color(0.3f, 0.18f, 0.08f, 0.22f), 858, y + 56, 644, 1.2f);
+                for (int p = 0; p < times; p++) r.Pips[p] = Quill.Picture(Leaf, "pip_empty", 1356 - (times - p) * 24, y + 6, 22, 22);
+                r.Buy = Quill.Button(Leaf, 1384, y + 9, 118, 44, 20, () => { if (Codex.WriteLeaf(l)) Wrote(); });
+                Quill.Fill(Leaf, Line, 858, y + 63, 644, 1.2f);
             }
-            var plate = Quill.Picture(Leaf, "plate", 856, 650, 646, 92, 8).transform;
-            marks = Quill.Write(plate, Quill.Roman, 19, Quill.Ink, TextAnchor.MiddleLeft, 16, 4, 616, 84);
-            marks.lineSpacing = 1;
-            go = Quill.Button(Leaf, 1084, 756, 418, 58, 26, Go);
-            anew = Quill.Button(Leaf, 856, 764, 210, 42, 19, Anew);
+            tally = Quill.Write(Leaf, Quill.Italic, 20, Quill.FadedInk, TextAnchor.MiddleLeft, 858, 648, 644, 90);
+            go = Quill.Button(Leaf, 970, 748, 418, 64, 26, Go);
+        }
+
+        Ground BindGround(Transform on, int i, float x, float y, float w, float h, float art, int name, int words, int state)
+        {
+            var g = new Ground();
+            var plate = Quill.Picture(on, "plate", x, y, w, h, 8).transform;
+            g.Picture = Quill.Fill(plate, Color.white, 12, 12, art, h - 24);
+            g.Picture.preserveAspect = true;
+            float left = art + 28, room = w - left - 14;
+            g.Name = Quill.Write(plate, Quill.Uncial, name - 6, Quill.Rubric, TextAnchor.MiddleLeft, left, 8, room, name + 6);
+            g.Words = Quill.Write(plate, Quill.Roman, words - 2, Quill.Ink, TextAnchor.UpperLeft, left, name + 18, room, h - name - 90);
+            g.Words.lineSpacing = 1;
+            g.State = Quill.Write(plate, Quill.Italic, state, Quill.FadedInk, TextAnchor.MiddleLeft, left, h - 74, room, 34);
+            int want = Goal.All[i].Count(Wood.Begin(1, 1)).want;
+            float size = Mathf.Min(28, room / want);
+            g.Pips = new Image[want];
+            for (int p = 0; p < want; p++) g.Pips[p] = Quill.Picture(plate, "pip_empty", left + p * size, h - 38, size - 2, size - 2);
+            return g;
         }
 
         void Anew()
@@ -82,7 +97,7 @@ namespace LiberSilvae
         void Go()
         {
             if (Wood == null) { Book.BeginWood(); return; }
-            if (!sure) { sure = true; Refresh(); return; }
+            if (!sure && !Codex.WillStand) { sure = true; Refresh(); return; }
             sure = false;
             Book.StormComes();
         }
@@ -93,51 +108,58 @@ namespace LiberSilvae
         {
             var s = Codex.S;
             bool growing = Wood != null;
-            if (Sheet.Tall) RefreshTall(growing);
+            if (Sheet.Tall) RefreshTall();
             earth.text = Scribe.Number(s.earth) + " black earth";
             note.text = growing ? "to be spent after the storm" : "Write, then sow a new wood";
-            for (int k = 0; k < kinds.Length; k++)
+            for (int i = 0; i < grounds.Length; i++)
             {
-                var kind = Kind.All[k];
-                bool known = s.kinds[k];
-                kinds[k].Picture.sprite = Quill.Art(TreeView.Portrait(k, Kind.Mature));
-                kinds[k].Picture.color = known ? Color.white : new Color(0.35f, 0.28f, 0.2f, 0.6f);
-                kinds[k].Name.text = kind.Name + "  <i><size=" + (Sheet.Tall ? 24 : 19) + ">" + kind.Latin + "</size></i>";
-                kinds[k].Words.text = kind.Words;
-                kinds[k].Buy.gameObject.SetActive(!known && kind.Arrives == 0);
-                kinds[k].Buy.Set(kind.Page + " earth", !growing && s.earth >= kind.Page);
+                var g = grounds[i];
+                var goal = Goal.All[i];
+                bool stands = i < s.standing, now = i == s.standing;
+                var (have, want) = now && growing ? Codex.Progress : (stands ? g.Pips.Length : 0, g.Pips.Length);
+                string art = Quill.Has(GroundArt[i]) ? GroundArt[i] : TreeView.Portrait(Kind.Find(i == 1 ? "birch" : "pine"), Kind.Ancient);
+                g.Picture.sprite = Quill.Art(art);
+                g.Picture.color = stands ? Color.white : now ? new Color(1, 1, 1, 0.75f) : Unseen;
+                g.Name.text = stands || now ? goal.Name : "Ground Not Yet Seen";
+                g.Words.text = stands || now ? goal.Land + " It asks for " + goal.Words + "." : "It opens when the wood before it stands.";
+                g.State.text = stands ? Red("It stands for good.") + " Each storm it sends " + Codex.StandingGives + " black earth." : !now ? "" : have >= want ? Red("It will stand through the storm.")
+                    : growing ? have + " of " + want + " rings have grown" : "Thy next wood grows here";
+                for (int p = 0; p < g.Pips.Length; p++)
+                {
+                    g.Pips[p].enabled = stands || now;
+                    g.Pips[p].sprite = Quill.Art(p < have ? "pip_full" : "pip_empty");
+                }
             }
             for (int l = 0; l < leaves.Length; l++)
             {
                 var leaf = LiberSilvae.Leaf.All[l];
                 int cost = Codex.LeafCost(l);
-                leaves[l].Name.text = leaf.Name;
-                leaves[l].Words.text = leaf.Words;
-                for (int p = 0; p < leaves[l].Pips.Length; p++) leaves[l].Pips[p].sprite = Quill.Art(p < s.leaves[l] ? "pip_full" : "pip_empty");
+                bool opened = Codex.LeafOpen(l);
+                leaves[l].Name.text = opened ? leaf.Name : "A page still sealed";
+                leaves[l].Name.color = opened ? Quill.Ink : Quill.FadedInk;
+                leaves[l].Words.text = opened ? leaf.Words : "It opens when " + (leaf.Needs == 1 ? "a wood stands for good." : Numbers[leaf.Needs] + " woods stand for good.");
+                for (int p = 0; p < leaves[l].Pips.Length; p++)
+                {
+                    leaves[l].Pips[p].enabled = opened;
+                    leaves[l].Pips[p].sprite = Quill.Art(p < s.leaves[l] ? "pip_full" : "pip_empty");
+                }
+                leaves[l].Buy.gameObject.SetActive(opened);
                 leaves[l].Buy.Set(cost < 0 ? "written" : cost + " earth", !growing && cost >= 0 && s.earth >= cost);
             }
             if (growing)
             {
-                var b = new StringBuilder("An old growth wood has:  ");
-                string apart = Sheet.Tall ? "\n" : ",  ";
-                if (Sheet.Tall) b.Clear();
-                var all = Wood.Marks();
-                for (int m = 0; m < all.Length; m++)
-                {
-                    bool met = all[m].have >= all[m].want;
-                    string line = all[m].want + " " + all[m].words + (met ? "" : " (" + all[m].have + " now)");
-                    b.Append(met ? line : Red(line)).Append(m < all.Length - 1 ? apart : Sheet.Tall ? "" : ".");
-                }
-                marks.text = b.ToString();
-                go.Set(sure ? "Truly? The wood will fall" : (Sheet.Tall ? "Let the storm come now,\nfor " : "Let the storm come now, for ") + Wood.BlackEarth + (Sheet.Tall ? " black earth" : " earth"), true);
+                tally.text = "Trees leave black earth when the storm comes: the older, the more.";
+                go.Set(Codex.WillStand ? "Let the storm come. It will stand" : sure ? "Truly? The wood will fall"
+                    : (Sheet.Tall ? "Let the storm come now,\nfor " : "Let the storm come now, for ") + (Wood.BlackEarth + Codex.StandingGives * s.standing) + (Sheet.Tall ? " black earth" : " earth"), true);
             }
             else
             {
-                marks.text = s.woods == 0 && !Sheet.Tall ? "" : (s.woods == 0 ? "" : Scribe.Count(s.woods, "wood") + " grown so far. The best left " + s.bestEarth + " black earth and had " + s.bestMarks
-                    + " of the 5 marks.\n") + "Old growth needs all five in one wood: 8 kinds of tree, 5 ancient trees, 4 trees beneath the trees, fallen wood in 2 places, and 7 friends.";
+                tally.text = s.woods == 0 ? "" : Scribe.Count(s.woods, "wood") + " grown so far, in " + Scribe.Duration(s.played) + ". The best left " + s.bestEarth + " black earth.";
                 go.Set("Sow a new wood", true);
             }
             anew.Set(sureAnew ? "Truly? All is lost" : "Begin the book anew", true);
         }
+
+        static readonly string[] Numbers = { "", "one", "two", "three" };
     }
 }

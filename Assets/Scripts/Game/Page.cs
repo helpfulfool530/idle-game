@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace LiberSilvae
 {
-    /// <summary>One spread of the book: the wood, the pages that last, or the lessons.</summary>
+    /// <summary>One spread of the book: the wood, the pages that last, the discoveries, or the trial garden.</summary>
     public abstract class Page
     {
         protected readonly Book Book;

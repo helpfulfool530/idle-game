@@ -121,7 +121,7 @@ namespace LiberSilvae
                 Riddle = "The soil is wet and the roots are long, yet the topmost leaves wilt.",
                 Ask = "Two tall pines with thin trunks. Light, water and roots are all there. What will help?",
                 Met = c => Any(c, Short.Trunk),
-                Bed = w => Plant(w, 0, "pine", 0, 18, 18, 18, 80),
+                Bed = w => { Plant(w, 0, "pine", 0, 18, 18, 18, 80); Tree(w).age = Kind.Young; },
                 Remedies = new[]
                 {
                     new Remedy { Art = "try_ring", Name = "A Thicker Trunk", Words = "One more ring of living wood.", Do = w => { Tree(w).parts[3]++; Tree(w).age++; }, Seen = "Water climbs through the living wood. A thicker trunk carries more of it." },

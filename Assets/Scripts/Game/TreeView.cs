@@ -4,8 +4,8 @@ using UnityEngine.UI;
 namespace LiberSilvae
 {
     /// <summary>
-    /// One plant as it stands in the glade: a painting for each age, which grows a little with every growth, turns with the
-    /// seasons, drops its leaves onto its own bare branches, and sways.
+    /// One plant as it stands in the glade: a painting for each age, which grows a little with every growth and shrinks when it is cut
+    /// back, turns with the seasons, drops its leaves onto its own bare branches, and sways.
     /// </summary>
     public sealed class TreeView
     {
@@ -116,8 +116,7 @@ namespace LiberSilvae
             string art = PaintingOf(p, kind);
             if (!Quill.Has(art)) art = "tree_" + kind.Id + "_sapling";
             float from = Tall[p.age], to = p.age < Kind.Ancient ? Tall[p.age + 1] : from * 1.12f;
-            int first = Wood.AgeAt[p.age], next = p.age < Kind.Ancient ? Wood.AgeAt[p.age + 1] : Wood.MostGrowths;
-            wanted = (from + (to - from) * 0.42f * (p.Growths - first) / Mathf.Max(1, next - first)) * TallOf(kind) * scale;
+            wanted = (from + (to - from) * 0.42f * Mathf.Clamp01((p.Living - 4 * p.age) / (6f + 2 * p.age))) * TallOf(kind) * scale;
             if (Seedling) wanted = 58 * scale; // a seedling must show above the grass
             if (kind.UnderOnly && p.age < Kind.Mature) wanted *= 1.35f;
             if (art != shown)

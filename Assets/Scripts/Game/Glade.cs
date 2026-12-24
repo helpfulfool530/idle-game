@@ -391,6 +391,13 @@ namespace LiberSilvae
             });
         }
 
+        /// <summary>Each ground has its own land, once it is painted.</summary>
+        static string LandOf(Site site, int season)
+        {
+            string own = "glade_" + site.ToString().ToLowerInvariant() + "_" + Seasons[season];
+            return site != Site.Glade && Quill.Has(own) ? own : "glade_" + Seasons[season];
+        }
+
         static bool Shows(Image frame, string art) => frame.sprite && frame.sprite.texture.name == art;
 
         /// <summary>From 0, the first morning of spring, to 4, the last night of winter.</summary>
@@ -400,10 +407,12 @@ namespace LiberSilvae
         {
             int now = Mathf.Min(3, (int)season);
             float part = season - now, next = Mathf.SmoothStep(0, 1, (part - 0.8f) / 0.2f);
-            Hang(land, "glade_" + Seasons[now]);
+            var site = book.Codex.Wood.Site;
+            Hang(land, LandOf(site, now));
             coming.enabled = next > 0;
-            if (next > 0) { Hang(coming, "glade_" + Seasons[(now + 1) % 4]); coming.color = new Color(1, 1, 1, next); }
-            if (!earth.sprite) { earth.sprite = Quill.Art("earth_summer"); frozen.sprite = Quill.Art("earth_winter"); }
+            if (next > 0) { Hang(coming, LandOf(site, (now + 1) % 4)); coming.color = new Color(1, 1, 1, next); }
+            string below = site == Site.Stony && Quill.Has("earth_stony_summer") ? "earth_stony_" : "earth_";
+            if (!Shows(earth, below + "summer")) { earth.sprite = Quill.Art(below + "summer"); frozen.sprite = Quill.Art(below + "winter"); }
             float snowy = now == 3 ? 1 - Mathf.SmoothStep(0, 1, (part - 0.8f) / 0.2f) : now == 2 ? next : 0;
             frozen.enabled = snowy > 0;
             frozen.color = new Color(1, 1, 1, snowy);
@@ -419,22 +428,23 @@ namespace LiberSilvae
                 case Short.Leaves: return "icon_leaf";
                 case Short.Branches: return "icon_branch";
                 case Short.Roots: return "icon_root";
+                case Short.Trunk: return "icon_trunk";
                 default: return null;
             }
         }
 
         static bool PartOf(Short what, out Part part)
         {
-            part = what == Short.Leaves ? Part.Leaves : what == Short.Branches ? Part.Branches : Part.Roots;
-            return what == Short.Leaves || what == Short.Branches || what == Short.Roots;
+            part = what == Short.Leaves ? Part.Leaves : what == Short.Branches ? Part.Branches : what == Short.Roots ? Part.Roots : Part.Trunk;
+            return what == Short.Leaves || what == Short.Branches || what == Short.Roots || what == Short.Trunk;
         }
 
-        /// <summary>A badge with the sign of what a plant lacks. It is gilded when there is sugar enough to grow that.</summary>
+        /// <summary>A badge with the sign of what a plant lacks, once the player can read it. It is gilded when there is sugar enough to grow that.</summary>
         public static void ShowNeed(Wood w, Image badge, Image look, int place, bool under)
         {
             var p = w.At(place, under);
             var what = under ? w.UnderDeeds[place].Short : w.TreeDeeds[place].Short;
-            string art = p.Here && w.InLeaf(p) && !w.Waits(place, under) ? NeedArt(what) : null;
+            string art = w.Can(Power.Lack) && p.Here && w.InLeaf(p) && !w.Waits(place, under) ? NeedArt(what) : null;
             badge.gameObject.SetActive(art != null);
             if (art == null) return;
             look.sprite = Quill.Art(art);
@@ -451,7 +461,7 @@ namespace LiberSilvae
             string art = "roots_" + new[] { "sapling", "young", "mature", "ancient" }[p.age];
             if (!Quill.Has("thing_" + art)) { look.enabled = false; return; }
             look.sprite = Quill.Art("thing_" + art);
-            float wide = Mathf.Min(Step * 1.15f, 64 + p.size[(int)Part.Roots] * 7f) * scale, tall = Mathf.Min(Deep - 26, wide * look.sprite.rect.height / look.sprite.rect.width);
+            float wide = Mathf.Min(Step * 1.3f, 58 + p.size[(int)Part.Roots] * 5f) * scale, tall = Mathf.Min(Deep - 26, wide * look.sprite.rect.height / look.sprite.rect.width);
             Quill.Place(at, x - wide / 2, y, wide, tall);
         }
 
@@ -483,10 +493,10 @@ namespace LiberSilvae
                 s.Mark.enabled = book.Chosen == i;
 
                 bool bare = !p.tree.Here;
-                s.Clear.gameObject.SetActive(!p.open && w.AtEdge(i) && (book.Chosen == i || w.S.sugar >= w.OpenCost) || p.open && bare);
+                s.Clear.gameObject.SetActive(!p.open && w.Can(Power.Company) && w.AtEdge(i) && (book.Chosen == i || w.S.sugar >= w.OpenCost) || p.open && bare);
                 if (!p.open) s.Clear.Set("Clear: " + w.OpenCost, w.CanOpen(i));
                 else if (bare) s.Clear.Set("Sow here", true);
-                s.Name.text = p.tree.Here ? p.tree.Kind.Name : p.open ? p.under.Here ? "Open" : "Open ground" : "Wild";
+                s.Name.text = p.tree.Here ? p.tree.Kind.Name + (p.tree.Rings > 0 ? ", " + Scribe.Count(p.tree.Rings, "ring") : "") : p.open ? p.under.Here ? "Open" : "Open ground" : "Wild";
                 s.Name.color = p.open ? Quill.Cream : new Color(0.93f, 0.86f, 0.7f, 0.6f);
                 s.UnderName.text = p.under.Here ? "over " + p.under.Kind.Name.ToLowerInvariant() : "";
                 ShowNeed(w, s.Need, s.NeedLook, i, false);

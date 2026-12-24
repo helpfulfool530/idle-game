@@ -80,7 +80,7 @@ namespace LiberSilvae
             if (w.S.offer == 1)
             {
                 var p = w.At(w.S.offerPlace, w.S.offerUnder);
-                bool aged = p.Growths == Wood.AgeAt[p.age];
+                bool aged = p.Rings <= Kind.Ancient;
                 title.text = aged ? "The " + p.Kind.Name + " Is Now " + Kind.Ages[p.age] : "The Ancient " + p.Kind.Name;
                 under.text = aged ? "Choose what it becomes good at." : "Its long years have taught it one thing more.";
             }

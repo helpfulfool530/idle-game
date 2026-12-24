@@ -28,6 +28,7 @@ namespace LiberSilvae
         Text kindWords;
         /// <summary>Whether the account of the day is shown rather than the parts of the tree.</summary>
         bool reading;
+        float tabsY;
 
         void BindTall()
         {
@@ -41,8 +42,8 @@ namespace LiberSilvae
 
             for (int i = 0; i < days.Length; i++) days[i] = Quill.Picture(Leaf, "weather_clear", i == 0 ? 20 : 30 + i * 42, i == 0 ? 92 : 97, i == 0 ? 50 : 40, i == 0 ? 50 : 40);
             omen = Quill.Write(Leaf, Quill.Italic, 24, Quill.Rubric, TextAnchor.MiddleLeft, 248, 92, 150, 50);
-            for (int i = 0; i < 5; i++) pips[i] = Quill.Picture(Leaf, "pip_empty", 388 + i * 23, 106, 23, 23);
-            Quill.Touch(Leaf, 380, 88, 130, 60, () => { Book.Shelf = 2; Book.Turn(Book.Ribbon.Pages); });
+            for (int i = 0; i < pips.Length; i++) pips[i] = Quill.Picture(Leaf, "pip_empty", 0, 0, 23, 23);
+            Quill.Touch(Leaf, 380, 88, 130, 60, () => { Book.Shelf = 0; Book.Turn(Book.Ribbon.Pages); });
             for (int i = 0; i < 3; i++)
             {
                 int p = i;
@@ -52,8 +53,9 @@ namespace LiberSilvae
             float y = PictureY + PictureH + 10;
             for (int i = 0; i < chips.Length; i++) chips[i] = BindChip(i, Edge + i * (Room + 4) / chips.Length, y);
             y += 110;
+            tabsY = y;
             void Tab(bool under, bool read) { reading = read; Book.Choose(Book.Chosen, under); }
-            treeTab = Quill.Button(Leaf, Edge, y, 240, 60, 25, () => Tab(false, false));
+            treeTab = Quill.Button(Leaf, Edge, y, 500, 60, 25, () => Tab(false, false));
             underTab = Quill.Button(Leaf, Edge + 244, y, 256, 60, 25, () => Tab(true, false));
             dayTab = Quill.Button(Leaf, Edge + 504, y, 176, 60, 25, () => Tab(Book.ChosenUnder, true));
             y += 64;
@@ -98,14 +100,28 @@ namespace LiberSilvae
             var c = new PartCard { Box = plate.gameObject };
             var t = plate.transform;
             float mid = h / 2;
-            Quill.Picture(t, PartArt[i], 8, mid - 32, 64, 64);
-            Quill.Write(t, Quill.Uncial, 26, Quill.Ink, TextAnchor.MiddleLeft, 80, mid - 54, 150, 36, PartNames[i]);
+            c.Look = Quill.Picture(t, PartArt[i], 8, mid - 32, 64, 64);
+            c.Name = Quill.Write(t, Quill.Uncial, 26, Quill.Ink, TextAnchor.MiddleLeft, 80, mid - 54, 150, 36, PartNames[i]);
             c.Have = Quill.Write(t, Quill.Roman, 23, Quill.Ink, TextAnchor.MiddleLeft, 82, mid - 20, 146, 30);
             c.Short = Quill.Write(t, Quill.Italic, 22, Quill.Rubric, TextAnchor.UpperLeft, 82, mid + 10, 148, 46);
             c.Short.lineSpacing = 0.8f;
-            Quill.Touch(t, 0, 0, w, h, () => { if (c.Grow.Button.interactable) Grow(i); });
+            c.Riddle = Quill.Write(t, Quill.Italic, 25, Quill.FadedInk, TextAnchor.MiddleCenter, 30, 6, w - 60, h - 12, Hidden);
+            Quill.Touch(t, 0, 0, w, h, () => { if (c.Grow.gameObject.activeSelf && c.Grow.Button.interactable) Grow(i); });
             c.Grow = Quill.Button(t, w - 108, 6, 102, h - 12, 27, () => Grow(i));
+            c.Cut = Quill.Button(t, 80, h - 48, 142, 42, 23, () => Cut(i));
             return c;
+        }
+
+        /// <summary>Once a part can be cut back, its button takes the foot of the card, and the words move up.</summary>
+        void PartTall(PartCard c, int i, bool cuts)
+        {
+            float h = (BelowH - 8) / 2, mid = h / 2, up = cuts ? Mathf.Min(0, 60 - mid) : 0;
+            Quill.Place(c.Name.rectTransform, 80, mid - 54 + up, 150, 36);
+            Quill.Place(c.Have.rectTransform, 82, mid - 20 + up, 146, 30);
+            c.Short.enabled = !cuts || h > 150;
+            Quill.Place(c.Short.rectTransform, 82, mid + 10 + up, 148, 46);
+            bool lacks = c.Short.text != "";
+            c.Have.color = cuts && lacks ? Quill.Rubric : Quill.Ink; // where there is no room for the words, their colour says it
         }
 
         KindCard BindKindTall(Transform row, int k)
@@ -132,6 +148,7 @@ namespace LiberSilvae
             bool read = reading && p.Here;
             dayTab.Choose("Its day", read);
             if (read) { treeTab.Choose(treeTab.Label.text, false); underTab.Choose(underTab.Label.text, false); }
+            Quill.Place((RectTransform)treeTab.transform, Edge, tabsY, Wood.Can(Power.Beneath) ? 240 : 500, 60);
             dayTab.gameObject.SetActive(p.Here);
             dayBox.SetActive(read);
             bool axe = fell.gameObject.activeSelf;
@@ -157,7 +174,7 @@ namespace LiberSilvae
             int n = 0, first = -1;
             for (int k = 0; k < kinds.Length; k++)
             {
-                bool fits = Codex.S.kinds[k] && (under || !Kind.All[k].UnderOnly);
+                bool fits = Codex.Knows(k) && (under || !Kind.All[k].UnderOnly);
                 kinds[k].Box.SetActive(fits);
                 if (!fits) continue;
                 n++;
@@ -182,7 +199,7 @@ namespace LiberSilvae
                 c.Cost.color = w.CanSow(k, Book.Chosen, under) ? Quill.Ink : Quill.Rubric;
                 c.Sow.Choose("", k == picked);
             }
-            words.text = n == 1 ? "More kinds will come with the wind." : under ? "In shade, choose what can live on little light." : "A different kind next door makes both grow better.";
+            words.text = n == 1 ? "One kind is all there is, for now." : under ? "In shade, choose what can live on little light." : "A different kind next door makes both grow better.";
             sow.gameObject.SetActive(picked >= 0);
             kindWords.text = picked >= 0 ? Kind.All[picked].Words : "";
             if (picked < 0) return;

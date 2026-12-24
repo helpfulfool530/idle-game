@@ -30,7 +30,7 @@ namespace LiberSilvae
 
         double haste = 1, lastFrame, owed;
         float sinceSave;
-        string saveKey = "liber_silvae_v3";
+        string saveKey = "liber_silvae_v4";
         Book book;
 
         static double Now => (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
@@ -79,7 +79,7 @@ namespace LiberSilvae
                 Codex.S.played += dt;
             }
             if (Still) owed = Math.Min(owed, 0.999);
-            if (Codex.Wood != null && Codex.Wood.S.over && !book.Waiting)
+            if (Codex.Wood != null && Codex.Wood.S.over && !book.Waiting && !Reading)
             {
                 owed = 0;
                 book.StormComes();
