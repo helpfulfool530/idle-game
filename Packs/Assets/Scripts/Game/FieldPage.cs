@@ -744,8 +744,7 @@ namespace LiberSeminum
                 if (stay.Remove(p)) { }
                 else if (mayStay.Contains(p))
                 {
-                    int most = S.won ? 2 : 1;
-                    while (stay.Count >= most) stay.RemoveAt(0);
+                    while (stay.Count >= Chronicle.MostStay) stay.RemoveAt(0);
                     // Two of one kind may not stay if that would make three.
                     if (Chronicle.OldOf(S.plots[p].card) + stay.FindAll(q => S.plots[q].card == S.plots[p].card).Count < Chronicle.OfAKind) stay.Add(p);
                 }
@@ -931,7 +930,7 @@ namespace LiberSeminum
             compost.text = "Compost";
             if (staying)
             {
-                int most = Math.Min(S.won ? 2 : 1, mayStay.Count);
+                int most = Math.Min(Chronicle.MostStay, mayStay.Count);
                 stayButton.Set(stay.Count == 0 ? "Choose a tree" : stay.Count < most ? "Keep only this one" : stay.Count == 1 ? "Let it stand for ever" : "Let them stand for ever", stay.Count > 0);
             }
             About();
@@ -1067,7 +1066,7 @@ namespace LiberSeminum
 
         void AskWhoStays()
         {
-            bool two = S.won && mayStay.Count > 1;
+            bool two = Math.Min(Chronicle.MostStay, mayStay.Count) > 1;
             staying = true;
             handBox.gameObject.SetActive(false);
             stayBox.gameObject.SetActive(true);

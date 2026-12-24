@@ -145,6 +145,7 @@ static class Program
         var fire = In(Rule.Fire, 1); fire.S.seasonTime = fire.Length(1) / 2 - 0.2; Put(fire, 0, "birch", 1); Put(fire, 5, "oak", 3);
         Run(fire, 0.5);
         Must("fire burns what is young, and leaves the rest half its life and a bough", fire.S.plots[0].Empty && fire.S.plots[5].rings == 1 && fire.S.plots[5].hp <= fire.MaxHealth(5) * 0.51 && !fire.S.plots[Field.First].Empty);
+        Must("and what burned does not count as eaten", fire.S.eaten == 0);
 
         var dark = In(Rule.Dark); Put(dark, 0, "birch", 0); Put(dark, 7, "birch", 0);
         Must("in the dell only the back row and the First Pine have sun", !dark.Shaded(0) && dark.Shaded(7) && !dark.Shaded(Field.First));
@@ -218,7 +219,9 @@ static class Program
         Must("a new book stands in the Clearing, with three wishes to choose from", b.S.wood == 0 && b.S.wishes.Length == 3 && b.S.wishes.Distinct().Count() == 3 && !b.LastYear);
         b.S.rings = 500; int first = Enumerable.Range(0, Boon.All.Count).First(i => b.Carve(i)); int second = Enumerable.Range(0, Boon.All.Count).First(i => b.Carve(i));
         Must("no other wood can be gone to before it is grown", !Enumerable.Range(0, Wood.All.Count).Any(b.MayGo));
-        while (!b.LastYear) { b.Begin((uint)b.S.years + 1); for (int p = 0, k = 0; k < 4; p++) if (b.Field.S.plots[p].Empty) Put(b.Field, p, new[] { "birch", "hazel", "oak", "yew" }[k++], 3); Win(b); }
+        int four = 0;
+        while (!b.LastYear) { b.Begin((uint)b.S.years + 1); b.S.year.won = true; four = b.MostStay; b.S.year.won = false; for (int p = 0, k = 0; k < 4; p++) if (b.Field.S.plots[p].Empty) Put(b.Field, p, new[] { "birch", "hazel", "oak", "yew" }[k++], 3); Win(b); }
+        Must("no more trees are asked for than the wood still needs", four == 1);
         Must("its old trees alone do not finish it", b.S.wood == 0 && b.S.old.Count == Wood.All[0].Old && b.S.grown.Count == 0);
         b.Begin(9); double boss = b.Field.S.last ? 1 : 0; b.S.year.over = true; b.End(new int[0], () => "");
         Must("a last year that is lost may be tried again", boss == 1 && b.S.wood == 0 && b.LastYear);

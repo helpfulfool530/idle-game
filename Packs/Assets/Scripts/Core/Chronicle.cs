@@ -299,15 +299,18 @@ namespace LiberSeminum
             return can;
         }
 
+        /// <summary>How many trees may be left standing now: one for any year, two for a year seen through, and never more than the wood still asks for.</summary>
+        public int MostStay => Math.Min(S.year.won ? 2 : 1, Wood.Old - S.old.Count);
+
         /// <summary>Closes the year. stay: the plots whose trees remain for ever; one for any year, two for a year seen through.</summary>
         public Tally End(IEnumerable<int> stay, Func<string> name)
         {
             var t = Count();
-            int left = t.Won ? 2 : 1;
+            int left = MostStay;
             var can = MayStay();
             foreach (int p in stay)
             {
-                if (left <= 0 || !can.Contains(p) || OldOf(S.year.plots[p].card) >= OfAKind || S.old.Count >= Wood.Old) continue;
+                if (left <= 0 || !can.Contains(p) || OldOf(S.year.plots[p].card) >= OfAKind) continue;
                 left--;
                 S.old.Add(new OldTree { plot = p, card = S.year.plots[p].card, name = name(), year = S.woodYears + 1 });
             }

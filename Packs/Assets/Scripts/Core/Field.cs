@@ -88,7 +88,7 @@ namespace LiberSeminum
         /// <summary>The kinds of tree that the old growth still lacks.</summary>
         public readonly bool[] Wanted = new bool[Card.All.Count];
 
-        public Field(YearState s, Gifts g, bool[] packetsOpen) 
+        public Field(YearState s, Gifts g, bool[] packetsOpen)
         {
             S = s; G = g; this.packetsOpen = packetsOpen;
             for (int c = 0; c < Known.Length; c++) Known[c] = Card.All[c].From == null;
@@ -860,6 +860,7 @@ namespace LiberSeminum
         {
             var t = S.plots[p];
             if (t.Empty || (t.hp -= by) > 0) return false;
+            if (!t.first) S.eaten++;
             Lose(p);
             return true;
         }
@@ -868,7 +869,6 @@ namespace LiberSeminum
         {
             Tell(FxKind.Lost, p, 0, S.plots[p].card);
             if (S.plots[p].first) { S.over = true; return; }
-            S.eaten++;
             S.plots[p] = new Plot();
         }
 
