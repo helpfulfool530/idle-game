@@ -9,6 +9,7 @@ using Fishing.Core;
 ///   dotnet run --project Tools/check -c Release            the checks
 ///   dotnet run --project Tools/check -c Release map        the lake in letters
 ///   dotnet run --project Tools/check -c Release kinds      what each kind bites on, where and when
+///   dotnet run --project Tools/check -c Release party      three anglers on one lake, over real connections on this computer
 ///   dotnet run --project Tools/check -c Release days 6     an ordinary player's first days, with money and wear
 /// </summary>
 static class Program
@@ -136,11 +137,39 @@ static class Program
         }
     }
 
+    /// <summary>A host and two guests on one lake, and some who should not get in.</summary>
+    static void Friends()
+    {
+        var world = new World(4, 30); using var host = Party.Host(world, "Dana <b>"); string code = Party.Pack(System.Net.IPAddress.Loopback, host.Port, host.Key);
+        Check(Party.Unpack(code.ToLower(), out var ip, out int port, out uint key) && ip.Equals(System.Net.IPAddress.Loopback) && port == host.Port && key == host.Key, "a code such as " + code + " leads back to its address");
+        Check(host.Name == "Dana b", "names lose their markup");
+        Pose At(float x) => new Pose { Feet = new Vector3(x, 0.5f, -60), Kind = 255, Rod = 1 }; var party = new List<Party> { host };
+        void Run(float seconds) { for (float t = 0; t < seconds; t += 0.02f) { world.Step(0.02f); for (int i = 0; i < party.Count; i++) { party[i].Step(0.02f, At(i * 3)); if (i > 0 && party[i].World != null) party[i].World.Step(0.02f); } System.Threading.Thread.Sleep(5); } }
+        var a = Party.Join(code, "Ann"); party.Add(a); Run(1.5f); var b = Party.Join(code, "Bo"); party.Add(b); Run(1.5f);
+        Check(a.Now == Party.State.Open && b.Now == Party.State.Open && host.Mates.Count == 2 && a.Mates.Count == 2 && b.Mates.Count == 2, $"two guests are in ({a.Now}, {b.Now}; each sees {host.Mates.Count}, {a.Mates.Count} and {b.Mates.Count} others) {a.Trouble}{b.Trouble}");
+        Check(Math.Abs(b.Mates.Find(m => m.Name == "Ann").Now.Feet.X - 3) < 0.01f && Math.Abs(a.Mates[0].Now.Feet.X) < 0.01f, "the guests see each other and the host where they stand");
+        double Apart(World w) { double far = 0; for (int i = 0; i < world.Shoals.All.Count; i++) far = Math.Max(far, Vector2.Distance(world.Shoals.All[i].At, w.Shoals.All[i].At)); return far; }
+        bool Same(World w) => world.Shoals.All.Zip(w.Shoals.All, (x, y) => x.Kind == y.Kind && x.Fish.Count == y.Fish.Count && x.Fish.Zip(y.Fish, (p, q) => Math.Abs(p - q) < 1e-5f).All(z => z)).All(z => z);
+        Run(4); Check(Apart(a.World) < 1.5 && Same(a.World) && Same(b.World) && Math.Abs(a.World.Hours - world.Hours) < 0.01, $"the guests' fish are the host's fish, at most {Apart(a.World):0.00} m apart");
+        int shoal = world.Shoals.All.FindIndex(s => s.Fish.Count > 3), before = world.Shoals.All[shoal].Fish.Count; a.World.Do(new Deed { What = Deed.Kind.Take, Shoal = shoal, A = a.World.Shoals.All[shoal].Fish[1] }); a.World.Do(new Deed { What = Deed.Kind.Feed, Shoal = -1, At = new Vector2(5, 5) }); Run(1.5f);
+        Check(world.Shoals.All[shoal].Fish.Count == before - 1 && Same(b.World), "a fish that one guest takes is gone for all"); Check(world.Shoals.Feeds.Count == 1 && b.World.Shoals.Feeds.Count == 1, "groundbait from a guest lies there for all");
+        b.News.Clear(); a.Say("caught a <i>perch</i>"); host.Say("well done"); Run(0.6f); Check(b.News.SequenceEqual(new[] { "Ann: caught a iperch/i", "Dana b: well done" }) || b.News.SequenceEqual(new[] { "Dana b: well done", "Ann: caught a iperch/i" }), "talk reaches everybody: " + string.Join(" | ", b.News));
+        var c = Party.Join(code, "Cy"); party.Add(c); Run(1); var d = Party.Join(code, "Di"); party.Add(d); Run(1); Check(c.Now == Party.State.Open && d.Now == Party.State.Closed && d.Trouble.Contains("full"), "a fifth angler is told: " + d.Trouble);
+        c.Dispose(); Run(1); Check(host.Mates.Count == 2 && b.Mates.Count == 2 && !b.Mates.Exists(m => m.Name == "Cy"), "somebody who leaves is gone for all");
+        var e = Party.Join(Party.Pack(System.Net.IPAddress.Loopback, host.Port, host.Key ^ 5), "Eve"); party.Add(e); Run(1); Check(e.Now == Party.State.Closed && host.Mates.Count == 2, "a wrong code is told: " + e.Trouble);
+        // Rubbish from outside must do no harm.
+        var r = new Random(3); for (int i = 0; i < 3; i++) using (var t = new System.Net.Sockets.TcpClient("127.0.0.1", host.Port)) { var junk = new byte[900]; r.NextBytes(junk); t.GetStream().Write(junk, 0, junk.Length); Run(0.2f); } Run(0.5f);
+        Check(host.Now == Party.State.Open && a.Now == Party.State.Open && b.Now == Party.State.Open && host.Mates.Count == 2, "rubbish on the line does no harm");
+        for (int i = 0; i < 6; i++) { var x = Party.Join(Party.Pack(System.Net.IPAddress.Loopback, host.Port, (uint)i), "Eve"); party.Add(x); Run(0.3f); } var good = Party.Join(code, "Fay"); party.Add(good); Run(1); Check(good.Now == Party.State.Closed, "after five wrong codes an address is not heard again");
+        host.Dispose(); party.RemoveAt(0); for (int t = 0; t < 60; t++) { a.Step(0.02f, At(1)); b.Step(0.02f, At(2)); System.Threading.Thread.Sleep(5); } Check(a.Now == Party.State.Closed && b.Now == Party.State.Closed, "when the host closes the lake the guests are told: " + a.Trouble);
+    }
+
     static int Main(string[] a)
     {
         string mode = a.Length > 0 ? a[0] : "";
         if (mode == "map") { Map(); return 0; }
         if (mode == "kinds") { Kinds(); return 0; }
+        if (mode == "party") { Friends(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "days") { Days(a.Length > 1 ? int.Parse(a[1]) : 6); return 0; }
 
         // The lake.

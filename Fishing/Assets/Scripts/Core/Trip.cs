@@ -57,6 +57,9 @@ namespace Fishing.Core
         public static readonly string[] Classes = { "Young", "Good", "Fine", "Trophy" };
     }
 
+    /// <summary>One thing that an angler did to the lake: a splash, a frightened shoal, a fish taken out, a ball of feed.</summary>
+    public struct Deed { public enum Kind : byte { Scare, Alarm, Take, Feed } public Kind What; public int Shoal; public Vector2 At; public float A, B; }
+
     /// <summary>
     /// What all the anglers on a lake share: the time, the weather and the fish. In co-op the host's copy leads, and the
     /// others follow it.
@@ -74,9 +77,36 @@ namespace Fishing.Core
         public Weather Weather => Sky.At(Hours);
         public float Light => Sky.Light(Hours, Sky.At(Hours));
 
+        /// <summary>True on a guest's computer: the fish go where the host says.</summary>
+        public bool Follows;
+        /// <summary>Hears of everything that anglers on this computer do to the lake.</summary>
+        public Action<Deed> Told;
+
+        /// <summary>Everything an angler does to the shared lake goes through here, so that the others hear of it.</summary>
+        public void Do(in Deed d) { Apply(d); Told?.Invoke(d); }
+
+        public void Apply(in Deed d)
+        {
+            var s = d.Shoal >= 0 && d.Shoal < Shoals.All.Count ? Shoals.All[d.Shoal] : null;
+            switch (d.What)
+            {
+                case Deed.Kind.Scare: Shoals.Scare(d.At, d.A, d.B); break;
+                case Deed.Kind.Alarm: if (s != null) s.Alarm = Math.Max(s.Alarm, M.Clamp01(d.A)); break;
+                case Deed.Kind.Take:
+                    if (s == null || s.Fish.Count == 0) break;
+                    int best = 0; for (int i = 1; i < s.Fish.Count; i++) if (Math.Abs(s.Fish[i] - d.A) < Math.Abs(s.Fish[best] - d.A)) best = i;
+                    s.Fish.RemoveAt(best); s.Alarm = Math.Min(1, s.Alarm + 0.25f); break;
+                case Deed.Kind.Feed:
+                    var at = d.At; var near = Shoals.Feeds.Find(f => Vector2.Distance(f.At, at) < 2.5f);
+                    if (near != null) near.Left = Math.Min(1.5f, near.Left + 0.35f); else if (Shoals.Feeds.Count < 40) Shoals.Feeds.Add(new Feed { At = at, Left = 0.5f });
+                    Shoals.Scare(at, 4, 0.3f); break;
+            }
+        }
+
         public void Step(float dt)
         {
             Hours += dt * Sky.HoursPerSecond;
+            if (Follows) { Shoals.Drift(dt); return; }
             Shoals.Renew(dt * Sky.HoursPerSecond);
             Shoals.Step(Hours, dt);
         }
@@ -150,9 +180,7 @@ namespace Fishing.Core
         public void ThrowFeed(Vector2 at)
         {
             if (Lake.Depth(at) < 0.2f) return;
-            var near = Shoals.Feeds.Find(f => Vector2.Distance(f.At, at) < 2.5f);
-            if (near != null) near.Left = Math.Min(1.5f, near.Left + 0.35f); else Shoals.Feeds.Add(new Feed { At = at, Left = 0.5f });
-            Shoals.Scare(at, 4, 0.3f);
+            World.Do(new Deed { What = Deed.Kind.Feed, Shoal = -1, At = at });
             Say(What.Feed, null, new Vector3(at.X, 0, at.Y));
         }
 
@@ -179,7 +207,7 @@ namespace Fishing.Core
             if (bed < 0.15f || Lake.OnDock(Float.X, Float.Z)) { Say(What.OnLand, "That landed out of the water.", Float); BackIn(); return; }
             Doing = Doing.Waiting; Float.Y = 0; Hook = Float; sunk = 0; settled = false; tilt = 1; Quiet = 0; LineOut += 0.4f;
             Say(What.Splash, null, Float, Rig.Float.Shot / 10);
-            Shoals.Scare(new Vector2(Float.X, Float.Z), 3 + Rig.Float.Shot * 0.35f, 0.25f + Rig.Float.Shot * 0.03f);
+            World.Do(new Deed { What = Deed.Kind.Scare, Shoal = -1, At = new Vector2(Float.X, Float.Z), A = 3 + Rig.Float.Shot * 0.35f, B = 0.25f + Rig.Float.Shot * 0.03f });
         }
 
         void Wait(float dt, in Hands h)
@@ -322,7 +350,9 @@ namespace Fishing.Core
             v.Heading = new Vector3((float)Math.Cos(a), -0.05f, (float)Math.Sin(a));
         }
 
-        void Leave(float alarm) { foreach (var v in Visitors) if (v.Now != Visitor.Step.Leaving) { v.From.Alarm = Math.Max(v.From.Alarm, alarm * v.Kind.Wary); Leave(v); } }
+        void Leave(float alarm) { foreach (var v in Visitors) if (v.Now != Visitor.Step.Leaving) { Alarm(v.From, alarm * v.Kind.Wary); Leave(v); } }
+
+        void Alarm(Shoal s, float to) { if (to > s.Alarm) World.Do(new Deed { What = Deed.Kind.Alarm, Shoal = Shoals.All.IndexOf(s), A = to }); }
 
         void StrikeNow(in Hands h)
         {
@@ -335,11 +365,10 @@ namespace Fishing.Core
             if (r.Next() > chance)
             {
                 Say(What.Missed, v.Now == Visitor.Step.Tasting ? "Too soon. It had only nibbled." : bites < 0.35f ? (ratio > 0.7f ? "The hook is too large for that mouth." : "The hook is too small to hold in that mouth.") : "It felt the hook and let go.", Float, v.Weight);
-                v.From.Alarm = Math.Min(1, v.From.Alarm + 0.35f + 0.3f * v.Kind.Wary); Baited = r.Next() < 0.4f; Leave(1);
+                Alarm(v.From, Math.Min(1, v.From.Alarm + 0.35f + 0.3f * v.Kind.Wary)); Baited = r.Next() < 0.4f; Leave(1);
                 return;
             }
-            v.From.Fish.RemoveAt(Math.Min(v.Index, v.From.Fish.Count - 1));
-            v.From.Alarm = Math.Min(1, v.From.Alarm + 0.25f);
+            World.Do(new Deed { What = Deed.Kind.Take, Shoal = Shoals.All.IndexOf(v.From), A = v.Weight });
             Visitors.Clear(); Doing = Doing.Fighting; Baited = false; Dip = 0; dip = 0;
             Fight = new Fight(v.Kind, v.Weight, Hook, Vector3.Distance(h.Tip, Hook) - 0.15f, Rod, Reel, Rig.Leader, Rig.Hook, r);
             Say(What.Hooked, null, Hook, v.Weight);

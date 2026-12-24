@@ -153,7 +153,7 @@ namespace Fishing.Core
                 s.Alarm = Math.Max(0, s.Alarm - dt / 90);
                 s.Fed = Math.Max(0, s.Fed - dt / 1200);
                 var to = s.Goal - s.At; float far = to.Length();
-                float speed = (0.22f + 0.05f * s.Kind.Power * (float)Math.Pow(s.Fish.Count > 0 ? s.Fish[0] : 1, 0.2)) * (1 + 2 * s.Alarm);
+                float speed = Pace(s);
                 if (far > 0.4f)
                 {
                     var step = s.At + to / far * Math.Min(far, speed * dt);
@@ -166,6 +166,15 @@ namespace Fishing.Core
             }
             // The slow part takes turns.
             for (int i = 0; i < 6; i++) Feel(All[next = (next + 1) % All.Count], hours, w);
+        }
+
+        static float Pace(Shoal s) => (0.22f + 0.05f * s.Kind.Power * (float)Math.Pow(s.Fish.Count > 0 ? s.Fish[0] : 1, 0.2)) * (1 + 2 * s.Alarm);
+
+        /// <summary>Only lets the shoals swim on to where they are going. A guest's lake does this between the host's messages.</summary>
+        public void Drift(float dt)
+        {
+            for (int i = Feeds.Count - 1; i >= 0; i--) if ((Feeds[i].Left -= dt / 900) <= 0) Feeds.RemoveAt(i);
+            foreach (var s in All) { s.Alarm = Math.Max(0, s.Alarm - dt / 90); var to = s.Goal - s.At; float far = to.Length(); if (far > 0.4f) s.At += to / far * Math.Min(far, Pace(s) * dt); }
         }
 
         public void Scare(Vector2 at, float radius, float how)
