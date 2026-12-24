@@ -9,7 +9,13 @@ namespace LiberSilvae
         /// <summary>The column of writing, and the picture inside its frame, in page units.</summary>
         const float X = 850, W = 634, ArtX = 114, ArtY = 76, ArtW = 612, ArtH = 668;
 
-        readonly PlateButton[] list = new PlateButton[Discovery.All.Count];
+        /// <summary>The most riddles that one chapter has. The list shows those of one chapter at a time.</summary>
+        const int Most = 7;
+        readonly PlateButton[] list = new PlateButton[Most];
+        readonly PlateButton[] chapters = new PlateButton[Chapter.Written];
+        int chapter;
+        int First => Discovery.First(chapter);
+        int Count => Discovery.First(chapter + 1) - First;
         Text title, text, opens, met, caption;
         Image art;
         int open;
@@ -35,17 +41,23 @@ namespace LiberSilvae
 
             Quill.Write(Leaf, Quill.Uncial, 38, Quill.Rubric, TextAnchor.MiddleLeft, X, 42, 340, 50, "Discoveries");
             met = Quill.Write(Leaf, Quill.Italic, 21, Quill.Ink, TextAnchor.MiddleRight, X + 250, 46, W - 262, 44);
+            for (int i = 0; i < chapters.Length; i++) chapters[i] = BindChapter(Leaf, i, X + i * 212, 94, 208, 36, 18);
             for (int i = 0; i < list.Length; i++)
             {
                 int n = i;
-                list[i] = Quill.Button(Leaf, X + i % 2 * 320, 102 + i / 2 * 56, 314, 50, 21, () => Press(n));
+                list[i] = Quill.Button(Leaf, X + i % 2 * 320, 138 + i / 2 * 48, 314, 43, 20, () => Press(First + n));
             }
-            float top = 102 + (list.Length + 1) / 2 * 56 + 12;
+            const float top = 138 + 4 * 48 + 10;
             var plate = Quill.Picture(Leaf, "plate", X, top, W, 804 - top, 8).transform;
             title = Quill.Write(plate, Quill.Uncial, 31, Quill.Rubric, TextAnchor.MiddleLeft, 22, 14, W - 120, 48);
             Quill.Picture(plate, "margin_owl", W - 82, 8, 62, 62);
             text = Quill.Write(plate, Quill.Roman, 24, Quill.Ink, TextAnchor.UpperLeft, 22, 76, W - 44, 300);
             text.lineSpacing = 1.02f;
+            text.resizeTextForBestFit = true; // the longest pages are written a little smaller
+            text.resizeTextMinSize = 18;
+            text.resizeTextMaxSize = 24;
+            text.verticalOverflow = VerticalWrapMode.Truncate;
+            Quill.Place(text.rectTransform, 22, 70, W - 44, 804 - top - 92 - 78);
             Quill.Fill(plate, new Color(0.3f, 0.18f, 0.08f, 0.35f), 22, 804 - top - 92, W - 44, 1.5f);
             opens = Quill.Write(plate, Quill.Italic, 23, Quill.FadedInk, TextAnchor.MiddleLeft, 22, 804 - top - 86, W - 44, 76);
         }
@@ -56,11 +68,12 @@ namespace LiberSilvae
             listBox = Quill.Box(Leaf, "List", 0, 0, Sheet.W, Sheet.H).gameObject;
             Quill.Write(listBox.transform, Quill.Uncial, 40, Quill.Rubric, TextAnchor.MiddleLeft, 26, 16, 400, 54, "Discoveries");
             met = Quill.Write(listBox.transform, Quill.Italic, 25, Quill.FadedInk, TextAnchor.MiddleLeft, 28, 70, 664, 34);
-            var on = Quill.Scroll(listBox.transform, 20, 116, 676, foot - 116, list.Length * 92);
+            for (int i = 0; i < chapters.Length; i++) chapters[i] = BindChapter(listBox.transform, i, 20 + i * 228, 112, 224, 60, 23);
+            var on = Quill.Scroll(listBox.transform, 20, 184, 676, foot - 184, list.Length * 92);
             for (int i = 0; i < list.Length; i++)
             {
                 int n = i;
-                list[i] = Quill.Button(on, 0, i * 92, 672, 84, 29, () => Press(n));
+                list[i] = Quill.Button(on, 0, i * 92, 672, 84, 29, () => Press(First + n));
             }
 
             readBox = Quill.Box(Leaf, "Read", 0, 0, Sheet.W, Sheet.H).gameObject;
@@ -78,11 +91,19 @@ namespace LiberSilvae
             Shut();
         }
 
-        /// <summary>Goes back to the list, where there is one.</summary>
+        PlateButton BindChapter(Transform on, int i, float x, float y, float w, float h, int size) => Quill.Button(on, x, y, w, h, size, () =>
+        {
+            chapter = i;
+            if (!Sheet.Tall && First < Codex.S.found) open = First;
+            Refresh();
+        });
+
+        /// <summary>Goes back to the list, where there is one. It opens at the chapter that is being played.</summary>
         public void Shut()
         {
             Reading = -1;
             if (!listBox) return;
+            if (Book.Codex != null) chapter = Discovery.ChapterOf(Codex.S.found);
             listBox.SetActive(true);
             readBox.SetActive(false);
         }
@@ -109,6 +130,7 @@ namespace LiberSilvae
         public void Read(int discovery)
         {
             open = Reading = discovery;
+            chapter = Discovery.ChapterOf(discovery);
             cut = false;
             if (listBox)
             {
@@ -122,11 +144,21 @@ namespace LiberSilvae
         public override void Refresh()
         {
             int found = Codex.S.found;
-            met.text = found + " of " + list.Length + " riddles of this chapter answered";
+            met.text = found + " of " + Discovery.All.Count + " riddles answered";
+            int reached = Mathf.Max(Codex.Chapter, Discovery.ChapterOf(found));
+            for (int i = 0; i < chapters.Length; i++)
+            {
+                chapters[i].Choose(i <= reached ? Chapter.All[i].Name : "not yet reached", i == chapter);
+                chapters[i].Button.interactable = i <= reached;
+                chapters[i].Label.color = i <= reached ? Quill.Ink : Quill.FadedInk;
+            }
             for (int i = 0; i < list.Length; i++)
             {
-                bool known = i < found, waits = i == found && Codex.Riddle != null;
-                list[i].Choose(known ? Discovery.All[i].Title : waits ? Red("A riddle waits in the garden") : "not yet met", waits || known && i == open && !Sheet.Tall);
+                int n = First + i;
+                list[i].gameObject.SetActive(i < Count);
+                if (i >= Count) continue;
+                bool known = n < found, waits = n == found && Codex.Riddle != null;
+                list[i].Choose(known ? Discovery.All[n].Title : waits ? Red("A riddle waits in the garden") : "not yet met", waits || known && n == open && !Sheet.Tall);
                 list[i].Label.color = known ? Quill.Ink : Quill.FadedInk;
                 list[i].Button.interactable = known || waits;
             }

@@ -272,12 +272,25 @@ namespace LiberSilvae
         /// <summary>Every riddle, in the order in which the chapters set them.</summary>
         public static IReadOnlyList<Discovery> All => all ?? (all = Join(Seed(), Hill(), Valley()));
         static Discovery[] all;
+        static int[] firsts;
 
         static Discovery[] Join(params Discovery[][] chapters)
         {
             var all = new List<Discovery>();
-            foreach (var c in chapters) all.AddRange(c);
+            var from = new List<int>();
+            foreach (var c in chapters) { from.Add(all.Count); all.AddRange(c); }
+            from.Add(all.Count);
+            firsts = from.ToArray();
             return all.ToArray();
+        }
+
+        /// <summary>The first riddle of a chapter, counted from none, or the number of all riddles after the last chapter.</summary>
+        public static int First(int chapter) { int n = All.Count; return chapter < firsts.Length ? firsts[chapter] : n; }
+        public static int ChapterOf(int discovery)
+        {
+            int c = 0;
+            while (c + 1 < Chapter.Written && discovery >= First(c + 1)) c++;
+            return c;
         }
     }
 

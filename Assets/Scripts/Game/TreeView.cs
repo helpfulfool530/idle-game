@@ -22,7 +22,7 @@ namespace LiberSilvae
         float height, wanted, fall, amount, pop, change = 1, sway, shine, snow;
         Color turned = Color.white;
         Image felled;
-        float tipped = 2, tipTo, heir, aside;
+        float tipped = 2, tipTo, heir, aside, leant, leans;
 
         /// <summary>How tall the plant is drawn now.</summary>
         public float Height => height;
@@ -79,6 +79,7 @@ namespace LiberSilvae
                 case "rowan": return 0.72f;
                 case "willow": return 0.80f;
                 case "yew": return 0.60f;
+                case "juniper": return 0.56f;
                 default: return 1;
             }
         }
@@ -99,7 +100,7 @@ namespace LiberSilvae
 
         static string PaintingOf(Plant p, Kind kind)
         {
-            if (p.age == Kind.Sapling && p.Growths == 0) return kind.Id == "pine" || kind.Id == "yew" ? "tree_sprout_needle" : "tree_sprout_leaf";
+            if (p.age == Kind.Sapling && p.Growths == 0) return kind.Evergreen ? "tree_sprout_needle" : "tree_sprout_leaf";
             return "tree_" + kind.Id + "_" + AgeIds[p.age];
         }
 
@@ -116,6 +117,7 @@ namespace LiberSilvae
             string art = PaintingOf(p, kind);
             if (!Quill.Has(art)) art = "tree_" + kind.Id + "_sapling";
             float from = Tall[p.age], to = p.age < Kind.Ancient ? Tall[p.age + 1] : from * 1.12f;
+            leant = p.lean;
             wanted = (from + (to - from) * 0.42f * Mathf.Clamp01((p.Living - 4 * p.age) / (6f + 2 * p.age))) * TallOf(kind) * scale;
             if (Seedling) wanted = 58 * scale; // a seedling must show above the grass
             if (kind.UnderOnly && p.age < Kind.Mature) wanted *= 1.35f;
@@ -223,6 +225,8 @@ namespace LiberSilvae
             if (!Here) return;
             aside = Mathf.Abs(aside) < 0.5f ? 0 : aside * Mathf.Exp(-dt * 1.6f);
             body.anchoredPosition = new Vector2(aside, 0);
+            leans += (leant - leans) * Mathf.Min(1, dt * 1.2f);
+            body.localRotation = Quaternion.Euler(0, 0, -11 * leans);
             height += (wanted - height) * Mathf.Min(1, dt * (change < 1 ? 2.2f : 5));
             pop = Mathf.Max(0, pop - dt * 2.2f);
             var sprite = green.sprite;

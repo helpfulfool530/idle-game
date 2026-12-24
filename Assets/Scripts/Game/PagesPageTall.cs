@@ -9,6 +9,7 @@ namespace LiberSilvae
         static readonly string[] Shelves = { "Woods that stand", "Lasting help" };
         readonly PlateButton[] shelfTabs = new PlateButton[2];
         readonly GameObject[] shelves = new GameObject[2];
+        RectTransform helpBox;
 
         void BindTall()
         {
@@ -24,19 +25,29 @@ namespace LiberSilvae
             }
 
             const float GroundH = 232, HelpH = 112;
-            var on = Quill.Scroll(shelves[0].transform, 20, top, 676, tall, grounds.Length * (GroundH + 12) + 150);
-            for (int i = 0; i < grounds.Length; i++) grounds[i] = BindGround(on, i, 0, i * (GroundH + 12), 672, GroundH, 200, 40, 28, 25);
-            float below = grounds.Length * (GroundH + 12);
+            const float MapH = 384, From = MapH + 62;
+            var on = Quill.Scroll(shelves[0].transform, 20, top, 676, tall, From + grounds.Length * (GroundH + 12) + 150);
+            map.Bind(on, 0, 0, 672, MapH);
+            heading = Quill.Write(on, Quill.Uncial, 27, Quill.Rubric, TextAnchor.MiddleLeft, 6, MapH + 10, 660, 44);
+            for (int i = 0; i < grounds.Length; i++) grounds[i] = BindGround(on, i, 0, From + i * (GroundH + 12), 672, GroundH, 200, 40, 28, 25);
+            float below = From + grounds.Length * (GroundH + 12);
             tally = Quill.Write(on, Quill.Italic, 24, Quill.FadedInk, TextAnchor.MiddleLeft, 6, below, 660, 62);
             sound = Quill.Button(on, 41, below + 70, 240, 64, 25, Book.Hush);
             anew = Quill.Button(on, 291, below + 70, 340, 64, 25, Anew);
 
-            on = Quill.Scroll(shelves[1].transform, 20, top, 676, tall, leaves.Length * HelpH);
+            for (int i = 0; i < 2; i++)
+            {
+                int n = i;
+                helpTabs[i] = Quill.Button(shelves[1].transform, 20 + i * 343, top, 333, 54, 24, () => { helps = n; Refresh(); });
+            }
+            var help = helpBox = Quill.Scroll(shelves[1].transform, 20, top + 64, 676, tall - 64, Shelved * HelpH);
             for (int i = 0; i < leaves.Length; i++)
             {
                 int l = i;
-                float y = i * HelpH;
+                float y = i % Shelved * HelpH;
                 var r = leaves[i] = new Row();
+                on = Quill.Box(help, LiberSilvae.Leaf.All[i].Name, 0, 0, 676, Shelved * HelpH);
+                r.All = on.gameObject;
                 r.Name = Quill.Write(on, Quill.Roman, 30, Quill.Ink, TextAnchor.MiddleLeft, 6, y + 6, 330, 38);
                 r.Words = Quill.Write(on, Quill.Italic, 24, Quill.FadedInk, TextAnchor.UpperLeft, 6, y + 46, 512, 60);
                 int times = LiberSilvae.Leaf.All[i].Prices.Length;

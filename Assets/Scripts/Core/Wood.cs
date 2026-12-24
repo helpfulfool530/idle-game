@@ -620,6 +620,7 @@ namespace LiberSilvae
             p.age = Kind.Ancient;
             p.parts = new[] { 8, 8, 8, 5 };
             p.size = new[] { 42, 42, 42, 0 };
+            if (OpenPlaces < 2) S.places[Places / 2 - 1].open = true; // there must be room for a first seed
         }
 
         void Offer(int what, List<int> from)

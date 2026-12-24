@@ -3,10 +3,11 @@ using UnityEngine.UI;
 
 namespace LiberSilvae
 {
-    /// <summary>What lasts from wood to wood: the grounds to be won on the left page, and lasting help on the right.</summary>
+    /// <summary>What lasts from wood to wood: the map of the valley with the grounds to be won on the left page, and lasting help on the right.</summary>
     public sealed partial class PagesPage : Page
     {
-        static readonly string[] GroundArt = { "wood_field", "wood_bank", "wood_corner" };
+        static readonly string[] GroundArt = { "wood_field", "wood_bank", "wood_corner", "wood_slope", "wood_rock", "wood_summer", "wood_roof", "wood_cleft", "wood_hollow" };
+        const int MostRings = 16, Shelved = 8;
         static readonly Color Line = new Color(0.3f, 0.18f, 0.08f, 0.22f), Unseen = new Color(0.35f, 0.28f, 0.2f, 0.45f);
 
         /// <summary>A piece of ground: what must grow there, and whether it stands.</summary>
@@ -14,17 +15,24 @@ namespace LiberSilvae
         {
             public Image Picture;
             public Text Name, Words, State;
-            public Image[] Pips;
+            public readonly Image[] Pips = new Image[MostRings];
         }
 
         sealed class Row
         {
+            public GameObject All;
             public Text Name, Words;
             public PlateButton Buy;
             public Image[] Pips;
         }
 
-        readonly Ground[] grounds = new Ground[Goal.All.Count];
+        /// <summary>The grounds of the chapter that is chosen on the map.</summary>
+        readonly Ground[] grounds = new Ground[Goal.PerChapter];
+        readonly PlateButton[] helpTabs = new PlateButton[2];
+        readonly Map map;
+        Text heading;
+        int chapter, told = -1, helps;
+        int First => chapter * Goal.PerChapter;
         readonly Row[] leaves = new Row[LiberSilvae.Leaf.All.Count];
         Text earth, note, tally;
         PlateButton go, anew, sound;
@@ -32,14 +40,17 @@ namespace LiberSilvae
 
         public PagesPage(Book book) : base(book, "PagesPage", "book_plain")
         {
+            map = new Map(Pick);
             if (Sheet.Tall) BindTall();
             else BindWide();
         }
 
         void BindWide()
         {
-            Quill.Write(Leaf, Quill.Uncial, 34, Quill.Rubric, TextAnchor.MiddleLeft, 108, 50, 600, 46, "Woods That Stand for Good");
-            for (int i = 0; i < grounds.Length; i++) grounds[i] = BindGround(Leaf, i, 104, 112 + i * 216, 636, 200, 256, 34, 24, 21);
+            Quill.Write(Leaf, Quill.Uncial, 34, Quill.Rubric, TextAnchor.MiddleLeft, 108, 46, 600, 46, "The Valley");
+            map.Bind(Leaf, 104, 98, 636, 363);
+            heading = Quill.Write(Leaf, Quill.Uncial, 23, Quill.Rubric, TextAnchor.MiddleLeft, 108, 466, 632, 30);
+            for (int i = 0; i < grounds.Length; i++) grounds[i] = BindRow(i, 104, 498 + i * 89, 636, 86);
             anew = Quill.Button(Leaf, 104, 768, 210, 42, 19, Anew);
             sound = Quill.Button(Leaf, 324, 768, 150, 42, 19, Book.Hush);
 
@@ -49,17 +60,24 @@ namespace LiberSilvae
             for (int i = 0; i < leaves.Length; i++)
             {
                 int l = i;
-                float y = 112 + i * 66;
+                float y = 112 + i % Shelved * 66;
+                var on = Quill.Box(Leaf, LiberSilvae.Leaf.All[i].Name, 0, 0, Sheet.W, Sheet.H);
                 var r = leaves[i] = new Row();
-                r.Name = Quill.Write(Leaf, Quill.Roman, 24, Quill.Ink, TextAnchor.MiddleLeft, 858, y + 2, 300, 30);
-                r.Words = Quill.Write(Leaf, Quill.Italic, 19, Quill.FadedInk, TextAnchor.UpperLeft, 858, y + 32, 516, 28);
+                r.All = on.gameObject;
+                r.Name = Quill.Write(on, Quill.Roman, 24, Quill.Ink, TextAnchor.MiddleLeft, 858, y + 2, 300, 30);
+                r.Words = Quill.Write(on, Quill.Italic, 19, Quill.FadedInk, TextAnchor.UpperLeft, 858, y + 32, 516, 28);
                 int times = LiberSilvae.Leaf.All[i].Prices.Length;
                 r.Pips = new Image[times];
-                for (int p = 0; p < times; p++) r.Pips[p] = Quill.Picture(Leaf, "pip_empty", 1356 - (times - p) * 24, y + 6, 22, 22);
-                r.Buy = Quill.Button(Leaf, 1384, y + 9, 118, 44, 20, () => { if (Codex.WriteLeaf(l)) Wrote(); });
-                Quill.Fill(Leaf, Line, 858, y + 63, 644, 1.2f);
+                for (int p = 0; p < times; p++) r.Pips[p] = Quill.Picture(on, "pip_empty", 1356 - (times - p) * 24, y + 6, 22, 22);
+                r.Buy = Quill.Button(on, 1384, y + 9, 118, 44, 20, () => { if (Codex.WriteLeaf(l)) Wrote(); });
+                Quill.Fill(on, Line, 858, y + 63, 644, 1.2f);
             }
-            tally = Quill.Write(Leaf, Quill.Italic, 20, Quill.FadedInk, TextAnchor.MiddleLeft, 858, 648, 644, 90);
+            for (int i = 0; i < 2; i++)
+            {
+                int n = i;
+                helpTabs[i] = Quill.Button(Leaf, 858 + i * 326, 646, 318, 40, 19, () => { helps = n; Refresh(); });
+            }
+            tally = Quill.Write(Leaf, Quill.Italic, 20, Quill.FadedInk, TextAnchor.MiddleLeft, 858, 688, 644, 58);
             go = Quill.Button(Leaf, 970, 748, 418, 64, 24, Go);
         }
 
@@ -74,11 +92,43 @@ namespace LiberSilvae
             g.Words = Quill.Write(plate, Quill.Roman, words - 2, Quill.Ink, TextAnchor.UpperLeft, left, name + 13, room, h - name - 90);
             g.Words.lineSpacing = 1;
             g.State = Quill.Write(plate, Quill.Italic, state, Quill.FadedInk, TextAnchor.MiddleLeft, left, h - 71, room, 32);
-            int want = Goal.All[i].Count(Wood.Begin(1, 1)).want;
-            float size = Mathf.Min(28, room / want);
-            g.Pips = new Image[want];
-            for (int p = 0; p < want; p++) g.Pips[p] = Quill.Picture(plate, "pip_empty", left + p * size, h - 38, size - 2, size - 2);
+            const float Size = 28;
+            for (int p = 0; p < MostRings; p++) g.Pips[p] = Quill.Picture(plate, "pip_empty", left + p * Size, h - 38, Size - 2, Size - 2);
+            Quill.Touch(plate, 0, 0, w, h, () => Tell(i));
             return g;
+        }
+
+        /// <summary>The same in a low row, for the page with the map.</summary>
+        Ground BindRow(int i, float x, float y, float w, float h)
+        {
+            var g = new Ground();
+            var plate = Quill.Picture(Leaf, "plate", x, y, w, h, 8).transform;
+            g.Picture = Quill.Fill(plate, Color.white, 9, 9, 119, h - 18);
+            g.Picture.preserveAspect = true;
+            g.Name = Quill.Write(plate, Quill.Uncial, 21, Quill.Rubric, TextAnchor.MiddleLeft, 138, 4, 240, 28);
+            g.State = Quill.Write(plate, Quill.Italic, 17, Quill.FadedInk, TextAnchor.MiddleRight, 330, 5, w - 342, 26);
+            g.Words = Quill.Write(plate, Quill.Roman, 17, Quill.Ink, TextAnchor.UpperLeft, 138, 32, w - 150, 50);
+            g.Words.lineSpacing = 0.98f;
+            for (int p = 0; p < MostRings; p++) g.Pips[p] = Quill.Picture(plate, "pip_empty", w - 12 - (MostRings - p) * 17, 9, 16, 16);
+            Quill.Touch(plate, 0, 0, w, h, () => Tell(i));
+            return g;
+        }
+
+        /// <summary>A chapter is chosen on the map.</summary>
+        void Pick(int which)
+        {
+            chapter = which;
+            told = -1;
+            Book.Lute.Leaf();
+            Refresh();
+        }
+
+        /// <summary>A ground whose wood stands tells its story again, or goes back to what it asked for.</summary>
+        void Tell(int row)
+        {
+            if (First + row >= Codex.S.standing) return;
+            told = told == row ? -1 : row;
+            Refresh();
         }
 
         void Anew()
@@ -104,7 +154,12 @@ namespace LiberSilvae
             Book.StormComes();
         }
 
-        public override void Opened() => sure = sureAnew = false;
+        public override void Opened()
+        {
+            sure = sureAnew = false;
+            chapter = Codex.Chapter;
+            told = -1;
+        }
 
         public override void Refresh()
         {
@@ -113,28 +168,44 @@ namespace LiberSilvae
             if (Sheet.Tall) RefreshTall();
             earth.text = Scribe.Number(s.earth) + " black earth";
             note.text = growing ? "to be spent after the storm" : "Write, then sow a new wood";
+            map.Show(Codex.Chapter, chapter, s.standing);
+            var own = Chapter.All[chapter];
+            heading.text = own.Heading + ": " + own.Name;
+            bool more = s.standing >= Goal.PerChapter; // the second shelf belongs to the later chapters
+            if (!more) helps = 0;
+            for (int i = 0; i < helpTabs.Length; i++)
+            {
+                helpTabs[i].gameObject.SetActive(more);
+                helpTabs[i].Choose(HelpNames[i], i == helps);
+            }
             for (int i = 0; i < grounds.Length; i++)
             {
                 var g = grounds[i];
-                var goal = Goal.All[i];
-                bool stands = i < s.standing, now = i == s.standing;
-                var (have, want) = now && growing ? Codex.Progress : (stands ? g.Pips.Length : 0, g.Pips.Length);
-                string art = Quill.Has(GroundArt[i]) ? GroundArt[i] : TreeView.Portrait(Kind.Find(i == 1 ? "birch" : "pine"), Kind.Ancient);
+                if (!Sheet.Tall) g.State.enabled = !(First + i == s.standing && growing && Codex.Goal != null && !Codex.WillStand);
+                int n = First + i;
+                var goal = Goal.All[n];
+                bool stands = n < s.standing, now = n == s.standing, grows = now && growing && Codex.Goal != null;
+                int all = goal.Count(empty).want;
+                var (have, want) = grows ? Codex.Progress : (stands ? all : 0, all);
+                string art = Quill.Has(GroundArt[n]) ? GroundArt[n] : TreeView.Portrait(Kind.Find(n % 3 == 1 ? "birch" : "pine"), Kind.Ancient);
                 g.Picture.sprite = Quill.Art(art);
                 g.Picture.color = stands ? Color.white : now ? new Color(1, 1, 1, 0.75f) : Unseen;
                 g.Name.text = stands || now ? goal.Name : "Ground Not Yet Seen";
-                g.Words.text = stands || now ? goal.Land + " It asks for " + goal.Words + "." : "It opens when the wood before it stands.";
-                g.State.text = stands ? Red("It stands for good") + ": " + Codex.StandingGives + " black earth each storm" : !now ? "" : have >= want ? Red("It will stand through the storm.")
-                    : growing ? have + " of " + want + " rings have grown" : "Thy next wood grows here";
-                for (int p = 0; p < g.Pips.Length; p++)
+                g.Words.text = stands && told == i ? goal.Story : stands || now ? goal.Land + " It asks for " + goal.Words + "." : "It opens when the wood before it stands.";
+                g.State.text = stands ? Sheet.Tall ? Red("It stands for good") + ": " + Codex.StandingGives + " black earth each storm" : Red(told == i ? "It stands for good" : "It stands. Press to read of it")
+                    : !now ? "" : have >= want ? Red("It will stand through the storm.") : grows ? have + " of " + want + " rings have grown" : "Thy next wood grows here";
+                for (int p = 0; p < MostRings; p++)
                 {
-                    g.Pips[p].enabled = stands || now;
+                    // In the low rows the pips have the place of the words that say how far it has come.
+                    g.Pips[p].enabled = Sheet.Tall ? (stands || now) && p < want : grows && have < want && p >= MostRings - want;
+                    if (!Sheet.Tall) { g.Pips[p].sprite = Quill.Art(p - (MostRings - want) < have ? "pip_full" : "pip_empty"); continue; }
                     g.Pips[p].sprite = Quill.Art(p < have ? "pip_full" : "pip_empty");
                 }
             }
             for (int l = 0; l < leaves.Length; l++)
             {
                 var leaf = LiberSilvae.Leaf.All[l];
+                if (leaves[l].All) leaves[l].All.SetActive(l / Shelved == helps);
                 int cost = Codex.LeafCost(l);
                 bool opened = Codex.LeafOpen(l);
                 leaves[l].Name.text = opened ? leaf.Name : "A page still sealed";
@@ -150,7 +221,7 @@ namespace LiberSilvae
             }
             if (growing)
             {
-                tally.text = "Trees leave black earth when the storm comes: the older, the more.";
+                tally.text = Wood.S.portent > 0 ? "This wood grows under " + Red(Portent.All[Wood.S.portent - 1].Name) + ". " + Portent.All[Wood.S.portent - 1].Words : "Trees leave black earth when the storm comes: the older, the more.";
                 go.Set(Codex.WillStand ? "Let the storm come. It will stand" : sure ? "Truly? The wood will fall"
                     : (Sheet.Tall ? "Let the storm come now,\nfor " : "Let the storm come now, for ") + (Wood.BlackEarth + Codex.StandingGives * s.standing) + (Sheet.Tall ? " black earth" : " earth"), true);
             }
@@ -163,6 +234,7 @@ namespace LiberSilvae
             sound.Set(s.mute ? "Sound is off" : "Sound is on", true);
         }
 
-        static readonly string[] Numbers = { "", "one", "two", "three" };
+        static readonly string[] Numbers = { "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine" }, HelpNames = { "More of everything", "New ways to help" };
+        static readonly Wood empty = Wood.Begin(1, 1);
     }
 }

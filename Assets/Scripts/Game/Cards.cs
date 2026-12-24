@@ -25,6 +25,7 @@ namespace LiberSilvae
         readonly GameObject box;
         readonly Text title, under;
         readonly Card[] cards = new Card[4];
+        readonly PlateButton again;
 
         public bool Shown => box.activeSelf;
 
@@ -67,6 +68,13 @@ namespace LiberSilvae
                 b.onClick.AddListener(() => Choose(n));
                 face.gameObject.AddComponent<Hover>().Over = over => c.Over = over;
             }
+            again = Quill.Button(shade.transform, O, O, 360, Sheet.Tall ? 72 : 54, Sheet.Tall ? 27 : 23, () =>
+            {
+                if (!book.Codex.Wood.Redraw()) return;
+                book.Lute.Leaf();
+                Deal();
+            });
+            again.Label.text = "Send them back, draw anew";
             box.SetActive(false);
         }
 
@@ -78,7 +86,19 @@ namespace LiberSilvae
             if (Shown) return;
             box.SetActive(true);
             book.Lute.Gift();
-            if (w.S.offer == 1)
+            Deal();
+        }
+
+        /// <summary>Lays out what the wood offers now, face down.</summary>
+        void Deal()
+        {
+            var w = book.Codex.Wood;
+            if (w.S.offer == 3)
+            {
+                title.text = "The Almanac Lies Open";
+                under.text = "A wood has fallen here, and the next will not be the same. Choose its sign.";
+            }
+            else if (w.S.offer == 1)
             {
                 var p = w.At(w.S.offerPlace, w.S.offerUnder);
                 bool aged = p.Rings <= Kind.Ancient;
@@ -99,6 +119,8 @@ namespace LiberSilvae
                 Quill.Place(title.rectTransform, O + 20, top - 148, 680, 56);
                 Quill.Place(under.rectTransform, O + 20, top - 88, 680, 70);
             }
+            again.gameObject.SetActive(w.CanRedraw);
+            Quill.Place((RectTransform)again.transform, O + Sheet.W / 2 - 180, Sheet.Tall ? Mathf.Min(O + Sheet.H - 88, top + count * step + 8) : O + 700, 360, Sheet.Tall ? 72 : 54);
             for (int i = 0; i < cards.Length; i++)
             {
                 var c = cards[i];
@@ -110,12 +132,13 @@ namespace LiberSilvae
                 c.Face.SetActive(false);
                 c.Back.SetActive(true);
                 int choice = w.S.choices[i];
-                string id = w.S.offer == 1 ? Boon.All[choice].Id : Friend.All[choice].Id;
+                var (id, name, words, part) = w.S.offer == 1 ? (Boon.All[choice].Id, Boon.All[choice].Name, Boon.All[choice].Words, Boon.All[choice].Part)
+                    : w.S.offer == 2 ? (Friend.All[choice].Id, Friend.All[choice].Name, Friend.All[choice].Words, "") : (Portent.All[choice].Id, Portent.All[choice].Name, Portent.All[choice].Words, "");
                 c.Picture.sprite = Quill.Has("card_" + id) ? Quill.Art("card_" + id) : null;
                 c.Picture.color = c.Picture.sprite != null ? Color.white : new Color(0.16f, 0.20f, 0.36f); // plain blue until it is painted
-                c.Part.text = w.S.offer == 1 ? Boon.All[choice].Part : "";
-                c.Name.text = w.S.offer == 1 ? Boon.All[choice].Name : Friend.All[choice].Name;
-                c.Words.text = w.S.offer == 1 ? Boon.All[choice].Words : Friend.All[choice].Words;
+                c.Part.text = part;
+                c.Name.text = name;
+                c.Words.text = words;
             }
         }
 

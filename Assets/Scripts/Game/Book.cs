@@ -30,6 +30,8 @@ namespace LiberSilvae
         /// <summary>What is being tried in the garden, or null, and which remedies have failed already.</summary>
         public Trial Trial { get; private set; }
         public readonly HashSet<int> Failed = new HashSet<int>();
+        /// <summary>Where two ways are right: those that have been seen to help.</summary>
+        public readonly HashSet<int> Helped = new HashSet<int>();
 
         Ribbon turned;
         Page page;
@@ -126,7 +128,8 @@ namespace LiberSilvae
             ChosenUnder = false;
             if (Codex.Wood != null) { Turn(Ribbon.Wood); return; }
             Turn(Ribbon.Pages);
-            if (Codex.S.woods > 0) return;
+            if (Codex.S.woods > 0) { OpenChapter(); return; }
+            Codex.S.told = 1;
             Say("Here Beginneth the Book of the Forest",
                 "Thou hast one pine seed, one clear place in the wild, and three years until the great storm.\n\nThe wood will set thee seven riddles in this first chapter. Find the answers in the trial garden, "
                 + "and each one gives thee a new power over thy trees.\n\n<size=22><color=#6B5236>The chapter takes about an hour. Nothing here asks for quick fingers, and the wood waits while the book is closed.</color></size>", "Sow the first seed", BeginWood, "sowing");
@@ -196,12 +199,13 @@ namespace LiberSilvae
             if (has) overlayArt.sprite = sprite;
             if (Sheet.Tall) { SayTall(O, sprite); return; }
             bool wide = has && sprite.rect.width > sprite.rect.height;
-            float artW = wide ? 640 : 446, artH = has ? artW * sprite.rect.height / sprite.rect.width : 0;
             // Beside a tall picture the leaf is as tall as its words, but not smaller than it looks well.
             Quill.Place(overlayText.rectTransform, 60, 0, 640, 10);
             Quill.Place(overlayTitle.rectTransform, 40, 0, 680, 10);
             float more = !wide && overlayTitle.preferredHeight > 60 ? 12 : 0; // a title of two lines
-            float text = wide ? 230 : Mathf.Max(260, overlayText.preferredHeight), leafH = wide ? 400 : 240 + more + text;
+            float text = Mathf.Max(wide ? 230 : 260, overlayText.preferredHeight), leafH = wide ? 170 + text : 240 + more + text;
+            // Long words below a wide picture make the picture smaller.
+            float artW = wide ? Mathf.Min(640, (900 - 78 - 20 - leafH) * sprite.rect.width / sprite.rect.height) : 446, artH = has ? artW * sprite.rect.height / sprite.rect.width : 0;
             Quill.Place(overlayLeaf, O + (has && !wide ? 654 : 420), O + (wide ? 62 + artH + 16 : 450 - leafH / 2), 760, leafH);
             if (has)
             {
@@ -210,7 +214,7 @@ namespace LiberSilvae
             }
             Quill.Place(overlayTitle.rectTransform, 40, wide ? 22 : 34, 680, wide ? 54 : 100);
             Quill.Place(overlayText.rectTransform, 60, wide ? 78 : 130 + more, 640, text);
-            Quill.Place((RectTransform)overlayButton.transform, 230, wide ? 316 : 144 + more + text, 300, 60);
+            Quill.Place((RectTransform)overlayButton.transform, 230, wide ? 86 + text : 144 + more + text, 300, 60);
         }
 
         /// <summary>On an upright page the picture is always above, and the leaf is as tall as its words.</summary>
@@ -244,7 +248,7 @@ namespace LiberSilvae
 
         public void Turn(Ribbon to)
         {
-            if (turned == Ribbon.Garden && Trial != null && Trial.Found) // the answer goes along, whichever way the garden is left
+            if (turned == Ribbon.Garden && trialPage.Solved) // the answer goes along, whichever way the garden is left
             {
                 gladePage.Tell(Trial.Of.Opens);
                 Trial = null;
@@ -253,6 +257,7 @@ namespace LiberSilvae
             {
                 Trial = new Trial(Codex.Riddle, ForestGame.FreshSeed);
                 Failed.Clear();
+                Helped.Clear();
             }
             if (to == Ribbon.Garden && Trial == null) to = Ribbon.Wood;
             if (to == Ribbon.Wood && Codex.Wood == null) to = Ribbon.Pages;
@@ -276,7 +281,8 @@ namespace LiberSilvae
         {
             var d = Trial.Of;
             string art = "scene_" + d.Art + "_after";
-            Say(d.Healed, d.Reason + "\n\n<color=#9C2620>" + d.Opens + "</color>", "Take it to the wood", () => LeaveGarden(false), Quill.Has(art) ? art : "lesson_" + d.Art);
+            string way = d.Right > 1 ? " " + d.Remedies[Trial.Tried].Way : "";
+            Say(d.Healed, d.Reason + "\n\n<color=#9C2620>" + d.Opens + way + "</color>", "Take it to the wood", () => LeaveGarden(false), Quill.Has(art) ? art : "lesson_" + d.Art);
         }
 
         /// <summary>A riddle has been answered: back to the wood with the new power, or to its page in the book.</summary>
@@ -366,6 +372,7 @@ namespace LiberSilvae
             Codex.Wood.S.sugar += Game.Gift;
             if (Game.Pace == 0) Game.Pace = 1;
             Chosen = 3;
+            while (Chosen > 0 && Codex.Wood.S.places[Chosen].tree.old) Chosen--; // where an old tree stands, the first seed goes beside it
             ChosenUnder = false;
             Game.Save();
             Turn(Ribbon.Wood);
@@ -408,22 +415,39 @@ namespace LiberSilvae
             string left = $"It leaves <size=34><color=#9C2620>{earth} black earth</color></size>.\n";
             if (stands)
             {
-                bool last = Codex.Goal == null;
-                Say("Thy Wood Stands", $"The great storm has passed over {ground.Name.Replace("The ", "the ")}, and the wood still stands. From now on it sends {Codex.StandingGives} black earth after every storm.\n" + left
-                    + (last ? "It was the last of the three." : "New ground lies open: " + Codex.Goal.Name + "."), "Open the book", last && !Codex.S.finished ? TheEnd : (Action)null, Quill.Has("stands") ? "stands" : "storm");
+                Say("Thy Wood Stands", ground.Story + "\n\n" + $"<size=23>From now on, {ground.Name.Replace("The ", "the ")} sends {Codex.StandingGives} black earth after every storm.</size>\n" + left,
+                    "Open the book", Codex.S.standing % Goal.PerChapter == 0 ? EndChapter : (Action)null, Quill.Has("stands") ? "stands" : "storm");
                 return;
             }
             string years = Scribe.Count(w.S.day / Wood.YearDays, "year"), made = Scribe.Number(w.S.made);
-            Say("The Great Storm", $"The wood has fallen. In {years} it made {made} sugar" + (ground == null ? ".\n" : $" and grew {have} of the {want} rings it needed to stand.\n") + left
-                + (Codex.S.woods > 1 && earth > best ? "No wood before it has left so much." : "Write with it, and the next wood will grow greater."), "Open the book", null, "storm");
+            string next = Codex.S.woods > 1 && earth > best ? "No wood before it has left so much." : "Write with it, and the next wood will grow greater.";
+            if (ground != null && Codex.S.standing >= Goal.PerChapter && Codex.S.tries <= Codex.MostFallen)
+                next = $"What has fallen feeds the next wood here: it begins with {Codex.FallenGives * Codex.S.tries} more sugar, on richer soil.";
+            Say("The Great Storm", $"The wood has fallen. In {years} it made {made} sugar" + (ground == null ? ".\n" : $" and grew {have} of the {want} rings it needed to stand.\n") + left + next, "Open the book",
+                () => OpenChapter(), "storm");
         }
 
-        void TheEnd()
+        /// <summary>The third wood of a chapter stands.</summary>
+        void EndChapter()
         {
+            int ended = Codex.S.standing / Goal.PerChapter - 1;
+            var chapter = Chapter.All[ended];
+            bool last = Codex.Goal == null;
             Codex.S.finished = true;
             Game.Save();
-            Say("Here Endeth the First Chapter", $"From one pine seed thou hast raised three woods that stand for good, in {Scribe.Count(Codex.S.woods, "wood")} and {Scribe.Duration(Codex.S.played)}.\n\n"
-                + "This is a good place to stop. The chapters to come are not yet written. But if thou wilt, thy wood may grow on.", "Amen", null, "ending");
+            Say("Here Endeth " + chapter.Heading, chapter.Ends + $"\n\n<size=23>{Scribe.Count(Codex.S.woods, "wood")} grown in all, in {Scribe.Duration(Codex.S.played)}."
+                + (last ? " The chapters to come are not yet written. But if thou wilt, thy wood may grow on." : "") + "</size>", last ? "Amen" : "Turn the page", last ? null : (Action)OpenChapter, "ending");
+        }
+
+        /// <summary>Tells how a chapter opens, once, before the first of its woods is sown.</summary>
+        void OpenChapter()
+        {
+            int now = Codex.Chapter;
+            if (Codex.S.told > now) return;
+            Codex.S.told = now + 1;
+            Game.Save();
+            var chapter = Chapter.All[now];
+            if (chapter.Opens != null) Say(chapter.Heading + ": " + chapter.Name, chapter.Opens, "To new ground", null, Quill.Has(chapter.Art) ? chapter.Art : "sowing");
         }
     }
 }

@@ -23,6 +23,9 @@ namespace LiberSilvae
             public RectTransform Window;
             public readonly TreeView[] Trees = new TreeView[2];
             public readonly Image[] Roots = new Image[2];
+            /// <summary>What grows beneath the first tree, and its roots.</summary>
+            public TreeView Under;
+            public Image UnderRoots, Tap, Cover, Deep;
             public Image Land, Earth, Humus, Water, Log, Dusk;
             public readonly Image[] Signs = new Image[5];
             public readonly Text[] Counts = new Text[5];
@@ -118,10 +121,15 @@ namespace LiberSilvae
             b.Land = Quill.Fill(b.Window, Color.white, from, turf - 398 * scale, wide, Glade.W * 640 / 1536 * scale);
             Quill.Fill(b.Window, new Color(0.97f, 0.95f, 0.86f, 0.24f), 0, 0, w, turf);
             for (int t = 0; t < 2; t++) b.Trees[t] = new TreeView(b.Window, index * 2.3f + t * 1.7f, t == 1);
+            b.Under = new TreeView(b.Window, index * 1.3f + 0.8f, false);
             b.Earth = Quill.Fill(b.Window, Color.white, from, turf - 36 * scale, wide, Glade.W * 456 / 1536 * 0.62f * Mathf.Max(scale, (h - turf + 40) / 220));
             b.Humus = Quill.Picture(b.Window, "humus", -30, turf + 6, w + 60, (h - turf) * 0.7f);
             b.Water = Quill.Fill(b.Window, new Color(0.31f, 0.53f, 0.72f, 0.62f), 0, h, w, 0);
+            b.Deep = Quill.Fill(b.Window, new Color(0.13f, 0.30f, 0.52f, 0.85f), 0, h, w, 0);
+            b.Tap = Quill.Fill(b.Window, new Color(0.42f, 0.27f, 0.15f), 0, 0, 10, 10);
             for (int t = 0; t < 2; t++) b.Roots[t] = Quill.Fill(b.Window, Color.white, 0, 0, 10, 10);
+            b.UnderRoots = Quill.Fill(b.Window, Color.white, 0, 0, 10, 10);
+            b.Cover = Quill.Fill(b.Window, Color.white, -10, turf - 14, w + 20, 34);
             b.Log = Quill.Picture(b.Window, "thing_log", w * 0.5f - 136, turf - 40, 132, 54);
             b.Dusk = Quill.Fill(b.Window, Color.clear, 0, 0, w, h);
             b.Name = Quill.Edged(Quill.Write(b.Window, Quill.Italic, small, Quill.Cream, TextAnchor.MiddleCenter, 0, 6, w, small + 12));
@@ -148,11 +156,12 @@ namespace LiberSilvae
             clock = 0;
             // Other pages may have let these go.
             bool dark = Trial != null && Trial.Of.Sky == Sky.Rain;
+            var site = Trial != null ? Trial.Left.Site : Site.Glade;
             foreach (var b in beds)
             {
-                b.Land.sprite = Quill.Art(dark ? "glade_autumn" : "glade_summer");
-                b.Earth.sprite = Quill.Art("earth_summer");
-                b.Dusk.color = dark ? new Color(0.08f, 0.1f, 0.24f, 0.34f) : Color.clear;
+                b.Land.sprite = Quill.Art(Glade.LandOf(site, dark ? Season.Autumn : Season.Summer));
+                b.Earth.sprite = Quill.Art(Glade.EarthOf(site, false));
+                b.Dusk.color = dark ? new Color(0.08f, 0.1f, 0.24f, 0.34f) : site == Site.Cleft ? new Color(0.06f, 0.1f, 0.2f, 0.3f) : Color.clear;
                 b.Level = 0;
             }
         }
@@ -161,7 +170,7 @@ namespace LiberSilvae
 
         void Try(int place)
         {
-            if (Trial == null || Trial.Tried >= 0) return;
+            if (Trial == null || Trial.Tried >= 0 || Solved) return;
             int remedy = Trial.Order[place];
             if (Book.Failed.Contains(remedy)) return;
             var before = Counts(Trial.Changed);
@@ -171,6 +180,7 @@ namespace LiberSilvae
             for (int k = 0; k < given.Length; k++) given[k] = after[k] != before[k];
             clock = 0;
             foreach (var t in beds[0].Trees) t.Leap();
+            beds[0].Under.Leap();
             Refresh();
         }
 
@@ -179,7 +189,12 @@ namespace LiberSilvae
         {
             if (Trial == null) { Book.Turn(Book.Ribbon.Wood); return; }
             if (!Trial.Over) return;
-            if (Trial.Found) { Book.ShowHealed(); return; }
+            if (Trial.Found)
+            {
+                if (!Solved) Solve(); // where two ways are right, the player takes the one that was tried last
+                Book.ShowHealed();
+                return;
+            }
             Trial.Again();
             Refresh();
         }
@@ -187,8 +202,19 @@ namespace LiberSilvae
         /// <summary>The small button: the page about it, or back to the wood without an answer.</summary>
         void Aside()
         {
-            if (Trial != null && Trial.Found) Book.LeaveGarden(true);
-            else Book.Turn(Book.Ribbon.Wood);
+            if (Solved) { Book.LeaveGarden(true); return; }
+            if (Trial == null || !Trial.Found) { Book.Turn(Book.Ribbon.Wood); return; }
+            Trial.Again();
+            Refresh();
+        }
+
+        /// <summary>Whether the riddle that is being tried has been answered.</summary>
+        public bool Solved => Trial != null && Trial.Found && Codex.Riddle != Trial.Of;
+
+        void Solve()
+        {
+            Codex.Judge(Trial);
+            Book.Game.Save();
         }
 
         // ---------- showing it ----------
@@ -201,7 +227,7 @@ namespace LiberSilvae
             heading.text = d.Scene;
             ask.text = d.Ask;
             days.text = !tried ? Scribe.Count(LiberSilvae.Trial.Days, "day") + " will pass" : over ? "After " + Trial.Day + " days" : "Day " + (Trial.Day + 1) + " of " + LiberSilvae.Trial.Days;
-            sky.sprite = Quill.Art(d.Sky == Sky.Rain ? "weather_rain" : "weather_clear");
+            sky.sprite = Quill.Art(d.Sky == Sky.Rain ? "weather_rain" : d.Sky == Sky.Heat ? "weather_heat" : "weather_clear");
             // Until something is tried the beds are alike, so one is enough, and what it shows stands beside it.
             beds[1].All.SetActive(tried);
             ShowClues(!tried);
@@ -212,14 +238,14 @@ namespace LiberSilvae
                 int n = Trial.Order[i];
                 var r = d.Remedies[n];
                 var o = offers[i];
-                bool failed = Book.Failed.Contains(n), chosen = Trial.Tried == n, can = !tried && !failed;
+                bool failed = Book.Failed.Contains(n), helped = Book.Helped.Contains(n), chosen = Trial.Tried == n, can = !tried && !failed;
                 string art = "card_" + r.Art;
                 o.Picture.sprite = Quill.Has(art) ? Quill.Art(art) : null;
                 o.Picture.color = !o.Picture.sprite ? new Color(0.16f, 0.20f, 0.36f) : can || chosen ? Color.white : new Color(0.62f, 0.58f, 0.52f);
                 o.Plate.color = can || chosen ? Color.white : new Color(0.86f, 0.82f, 0.74f);
                 o.Name.text = r.Name;
                 o.Words.text = r.Words;
-                o.Mark.text = chosen ? over ? Trial.Found ? "It helped" : "No help" : "In the first bed" : failed ? "No help" : "";
+                o.Mark.text = chosen ? over ? Trial.Found ? "It helped" : "No help" : "In the first bed" : failed ? "No help" : helped ? "It helped" : "";
                 o.Press.interactable = can;
                 if (Sheet.Tall) o.Plate.gameObject.SetActive(!over);
             }
@@ -234,58 +260,73 @@ namespace LiberSilvae
             on.gameObject.SetActive(over);
             if (!over)
             {
-                verdict.text = tried ? "Both beds have the same sky, and the same days." : Book.Failed.Count == 0
+                verdict.text = tried ? "Both beds have the same sky, and the same days." : Book.Helped.Count > 0
+                    ? "The beds are as they were. Try what is left, or take again what helped." : Book.Failed.Count == 0
                     ? "Choose one thing to change in the first bed. The second is left alone. After six days, see which has kept more sugar." : "The beds are as they were. Choose something else to try.";
                 aside.Label.text = "Back to the wood";
                 return;
             }
-            string kept = Trial.ChangedSugar == Trial.LeftSugar ? "Both beds kept " + Trial.LeftSugar + " sugar. "
-                : "It kept " + Red(Trial.ChangedSugar + " sugar") + ", and the bed left alone " + Trial.LeftSugar + ". ";
-            verdict.text = kept + d.Remedies[Trial.Tried].Seen;
-            on.Label.text = Trial.Found ? "See why it helped" : "Try something else";
-            aside.Label.text = Trial.Found ? "Read of it in the book" : "Back to the wood";
+            string kept = Trial.ChangedSugar == Trial.LeftSugar ? "Both beds " + Kept(Trial.LeftSugar) + ". "
+                : d.Of + " " + Red(Kept(Trial.ChangedSugar)) + ", and the one left alone " + Kept(Trial.LeftSugar) + ". ";
+            if (d.Of == "Each bed") kept = kept.Replace("Each bed ", "It ").Replace("the one left", "the bed left");
+            var r = d.Remedies[Trial.Tried];
+            bool choice = Trial.Found && !Solved;
+            verdict.text = kept + r.Seen + (choice ? "\n" + Red(r.Way) : "");
+            on.Label.text = choice ? "Take this way" : Trial.Found ? "See why it helped" : "Try something else";
+            aside.Label.text = choice ? "Try the others first" : Trial.Found ? "Read of it in the book" : "Back to the wood";
         }
+
+        static string Kept(int sugar) => sugar < 0 ? "lost " + -sugar + " sugar" : "kept " + sugar + " sugar";
 
         static int Sum(Wood w)
         {
             int sum = 0;
-            foreach (var p in w.S.places) sum += p.tree.size[0] + p.tree.size[1] + p.tree.size[2];
+            foreach (var p in w.S.places) if (p.tree.Here) sum += p.tree.size[0] + p.tree.size[1] + p.tree.size[2];
             return sum;
         }
 
-        static int[] Counts(Wood w)
+        int[] Counts(Wood w)
         {
-            var p = w.S.places[0];
-            return new[] { w.LeavesOf(p.tree), w.BranchesOf(p.tree), w.RootsOf(p.tree), w.PipeOf(p.tree), p.water };
+            var p = Trial.PlantOf(w);
+            return new[] { w.LeavesOf(p), w.BranchesOf(p), w.RootsOf(p), w.PipeOf(p), w.S.places[0].water };
         }
 
         void Show(Bed b, Wood w, int sugar, string name)
         {
             float turf = b.H * 0.7f, scale = turf / 372;
-            int stand = w.S.places[1].tree.Here || Trial.Left.S.places[1].tree.Here ? 2 : 1;
+            int stand = Stands(places => places[1].tree) ? 2 : 1;
+            bool beneath = Stands(places => places[0].under);
             // A bed that was given more is drawn a little greater than the other, and one that was cut back a little smaller.
-            float more = stand > 1 ? 1 : 1 + 0.35f * (Mathf.Sqrt(Sum(w) / (float)Mathf.Max(1, Sum(Trial.Left))) - 1);
-            float near = Near[Trial.Left.S.places[0].tree.age];
+            float more = stand > 1 || beneath ? 1 : 1 + 0.35f * (Mathf.Sqrt(Sum(w) / (float)Mathf.Max(1, Sum(Trial.Left))) - 1);
+            int age = 0;
+            foreach (var bed in new[] { Trial.Changed, Trial.Left }) foreach (var place in bed.S.places) if (place.tree.Here) age = Mathf.Max(age, place.tree.age);
+            float near = Near[age];
             for (int t = 0; t < 2; t++)
             {
                 var p = w.S.places[t].tree;
-                float x = b.W * (stand == 1 ? 0.5f : t == 0 ? 0.28f : 0.73f), size = (stand == 1 ? 1 : 0.86f) * scale * near * more;
+                float x = b.W * (beneath ? 0.40f : stand == 1 ? 0.5f : t == 0 ? 0.28f : 0.73f), size = (stand == 1 ? 1 : 0.86f) * scale * near * more;
                 b.Trees[t].Show(p, 1.5f, false, size);
                 b.Trees[t].Root.anchoredPosition = new Vector2(x, -turf - 5);
-                b.Roots[t].enabled = p.Here;
-                if (!p.Here) continue;
-                var look = Quill.Art("thing_roots_" + AgeIds[p.age]);
-                b.Roots[t].sprite = look;
-                float wide = Mathf.Min(b.W * 0.9f / stand, (40 + p.size[(int)Part.Roots] * 6f) * scale * (0.4f + 0.7f * near)), tall = Mathf.Min(b.H - turf - 14, wide * look.rect.height / look.rect.width);
-                Quill.Place(b.Roots[t].rectTransform, x - wide / 2, turf + 1, wide, tall);
+                ShowRoots(b, b.Roots[t], p, x, turf, scale * (0.4f + 0.7f * near), b.W * 0.9f / stand);
             }
+            var home = w.S.places[0];
+            b.Under.Show(home.under, 1.5f, false, scale * near * 1.15f);
+            b.Under.Root.anchoredPosition = new Vector2(b.W * 0.74f, -turf - 9);
+            ShowRoots(b, b.UnderRoots, home.under, b.W * 0.74f, turf, scale * (0.4f + 0.7f * near), b.W * 0.4f);
+            float deep = w.Site == Site.Rock ? (b.H - turf) * 0.24f * Mathf.Clamp01(w.S.deep / 120f) : 0;
+            Quill.Place(b.Deep.rectTransform, 0, b.H - deep, b.W, deep);
+            b.Tap.enabled = home.tree.tap;
+            ShowTap(b.Tap, b.W * (stand == 1 ? 0.5f : 0.28f), turf + 8, b.H - turf - 14);
+            b.Cover.enabled = home.cover > 0;
+            b.Cover.sprite = Quill.Has("thing_cover") ? Quill.Art("thing_cover") : null;
+            b.Cover.color = b.Cover.sprite ? Color.white : new Color(0.34f, 0.28f, 0.12f, 0.9f);
             b.Name.text = name;
             b.Log.enabled = w.S.places[0].logs > 0;
             b.Humus.color = new Color(1, 1, 1, 0.2f * w.S.places[0].rich);
             int[] counts = Counts(w);
             for (int k = 0; k < 5; k++)
             {
-                b.Signs[k].enabled = b.Counts[k].enabled = stand == 1 && Trial.Tried >= 0;
+                b.Signs[k].enabled = b.Counts[k].enabled = (stand == 1 || Trial.Of.Clues.Length > 3) && Trial.Tried >= 0;
                 b.Counts[k].text = counts[k].ToString();
                 b.Counts[k].color = b == beds[0] && given[k] ? Quill.Rubric : Quill.Ink;
             }
@@ -293,15 +334,46 @@ namespace LiberSilvae
             {
                 var was = Trial.Yesterday;
                 b.Day.color = Quill.Ink;
+                bool any = Trial.PlantOf(Trial.Left).Here, hot = Trial.Left.Dry && Trial.Of.Sky == Sky.Heat;
                 b.Sugar.text = was.Made + " sugar a day";
-                b.Day.text = (stand == 1 ? "It burns " + was.Burnt + " of them to stay alive." : "The first tree burns " + was.Burnt + " of them.") + "\nEach sugar takes one ray and one water.";
+                b.Day.text = !any ? "Nobody stands in the gap." : (Small ? "The " + Who(Trial.Left) + " burns " + was.Burnt + " to stay alive."
+                    : stand == 1 ? "It burns " + was.Burnt + (was.Burnt <= was.Made && was.Made > 0 ? " of them" : "") + " to stay alive." : "The first tree burns " + was.Burnt + " of them.")
+                    + (hot ? Trial.Left.S.narrow ? "\nEach sugar takes one ray and one water." : "\nIn this heat, each sugar takes two water." : "\nEach sugar takes one ray and one water.");
                 return;
             }
-            b.Sugar.text = Trial.Day == 0 ? "No sugar yet" : sugar + (Sheet.Tall ? " sugar" : " sugar kept");
-            var deed = w.TreeDeeds[0];
+            b.Sugar.text = Trial.Day == 0 ? "No sugar yet" : sugar < 0 ? -sugar + (Sheet.Tall ? " lost" : " sugar lost") : sugar + (Sheet.Tall ? " sugar" : " sugar kept");
+            var deed = Trial.DeedOf(w);
             b.Day.color = Quill.FadedInk;
-            b.Day.text = Trial.Day == 0 ? ""
-                : "The " + (stand == 1 ? "tree" : "first") + " caught " + deed.Caught + " rays and drank " + deed.Drank + ". It made " + deed.Made + " and burnt " + deed.Burnt + ".";
+            b.Day.text = Trial.Day == 0 ? "" : !Trial.PlantOf(w).Here ? "Nobody stands here."
+                : "The " + Who(w) + " caught " + deed.Caught + " rays and drank " + deed.Drank + ". It made " + deed.Made + " and burnt " + deed.Burnt + ".";
+        }
+
+        /// <summary>Whether the riddle is about what grows beneath the tree.</summary>
+        bool Small => Trial.Of.Small;
+        /// <summary>The plant that the bed is about, in a word.</summary>
+        string Who(Wood w) => Trial.Of.Of == "Each bed" ? Stands(places => places[1].tree) ? "first" : "tree" : Trial.Of.Of == "The sapling" ? "sapling" : Trial.PlantOf(w).Kind.Name.ToLowerInvariant();
+
+        /// <summary>Whether such a plant stands in either of the beds.</summary>
+        bool Stands(System.Func<List<Place>, Plant> which) => which(Trial.Changed.S.places).Here || which(Trial.Left.S.places).Here;
+
+        static void ShowRoots(Bed b, Image roots, Plant p, float x, float turf, float scale, float most)
+        {
+            roots.enabled = p.Here;
+            if (!p.Here) return;
+            var look = Quill.Art("thing_roots_" + AgeIds[p.age]);
+            roots.sprite = look;
+            float wide = Mathf.Min(most, (40 + p.size[(int)Part.Roots] * 6f) * scale), tall = Mathf.Min(b.H - turf - 14, wide * look.rect.height / look.rect.width);
+            Quill.Place(roots.rectTransform, x - wide / 2, turf + 1, wide, tall);
+        }
+
+        /// <summary>One root that goes straight down.</summary>
+        static void ShowTap(Image tap, float x, float y, float tall)
+        {
+            bool painted = Quill.Has("thing_taproot");
+            if (painted) tap.sprite = Quill.Art("thing_taproot");
+            tap.color = painted ? Color.white : new Color(0.42f, 0.27f, 0.15f);
+            float wide = painted ? tall * tap.sprite.rect.width / tap.sprite.rect.height : 5;
+            Quill.Place(tap.rectTransform, x - wide / 2, y, wide, tall);
         }
 
         public override void Frame(float dt)
@@ -316,10 +388,9 @@ namespace LiberSilvae
                 Rise(beds[1], Trial.Left);
                 if (Trial.Over)
                 {
-                    if (!Trial.Found) Book.Failed.Add(Trial.Tried);
-                    Codex.Judge(Trial);
+                    (Trial.Found ? Book.Helped : Book.Failed).Add(Trial.Tried);
                     if (Trial.Found) Book.Lute.Solved(); else Book.Lute.Failed();
-                    Book.Game.Save();
+                    if (!Trial.Found || Trial.Of.Right == 1) Solve();
                 }
                 Refresh();
             }
@@ -327,9 +398,9 @@ namespace LiberSilvae
             Move(beds[1], Trial.Left, dt);
         }
 
-        static void Rise(Bed b, Wood w)
+        void Rise(Bed b, Wood w)
         {
-            int kept = w.MadeToday - w.BurntToday;
+            int kept = Trial.Of.Weighs(w);
             b.Rising.text = (kept < 0 ? "\u2013" : "+") + Mathf.Abs(kept);
             b.Rise = 0;
         }
@@ -337,6 +408,7 @@ namespace LiberSilvae
         static void Move(Bed b, Wood w, float dt)
         {
             foreach (var t in b.Trees) t.Frame(dt, 1);
+            b.Under.Frame(dt, 1);
             float level = (b.H * 0.3f - 34) * Mathf.Clamp01(w.S.places[0].water / 80f);
             b.Level += (level - b.Level) * Mathf.Min(1, dt * 5);
             Quill.Place(b.Water.rectTransform, 0, b.H - b.Level, b.W, b.Level);

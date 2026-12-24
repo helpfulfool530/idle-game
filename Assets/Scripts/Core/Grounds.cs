@@ -109,8 +109,10 @@ namespace LiberSilvae
     public sealed class Chapter
     {
         public string Name, Heading;
-        /// <summary>Where it lies on the map, across and down, from 0 to 1.</summary>
-        public float X, Y;
+        /// <summary>The piece of the painted map that is its own: from the left, from the top, to the right, to the foot, from 0 to 1.</summary>
+        public float[] Land;
+        /// <summary>The picture over the words with which it opens.</summary>
+        public string Art;
         /// <summary>What is told when it opens and when it ends.</summary>
         public string Opens, Ends;
 
@@ -119,21 +121,21 @@ namespace LiberSilvae
 
         public static readonly IReadOnlyList<Chapter> All = new[]
         {
-            new Chapter { Name = "The Seed", Heading = "The First Chapter", X = 0.17f, Y = 0.72f,
+            new Chapter { Name = "The Seed", Heading = "The First Chapter", Land = new[] { 0.06f, 0.66f, 0.42f, 0.92f },
                 Ends = "Three woods stand on the edge of the valley. From the last of them one can see the hill behind, bare and yellow in the sun. Not a single tree grows on it." },
-            new Chapter { Name = "The Thirsty Hill", Heading = "The Second Chapter", X = 0.30f, Y = 0.33f,
+            new Chapter { Name = "The Thirsty Hill", Heading = "The Second Chapter", Art = "wood_hill", Land = new[] { 0.06f, 0.28f, 0.50f, 0.49f },
                 Opens = "“There was a forest on that hill,” says Brother Anselm. “The abbey cut it down before my time. Three times I have tried to sow it again, and each time the summer took everything.”\n\n"
                     + "He gives thee his old straw hat. “Watch where the water goes,” he says. “I never did.”",
                 Ends = "The hill is green, and the shade reaches down to the road. On its far side the ground falls away into a valley so deep that no light comes up from it. A sound comes up, though. It is the wind in very old trees." },
-            new Chapter { Name = "The Dark Valley", Heading = "The Third Chapter", X = 0.52f, Y = 0.66f,
+            new Chapter { Name = "The Dark Valley", Heading = "The Third Chapter", Art = "wood_valley", Land = new[] { 0.54f, 0.74f, 0.95f, 0.97f },
                 Opens = "Down here the forest was never cut. The trees are so old that nobody has named them, and it is dark at noon. Wherever one of them stands, nothing else gets enough light to grow.\n\n"
                     + "“Then how does a forest have children?” asks the novice. Brother Anselm smiles. “Go and see.”",
                 Ends = "So that is where the first seed came from. Brother Anselm sleeps now for most of the day, and the novice writes the book alone. On the map there are five places left without any colour." },
-            new Chapter { Name = "The Poor Sand", X = 0.70f, Y = 0.36f },
-            new Chapter { Name = "The High Frost", X = 0.52f, Y = 0.14f },
-            new Chapter { Name = "Inside the Leaf", X = 0.86f, Y = 0.18f },
-            new Chapter { Name = "The Living Wood", X = 0.82f, Y = 0.62f },
-            new Chapter { Name = "Old Growth", X = 0.68f, Y = 0.86f },
+            new Chapter { Name = "The Poor Sand", Land = new[] { 0.06f, 0.49f, 0.48f, 0.70f } },
+            new Chapter { Name = "The High Frost", Land = new[] { 0.06f, 0.01f, 0.45f, 0.28f } },
+            new Chapter { Name = "Inside the Leaf", Land = new[] { 0.58f, 0.50f, 0.94f, 0.73f } },
+            new Chapter { Name = "The Living Wood", Land = new[] { 0.58f, 0.32f, 0.94f, 0.50f } },
+            new Chapter { Name = "Old Growth", Land = new[] { 0.50f, 0.02f, 0.95f, 0.32f } },
         };
     }
 }

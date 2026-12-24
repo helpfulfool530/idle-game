@@ -55,10 +55,10 @@ namespace LiberSilvae
             for (int i = 0; i < chips.Length; i++) chips[i] = BindChip(i, Edge + i * (Room + 4) / chips.Length, y);
             y += 110;
             tabsY = y;
-            void Tab(bool under, bool read) { reading = read; Book.Choose(Book.Chosen, under); }
-            treeTab = Quill.Button(Leaf, Edge, y, 500, 60, 25, () => Tab(false, false));
-            underTab = Quill.Button(Leaf, Edge + 244, y, 256, 60, 25, () => Tab(true, false));
-            dayTab = Quill.Button(Leaf, Edge + 504, y, 176, 60, 25, () => Tab(Book.ChosenUnder, true));
+            void Tab(bool under, bool read) { reading = read; crafting = false; Book.Choose(Book.Chosen, under); }
+            treeTab = Quill.Button(Leaf, Edge, y, 500, 60, 24, () => Tab(false, false));
+            underTab = Quill.Button(Leaf, Edge + 244, y, 256, 60, 24, () => Tab(true, false));
+            dayTab = Quill.Button(Leaf, Edge + 504, y, 176, 60, 24, () => Tab(Book.ChosenUnder, true));
             y += 64;
             words = Quill.Write(Leaf, Quill.Italic, 24, Quill.Ink, TextAnchor.MiddleLeft, Edge + 6, y, 446, 60);
             title = Quill.Write(Leaf, Quill.Uncial, 24, Quill.Rubric, TextAnchor.MiddleLeft, 0, 0, 10, 10);
@@ -72,6 +72,7 @@ namespace LiberSilvae
             for (int i = 0; i < kinds.Length; i++) kinds[i] = BindKindTall(kindRow.transform, i);
             kindWords = Quill.Write(kindRow.transform, Quill.Italic, 24, Quill.Ink, TextAnchor.MiddleLeft, 6, BelowH - 88, 446, 88);
             sow = Quill.Button(kindRow.transform, 460, BelowH - 84, 220, 80, 27, () => { if (picked >= 0) Sow(picked); });
+            BindCraftsTall(y);
             clear = Quill.Button(Leaf, 130, y + BelowH / 2 - 46, 460, 92, 32, Clear);
 
             dayBox = Quill.Picture(Leaf, "plate", Edge, y, Room, BelowH, 8).gameObject;
@@ -81,6 +82,7 @@ namespace LiberSilvae
             boons = Quill.Write(on, Quill.Italic, 24, Quill.FadedInk, TextAnchor.MiddleLeft, 16, 126, Room - 32, BelowH - 126 - 52);
             soil = Quill.Write(on, Quill.Roman, 24, Quill.Ink, TextAnchor.MiddleLeft, 16, BelowH - 46, 330, 34);
             water = new Gauge(on, new Color32(0x4F, 0x86, 0xC8, 255), 356, BelowH - 42, 306, 26);
+            covered = Quill.Edged(Quill.Write(on, Quill.Italic, 20, Quill.Cream, TextAnchor.MiddleCenter, 356, BelowH - 43, 306, 26), 0.7f);
             BindNotice(25);
         }
 
@@ -141,6 +143,7 @@ namespace LiberSilvae
         {
             float tall = Mathf.Max(56, noticeWords.preferredHeight + 28);
             Quill.Place((RectTransform)notice.transform, 34, PictureY + 12, 652, tall);
+            Quill.Place((RectTransform)pores.transform, Edge + 12, PictureY + 12 + tall + 8, 214, 54);
             Quill.Place(noticeWords.rectTransform, 18, 0, 616, tall - 1);
         }
 
@@ -148,8 +151,19 @@ namespace LiberSilvae
         {
             bool read = reading && p.Here;
             dayTab.Choose("Its day", read);
-            if (read) { treeTab.Choose(treeTab.Label.text, false); underTab.Choose(underTab.Label.text, false); }
-            Quill.Place((RectTransform)treeTab.transform, Edge, tabsY, Wood.Can(Power.Beneath) ? 240 : 500, 60);
+            bool works = crafting && !read && p.Here && Crafty(Wood);
+            craftTab.Choose("Crafts", works);
+            if (read || works) { treeTab.Choose(treeTab.Label.text, false); underTab.Choose(underTab.Label.text, false); }
+            // The tabs share the row: the two plants take what the crafts and the day leave.
+            float crafty = p.Here && Crafty(Wood) ? 128 : 0, day = crafty > 0 ? 128 : 176, left = Room - day - 4 - (crafty > 0 ? crafty + 4 : 0);
+            bool two = Wood.Can(Power.Beneath) && Wood.S.places[Book.Chosen].tree.Here;
+            float each = two ? (left - 4) / 2 : left;
+            Quill.Place((RectTransform)treeTab.transform, Edge, tabsY, each, 60);
+            Quill.Place((RectTransform)underTab.transform, Edge + each + 4, tabsY, each, 60);
+            if (two && Wood.S.places[Book.Chosen].under.Here) underTab.Label.text = Wood.S.places[Book.Chosen].under.Kind.Name + " below";
+            else if (two) underTab.Label.text = "Beneath";
+            Quill.Place((RectTransform)craftTab.transform, Edge + left + 4, tabsY, crafty, 60);
+            Quill.Place((RectTransform)dayTab.transform, Edge + Room - day, tabsY, day, 60);
             dayTab.gameObject.SetActive(p.Here);
             dayBox.SetActive(read);
             bool axe = fell.gameObject.activeSelf;

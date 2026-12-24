@@ -25,10 +25,11 @@ namespace LiberSilvae
         {
             new Vector2(0.80f, 0.17f), new Vector2(0.58f, 0.45f), new Vector2(0.62f, 0.54f), new Vector2(0.51f, 0.67f), new Vector2(0.57f, 0.77f),
             new Vector2(0.80f, 0.90f), new Vector2(0.54f, 0.60f), new Vector2(0.74f, 0.71f), new Vector2(0.75f, 0.56f),
+            new Vector2(0.66f, 0.30f), new Vector2(0.86f, 0.70f), new Vector2(0.62f, 0.965f), new Vector2(0.62f, 0.38f), new Vector2(0.80f, 0.66f), new Vector2(0.93f, 0.52f),
         };
-        static readonly string[] ClueNames = { "Light", "Leaves", "Branches", "Trunk", "Roots", "Water", "Burnt", "Soil", "Kind" };
-        static readonly string[] ClueIcons = { "weather_clear", "icon_leaf", "icon_branch", "icon_trunk", "icon_root", "drop", "mote", "thing_worms", "tree_pine_young" };
-        static readonly string[] ClueMarks = { "mote", "icon_leaf", "icon_leaf", "drop", "drop", "drop", "mote", "pip_full", null };
+        static readonly string[] ClueNames = { "Light", "Leaves", "Branches", "Trunk", "Roots", "Water", "Burnt", "Soil", "Kind", "Heat", "Bare ground", "The deep", "Skin", "Below", "Next door" };
+        static readonly string[] ClueIcons = { "weather_clear", "icon_leaf", "icon_branch", "icon_trunk", "icon_root", "drop", "mote", "thing_worms", "tree_pine_young", "weather_heat", "sun_face", "drop", "icon_leaf", "mote", "weather_clear" };
+        static readonly string[] ClueMarks = { "mote", "icon_leaf", "icon_leaf", "drop", "drop", "drop", "mote", "pip_full", null, "drop", "drop", "drop", "drop", "mote", "mote" };
         static readonly Color Ember = new Color(0.86f, 0.36f, 0.26f);
 
         readonly ClueRow[] clues = new ClueRow[MostClues];
@@ -120,6 +121,8 @@ namespace LiberSilvae
             var bed = beds[0];
             var spot = Spots[sign];
             if (Trial.Left.S.places[1].tree.Here && (clue.Sign == Sign.Leaves || clue.Sign == Sign.Roots)) spot.x = 0.72f; // the nearer of two trees
+            if (Small && Trial.PlantOf(Trial.Left).Here) // what grows beneath the tree stands to the right of it, and is small
+                spot = clue.Sign == Sign.Leaves ? new Vector2(0.73f, 0.56f) : clue.Sign == Sign.Branches ? new Vector2(0.80f, 0.60f) : clue.Sign == Sign.Roots ? new Vector2(0.76f, 0.76f) : clue.Sign == Sign.Floor ? new Vector2(0.70f, 0.46f) : spot;
             var from = new Vector2(x - 4, y + Icon / 2);
             var to = new Vector2(bed.X + bed.W * spot.x, bed.Y + bed.H * spot.y);
             var way = to - from;
