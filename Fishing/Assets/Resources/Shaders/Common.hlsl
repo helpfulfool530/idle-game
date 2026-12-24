@@ -1,0 +1,125 @@
+#ifndef FISHING_COMMON
+#define FISHING_COMMON
+// What every shader of the game shares: the light of sun, sky and lamp, the air, the wind and the lake's own light.
+// SkyView.cs sets all of these once a frame.
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+float4 _Zenith, _Horizon, _GroundLight, _SunDir, _SunDisc, _SunGlow;   // colours in linear space
+float4 _Air;        // x fog per metre, y mist per metre near the water, z height of the mist, w wetness from rain
+float4 _WindNow;    // xy direction, z strength 0..1, w seconds
+float4 _LampPos, _LampDir, _LampLight;
+float4 _Clouds;     // x cover, yz drift, w brightness
+float4 _Stars;      // x brightness
+TEXTURE2D(_Noise); SAMPLER(sampler_Noise);
+TEXTURE2D(_Waves); SAMPLER(sampler_Waves);
+
+float3 SkyAt(float3 d, bool withSun)
+{
+    float up = saturate(d.y);
+    float3 c = lerp(_Horizon.rgb, _Zenith.rgb, 1 - pow(1 - up, 2.6));
+    float s = saturate(dot(d, _SunDir.xyz));
+    c += _SunGlow.rgb * (pow(s, 6) * 0.35 + pow(s, 48) * 0.7) * (1 - 0.7 * _Clouds.x);
+    if (d.y > 0.015)
+    {
+        float2 uv = d.xz / (d.y + 0.14) * 0.055 + _Clouds.yz;
+        float n = SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, uv, 0).r * 0.55 + SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, uv * 2.7 + 0.3, 0).g * 0.3 + SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, uv * 7.1, 0).b * 0.15;
+        float2 toSun = uv + _SunDir.xz * 0.018;
+        float n2 = SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, toSun, 0).r * 0.55 + SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, toSun * 2.7 + 0.3, 0).g * 0.3 + 0.075;
+        float low = 0.74 - 0.52 * _Clouds.x;
+        float thick = smoothstep(low, low + 0.26, n);
+        float shade = saturate(0.62 + (n - n2) * 2.6);
+        float3 lit = (_Horizon.rgb * 0.55 + _Zenith.rgb * 0.35 + _SunDisc.rgb * 0.075 * shade + _SunGlow.rgb * (0.25 * pow(s, 3))) * _Clouds.w;
+        c = lerp(c, lit * lerp(1, 0.62, thick * _Clouds.x), thick * smoothstep(0.015, 0.14, d.y));
+        if (_Stars.x > 0.001 && thick < 0.9)
+        {
+            float2 g = d.xz / (1 + d.y) * 190; float2 cell = floor(g); float r = frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
+            float2 off = frac(g) - 0.5 - 0.35 * (float2(frac(r * 57), frac(r * 91)) - 0.5);
+            c += (1 - thick) * _Stars.x * step(0.972, r) * smoothstep(0.16, 0, length(off)) * (0.3 + 1.7 * frac(r * 37)) * smoothstep(0.02, 0.2, d.y);
+        }
+        if (withSun) c += _SunDisc.rgb * 22 * smoothstep(0.99993, 0.99998, dot(d, _SunDir.xyz)) * (1 - thick);
+    }
+    return c;
+}
+
+float3 SkyLight(float3 n)
+{
+    float3 side = lerp(_Horizon.rgb, _Zenith.rgb, 0.35);
+    return n.y > 0 ? lerp(side * 0.8, lerp(_Zenith.rgb, _Horizon.rgb, 0.35), n.y) : lerp(side * 0.8, _GroundLight.rgb, -n.y);
+}
+
+float3 Lamp(float3 pos, float3 n, float wrap)
+{
+    float3 d = _LampPos.xyz - pos; float far = length(d); d /= max(far, 0.01);
+    float cone = smoothstep(0.80, 0.97, dot(-d, _LampDir.xyz));
+    return _LampLight.rgb * cone * saturate((dot(n, d) + wrap) / (1 + wrap)) / (1 + far * far * 0.045);
+}
+
+// Light from the sun that has come down through the water, with the moving net of bright lines it draws on the bed.
+float3 Sunken(float3 pos)
+{
+    float down = max(0, -pos.y);
+    if (down <= 0) return 1;
+    float2 p = pos.xz * 0.34; float t = _WindNow.w * 0.045;
+    float a = SAMPLE_TEXTURE2D_LOD(_Waves, sampler_Waves, p * 0.31 + t, 0).a, b = SAMPLE_TEXTURE2D_LOD(_Waves, sampler_Waves, p * 0.37 - t * 0.8 + 0.4, 0).a;
+    float lines = pow(saturate(1 - abs(a - b) * 3.2), 6) * 2.2;
+    return exp(-down * float3(0.40, 0.20, 0.26)) * lerp(1, 0.62 + lines, saturate(down * 2) * exp(-down * 0.35));
+}
+
+float3 LitBy(float3 pos, float3 n, float3 view, float3 albedo, float rough, float occ, float3 thin)
+{
+    Light sun = GetMainLight(TransformWorldToShadowCoord(pos), pos, half4(1, 1, 1, 1));
+    float3 water = Sunken(pos);
+    float3 light = sun.color * sun.shadowAttenuation * water;
+    float nl = dot(n, sun.direction);
+    float3 c = albedo * light * saturate(nl);
+    // Thin leaves let some of the light behind them through.
+    c += albedo * thin * light * saturate(-nl * 0.8 + 0.2) * (0.5 + 0.9 * pow(saturate(dot(-view, sun.direction)), 4));
+    float3 h = normalize(sun.direction + view); float g = exp2(10 * (1 - rough) + 1);
+    c += light * saturate(nl) * pow(saturate(dot(n, h)), g) * (g + 8) * 0.02 * (0.04 + 0.5 * pow(1 - saturate(dot(h, view)), 5)) * (1 - rough * 0.6);
+    c += albedo * SkyLight(n) * occ * lerp(1, 0.55 + 0.45 * water, step(pos.y, 0));
+    c += albedo * Lamp(pos, n, 0.15) * occ;
+    return c;
+}
+
+float3 InAir(float3 c, float3 pos)
+{
+    float3 d = pos - _WorldSpaceCameraPos; float far = length(d); d /= max(far, 0.001);
+    float low = min(pos.y, _WorldSpaceCameraPos.y), high = max(pos.y, _WorldSpaceCameraPos.y);
+    float layer = exp(-max(0, low) / _Air.z) * saturate(_Air.z / max(high - low, 0.001)) + exp(-max(0, high) / _Air.z);
+    float f = 1 - exp(-far * _Air.x - far * _Air.y * saturate(layer));
+    float3 air = lerp(_Horizon.rgb, _Zenith.rgb, 0.12) * 0.95 + _SunGlow.rgb * pow(saturate(dot(d, _SunDir.xyz)), 5) * 0.4;
+    return lerp(c, air, f);
+}
+
+// Leaning with the gusts, and leaves that flutter. The same in every pass, or the shadows would come loose.
+float3 Blown(float3 pos, float3 foot, float sway, float flutter)
+{
+    float t = _WindNow.w, up = max(0, pos.y - foot.y);
+    float gust = SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, foot.xz * 0.006 - _WindNow.xy * t * 0.03, 0).g;
+    float phase = dot(foot.xz, float2(0.7, 1.3));
+    float lean = sway * up * up * _WindNow.z * (0.25 + gust * 1.1 + 0.28 * sin(t * 1.7 + phase) * gust);
+    pos.xz += _WindNow.xy * lean;
+    float3 q = pos * 2.3 + phase;
+    pos += flutter * (0.15 + _WindNow.z) * float3(sin(t * 5.1 + q.x + q.y), 0.6 * sin(t * 6.3 + q.z), sin(t * 4.4 + q.y + q.z)) * saturate(up);
+    return pos;
+}
+
+float3 _LightDirection;
+float4 ShadowClip(float3 pos, float3 n)
+{
+    float4 c = TransformWorldToHClip(ApplyShadowBias(pos, n, _LightDirection));
+#if UNITY_REVERSED_Z
+    c.z = min(c.z, UNITY_NEAR_CLIP_VALUE * c.w);
+#else
+    c.z = max(c.z, UNITY_NEAR_CLIP_VALUE * c.w);
+#endif
+    return c;
+}
+
+float3 BumpFrom(float3 t, float3 n, float4 tangent)
+{
+    float3 b = cross(n, tangent.xyz) * tangent.w;
+    return normalize(t.x * tangent.xyz + t.y * b + t.z * n);
+}
+#endif
