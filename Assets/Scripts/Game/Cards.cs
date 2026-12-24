@@ -137,7 +137,7 @@ namespace LiberSilvae
                 c.Picture.sprite = Quill.Has("card_" + id) ? Quill.Art("card_" + id) : null;
                 c.Picture.color = c.Picture.sprite != null ? Color.white : new Color(0.16f, 0.20f, 0.36f); // plain blue until it is painted
                 c.Part.text = part;
-                c.Name.text = name;
+                Quill.Snug(c.Name, name, Sheet.Tall ? 32 : 24);
                 c.Words.text = words;
             }
         }
