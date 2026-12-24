@@ -74,6 +74,7 @@ namespace LiberSilvae
                 int p = i;
                 pace[i] = Quill.Button(Leaf, 1136 + i * 41, 42, 38, 40, 20, () => { if (p == 3) Hurry(); else Go(p); });
                 pace[i].Label.fontSize = i == 3 ? 27 : 19;
+                if (i == 3) pace[i].Label.rectTransform.anchoredPosition += new Vector2(0, 2); // the sign sits low in its line
             }
             Quill.Picture(Leaf, "mote", 1302, 42, 40, 40);
             sugar = Quill.Write(Leaf, Quill.Roman, 42, Quill.Ink, TextAnchor.MiddleLeft, 1348, 32, 180, 46);
@@ -386,7 +387,7 @@ namespace LiberSilvae
                 if (!found) continue;
                 c.Have.text = string.Format(does[i], have[i]);
                 bool lacks = reads && (d.Short == Short.Leaves && i == 0 || d.Short == Short.Branches && i == 1 || d.Short == Short.Roots && i == 2 || d.Short == Short.Trunk && i == 3);
-                c.Short.text = lacks ? "what it lacks most" : i == 3 && p.laid > 0 ? p.laid + " paid by cutting" : "";
+                c.Short.text = lacks ? "what it lacks most" : i == 3 && p.laid > 0 ? p.laid + (Sheet.Tall && p.laid > 99 ? " by cutting" : " paid by cutting") : "";
                 if (Sheet.Tall) PartTall(c, i, cuts);
                 else ((RectTransform)c.Grow.transform).sizeDelta = new Vector2(cuts ? 110 : 184, 40);
                 if (!Sheet.Tall) ((RectTransform)c.Grow.transform).anchoredPosition = new Vector2(10 + (cuts ? 55 : 92), -122);

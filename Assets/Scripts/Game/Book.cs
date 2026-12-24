@@ -199,7 +199,9 @@ namespace LiberSilvae
             float artW = wide ? 640 : 446, artH = has ? artW * sprite.rect.height / sprite.rect.width : 0;
             // Beside a tall picture the leaf is as tall as its words, but not smaller than it looks well.
             Quill.Place(overlayText.rectTransform, 60, 0, 640, 10);
-            float text = wide ? 230 : Mathf.Max(260, overlayText.preferredHeight), leafH = wide ? 400 : 240 + text;
+            Quill.Place(overlayTitle.rectTransform, 40, 0, 680, 10);
+            float more = !wide && overlayTitle.preferredHeight > 60 ? 12 : 0; // a title of two lines
+            float text = wide ? 230 : Mathf.Max(260, overlayText.preferredHeight), leafH = wide ? 400 : 240 + more + text;
             Quill.Place(overlayLeaf, O + (has && !wide ? 654 : 420), O + (wide ? 62 + artH + 16 : 450 - leafH / 2), 760, leafH);
             if (has)
             {
@@ -207,8 +209,8 @@ namespace LiberSilvae
                 Quill.Place(overlayArt.rectTransform, 10, 10, artW, artH);
             }
             Quill.Place(overlayTitle.rectTransform, 40, wide ? 22 : 34, 680, wide ? 54 : 100);
-            Quill.Place(overlayText.rectTransform, 60, wide ? 78 : 130, 640, text);
-            Quill.Place((RectTransform)overlayButton.transform, 230, wide ? 316 : 144 + text, 300, 60);
+            Quill.Place(overlayText.rectTransform, 60, wide ? 78 : 130 + more, 640, text);
+            Quill.Place((RectTransform)overlayButton.transform, 230, wide ? 316 : 144 + more + text, 300, 60);
         }
 
         /// <summary>On an upright page the picture is always above, and the leaf is as tall as its words.</summary>
