@@ -84,6 +84,53 @@ namespace Fishing.View
             return new Prop { Id = id, Use = use, Meshes = new[] { m }, Materials = new[] { Art.Leaf(picture, cut, 0.6f, sway, flutter, fade) }, Size = m.bounds.size };
         }
 
+        /// <summary>
+        /// A shrub out of one picture of it: upright cards that cross each other, and shorter ones that lean outward, so that
+        /// it has a body from above as well. It gives way to its picture alone (Stand) after so many metres.
+        /// </summary>
+        public static Prop Shrub(Sheet sheet, Sheet.Plant plant, float until)
+        {
+            var s = new Shape(); float wide = plant.aspect; const int upright = 3, leaning = 5;
+            void Card(Vector3 foot, Vector3 across, Vector3 up, float w, float h, float u0, float u1, float v1)
+            {
+                int first = s.P.Count; const int rows = 3;
+                for (int y = 0; y <= rows; y++) for (int x = 0; x < 2; x++) { float t = y / (float)rows; var p = foot + across * ((x - 0.5f) * w) + up * (t * h); s.Point(p, (new Vector3(p.x, 0, p.z) + Vector3.up * 0.8f).normalized, new Vector2(plant.x + plant.w * Mathf.Lerp(u0, u1, x), plant.y + plant.h * t * v1)); }
+                for (int y = 0; y < rows; y++) { int b = first + y * 2; s.Tri(b, b + 2, b + 1); s.Tri(b + 1, b + 2, b + 3); }
+            }
+            for (int i = 0; i < upright; i++) { float a = Mathf.PI * (i + 0.2f) / upright; var across = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); Card(Vector3.Cross(across, Vector3.up) * (0.06f * (i - 1)), across, Vector3.up, wide, 1, i % 2, 1 - i % 2, 1); }
+            for (int i = 0; i < leaning; i++)
+            {
+                float a = Mathf.PI * 2 * (i + 0.5f) / leaning, lean = 0.75f; var o = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); var across = new Vector3(-o.z, 0, o.x);
+                Card(o * 0.04f, across, (Vector3.up * Mathf.Cos(lean) + o * Mathf.Sin(lean)).normalized, wide * 0.62f, 0.82f, i % 2 == 0 ? 0.19f : 0.81f, i % 2 == 0 ? 0.81f : 0.19f, 1);
+            }
+            var m = s.Make(plant.name, true); var leaf = Art.Leaf(sheet.Name, 0.42f, 0.26f, 0.05f, 0.004f, 0, 0.55f); leaf.SetFloat("_Far", until); leaf.SetFloat("_Fuller", 0.12f);
+            return new Prop { Id = plant.name, Use = plant.use, Meshes = new[] { m }, Materials = new[] { leaf }, Size = m.bounds.size };
+        }
+
+        /// <summary>A trunk that has lain in the lake for years: bleached, cracked, with stubs of boughs and what is left of its root. It lies along x and is one metre long at size 1.</summary>
+        public static Prop Driftwood(int seed, float girth, bool root)
+        {
+            var s = new Shape(); var r = new Rand((ulong)seed); const int n = 14; var path = new Vector3[n + 1]; var radius = new float[n + 1]; float bend = r.Range(-0.05f, 0.05f), ph = r.Range(0, 6);
+            for (int i = 0; i <= n; i++) { float t = i / (float)n; path[i] = new Vector3(t - 0.5f, girth * 0.75f + 0.03f * Mathf.Sin(t * 5 + ph) * (1 - t), bend * Mathf.Sin(t * 3.1f + ph)); radius[i] = girth * Mathf.Lerp(1, 0.42f, t) * r.Range(0.93f, 1.07f) * (root && i < 3 ? 1.45f - 0.15f * i : 1); }
+            radius[n] *= 0.55f; s.Pole(path, radius, 12, r, 5);
+            for (int i = 0; i < 5; i++) { int k = 3 + r.Pick(n - 4); float a = r.Range(-0.5f, 3.6f), l = girth * r.Range(0.8f, 3.2f); var o = new Vector3(r.Range(0.1f, 0.7f), Mathf.Sin(a), Mathf.Cos(a)).normalized; s.Pole(new[] { path[k], path[k] + o * (radius[k] + l * 0.6f), path[k] + o * (radius[k] + l) + Vector3.up * girth * 0.2f }, new[] { radius[k] * 0.5f, radius[k] * 0.32f, radius[k] * 0.14f }, 6, r, 2); }
+            if (root) for (int i = 0; i < 8; i++) { float a = i * 0.785f + r.Range(-0.3f, 0.3f), l = girth * r.Range(1.6f, 3.2f); var o = new Vector3(-0.35f, Mathf.Sin(a), Mathf.Cos(a)).normalized; var p = path[0] + Vector3.right * 0.02f; s.Pole(new[] { p, p + o * l * 0.6f, p + o * l + new Vector3(-0.3f, r.Range(-0.3f, 0.5f), 0) * girth }, new[] { girth * 0.62f, girth * 0.32f, girth * 0.07f }, 6, r, 2); }
+            s.Paint(0, (p, nn) => new Color(0.86f, 0.84f, 0.80f) * Mathf.Lerp(0.55f, 1, M.Smooth(0, girth * 0.9f, p.y)));
+            var m = s.Make("driftwood", true); return new Prop { Id = "driftwood" + seed, Use = "driftwood", Meshes = new[] { m }, Materials = new[] { Art.Boards(0.82f) }, Size = m.bounds.size };
+        }
+
+        /// <summary>A tree that fell long ago: bark, moss on what faces up. It lies along x and is one metre long at size 1.</summary>
+        public static Prop Fallen(int seed, float girth)
+        {
+            var s = new Shape(); var r = new Rand((ulong)seed); const int n = 12; var path = new Vector3[n + 1]; var radius = new float[n + 1]; float ph = r.Range(0, 6);
+            for (int i = 0; i <= n; i++) { float t = i / (float)n; path[i] = new Vector3(t - 0.5f, girth * 0.55f, 0.008f * Mathf.Sin(t * 4 + ph)); radius[i] = girth * Mathf.Lerp(1, 0.6f, t) * r.Range(0.95f, 1.05f); }
+            s.Tube(path, radius, 14, 2, 6, true);
+            for (int i = 0; i < 7; i++) { int k = 2 + r.Pick(n - 3); float a = r.Range(0.2f, 2.9f), l = girth * r.Range(1, 4); var o = new Vector3(0.3f, Mathf.Sin(a), Mathf.Cos(a)).normalized; s.Tube(new[] { path[k], path[k] + o * (radius[k] + l) }, new[] { girth * 0.16f, girth * 0.05f }, 5, 1, 4, true); }
+            s.Paint(0, (p, nn) => { float moss = M.Smooth(0.15f, 0.75f, nn.y + 0.7f * (M.Fractal(p.x * 14 + seed, p.z * 40 + nn.x * 3 + 9, 3) - 0.5f)); return Color.Lerp(new Color(0.75f, 0.70f, 0.66f), new Color(0.85f, 1.35f, 0.32f), moss); });
+            var bark = Art.Thing(Art.Kit.Bark, Art.Kit.BarkNormal, 0.95f); if (Art.Kit.Bark == null) bark.SetColor("_Tint", new Color(0.30f, 0.23f, 0.17f)); bark.SetFloat("_Paint", 1); bark.SetFloat("_Vary", 0.3f);
+            var m = s.Make("fallen", true); return new Prop { Id = "fallen" + seed, Use = "fallen", Meshes = new[] { m }, Materials = new[] { bark }, Size = m.bounds.size };
+        }
+
         /// <summary>Fronds that arch out from one root.</summary>
         public static Prop Fern()
         {

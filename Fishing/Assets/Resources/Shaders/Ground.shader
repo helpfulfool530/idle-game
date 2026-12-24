@@ -57,7 +57,9 @@ Shader "Fishing/Ground"
                     float steep = smoothstep(0.75, 0.5, n.y);
                     Add(uv * 0.5, far, 4, i.w2.x * (1 - steep), c, t, sum); Add(side / _Metres * 0.5, far, 4, i.w2.x * steep, c, t, sum);
                 }
-                c /= sum; t = normalize(t / sum);
+                // Fir needles are darker and redder than the leaves of the scan, and moss creeps over them.
+                c /= sum; float floor = saturate(i.w.r * 1.2); float creep = smoothstep(0.50, 0.68, SAMPLE_TEXTURE2D(_Noise, sampler_Noise, i.pos.xz * 0.09).g) * floor; c.rgb *= lerp(1, float3(0.66, 0.58, 0.52), floor); c.rgb = lerp(c.rgb, dot(c.rgb, 0.34) * float3(0.82, 1.18, 0.34), creep * 0.7);
+                c.rgb *= lerp(1, 0.74, saturate(i.w.b)); t = normalize(t / sum);
                 n = normalize(n + float3(t.x, 0, t.y) * 0.9 * (1 - 0.6 * far));
                 float patch = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, i.pos.xz * 0.021).r;
                 c.rgb *= 0.72 + 0.56 * patch;
@@ -65,7 +67,10 @@ Shader "Fishing/Ground"
                 float wet = max(_Air.w * 0.8, smoothstep(0.26 + 0.12 * patch, 0.06, i.pos.y));
                 c.rgb *= lerp(1, 0.5, wet);
                 if (i.pos.y < 0) c.rgb = lerp(c.rgb, c.rgb * float3(0.75, 0.9, 0.55) + float3(0.008, 0.012, 0.003), smoothstep(0, -0.8, i.pos.y));
-                float3 col = LitBy(i.pos, n, view, c.rgb, lerp(0.93, 0.7, wet), 1, 0);
+                // Beyond the reach of the shadows the forest still shades its floor, and ferns and shrubs cover it.
+                float canopy = saturate((i.w.r + i.w.g) * 1.3) * smoothstep(50, 100, dist); float4 dapple = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, i.pos.xz * 0.11);
+                c.rgb = lerp(c.rgb, float3(0.045, 0.066, 0.028) * (0.5 + dapple.g), canopy * 0.75);
+                float3 col = LitBy(i.pos, n, view, c.rgb, lerp(0.93, 0.7, wet), 1, 0) * lerp(1, 0.30 + 0.75 * smoothstep(0.55, 0.8, dapple.r), canopy);
                 return half4(InAir(col, i.pos), 1);
             }
             ENDHLSL

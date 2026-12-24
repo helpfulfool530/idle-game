@@ -49,6 +49,13 @@ namespace Fishing.Core
         /// <summary>Metres to the water's edge: above 0 on land, below 0 in the lake.</summary>
         public static float FromShore(float x, float z) => (float)Math.Sqrt(x * x + z * z) - ShoreRadius((float)Math.Atan2(z, x));
 
+        /// <summary>1 in the valley that opens behind the far shore, as seen from the dock, toward the snowy peak; 0 beside it.</summary>
+        public static float Valley(float x, float z)
+        {
+            const float ax = 0.32f, az = 0.947f; float px = x - DockStart.X, pz = z - DockStart.Y, along = px * ax + pz * az; if (along < 0) return 0;
+            float beside = Math.Abs(px * az - pz * ax), half = 26 + 0.20f * along; return M.Smooth(half * 1.7f, half * 0.6f, beside) * M.Smooth(60, 150, along);
+        }
+
         /// <summary>Height of the ground or the lake bed.</summary>
         public static float Ground(float x, float z)
         {
@@ -70,7 +77,7 @@ namespace Fishing.Core
             float rocks = cliff * 2.2f * M.Smooth(1, 7, off) * M.Noise(x * 0.23f, z * 0.23f);
             // The creek has cut a small valley.
             float cut = creek * M.Smooth(3, 30, off) * 0.8f;
-            return Math.Max(0.02f, bank + bumps + rocks + hills * (1 - 0.6f * cut));
+            return Math.Max(0.02f, bank + bumps + rocks + hills * (1 - 0.6f * cut) * (1 - 0.86f * Valley(x, z)));
         }
 
         public static float Depth(float x, float z) => Math.Max(0, -Ground(x, z));

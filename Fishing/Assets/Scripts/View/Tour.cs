@@ -17,6 +17,8 @@ namespace Fishing.View
         readonly List<string[]> steps = new List<string[]>(); readonly string shots; public string Folder => shots; int at; float left, fishing, zoomed, strikeIn = -1, held; string shotName; int shotIn; public Keys Keys; float speed = 1; float worst, sum; int frames, caught, lost;
         /// <summary>The script itself keeps what it catches, so that no card stops it.</summary>
         public bool Plays => fishing > 0;
+        /// <summary>A drag with the mouse is being tried, so the game must listen to it.</summary>
+        public bool Drags { get; private set; } Vector2 tug; int tugs; float walks;
 
         Tour(string file, string shots) { this.shots = shots; Directory.CreateDirectory(shots); foreach (var l in File.ReadAllLines(file)) { var t = l.Trim(); if (t.Length > 0 && t[0] != '#') steps.Add(t.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)); } }
 
@@ -32,6 +34,8 @@ namespace Fishing.View
             Keys = new Keys(); float real = Time.unscaledDeltaTime; if (Time.frameCount > 30) { frames++; sum += real; worst = Mathf.Max(worst, real); if (real > 0.15f) Debug.Log($"TOUR a slow frame, {1000 * real:0} ms, at step {at}, {left:0.0} s left"); }
             if (zoomed > 0) { zoomed -= real; Keys.Zoom = true; }
             if (shotIn > 0) { if (--shotIn == 0) { ScreenCapture.CaptureScreenshot(Path.Combine(shots, shotName + ".png")); left = 0.3f; } return 0.0001f; }
+            if (tugs > 0) { int k = 14 - tugs--; var m = UnityEngine.InputSystem.Mouse.current ?? UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Mouse>(); UnityEngine.InputSystem.InputSystem.QueueStateEvent(m, new UnityEngine.InputSystem.LowLevel.MouseState { position = new Vector2(Screen.width * 0.35f, Screen.height * 0.45f) + tug * Mathf.Clamp01(k / 12f), delta = k > 0 && k <= 12 ? tug / 12 : Vector2.zero, buttons = (ushort)(k < 13 ? 1 : 0) }); return dt; }
+            if (walks > 0) { walks -= real; Keys.Move = new Vector2(0, 1); return dt; }
             if (left > 0) { left -= real; return dt; }
             if (fishing > 0) { fishing -= dt * speed; Fish(g, dt); if (fishing <= 0) { Debug.Log($"TOUR fished: caught {caught}, lost {lost}, keepnet {g.Save.Net.Count}, money {g.Save.Money:0.00}"); speed = 1; Time.timeScale = 1; } return dt; }
             if (held > 0) { held -= dt; Keys.Pull = held > 0; return dt; }
@@ -45,12 +49,12 @@ namespace Fishing.View
                 case "shore": { float a = F(s, 1); var d = Lake.ShorePoint(a); d *= 1 + F(s, 2, 1) / d.Length(); g.Walker.Put(d.X, d.Y, Mathf.Atan2(-d.X, -d.Y) * Mathf.Rad2Deg + F(s, 3), F(s, 4, 4)); break; }
                 case "cast": held = Mathf.Max(0.05f, F(s, 1, 0.8f) * 1.25f); Keys.Pull = true; break; case "open": g.Menu.Open((Page)Enum.Parse(typeof(Page), s[1]), (int)F(s, 2)); break; case "close": g.Menu.Close(); break;
                 case "fish": fishing = F(s, 1, 60); caught = lost = 0; break; case "depth": g.Save.Rig.Depth = F(s, 1, 1.2f); break; case "bait": g.Save.Rig.Bait = (int)(Bait)Enum.Parse(typeof(Bait), s[1]); g.Trip.Baited = true; break; case "money": g.Save.Money = F(s, 1); break;
-                case "strike": Keys.Raise = Keys.RaiseDown = true; break; case "lamp": Keys.Lamp = true; break; case "zoom": left = F(s, 1, 1); zoomed = left + 1; break; case "look": g.Quality((int)F(s, 1)); break; case "stats": Debug.Log($"TOUR frames {frames}, mean {1000 * sum / Mathf.Max(1, frames):0.0} ms, worst {1000 * worst:0} ms"); Debug.Log("TOUR saves go to " + Application.persistentDataPath); frames = 0; sum = worst = 0; break;
+                case "folk": MateView.Shift = (int)F(s, 1); break; case "walk": walks = F(s, 1, 1); break; case "drag": tug = new Vector2(F(s, 1), F(s, 2)); tugs = 14; Drags = true; break; case "strike": Keys.Raise = Keys.RaiseDown = true; break; case "lamp": Keys.Lamp = true; break; case "zoom": left = F(s, 1, 1); zoomed = left + 1; break; case "look": g.Quality((int)F(s, 1)); break; case "stats": Debug.Log($"TOUR frames {frames}, mean {1000 * sum / Mathf.Max(1, frames):0.0} ms, worst {1000 * worst:0} ms"); Debug.Log("TOUR saves go to " + Application.persistentDataPath); frames = 0; sum = worst = 0; break;
                 case "hook": { g.Trip.Doing = Doing.Ready; var kind = Species.Find(s[1]); float kg = F(s, 2, kind.Usual); var e = g.Walker.Eye.transform.forward; var p = g.Walker.Feet + new Vector3(e.x, 0, e.z).normalized * F(s, 3, 9); g.Trip.Fight = new Fight(kind, kg, new System.Numerics.Vector3(p.x, -0.5f, p.z), F(s, 3, 9), g.Trip.Rod, g.Trip.Reel, g.Trip.Rig.Leader, g.Trip.Rig.Hook, new Rand(5)); g.Trip.Doing = Doing.Fighting; break; }
-                case "show": { var kind = Species.Find(s[1]); float kg = F(s, 2, kind.Usual); g.Trip.InHand = new Catch { Kind = kind.Id, Weight = kg, Length = kind.Length(kg), Hours = g.World.Hours, Depth = 1.2f }; g.Turned = F(s, 3, 0); g.Trip.Doing = Doing.Landed; g.Menu.Open(Page.Catch); break; } case "keep": g.Keep(F(s, 1, 1) > 0); break;
+                case "show": { var kind = Species.Find(s[1]); float kg = F(s, 2, kind.Usual); g.Trip.InHand = new Catch { Kind = kind.Id, Weight = kg, Length = kind.Length(kg), Hours = g.World.Hours, Depth = 1.2f }; g.Turned = F(s, 3, 0); g.Tipped = F(s, 4, 0); g.Away = F(s, 5, 0); Drags = false; g.Trip.Doing = Doing.Landed; g.Menu.Open(Page.Catch); break; } case "keep": g.Keep(F(s, 1, 1) > 0); break;
                 // Two games on one computer: one writes its code into a file, the other waits for the file and joins.
                 case "host": g.Company.Host(); File.WriteAllText(s[1], g.Company.HomeCode); break; case "join": if (!File.Exists(s[1])) { at--; left = 0.5f; break; } g.Company.Join(File.ReadAllText(s[1]).Trim()); break; case "friends": Debug.Log($"TOUR friends: {string.Join(", ", g.Company.Names)}; away {g.Company.Away}; trouble {g.Company.Trouble}"); break;
-                case "fight": fishing = F(s, 1, 20); break; default: Debug.LogWarning("TOUR does not know " + s[0]); break;
+                case "without": g.Land.Without(s[1]); break; case "fight": fishing = F(s, 1, 20); break; default: Debug.LogWarning("TOUR does not know " + s[0]); break;
             }
             return dt;
         }

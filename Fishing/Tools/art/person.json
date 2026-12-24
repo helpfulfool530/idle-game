@@ -268,15 +268,22 @@
    "size": 512,
    "alpha": true,
    "grey": 1,
-   "add": 0.2
+   "tint": [
+    1.25,
+    1.25,
+    1.25
+   ],
+   "add": 0.05
   },
   "jacket_green": {
    "from": "outfit_male_casualsuit05.jpg",
-   "size": 1024
+   "size": 1024,
+   "jeans": 0.8
   },
   "jacket_blue": {
    "from": "outfit_male_casualsuit05.jpg",
    "size": 1024,
+   "jeans": 0.8,
    "tint": [
     0.78,
     0.88,

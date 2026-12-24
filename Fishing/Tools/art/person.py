@@ -124,10 +124,16 @@ def smooth(p, v):
     n = np.zeros_like(p); f = np.cross(p[v[:, 1]] - p[v[:, 0]], p[v[:, 2]] - p[v[:, 0]]); [np.add.at(n, v[:, k], f) for k in range(3)]; return n / np.maximum(1e-12, np.linalg.norm(n, axis=1))[:, None]
 
 
+def washed(c, k):
+    """Old jeans: takes the shout out of every strong blue and darkens it a little."""
+    blue = np.clip((c[..., 2] - c[..., 0] - 0.10) / 0.12, 0, 1)[..., None] * k; g = (c @ np.array([0.3, 0.59, 0.11], np.float32))[..., None]; return c * (1 - blue) + (g * 0.72 + c * 0.28) * np.array([0.78, 0.82, 0.90], np.float32) * blue
+
+
 def picture(name, source, size, **how):
     os.makedirs(OUT, exist_ok=True); im = Image.open(os.path.join(KEPT, 'textures', source)); clear = im.mode in ('RGBA', 'LA', 'P') and how.get('alpha')
     im = im.convert('RGBA' if clear else 'RGB').resize((size, size), Image.LANCZOS); a = np.asarray(im).astype(np.float32) / 255; c = a[..., :3]
     if 'tint' in how or 'grey' in how: g = c @ np.array([0.3, 0.59, 0.11], np.float32); k = how.get('grey', 0); c = (c * (1 - k) + g[..., None] * k) * np.array(how.get('tint', [1, 1, 1]), np.float32)
+    if 'jeans' in how: c = washed(c, how['jeans'])
     c = np.clip(c + how.get('add', 0), 0, 1); a = np.dstack([c, a[..., 3]]) if clear else c; b = io.BytesIO(); im = Image.fromarray((a * 255 + 0.5).astype(np.uint8)); im.save(b, 'PNG', optimize=True) if clear else im.save(b, 'JPEG', quality=how.get('quality', 86)); open(os.path.join(OUT, name + '.bytes'), 'wb').write(b.getvalue())
 
 
