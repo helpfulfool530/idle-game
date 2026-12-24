@@ -9,7 +9,8 @@ namespace Fishing.View
 {
     /// <summary>
     /// Plays the game from a list of steps, for tests without a person: Fishing -tour steps.txt -shots folder. One step a
-    /// line, such as "hour 6", "stand 0 -60 10 5", "wait 3", "cast 0.8", "fish 120", "open Hut 1", "keep 1", "shot name".
+    /// line, such as "hour 6", "dock 13 0 4" (metres along it, turn, look down), "shore 3.1 2 20 0" (angle around the lake, metres
+    /// inland, turn, look down), "stand 0 -60 10 5", "wait 3", "cast 0.8", "fish 120", "open Hut 1", "keep 1", "shot name".
     /// </summary>
     public sealed class Tour
     {
@@ -39,6 +40,8 @@ namespace Fishing.View
             {
                 case "hour": { float h = F(s, 1), now = (float)Core.Sky.HourOfDay(g.World.Hours); g.World.Pass(Mathf.Repeat(h - now, 24)); break; } case "days": g.World.Pass(24 * F(s, 1)); break;
                 case "stand": g.Walker.Put(F(s, 1), F(s, 2), F(s, 3), F(s, 4, 4)); break; case "wait": left = F(s, 1, 1); break; case "shot": shotName = s[1]; shotIn = 4; break;
+                case "dock": { var d = Lake.DockStart + Lake.DockDir * F(s, 1, 13); g.Walker.Put(d.X, d.Y, Mathf.Atan2(Lake.DockDir.X, Lake.DockDir.Y) * Mathf.Rad2Deg + F(s, 2), F(s, 3, 4)); break; }
+                case "shore": { float a = F(s, 1); var d = Lake.ShorePoint(a); d *= 1 + F(s, 2, 1) / d.Length(); g.Walker.Put(d.X, d.Y, Mathf.Atan2(-d.X, -d.Y) * Mathf.Rad2Deg + F(s, 3), F(s, 4, 4)); break; }
                 case "cast": held = Mathf.Max(0.05f, F(s, 1, 0.8f) * 1.25f); Keys.Pull = true; break; case "open": g.Menu.Open((Page)Enum.Parse(typeof(Page), s[1]), (int)F(s, 2)); break; case "close": g.Menu.Close(); break;
                 case "fish": fishing = F(s, 1, 60); caught = lost = 0; break; case "depth": g.Save.Rig.Depth = F(s, 1, 1.2f); break; case "bait": g.Save.Rig.Bait = (int)(Bait)Enum.Parse(typeof(Bait), s[1]); g.Trip.Baited = true; break; case "money": g.Save.Money = F(s, 1); break;
                 case "strike": Keys.Raise = Keys.RaiseDown = true; break; case "lamp": Keys.Lamp = true; break; case "zoom": left = F(s, 1, 1); Keys.Zoom = true; break; case "look": g.Quality((int)F(s, 1)); break; case "stats": Debug.Log($"TOUR frames {frames}, mean {1000 * sum / Mathf.Max(1, frames):0.0} ms, worst {1000 * worst:0} ms"); frames = 0; sum = worst = 0; break;
