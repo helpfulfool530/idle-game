@@ -320,14 +320,16 @@ def game_files(home, name, file, bare):
             im = fit(lifted, box, **{"wide" if box[2] - box[0] >= box[3] - box[1] else "tall": 360})
         return [done(im, small(im))]
     if kind == "earth":
-        im = cut_sky(load(file).resize((1536, 512), Image.LANCZOS), rest == "winter")
+        im = cut_sky(load(file).resize((1536, 512), Image.LANCZOS), rest.endswith("winter"))
         return [done(im, small(im))]
     if kind == "glade":
         im = load(file).resize((1536, 640), Image.LANCZOS)
     elif kind == "card":
         im = picture(load(file), (480, 590), edge=0.028, width=480)
-    elif kind == "lesson":
+    elif kind == "lesson" or kind == "riddle":
         im = picture(load(file), (612, 668), edge=0.028)
+    elif kind == "wood":
+        im = picture(load(file), (640, 400), edge=0.028, width=640)
     else:
         im = picture(load(file), (1344, 768), edge=0.028)
     return [done(im, flat(im, 82))]
@@ -357,7 +359,7 @@ def main():
     home = os.path.expanduser(folders[0] if folders else "~/AI/workflows/liber_silvae")
     total = count = 0
     if "--game" in sys.argv:
-        new = re.compile("(tree|winter(?!_v)|thing|card|glade|earth)_|lesson_(storeys|gap|nitrogen|threads|deadwood)_|storm|black_earth")
+        new = re.compile("(tree|winter(?!_v)|thing|card|glade|earth)_|lesson_(storeys|gap|nitrogen|threads|deadwood)_|storm|black_earth|riddle|stands|wood_")
         rows = [r for r in csv.DictReader(open(os.path.join(home, "picks.csv"), encoding="utf-8")) if r["status"].strip() == "picked" and new.match(r["name"])]
         only = [a[7:] for a in sys.argv if a.startswith("--only=")]
         return game(home, {re.sub(r"_v\d+$", "", r["name"]): r["file"] for r in rows if not only or re.match(only[0], r["name"])})

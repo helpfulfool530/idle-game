@@ -337,6 +337,50 @@ add("book", "storm_v1", "SUBJECT: a great storm over a wood at dusk. Dark blue c
 add("book", "black_earth_v1", "SUBJECT: after a storm. Old fallen mossy trunks lie on deep black earth under a clear pale gold morning sky, and all over the black earth stand small "
     f"bright green seedlings. {EMPTY}", (1344, 768), 10)
 
+# ---------- chapter one of the longer game ----------
+# Two more grounds beside the old field. As before, the four seasons of one place share their words and seeds, and the meadow stays bare for the trees.
+GROUNDS = {
+    "stony": ("rich vermilion red, covered with a neat repeating pattern of fine gold rings",
+              "steep pale limestone cliffs and grey rocky hills with a few low thorn bushes and one tiny hermit's hut",
+              "one broad level stony bank of short thin grass, with many small flat pale stones lying in it"),
+    "windy": ("dark mulberry purple, covered with a neat repeating pattern of fine curling gold lines like wind",
+              "a long bare heath above a cold green sea with white wave tops, a few small bushes all bent over to the right and one tiny windmill",
+              "one broad level heath of short wind combed grass, every blade leaning to the right"),
+}
+for ground, (sky, far, near) in GROUNDS.items():
+    for season, words in SEASONS.items():
+        add("glade", f"glade_{ground}_{season}_v1",
+            f"SUBJECT: a very wide quiet landscape. The upper half is open flat decorative sky in one even colour, {sky}. Across the middle, small and far away, run "
+            f"{far}. In front of them lies {near}. It fills the whole lower half from side to side, smooth and bare of trees. "
+            f"{words.replace(', with strips of ripe golden wheat', '').replace(' and newly ploughed brown strips', '').replace(' and pale stubble fields', '')} {EMPTY}", (1536, 640), 6, WIDE)
+for season, turf in {"summer": "a thin strip of short thin green grass", "winter": "a thin strip of smooth white snow"}.items():
+    add("glade", f"earth_stony_{season}_v1",
+        f"SUBJECT: the ground of a stony hill cut straight down and seen from the side, very wide. Along the very top runs {turf}, level from side to side. Below it "
+        "lies a shallow layer of brown earth full of pale stones, and under that broken pale limestone rock in many flat blocks with thin dark cracks fills "
+        "everything down to the bottom.", (1536, 512), 6, WIDE)
+# What can be tried in the trial garden.
+for name, subject in {
+    "try_water": "a round brown clay watering pot with a long spout tips forward and pours a clear stream of blue water on dark brown garden earth, where one small green "
+                 "seedling stands. Bright sky.",
+    "try_ring": "a clean cut slice of a young tree trunk seen from the front, a perfect round disc of pale wood with four clear growth rings and brown bark. Many fine upright blue "
+                "streams of water run up the bark beside it. Green leaves above.",
+    "try_prune": "a long handled iron pruning hook cuts a thick leafy branch from a tree, and two cut branches already lie on the grass below. Clear sky.",
+    "try_birch": "one slim young birch with white bark, small black marks and a light airy crown of small bright green leaves stands alone on a green hill.",
+    "try_pine": "one broad dark green pine with a thick orange brown trunk and heavy crowded crowns of needles stands alone on a green hill.",
+    "try_empty": "one square garden bed of bare freshly raked brown earth between low woven willow fences. Nothing grows in it. Sunshine falls on it.",
+}.items():
+    add("cards", f"card_{name}_v1", f"SUBJECT: {subject}", CARD, 6)
+add("book", "riddle_v1", "SUBJECT: a grown monk in a plain brown habit kneels in a small walled garden and looks closely at two little green seedlings in two garden beds, one hand on his "
+    "chin, puzzled and curious. An open blank book lies beside him on the grass. Bright morning.", seeds=10)
+add("book", "stands_v1", "SUBJECT: the morning after a great storm. A few tall strong green pines and white birches stand upright and whole on a hill in golden sunlight, dark blue storm "
+    f"clouds roll away to the right, and one rainbow stands over the wood. {EMPTY}", (1344, 768), 10)
+for name, subject in {
+    "field": "one ancient tall pine stands alone in the middle of a wide green summer meadow under a blue sky.",
+    "bank": "one ancient pine and one ancient white birch stand side by side on a pale stony hillside among grey rocks under a red evening sky.",
+    "corner": "four ancient trees, pines and birches, stand close together on a windy heath above the sea. Their crowns lean to the right and leaves fly on the wind under a purple sky.",
+}.items():
+    add("book", f"wood_{name}_v1", f"SUBJECT: {subject} {EMPTY}", (1344, 768), 8)
+
 # ---------- the book itself ----------
 add("book", "border_tall_v2", "one long curling green vine with blue and red flowers, small strawberries and scattered gold dots "
     "climbs from the bottom to the top of the picture, painted straight on bare cream vellum. Bare vellum lies open on both sides of it.", (400, 1536), 12, VINE)
