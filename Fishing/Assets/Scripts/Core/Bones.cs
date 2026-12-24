@@ -134,17 +134,16 @@ namespace Fishing.Core
         /// </summary>
         public void Carry(Vector3 middle, Vector3 ahead, Vector3 back, float metres, Func<float, (float ahead, float axis, float deep, float wide)> girth, bool shown = false)
         {
-            back = Vector3.Normalize(back - ahead * Vector3.Dot(back, ahead)); var near = Vector3.Normalize(Vector3.Cross(ahead, back)); if (near.Z > 0) near = -near; bool small = metres < Small; var g = girth(small ? shown ? Math.Clamp(0.06f + metres * 1.75f, 0.20f, 0.48f) : 0.46f : 0.62f);
-            if (small && !shown)
+            back = Vector3.Normalize(back - ahead * Vector3.Dot(back, ahead)); var near = Vector3.Normalize(Vector3.Cross(ahead, back)); if (near.Z > 0) near = -near; bool small = metres < Small; var g = girth(small ? 0.46f : 0.62f);
+            if (small)
             {
-                // It lies in the open palm and on the fingers, its side toward the eyes, and nothing is before it. The other hand hangs. For others to see ("shown"), the hand is behind it instead.
-                var under = Vector3.Normalize(back * 0.80f + near * 0.60f); float up = Vector3.Dot(under, back), side = Vector3.Dot(under, near), half = MathF.Sqrt(up * up * g.deep * g.deep + side * side * g.wide * g.wide) * metres; float thin = Math.Clamp((0.23f - metres) / 0.08f, 0, 1); var fingers = Vector3.Normalize(back * 0.60f - near * 0.80f);
-                Hold(0, middle + ahead * (g.ahead * metres) + back * (g.axis * metres) - fingers * (0.030f * thin), ahead, under, half * 0.96f, new Vector3(-0.35f, -1, 0.1f)); Fingers(0, 16 + 8 * thin, 24 + 8 * thin, 16, 3, 2 - 30 * thin, 26 - 20 * thin, 8);
+                // It lies in the open palm and on the fingers, its side toward the eyes, and nothing is before it. The other hand hangs. For others to see ("shown"), the palm tips away from the body and the fingers lie flat, so that they do not hide it.
+                var under = shown ? back * 0.85f - near * 0.53f : back * 0.80f + near * 0.60f; float up = Vector3.Dot(under, back), side = Vector3.Dot(under, near), half = MathF.Sqrt(up * up * g.deep * g.deep + side * side * g.wide * g.wide) * metres; float thin = Math.Clamp((0.23f - metres) / 0.08f, 0, 1); var fingers = shown ? back * -0.53f - near * 0.85f : back * 0.60f - near * 0.80f;
+                Hold(0, middle + ahead * (g.ahead * metres) + back * (g.axis * metres) - fingers * (shown ? 0.040f : 0.030f * thin), ahead, under, half * 0.96f, new Vector3(-0.35f, -1, 0.1f)); if (shown) Fingers(0, 4, 8, 6, 2, -24, 6, 8); else Fingers(0, 16 + 8 * thin, 24 + 8 * thin, 16, 3, 2 - 30 * thin, 26 - 20 * thin, 8);
                 Hang(); return;
             }
             // The palm tips toward the eyes, so that the thumb comes up on the near side.
             var into = Vector3.Normalize(back * 0.90f - near * 0.42f); var belly = middle + ahead * (g.ahead * metres) + back * ((g.axis - g.deep) * metres); Hold(0, belly + near * (g.wide * metres * 0.35f), ahead, into, 0.002f, new Vector3(-0.5f, -1, -0.1f)); float open = Math.Clamp(g.wide * metres / 0.05f, 0, 1); Fingers(0, 34 - 14 * open, 44 - 14 * open, 26, 2, 8, 42, 14);
-            if (small) { Hang(); return; }
             g = girth(0.06f); float thick = (g.deep + g.wide) * 0.5f * metres; var tail = middle + ahead * (g.ahead * metres) + back * (g.axis * metres); Hold(1, tail, -ahead, Vector3.Normalize(back * 0.75f - near * 0.66f), thick, new Vector3(0.6f, -1, -0.1f)); float shut = Math.Clamp(1 - (thick - 0.012f) / 0.035f, 0, 1); Fingers(1, 30 + 28 * shut, 42 + 30 * shut, 28 + 18 * shut, 3, 14, 38, 16 + 8 * shut);
         }
 
