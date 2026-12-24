@@ -65,7 +65,7 @@ namespace Fishing.Core
         /// <summary>Two bones from their joint to an end, the middle joint pushed toward a side. Call after <see cref="Solve"/>; leaves the pose solved.</summary>
         void Reach(in Side l, Vector3 end, Quaternion endTurn, Vector3 toward, float early, float late)
         {
-            slide[l.A] = default; Solve(); var from = At[l.A]; var d = end - from; float far = d.Length(), most = (l.Long + l.Long2) * 0.998f; if (Loose && far > most * 0.9f) { slide[l.A] = d * (1 - most * 0.9f / far); Solve(); from = At[l.A]; d = end - from; far = d.Length(); } float least = MathF.Abs(l.Long - l.Long2) + 0.06f; if (far < 1e-4f) { d = Vector3.UnitZ; far = 1; } var n = d / far; far = Math.Clamp(far, least, most);
+            slide[l.A] = default; Solve(); var from = At[l.A]; var d = end - from; float far = d.Length(), most = (l.Long + l.Long2) * 0.998f; if (Loose && far > most * 0.9f) { slide[l.A] = d * (1 - most * 0.9f / far); Solve(); from = At[l.A]; d = end - from; far = d.Length(); } else if (l.A == arm[0].A || l.A == arm[1].A) { float lacks = MathF.Min(0.055f, far - most * 0.97f); if (lacks > 0) { slide[l.A] = d * (lacks / far); Solve(); from = At[l.A]; d = end - from; far = d.Length(); } } float least = MathF.Abs(l.Long - l.Long2) + 0.06f; if (far < 1e-4f) { d = Vector3.UnitZ; far = 1; } var n = d / far; far = Math.Clamp(far, least, most);
             float x = (l.Long * l.Long - l.Long2 * l.Long2 + far * far) / (2 * far), h = MathF.Sqrt(MathF.Max(0, l.Long * l.Long - x * x)); var side = toward - n * Vector3.Dot(toward, n); side = side.LengthSquared() < 1e-8f ? Vector3.UnitY : Vector3.Normalize(side); var mid = from + n * x + side * h; end = from + n * far;
             var way = Vector3.Normalize(mid - from); var way2 = Vector3.Normalize(end - mid); var hinge = Vector3.Normalize(Vector3.Cross(side, n)); if (Vector3.Dot(hinge, Vector3.Cross(way, way2)) < 0) hinge = -hinge;
             var upper = Look(way, hinge) * Quaternion.Conjugate(Look(l.Way, l.Hinge)); var lower = Look(way2, hinge) * Quaternion.Conjugate(Look(l.Way2, l.Hinge));
@@ -125,18 +125,31 @@ namespace Fishing.Core
         /// <summary>The left hand around the rod above the reel, as when it rests.</summary>
         public void Fore(Vector3 place, Vector3 axis, Vector3 up) { var right = Vector3.Normalize(Vector3.Cross(up, axis)); Hold(0, place, axis, Vector3.Normalize(right * 0.55f + up * 0.8f), 0.014f, -right * 0.7f - Vector3.UnitY); Fingers(0, 58, 72, 44, 3, 24, 30, 26); }
 
+        /// <summary>A fish shorter than this, in metres, lies in one hand.</summary>
+        public const float Small = 0.24f;
+
         /// <summary>
         /// Holds a fish: the left hand under its belly behind the gills, and the right one around the root of the tail, unless the fish is so small that one hand does. "Girth" tells of
         /// a place between the tail's root (0) and the snout (1), as shares of the length: how far ahead of the middle, how high the axis lies, half the depth and half the width.
         /// </summary>
-        public void Carry(Vector3 middle, Vector3 ahead, Vector3 back, float metres, Func<float, (float ahead, float axis, float deep, float wide)> girth)
+        public void Carry(Vector3 middle, Vector3 ahead, Vector3 back, float metres, Func<float, (float ahead, float axis, float deep, float wide)> girth, bool shown = false)
         {
-            back = Vector3.Normalize(back - ahead * Vector3.Dot(back, ahead)); var near = Vector3.Normalize(Vector3.Cross(ahead, back)); if (near.Z > 0) near = -near; bool small = metres < 0.24f; var g = girth(small ? 0.50f : 0.62f);
+            back = Vector3.Normalize(back - ahead * Vector3.Dot(back, ahead)); var near = Vector3.Normalize(Vector3.Cross(ahead, back)); if (near.Z > 0) near = -near; bool small = metres < Small; var g = girth(small ? shown ? Math.Clamp(0.06f + metres * 1.75f, 0.20f, 0.48f) : 0.46f : 0.62f);
+            if (small && !shown)
+            {
+                // It lies in the open palm and on the fingers, its side toward the eyes, and nothing is before it. The other hand hangs. For others to see ("shown"), the hand is behind it instead.
+                var under = Vector3.Normalize(back * 0.80f + near * 0.60f); float up = Vector3.Dot(under, back), side = Vector3.Dot(under, near), half = MathF.Sqrt(up * up * g.deep * g.deep + side * side * g.wide * g.wide) * metres; float thin = Math.Clamp((0.23f - metres) / 0.08f, 0, 1); var fingers = Vector3.Normalize(back * 0.60f - near * 0.80f);
+                Hold(0, middle + ahead * (g.ahead * metres) + back * (g.axis * metres) - fingers * (0.030f * thin), ahead, under, half * 0.96f, new Vector3(-0.35f, -1, 0.1f)); Fingers(0, 16 + 8 * thin, 24 + 8 * thin, 16, 3, 2 - 30 * thin, 26 - 20 * thin, 8);
+                Hang(); return;
+            }
             // The palm tips toward the eyes, so that the thumb comes up on the near side.
             var into = Vector3.Normalize(back * 0.90f - near * 0.42f); var belly = middle + ahead * (g.ahead * metres) + back * ((g.axis - g.deep) * metres); Hold(0, belly + near * (g.wide * metres * 0.35f), ahead, into, 0.002f, new Vector3(-0.5f, -1, -0.1f)); float open = Math.Clamp(g.wide * metres / 0.05f, 0, 1); Fingers(0, 34 - 14 * open, 44 - 14 * open, 26, 2, 8, 42, 14);
-            if (small) { Hold(1, Shoulder(1) + new Vector3(0.09f, -0.50f, 0.10f), Vector3.UnitZ, -Vector3.UnitX, 0, new Vector3(0.6f, 0, -1)); Fingers(1, 18, 26, 16, 3, 0, 12, 12); return; }
+            if (small) { Hang(); return; }
             g = girth(0.06f); float thick = (g.deep + g.wide) * 0.5f * metres; var tail = middle + ahead * (g.ahead * metres) + back * (g.axis * metres); Hold(1, tail, -ahead, Vector3.Normalize(back * 0.75f - near * 0.66f), thick, new Vector3(0.6f, -1, -0.1f)); float shut = Math.Clamp(1 - (thick - 0.012f) / 0.035f, 0, 1); Fingers(1, 30 + 28 * shut, 42 + 30 * shut, 28 + 18 * shut, 3, 14, 38, 16 + 8 * shut);
         }
+
+        /// <summary>The right arm hangs beside the body.</summary>
+        void Hang() { Hold(1, Shoulder(1) + new Vector3(0.09f, -0.50f, 0.10f), Vector3.UnitZ, -Vector3.UnitX, 0, new Vector3(0.6f, 0, -1)); Fingers(1, 18, 26, 16, 3, 0, 12, 12); }
 
         /// <summary>The turn that takes z to one way and y as near as it can to another.</summary>
         static Quaternion Look(Vector3 z, Vector3 y) { var x = Vector3.Normalize(Vector3.Cross(y, z)); y = Vector3.Cross(z, x); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1))); }

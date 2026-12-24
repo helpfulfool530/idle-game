@@ -62,7 +62,7 @@ namespace Fishing.View
         static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
 
         /// <summary>Holds up a fish that was landed: its middle, the way of its head and of its back. Comes after <see cref="Show"/>.</summary>
-        public void Present(string kind, Vector3 middle, Vector3 ahead, Vector3 back, float metres) { arms.Bones.Rest(); arms.Bones.Solve(); arms.Carry(kind, middle, ahead, back, metres); arms.Show(); }
+        public void Present(string kind, Vector3 middle, Vector3 ahead, Vector3 back, float metres, float plump) { arms.Bones.Rest(); arms.Bones.Solve(); arms.Carry(kind, middle, ahead, back, metres, plump); arms.Show(); }
 
         static GameObject MakeBait(Bait b, Transform parent)
         {

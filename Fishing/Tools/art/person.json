@@ -269,11 +269,13 @@
   },
   "jacket_green": {
    "from": "outfit_male_casualsuit05.jpg",
-   "size": 1024
+   "size": 1024,
+   "jeans": 0.8
   },
   "jacket_blue": {
    "from": "outfit_male_casualsuit05.jpg",
    "size": 1024,
+   "jeans": 0.8,
    "tint": [
     0.78,
     0.88,

@@ -25,6 +25,7 @@ namespace Fishing.View
         }
 
         public int Count { get; private set; }
+        public string Use => prop.Use;
 
         public void Add(Vector3 at, Quaternion turn, Vector3 scale)
         {
@@ -50,21 +51,6 @@ namespace Fishing.View
                     var p = paint[part]; p.worldBounds = s.Bounds; p.shadowCastingMode = far < shadowsUntil ? shadows : ShadowCastingMode.Off;
                     for (int i = 0; i < s.Ready.Length; i += 511) Graphics.RenderMeshInstanced(p, mesh, part, s.Ready, Mathf.Min(511, s.Ready.Length - i), i);
                 }
-            }
-        }
-
-        /// <summary>Copies that are always far away, made into one still mesh for each material.</summary>
-        public static void Bake(Prop prop, List<Matrix4x4> places, Transform parent)
-        {
-            if (places.Count == 0) return;
-            var mesh = prop.Meshes[prop.Meshes.Length - 1];
-            for (int part = 0; part < mesh.subMeshCount && part < prop.Materials.Length; part++)
-            {
-                if (mesh.GetIndexCount(part) == 0) continue;
-                var c = new CombineInstance[places.Count]; for (int i = 0; i < c.Length; i++) c[i] = new CombineInstance { mesh = mesh, subMeshIndex = part, transform = places[i] };
-                var all = new Mesh { name = "far " + prop.Id, indexFormat = IndexFormat.UInt32 }; all.CombineMeshes(c, true, true);
-                var m = new Material(prop.Materials[part]); m.SetFloat("_Sway", 0); m.SetFloat("_Flutter", 0); m.SetFloat("_Round", 0); m.SetFloat("_Vary", 0);
-                Landscape.Still("far " + prop.Id, all, m, parent, false);
             }
         }
     }

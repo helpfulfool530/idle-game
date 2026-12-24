@@ -125,6 +125,12 @@ def grade(rgb, k, body):
             if len(c): t[x], b[x] = c[0], c[-1]
         up = 1 - np.clip((np.arange(h)[:, None] - t) / np.maximum(1, b - t), 0, 1); wash = smooth(k.get('backfrom', 0.35), 0.8, up)[..., None]
         rgb = rgb * (1 + (np.array(k['backtint'], np.float32) - 1) * wash)
+    if 'mauve' in k:
+        # A lavender sheen that no such fish has: what is bluer than green turns to silver with a breath of olive.
+        over = np.clip((rgb[..., 2] - rgb[..., 1] * 0.90) / 0.10, 0, 1) * k['mauve'] * body; g = rgb[..., 1]; warm = np.stack([g * 1.03, g, g * 0.83], 2); rgb = rgb * (1 - over[..., None]) + warm * over[..., None]
+    for x0, y0, x1, y1, wide, much in k.get('soften', []):
+        # A hard dark edge, given as a line: there the darkest parts rise toward their surroundings.
+        w = rgb.shape[1]; line = np.zeros(rgb.shape[:2], np.uint8); cv2.line(line, (int(x0 * w / 1000), int(y0 * w / 1000)), (int(x1 * w / 1000), int(y1 * w / 1000)), 1, max(1, int(wide * w / 1000))); m = blur(line.astype(np.float32), 5); soft = blur(rgb, 11); dark = np.clip(1 - rgb.mean(axis=2) / np.maximum(soft.mean(axis=2), 0.02), 0, 1) * 2.2; rgb = rgb + (soft - rgb) * (np.clip(dark, 0, 1) * m * much)[..., None]
     return np.clip(rgb, 0, 1)
 
 
@@ -173,6 +179,8 @@ def make(id, folder, look=None):
     for f in k.get('erase', []):
         # Fins of the far side that peep out: the game makes its own.
         gone = np.zeros((h, w), np.uint8); cv2.fillPoly(gone, [(np.array(f).reshape(-1, 2) * w / 1000).round().astype(np.int32)], 1); outline = outline & (gone == 0)
+    # Slivers along the back and the belly are no fins: they would stand out as a pale rim when the fish is turned.
+    apart = (outline & ~body).astype(np.uint8); fins = cv2.morphologyEx(apart, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17))); outline = outline & (cv2.dilate(fins, np.ones((9, 9), np.uint8)) > 0)
     outline = outline | body; skin = blur(body.astype(np.float32), 2)
     # Fins: bright rays let less light through than the skin between them. Thin edges fade.
     v = rgb.max(axis=2); near = blur(v, 14); ray = np.clip(0.5 + (blur(v, 1) - near) / np.maximum(near, 0.06) * 0.9, 0, 1); far = cv2.distanceTransform(outline.astype(np.uint8), cv2.DIST_L2, 5)
@@ -201,7 +209,7 @@ def make(id, folder, look=None):
     Image.fromarray(u8(c)).save(p + '_colour.bytes', 'JPEG', quality=90, subsampling=0); Image.fromarray(u8(mask)).save(p + '_mask.bytes', 'PNG', optimize=True)
     Image.fromarray(u8(np.stack([enc(r), enc(gr), silver], 2))).save(p + '_bump.bytes', 'JPEG', quality=90, subsampling=0)
     ys, xs = np.where(outline); R = lambda s: [round(float(q), 1) for q in s]
-    json.dump(dict(w=w, h=h, x0=float(xs.min()), x1=float(max(xs.max(), x[-1])), body0=round(float(x[0]), 1), body1=round(float(x[-1]), 1), top=R(top), bottom=R(bottom), wide=k['wide'], pectoral=R(np.array(k['pectoral']) * w / 1000), pelvic=R(np.array(k.get('pelvic', [])) * w / 1000)), open(p + '.json', 'w'))
+    json.dump(dict(w=w, h=h, x0=float(xs.min()), x1=float(max(xs.max(), x[-1])), body0=round(float(x[0]), 1), body1=round(float(x[-1]), 1), top=R(top), bottom=R(bottom), wide=k['wide'], pectoral=R(np.array(k['pectoral']) * w / 1000), pelvic=R(np.array(k.get('pelvic', [])) * w / 1000), eye=R(np.array(k.get('eye', [])) * w / 1000)), open(p + '.json', 'w'))
     print(id, w, h, 'KB', [os.path.getsize(p + e) // 1024 for e in ('_colour.bytes', '_mask.bytes', '_bump.bytes')])
 
 

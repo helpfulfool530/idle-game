@@ -16,7 +16,7 @@ namespace Fishing.View
         static Vector3 V(float r, float g, float b) => new Vector3(r, g, b);
 
         readonly Light light; readonly Transform dome, rain; readonly ParticleSystem drops; readonly ColorAdjustments grade;
-        float seconds, under; Vector2 drift; bool lampOn;
+        float seconds, under; Vector2 drift; bool lampOn; readonly RenderTexture clouds; readonly Material draws; Vector3 drawnFor; float drawnCover = -1; int column; const int Columns = 32;
 
         /// <summary>How dark it is, from 0 (day) to 1 (night), and the rain, for the sounds.</summary>
         public float Night, Rain, Wind;
@@ -26,6 +26,8 @@ namespace Fishing.View
             var g = new GameObject("Sun"); light = g.AddComponent<Light>(); light.type = LightType.Directional; light.shadows = LightShadows.Soft; light.shadowBias = 0.6f; light.shadowNormalBias = 0.5f;
             RenderSettings.sun = light; RenderSettings.fog = false; RenderSettings.skybox = null; RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = Color.black;
             Shader.SetGlobalTexture("_Noise", Art.Noise()); Shader.SetGlobalTexture("_Waves", Art.Waves());
+            clouds = new RenderTexture(4096, 1024, 0, RenderTextureFormat.ARGBHalf) { name = "clouds", wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; clouds.Create(); Shader.SetGlobalTexture("_CloudMap", clouds);
+            draws = new Material(Art.Shader("Clouds")); draws.SetVector("_CloudSize", new Vector4(clouds.width, clouds.height)); draws.SetTexture("_CloudBody", Art.Cloud());
 
             var s = new Shape();
             for (int y = 0; y <= 16; y++) for (int x = 0; x <= 24; x++) { float a = x * Mathf.PI / 12, b = y * Mathf.PI / 16; var d = new Vector3(Mathf.Sin(b) * Mathf.Cos(a), -Mathf.Cos(b), Mathf.Sin(b) * Mathf.Sin(a)); s.Point(d, -d, Vector2.zero); }
@@ -44,6 +46,14 @@ namespace Fishing.View
             var bloom = profile.Add<Bloom>(true); bloom.intensity.Override(0.35f); bloom.threshold.Override(1.1f); bloom.scatter.Override(0.65f);
             grade = profile.Add<ColorAdjustments>(true); grade.postExposure.Override(0); grade.contrast.Override(2); grade.saturation.Override(4);
             var edge = profile.Add<Vignette>(true); edge.intensity.Override(0.17f); edge.smoothness.Override(0.5f);
+        }
+
+        /// <summary>Draws the clouds anew, a few columns of their picture each frame, or all of it when the hour has jumped.</summary>
+        void Clouds(Vector3 sun, float cover)
+        {
+            bool all = (sun - drawnFor).sqrMagnitude > 0.0009f || Mathf.Abs(cover - drawnCover) > 0.06f; if (all) column = 0; if (column == 0) { drawnFor = sun; drawnCover = cover; }
+            int wide = clouds.width / Columns; var c = CommandBufferPool.Get("clouds"); c.SetRenderTarget(clouds); c.SetViewport(new Rect(all ? 0 : column * wide, 0, all ? clouds.width : wide, clouds.height));
+            c.EnableScissorRect(new Rect(all ? 0 : column * wide, 0, all ? clouds.width : wide, clouds.height)); c.DrawProcedural(Matrix4x4.identity, draws, 0, MeshTopology.Triangles, 3); c.DisableScissorRect(); Graphics.ExecuteCommandBuffer(c); CommandBufferPool.Release(c); column = (column + 1) % Columns;
         }
 
         static Vector3 At(Vector3[] table, float deg)
@@ -81,6 +91,7 @@ namespace Fishing.View
             Shader.SetGlobalVector("_Air", new Vector4(0.0008f + 0.0035f * w.Rain + 0.0007f * cover, 0.013f * w.Mist, 3.6f, Mathf.Clamp01(w.Rain * 2.5f)));
             Shader.SetGlobalVector("_WindNow", new Vector4(Mathf.Cos(w.WindAngle), Mathf.Sin(w.WindAngle), Wind, seconds));
             Shader.SetGlobalVector("_Clouds", new Vector4(cover, drift.x, drift.y, 1.25f)); Shader.SetGlobalVector("_Stars", new Vector4(M.Smooth(-6, -14, deg) * 0.05f, 0, 0, 0));
+            Clouds(from, cover);
             var lamp = eye.position + eye.up * 0.12f; Shader.SetGlobalVector("_LampPos", lamp); Shader.SetGlobalVector("_LampDir", (eye.forward - eye.up * 0.05f).normalized); Set("_LampLight", lampOn ? V(1.6f, 1.45f, 1.15f) * Mathf.Lerp(0.4f, 1, Night) : Vector3.zero);
 
             // Eyes grow used to the dark, though never quite.

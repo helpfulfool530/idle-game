@@ -17,6 +17,10 @@ Shader "Fishing/Thing"
         _Fade ("Metres at which it has shrunk away, 0 for never", Float) = 0
         _Round ("Normals of a round crown", Range(0,1)) = 0
         _Fuller ("Fuller leaves with distance, 0 where the small pictures keep their cover", Range(0,1)) = 0.22
+        _Paint ("How much the colours of the corners count", Range(0,1)) = 0
+        _Far ("Metres beyond which its picture stands in for it, 0 for never", Float) = 0
+        _Glow ("Light of its own", Color) = (0,0,0,0)
+        _Weave ("Cloth: folds, threads and a soft rim", Range(0,2)) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
     SubShader
@@ -29,20 +33,28 @@ Shader "Fishing/Thing"
         TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
         TEXTURE2D(_MaskTex); SAMPLER(sampler_MaskTex);
         CBUFFER_START(UnityPerMaterial)
-            float4 _MainTex_ST, _Tint;
-            float _Bump, _Rough, _Cut, _Thin, _Sway, _Flutter, _Vary, _Fade, _Round, _Fuller;
+            float4 _MainTex_ST, _Tint, _Glow;
+            float _Bump, _Rough, _Cut, _Thin, _Sway, _Flutter, _Vary, _Fade, _Round, _Fuller, _Paint, _Far, _Weave;
         CBUFFER_END
-        struct A { float4 pos : POSITION; float3 n : NORMAL; float4 t : TANGENT; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
-        struct V { float4 clip : SV_POSITION; float2 uv : TEXCOORD0; float3 pos : TEXCOORD1; float3 n : TEXCOORD2; float4 t : TEXCOORD3; float vary : TEXCOORD4; };
+        struct A { float4 pos : POSITION; float3 n : NORMAL; float4 t : TANGENT; float2 uv : TEXCOORD0; float4 paint : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+        struct V { float4 clip : SV_POSITION; float2 uv : TEXCOORD0; float3 pos : TEXCOORD1; float3 n : TEXCOORD2; float4 t : TEXCOORD3; float vary : TEXCOORD4; float3 paint : TEXCOORD5; float gone : TEXCOORD6; };
 
         void Place(A i, out float3 pos, out float3 n, out float3 foot)
         {
             foot = TransformObjectToWorld(float3(0, 0, 0));
             float3 p = i.pos.xyz;
+            if (_Far > 0 && distance(foot.xz, _WorldSpaceCameraPos.xz) > _Far * 1.01) p = 0;
             if (_Fade > 0) p *= 1 - smoothstep(_Fade * 0.7, _Fade, distance(foot, _WorldSpaceCameraPos));
             pos = TransformObjectToWorld(p); n = TransformObjectToWorldNormal(i.n);
             if (_Round > 0) n = normalize(lerp(n, normalize(pos - foot - float3(0, 0.35 * (pos.y - foot.y), 0) + float3(0, 0.3, 0)), _Round));
             if (_Sway + _Flutter > 0) pos = Blown(pos, foot, _Sway, _Flutter);
+        }
+        // Clothes that hang loosely: soft folds that run mostly one way, as a height.
+        float Folds(float2 uv)
+        {
+            float2 bent = uv + (SAMPLE_TEXTURE2D(_Noise, sampler_Noise, uv * 1.3).rg - 0.5) * 0.10;
+            float a = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, bent * float2(2.6, 1.1)).r, b = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, bent.yx * float2(1.7, 3.1) + 0.37).r;
+            return (1 - abs(2 * a - 1)) * 0.65 + (1 - abs(2 * b - 1)) * 0.35;
         }
         // Keeps leaves from thinning out with distance.
         float Alpha(float2 uv)
@@ -70,18 +82,25 @@ Shader "Fishing/Thing"
                 o.t = float4(TransformObjectToWorldDir(i.t.xyz), i.t.w * GetOddNegativeScale());
                 o.clip = TransformWorldToHClip(o.pos); o.uv = TRANSFORM_TEX(i.uv, _MainTex);
                 o.vary = frac(sin(dot(floor(foot.xz * 10), float2(12.9898, 78.233))) * 43758.5453) - 0.5;
-                return o;
+                o.paint = lerp(1, i.paint.rgb, _Paint); o.gone = _Far > 0 ? Handed(foot, _Far) : 0; return o;
             }
             half4 frag(V i) : SV_Target
             {
+                if (_Far > 0) clip(Grain(i.clip.xy) - i.gone);
                 float4 c = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv) * _Tint; float a = 1;
                 if (_Cut > 0) { a = saturate((Alpha(i.uv) - _Cut) / max(fwidth(c.a), 0.0001) + 0.5); clip(a - 0.02); }
-                c.rgb *= 1 + _Vary * i.vary * float3(1.5, 1, 0.6);
+                c.rgb *= i.paint; c.rgb *= 1 + _Vary * i.vary * float3(1.5, 1, 0.6);
                 float3 n = normalize(i.n), view = normalize(_WorldSpaceCameraPos - i.pos);
                 if (_Bump > 0) { float3 t = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _Bump); n = BumpFrom(t, n, float4(normalize(i.t.xyz + 1e-5), i.t.w)); }
+                if (_Weave > 0)
+                {
+                    const float e = 0.004; float h = Folds(i.uv); float2 d = float2(Folds(i.uv + float2(e, 0)) - h, Folds(i.uv + float2(0, e)) - h) / e;
+                    float thread = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, i.uv * 23).a - 0.5; n = BumpFrom(normalize(float3(-d * 0.050 * _Weave, 1)), n, float4(normalize(i.t.xyz + 1e-5), i.t.w));
+                    c.rgb *= (1 + 0.24 * _Weave * (h - 0.62)) * (1 + 0.22 * _Weave * thread); c.rgb *= 1 + 0.35 * _Weave * pow(1 - saturate(dot(n, view)), 3);
+                }
                 float3 mask = SAMPLE_TEXTURE2D(_MaskTex, sampler_MaskTex, i.uv).rgb;
                 float wet = _Air.w * saturate(n.y + 0.4);
-                float3 col = LitBy(i.pos, n, view, c.rgb * (1 - 0.3 * wet), _Rough * mask.g * (1 - 0.5 * wet), mask.r, _Thin);
+                float3 col = LitBy(i.pos, n, view, c.rgb * (1 - 0.3 * wet), _Rough * mask.g * (1 - 0.5 * wet), mask.r, _Thin) + _Glow.rgb * c.rgb;
                 return half4(InAir(col, i.pos), a);
             }
             ENDHLSL
@@ -109,9 +128,9 @@ Shader "Fishing/Thing"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
-            struct S { float4 clip : SV_POSITION; float2 uv : TEXCOORD0; };
-            S vert(A i) { S o; UNITY_SETUP_INSTANCE_ID(i); float3 p, n, f; Place(i, p, n, f); o.clip = TransformWorldToHClip(p); o.uv = TRANSFORM_TEX(i.uv, _MainTex); return o; }
-            half4 frag(S i) : SV_Target { if (_Cut > 0) clip(Alpha(i.uv) - _Cut); return i.clip.z; }
+            struct S { float4 clip : SV_POSITION; float2 uv : TEXCOORD0; float gone : TEXCOORD1; };
+            S vert(A i) { S o; UNITY_SETUP_INSTANCE_ID(i); float3 p, n, f; Place(i, p, n, f); o.clip = TransformWorldToHClip(p); o.uv = TRANSFORM_TEX(i.uv, _MainTex); o.gone = _Far > 0 ? Handed(f, _Far) : 0; return o; }
+            half4 frag(S i) : SV_Target { if (_Far > 0) clip(Grain(i.clip.xy) - i.gone); if (_Cut > 0) clip(Alpha(i.uv) - _Cut); return i.clip.z; }
             ENDHLSL
         }
     }

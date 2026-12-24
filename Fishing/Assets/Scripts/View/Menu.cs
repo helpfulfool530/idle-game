@@ -211,6 +211,7 @@ namespace Fishing.View
             Ui.Label(box, tl, 40, -34, 440, 50, s.Name, 38, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(box, tl, 41, -80, 440, 30, s.Latin, 21, Ui.Quiet, TextAnchor.UpperLeft, Ui.Slant); Ui.Label(box, tl, 41, -114, 440, 30, Catch.Classes[c.Class] + (g.Record ? ", your heaviest so far" : ""), 22, gold, TextAnchor.UpperLeft, Ui.Bold);
             void Row(int i, string a, string b) { Ui.Label(box, tl, 41, -170 - i * 34, 200, 30, a, 21, Ui.Quiet); Ui.Label(box, tl, 180, -170 - i * 34, 300, 30, b, 21, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); }
             Row(0, "Weight", Units.Weight(c.Weight)); Row(1, "Length", Units.Size(c.Length)); Row(2, "Market", Units.Money(c.Price)); Row(3, "Caught at", $"{Sky.Clock(c.Hours)}, {Units.Deep(c.Depth)} deep"); Ui.Label(box, tl, 41, -326, 440, 170, s.Fact, 20, Ui.Paper).lineSpacing = 1.12f; bool full = S.Net.Count >= Save.NetHolds;
+            Ui.Label(box, bl, 41, 104, 440, 26, "Drag the fish with the mouse to turn it", 18, Ui.Quiet);
             Ui.Press(box, bl, 40, 36, 214, 56, full ? "Net is full" : "Keep (K)", () => g.Keep(true), true, !full, 22); Ui.Press(box, br, -40, 36, 214, 56, "Release (R)", () => g.Keep(false), false, true, 22);
         }
     }

@@ -9,18 +9,21 @@ namespace Fishing.View
     public sealed class MateView
     {
         public readonly Mate Who; readonly GameObject root = new GameObject("mate"), handle, blank; readonly Transform float_, crank, rotor; readonly Person person;
-        readonly Shape rodShape = new Shape(); readonly Mesh rod = new Mesh { name = "mate rod" }, line = new Mesh { name = "mate line" }; readonly Text name; FishBody fish; readonly List<Vector3> p = new List<Vector3>(), path = new List<Vector3>(), nodes = new List<Vector3>(); readonly List<float> thick = new List<float>(); readonly List<Color> c = new List<Color>(); readonly List<int> t = new List<int>(); float stride, yaw, bend, height, lean, turned, winding; Vector3 feet; bool begun; Doing before;
+        readonly Shape rodShape = new Shape(); readonly Mesh rod = new Mesh { name = "mate rod" }, line = new Mesh { name = "mate line" }; readonly Text name; FishBody fish; readonly List<Vector3> p = new List<Vector3>(), path = new List<Vector3>(), nodes = new List<Vector3>(); readonly List<float> thick = new List<float>(); readonly List<Color> c = new List<Color>(); readonly List<int> t = new List<int>(); float thrown, stride, yaw, bend, height, lean, turned, winding, weighs; Vector3 feet; bool begun; Doing before;
 
         static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
 
         public MateView(Mate who, Transform labels)
         {
-            Who = who; person = new Person(Person.Folk[who.Id % Person.Folk.Length], root.transform); handle = new GameObject("handle"); handle.transform.SetParent(root.transform, false); (crank, rotor) = RodView.Handle(handle.transform);
+            Who = who; person = new Person(Person.Folk[(who.Id + Shift) % Person.Folk.Length], root.transform); handle = new GameObject("handle"); handle.transform.SetParent(root.transform, false); (crank, rotor) = RodView.Handle(handle.transform);
             Transform Part(string n, Shape s, Material m, Transform to) { var g = Landscape.Still(n, s.Make(n), m, to); return g.transform; }
             rod.MarkDynamic(); line.MarkDynamic(); blank = Landscape.Still("rod", rod, Art.Plain(new Color(0.04f, 0.05f, 0.055f), 0.3f), root.transform); Landscape.Still("line", line, Art.Line(new Color(0.8f, 0.84f, 0.8f, 1)), root.transform, false);
             var f = new Shape(); f.Tube(new[] { V(0, -0.12f, 0), V(0, -0.05f, 0), V(0, 0.01f, 0) }, new[] { 0.002f, 0.006f, 0.003f }, 8, 1, 1, true); float_ = Part("float", f, Art.Plain(new Color(0.13f, 0.17f, 0.11f), 0.4f), root.transform); f = new Shape(); f.Tube(new[] { V(0, 0.01f, 0), V(0, 0.075f, 0) }, new[] { 0.003f, 0.0028f }, 8, 1, 1, true); Part("tip", f, Art.Plain(new Color(1.6f, 0.34f, 0.05f), 0.5f), float_);
             name = Ui.Shadowed(Ui.Label(labels, new Vector2(0, 0), 0, 0, 260, 30, who.Name, 20, Ui.Paper, TextAnchor.LowerCenter, Ui.Bold)); name.rectTransform.pivot = new Vector2(0.5f, 0);
         }
+
+        /// <summary>Gives the friends other bodies than their own, for tests.</summary>
+        public static int Shift;
 
         public void Show(float dt, Camera eye, WaterView water, Sound sound)
         {
@@ -30,7 +33,8 @@ namespace Fishing.View
 
             // The rod, held in the right hand at the hip and bent by what is on the line. With a big fish in both hands it lies aside.
             var kind = Shop.Rods[b.Rod]; float metres = holds ? Species.All[b.Kind].Length(b.Weight) / 100 : 0; bool aside = holds && metres >= 0.24f; float angle = Mathf.Lerp(b.Doing == Doing.Ready ? 38 : fights ? 34 : 20, 74, Mathf.SmoothStep(0, 1, b.Raised)); angle = Mathf.Lerp(angle, 128, Mathf.SmoothStep(0, 1, b.Back)); if (holds) angle = 62;
-            var right = turn * Vector3.right; var grip = holds ? person.FromHips(0.34f, -0.02f, 0.14f) : person.FromHips(0.19f - 0.03f * b.Raised + 0.06f * b.Back, 0.16f + 0.10f * b.Raised + 0.28f * b.Back, 0.34f - 0.20f * b.Back); var axis = turn * Quaternion.Euler(-angle, -2, 0) * Vector3.forward; var over = Vector3.Cross(axis, right).normalized;
+            // The butt points past the right hip, so that the left hand gets to the reel and to the grip above it.
+            thrown = Mathf.MoveTowards(thrown, b.Doing == Doing.Casting ? 1 : 0, dt * 5); var right = turn * Vector3.right; var grip = holds ? person.FromHips(0.34f, -0.02f, 0.14f) : person.FromHips(0.15f - 0.02f * b.Raised + 0.02f * b.Back, 0.16f + 0.10f * b.Raised + 0.28f * b.Back + 0.12f * thrown, 0.27f + 0.03f * b.Raised - 0.12f * b.Back + 0.13f * thrown); var axis = turn * Quaternion.Euler(-angle, holds ? -2 : -13, 0) * Vector3.forward; var over = Vector3.Cross(axis, right).normalized;
             Vector3 end = b.Doing == Doing.Ready || b.Doing == Doing.Landed ? grip + axis * kind.Length + Vector3.down : fights ? L(a.Fish, b.Fish) : L(a.Float, b.Float), tip = grip + axis * kind.Length, way = (end - tip).normalized;
             float want = fights ? b.Pull / 9.81f : 0.05f; bend = Mathf.Lerp(bend, want, 1 - Mathf.Exp(-dt * 12)); float k = 0.88f * kind.Give / 0.34f * Mathf.Min(1.7f, bend / kind.Load) + 0.012f; var side = way - axis * Vector3.Dot(way, axis); nodes.Clear(); thick.Clear(); var at = grip + axis * 0.26f; const int n = 14; float step = (kind.Length - 0.26f) / n;
             for (int i = 0; i <= n; i++) { float u = i / (float)n; nodes.Add(at); thick.Add(Mathf.Lerp(0.0075f, 0.0016f, u)); at += (axis + side * (k * 1.25f * Mathf.Pow(u, 1.6f))).normalized * step; } tip = nodes[nodes.Count - 1];
@@ -38,11 +42,11 @@ namespace Fishing.View
 
             // The reel turns while line comes in. The left hand is on its knob in a fight, at the butt for a cast, on the fore grip at rest.
             winding = Mathf.MoveTowards(winding, b.LineOut < a.LineOut - 0.004f && b.Doing != Doing.Ready ? 1 : 0, dt * 4); turned += dt * 420 * winding; crank.localRotation = Quaternion.Euler(turned, 0, 0); rotor.localRotation = Quaternion.Euler(0, 0, turned * 5.1f); var mouth = person.FromHips(0, 0.30f, 0.40f + 0.12f * metres);
-            if (holds) person.Carry(Species.All[b.Kind].Id, mouth, -right, Vector3.up, metres); if (!aside) person.Rod(grip, axis, over);
-            if (!holds) { if (fights || winding > 0.05f) person.Crank(crank.TransformPoint(V(-0.043f, -0.05f, 0)), axis, over); else if (b.Back > 0.05f || b.Doing == Doing.Casting) person.Fore(grip - axis * 0.31f, axis, over); else person.Fore(grip + axis * 0.19f, axis, over); }
+            if (holds) person.Carry(Species.All[b.Kind].Id, mouth, -right, Vector3.up, metres, Mathf.Sqrt(Species.Plump(b.Weight)), true); if (!aside) person.Rod(grip, axis, over);
+            if (!holds) { if (fights || winding > 0.05f) person.Crank(crank.TransformPoint(V(-0.043f, -0.05f, 0)), axis, over); else if (b.Back > 0.05f || b.Doing == Doing.Casting) person.Fore(grip - axis * 0.31f, axis, over); else person.Fore(grip + axis * 0.16f, axis, over); }
             person.Show();
 
-            Line(b, tip, end, eye, L(a.Float, b.Float)); bool has = b.Kind != 255 && (fights || holds); if (has) { var sp = Species.All[b.Kind]; if (fish == null || fish.Kind != sp.Id) { Drop(); fish = new FishBody(sp.Id); } float m = sp.Length(b.Weight) / 100; if (holds) fish.Show(mouth, -right, m, 0.1f, dt); else fish.Show(end, moved.sqrMagnitude > 0 ? RodView.U(b.Fish) - RodView.U(a.Fish) : Vector3.zero, m, 0.8f, dt); } else fish?.Hide();
+            Line(b, tip, end, eye, L(a.Float, b.Float)); bool has = b.Kind != 255 && (fights || holds); if (has) { var sp = Species.All[b.Kind]; if (fish == null || fish.Kind != sp.Id) { Drop(); fish = new FishBody(sp.Id, b.Weight); weighs = b.Weight; } if (weighs != b.Weight) { fish.Be(b.Weight); weighs = b.Weight; } float m = sp.Length(b.Weight) / 100; if (holds) fish.Lie(mouth, Quaternion.LookRotation(-right), m, Time.time); else fish.Show(end, moved.sqrMagnitude > 0 ? RodView.U(b.Fish) - RodView.U(a.Fish) : Vector3.zero, m, 0.8f, dt); } else fish?.Hide();
             if (before == Doing.Casting && b.Doing == Doing.Waiting) { var w = RodView.U(b.Float); water.Ring(w, 0.7f); sound.Splash(w, 0.2f); } if (before != Doing.Landed && b.Doing == Doing.Landed) { var w = RodView.U(b.Fish); w.y = 0; water.Ring(w, 1); sound.Splash(w, 0.4f); } before = b.Doing;
 
             var up = eye.WorldToScreenPoint(on + Vector3.up * 2.02f); float far = Vector3.Distance(eye.transform.position, on); bool see = up.z > 0 && far < 90; name.enabled = see; if (see) { var canvas = name.canvas; name.rectTransform.anchoredPosition = new Vector2(up.x, up.y) / canvas.scaleFactor; var col = name.color; col.a = Mathf.Clamp01(1.6f - far / 60); name.color = col; }

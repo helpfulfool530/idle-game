@@ -13,6 +13,7 @@ float4 _Clouds;     // x cover, yz drift, w brightness
 float4 _Stars;      // x brightness
 TEXTURE2D(_Noise); SAMPLER(sampler_Noise);
 TEXTURE2D(_Waves); SAMPLER(sampler_Waves);
+TEXTURE2D(_CloudMap); SAMPLER(sampler_CloudMap);
 
 float3 SkyAt(float3 d, bool withSun)
 {
@@ -20,17 +21,14 @@ float3 SkyAt(float3 d, bool withSun)
     float3 c = lerp(_Horizon.rgb, _Zenith.rgb, 1 - pow(1 - up, 2.6));
     float s = saturate(dot(d, _SunDir.xyz));
     c += _SunGlow.rgb * (pow(s, 6) * 0.35 + pow(s, 48) * 0.7) * (1 - 0.7 * _Clouds.x);
-    if (d.y > 0.015)
+    if (d.y > 0)
     {
-        float2 uv = d.xz / (d.y + 0.14) * 0.055 + _Clouds.yz;
-        float n = SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, uv, 0).r * 0.55 + SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, uv * 2.7 + 0.3, 0).g * 0.3 + SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, uv * 7.1, 0).b * 0.15;
-        float2 toSun = uv + _SunDir.xz * 0.018;
-        float n2 = SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, toSun, 0).r * 0.55 + SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, toSun * 2.7 + 0.3, 0).g * 0.3 + 0.075;
-        float low = 0.74 - 0.52 * _Clouds.x;
-        float thick = smoothstep(low, low + 0.26, n);
-        float shade = saturate(0.62 + (n - n2) * 2.6);
-        float3 lit = (_Horizon.rgb * 0.55 + _Zenith.rgb * 0.35 + _SunDisc.rgb * 0.075 * shade + _SunGlow.rgb * (0.25 * pow(s, 3))) * _Clouds.w;
-        c = lerp(c, lit * lerp(1, 0.62, thick * _Clouds.x), thick * smoothstep(0.015, 0.14, d.y));
+        // The clouds come from the picture that Clouds.shader draws.
+        float2 at = float2(atan2(d.z, d.x) * 0.15915494, sqrt(d.y)), one = float2(1 / 4096.0, 1 / 1024.0) * 0.8;
+        float4 m = 0.25 * (SAMPLE_TEXTURE2D_LOD(_CloudMap, sampler_CloudMap, at + one * float2(0.4, 1), 0) + SAMPLE_TEXTURE2D_LOD(_CloudMap, sampler_CloudMap, at + one * float2(-1, 0.4), 0) + SAMPLE_TEXTURE2D_LOD(_CloudMap, sampler_CloudMap, at + one * float2(-0.4, -1), 0) + SAMPLE_TEXTURE2D_LOD(_CloudMap, sampler_CloudMap, at + one * float2(1, -0.4), 0)); float thick = m.a;
+        float3 lit = m.r * _SunDisc.rgb * 0.36 + m.g * (_Zenith.rgb * 0.75 + _Horizon.rgb * 0.45) + m.r * _SunGlow.rgb * 0.5;
+        float seen = m.b / max(thick, 0.001);
+        c = c * (1 - thick) + lit * seen * _Clouds.w + _Horizon.rgb * (thick - m.b);
         if (_Stars.x > 0.001 && thick < 0.9)
         {
             float2 g = d.xz / (1 + d.y) * 190; float2 cell = floor(g); float r = frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
@@ -66,11 +64,22 @@ float3 Sunken(float3 pos)
     return exp(-down * float3(0.40, 0.20, 0.26)) * lerp(1, 0.62 + lines, saturate(down * 2) * exp(-down * 0.35));
 }
 
+// Between two distances a tree gives way to its picture, grain by grain: what one leaves out the other fills in.
+float Grain(float2 pixel) { return frac(52.9829189 * frac(dot(pixel, float2(0.06711056, 0.00583715)))); }
+float Handed(float3 foot, float until) { return saturate((distance(foot.xz, _WorldSpaceCameraPos.xz) - until * 0.97) / (until * 0.03)); }
+
+// The shadows of clouds that drift over the land.
+float CloudShade(float3 pos)
+{
+    float2 p = (pos.xz - _SunDir.xz / max(_SunDir.y, 0.15) * pos.y) * 0.00085 + _Clouds.yz * 2.2; float open = 0.66 - 0.36 * _Clouds.x;
+    return 1 - 0.62 * smoothstep(open, open + 0.12, SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, p, 0).r) * (1 - smoothstep(0.6, 0.9, _Clouds.x)) * smoothstep(0.08, 0.2, _Clouds.x);
+}
+
 float3 LitBy(float3 pos, float3 n, float3 view, float3 albedo, float rough, float occ, float3 thin)
 {
     Light sun = GetMainLight(TransformWorldToShadowCoord(pos), pos, half4(1, 1, 1, 1));
     float3 water = Sunken(pos);
-    float3 light = sun.color * sun.shadowAttenuation * water;
+    float3 light = sun.color * sun.shadowAttenuation * CloudShade(pos) * water;
     float nl = dot(n, sun.direction);
     float3 c = albedo * light * saturate(nl);
     // Thin leaves let some of the light behind them through.
