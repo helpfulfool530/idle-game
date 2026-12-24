@@ -6,7 +6,7 @@ using LiberSeminum;
 /// <summary>One boss fight: who, how long it took, how low the First Pine was brought, and how many trees were lost.</summary>
 sealed class Fight { public int Page, Year, Season, TreesLost; public double Seconds, PineLow = 1, ByPen; public bool Won; }
 
-sealed class YearPlayed { public double Minutes; public bool Won; public int Season, Rings, Opened, Carved, Page; public List<Fight> Fights = new(); public int[] Quiet = { -1, -1, -1, -1 }; public bool FellQuietly; public double Spare, Cards; }
+sealed class YearPlayed { public double Minutes; public bool Won; public int Season, Rings, Opened, Carved, Page; public List<Fight> Fights = new(); public int[] Quiet = { -1, -1, -1, -1 }; public bool FellQuietly, Last, Wished; public int Wood, Deep; public string Wish; public double Spare, Cards; }
 
 /// <summary>A way of playing: how long each act takes, how often a card lands in a poor place, and how much of a boss fight the quill is held on the boss.</summary>
 sealed class Style { public string Name; public double Act, Clumsy, Pen; }
@@ -27,6 +27,7 @@ static class Player
     {
         var year = new YearPlayed { Carved = c.Carved };
         var chance = new Random((int)seed);
+        if (c.S.wishes.Length > 0) c.Choose(c.S.wishes[chance.Next(c.S.wishes.Length)]);
         c.Begin(seed);
         var f = c.Field;
         double act = 1, note = 0, scratch = 0;
@@ -91,6 +92,7 @@ static class Player
             foreach (int i in Enumerable.Range(0, Boon.All.Count).OrderBy(i => Boon.All[i].Price)) if (c.Carve(i)) { more = true; break; }
         }
         if (verbose) Console.WriteLine($"-- year {c.S.years}: {(t.Won ? "won" : "lost in " + Field.SeasonNames[f.S.season])} at {f.S.time / 60:0.0} min, {t.Rings} rings, old trees {c.S.old.Count}");
+        year.Wood = f.S.wood; year.Deep = f.S.deep; year.Last = f.S.last; year.Wished = f.S.wishKept; year.Wish = f.S.wish;
         year.Minutes = f.S.time / 60; year.Page = f.Page; year.Won = t.Won; year.Season = f.S.season; year.Rings = t.Rings; year.Opened = f.S.opened;
         return year;
     }

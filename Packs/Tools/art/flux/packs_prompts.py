@@ -44,22 +44,67 @@ for name, words in {
 }.items():
     add("figures", name, f"{FIGURE} {words} {SIDE}{GROUND}")
 
-# ---------- the glade, in four seasons ----------
-# Trees and creatures stand in front of it, on three rows from the horizon down, so it has to be quiet and open.
-SEASONS = {
-    "spring": ("a pale clear blue sky with small curled white clouds", "fresh bright green grass with scattered tiny white and yellow flowers", "hazy pale green woods"),
-    "summer": ("a deep warm blue sky", "deep rich green grass with a few tiny red poppies", "dark green woods and one strip of golden wheat"),
-    "autumn": ("a pale golden evening sky with long thin clouds", "ochre and olive green grass with scattered fallen orange leaves", "woods of russet, amber and brown"),
-    "winter": ("a pale pearl grey sky", "smooth white snow with pale blue shadows and a few dry grass tips", "bare grey woods under snow"),
-}
-for season, (sky, grass, woods) in SEASONS.items():
-    add("glades", f"glade_{season}_v1",
-        f"{WIDE} SUBJECT: a wide empty forest clearing seen from a little above. The top quarter of the picture is {sky} over a low far line of {woods}. "
-        f"The lower three quarters are one broad open gently sloping meadow of {grass}, evenly lit, flat and quiet, with nothing standing on it: no trees, no bushes, no "
-        "rocks, no path, no stream in the meadow. The scene is empty of people and animals.", (1520, 816))
+# ---------- the cards that the woods of the valley give ----------
+for name, words in {
+    "card_bees_v1": "three large striped golden honey bees flying close together above one pink wild rose. Seen from the side.",
+    "card_heron_v1": "one tall grey heron standing still on one leg, neck folded, with a long yellow bill and a black plume. " + SIDE.strip(),
+    "card_fox_v1": "one red fox leaping high with its front paws down to pounce, thick tail with a white tip. " + SIDE.strip(),
+    "card_hart_v1": "one pure white deer stag walking proudly, head up, with great golden antlers and a gold crown around its neck like a collar. " + SIDE.strip(),
+    "card_wind_v1": "one plump pale blue cloud with a sleeping human face, eyes closed and cheeks puffed, resting on its folded hands, with three small curls of breath. Seen from the front.",
+    "card_greenman_v1": "one calm old man's face made wholly of green oak leaves, with a leaf beard, two acorns on his brow and leafy twigs growing from his mouth. Seen straight from the front.",
+}.items():
+    add("valley", name, f"{FIGURE} {words} {GROUND}")
 
-add("book", "cover_v1", f"{WIDE} SUBJECT: one closed folded parchment letter tied with a thin green cord and closed with one great round red wax seal, stamped with a "
-    "tree, lying on dark forest moss among pine cones, acorns, a snail and small green seedlings. Seen from above.", (1520, 816))
+TREE = ("A new, original painted tree for a storybook, in the manner of a fifteenth century illuminated manuscript: flat opaque gouache in "
+        "natural colours, crisp dark brown ink outlines, leaves painted in clear separate clusters, simple shapes. No text, no lettering.")
+for kind, ages in {
+    "juniper": ("a very young juniper, one thin brown stem with short upright shoots of prickly blue green needles",
+                "a young juniper, a slender upright column of prickly blue green needles on a short brown trunk",
+                "a tall juniper, a dense flame shaped column of prickly blue green needles with many small round dark blue berries, on a short twisted reddish brown trunk",
+                "an ancient juniper with a thick, twisted, leaning, stringy red brown trunk, partly bare silver wood, and a ragged windswept crown of blue green needles with small dark blue berries"),
+    "holly": ("a very young holly, one thin green stem with about ten glossy dark green spiny leaves",
+              "a young holly, a neat narrow cone of glossy dark green spiny leaves on a smooth grey trunk",
+              "a tall holly with a smooth pale grey trunk and a dense pointed crown of glossy dark green spiny leaves with many small clusters of bright red berries",
+              "an ancient holly with a very thick smooth grey trunk of several fused stems, bulging at the foot, and a broad heavy crown of glossy dark green leaves with many clusters of bright red berries"),
+}.items():
+    for age, words in enumerate(ages):
+        add("valley", f"tree_{kind}_{age}_v1", f"{TREE} SUBJECT: {words}. It is one whole living tree seen straight from the front, upright and "
+            "alone, centered on a plain flat pale rose pink background that is the same colour everywhere. The foot of its trunk stands at the bottom centre "
+            "of the picture with a few short root tops. Its whole crown is inside the picture with open space around it.", (1152, 1152) if age > 1 else (896, 1152))
+
+# ---------- each wood of the valley has a glade of its own, in four seasons ----------
+SKY = {"spring": "a pale clear blue sky with small curled white clouds", "summer": "a deep warm blue sky", "autumn": "a pale golden evening sky with long thin clouds", "winter": "a pale pearl grey sky"}
+LANDS = {  # what lies far off, what the ground is made of, and how it looks in each season
+    "stream": ("a low far line of willows and reeds", "one broad open flat water meadow, and along the whole bottom edge of the picture runs a broad shallow clear blue stream from side to side, filling the lowest fifth",
+               ("fresh bright green grass with small yellow marsh flowers", "deep lush green grass with a few white flowers", "olive green and ochre grass with fallen yellow leaves", "the whole meadow lies under deep smooth white snow, the willows are bare and white with frost, and the stream is dark blue between edges of ice")),
+    "hill": ("a low far line of bare grey rocky hills", "one broad open gently sloping hillside of thin turf between large flat slabs of pale grey stone level with the ground",
+             ("thin fresh green turf with tiny pink flowers", "dry yellow green turf", "brown and russet turf", "thin white snow with grey stone showing through")),
+    "heath": ("a low far line of dark pines and distant thin smoke", "one broad open flat heath, evenly lit, with low heather close to the ground and a few patches of black ash",
+              ("brown heather with fresh green tips", "purple heather in full bloom and dry golden grass", "rust red heather and dry pale grass", "the whole heath lies under deep smooth white snow, with only a few dark brown heather tips showing, and the pines are heavy with snow")),
+    "dell": ("a line of tall dark tree trunks and steep dark wooded slopes, with one shaft of pale light falling from the sky", "one hollow of dim shaded ground covered in soft moss, dark blue green and quiet, a little lighter in the upper part and darker towards the bottom",
+             ("deep green moss with small white flowers", "dark green moss and low ferns", "dark brown fallen leaves over moss", "the whole hollow lies under deep smooth pale blue snow in shade, and the trees are bare")),
+    "cliff": ("the wide blue sea with rows of small curled white waves, ending at the edge of a white chalk cliff", "one broad open flat cliff top of short wind combed turf",
+              ("fresh green turf with small pink thrift flowers", "sunny yellow green turf", "ochre turf", "thin white snow over short grass, with the grey sea behind")),
+    "park": ("a long old grey stone wall with one arched gate, and rounded green trees behind it", "one broad open smooth level lawn",
+             ("bright green mown grass with daisies", "deep even green grass", "green gold grass with scattered orange leaves", "smooth white snow, with snow on top of the wall")),
+    "pass": ("a high jagged line of blue mountains with snowy peaks", "one broad open alpine meadow between the mountains",
+             ("short pale green grass with patches of melting snow and small blue flowers", "green alpine grass with small yellow flowers", "red and ochre alpine grass", "deep smooth white snow with blue shadows")),
+    "heart": ("a far line of enormous ancient trees with thick mossy trunks and golden light between them", "one broad open ancient forest floor, soft and even",
+              ("bright green moss with a haze of bluebells", "rich green moss with small spots of golden sunlight", "a deep carpet of golden and copper leaves", "soft white snow in golden light")),
+}
+for wood, (far, ground, turf) in LANDS.items():
+    for i, season in enumerate(SKY):
+        add("lands", f"glade_{wood}_{season}_v{2 if season == 'winter' and wood in ('stream', 'heath', 'dell') else 1}",
+            f"{WIDE} SUBJECT: a wide empty place in the open country seen from a little above. The top quarter of the picture is {SKY[season]} over {far}. "
+            f"The lower three quarters are {ground}: {turf[i]}. It is evenly lit, flat and quiet, with nothing tall standing on it: no trees, no bushes and no path in "
+            "the lower three quarters. The scene is empty of people and animals.", (1520, 816))
+
+MAP = ("a painted bird's eye map of one green valley, seen from high above, as in an old atlas. A blue river winds from high snowy mountains at the top down to the "
+       "lower left corner. The sea with small curled waves and a white cliff fills the upper right corner. There are pale green meadows, brown heath on the right, a bare "
+       "stony hill, a dark narrow hollow on the left, a long old stone wall around a green park, and a few tiny round woods. Soft pale colours, open and quiet, with much "
+       "empty meadow. The scene is empty of people, houses and animals.")
+add("map", "valleytall_v1", f"{WIDE} SUBJECT: {MAP}", (1008, 1008))
+add("map", "valley_v1", f"{WIDE} SUBJECT: {MAP}", (1520, 816))
 
 
 def main():

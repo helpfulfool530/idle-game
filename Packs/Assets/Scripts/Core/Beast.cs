@@ -19,7 +19,7 @@ namespace LiberSeminum
                 Note = "They come in crowds and eat leaves." },
             new BeastKind { Id = "snail", Name = "Snail", Life = 9, Speed = 0.11, Bite = 2, Armour = 1, Cost = 3, Reward = 3, From = 0, Until = 3,
                 Note = "Its shell turns weak blows aside." },
-            new BeastKind { Id = "hare", Name = "Hare", Life = 6, Speed = 0.42, Bite = 2, Cost = 3, Reward = 3, From = 1,
+            new BeastKind { Id = "hare", Name = "Hare", Life = 6, Speed = 0.42, Bite = 2, Cost = 3, Reward = 3, From = 1, Leaps = true,
                 Note = "It leaps over the first tree it meets." },
             new BeastKind { Id = "beetle", Name = "Bark Beetle", Life = 5, Speed = 0.26, Bite = 4, Armour = 2, Cost = 4, Reward = 3, From = 1, Until = 3, Flock = 2,
                 Note = "Small, hard, and quick through bark." },

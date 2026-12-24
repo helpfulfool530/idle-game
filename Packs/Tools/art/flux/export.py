@@ -4,7 +4,7 @@
     python3 export.py <folder with picks.csv and candidates/> [folder with the shared trees] [--out folder]
 
 picks.csv has the columns name,file,flip: the art file to make, the render it comes from, and "yes" to turn it round so that it
-faces right. Figures lose their rose ground and become PNG; glades and the cover become JPEG. The shared trees are the finished
+faces right. Figures and trees lose their rose ground and become PNG; glades, maps and the cover become JPEG. The shared trees are the finished
 files of Liber Silvae: tree_<kind>_<age>.bytes, and tree_<kind>_<age>_bare.bytes for winter. Autumn is made from the summer
 picture by its colour. Needs Pillow, numpy and OpenCV, which ComfyUI's own Python has.
 Run Packs/Tools/metas.py afterwards.
@@ -115,18 +115,25 @@ def main():
     for row in csv.DictReader(open(os.path.join(home, "picks.csv"), encoding="utf-8")):
         im = Image.open(os.path.join(home, "candidates", row["file"])).convert("RGB")
         name = row["name"]
-        if name.startswith("glade") or name == "cover":
+        if name == "valley_tall":  # the map for an upright page is square
+            w, h = im.size
+            total += save(name + ".bytes", im.crop((round(w * .02), round(h * .02), round(w * .98), round(h * .98))).resize((1000, 1000), Image.LANCZOS), out, 84)
+            continue
+        if name.startswith("glade") or name in ("cover", "valley"):
             w, h = im.size
             im = im.crop((round(w * .02), round(h * .02), round(w * .98), round(h * .98)))
             wide = im.height * 1160 / 612
             if wide < im.width: im = im.crop((round((im.width - wide) / 2), 0, round((im.width + wide) / 2), im.height))
             else: im = im.crop((0, im.height - round(im.width * 612 / 1160), im.width, im.height))
             if name == "cover": save("cover.jpg", im.resize((1160, 612), Image.LANCZOS), COVER if out == ART else out, 84)
+            # The first wood is seen by everyone, and is kept a little sharper than the eight after it.
+            elif name.count("_") > 1: total += save(name + ".bytes", im.resize((1160, 612), Image.LANCZOS), out, 82)
             else: total += save(name + ".bytes", im.resize((1450, 765), Image.LANCZOS), out, 84)
             continue
         im = cutout(im)
         if row.get("flip", "").strip() == "yes": im = im.transpose(Image.FLIP_LEFT_RIGHT)
-        total += save(name + ".bytes", stand(im, SIZES[name.split("_")[0]]), out)
+        if name.startswith("tree_"): total += save(name + ".bytes", few(stand(im, TREE_SIZES[int(name[-1])])), out)
+        else: total += save(name + ".bytes", stand(im, SIZES[name.split("_")[0]]), out)
     if len(args) > 1:
         folder = os.path.expanduser(args[1])
         tree = lambda name: Image.open(os.path.join(folder, f"tree_{name}.bytes")).convert("RGBA")

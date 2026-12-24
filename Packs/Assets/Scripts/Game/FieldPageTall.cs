@@ -80,15 +80,19 @@ namespace LiberSeminum
             bannerFade = banner.gameObject.AddComponent<CanvasGroup>();
             bannerFade.blocksRaycasts = false;
             bannerTitle = Quill.Write(banner, Quill.Roman, 50, Quill.Rubric, TextAnchor.MiddleCenter, 20, 16, 900, 60);
-            bannerText = Quill.Write(banner, Quill.Roman, 34, Quill.Ink, TextAnchor.MiddleCenter, 40, 78, 860, 86);
+            bannerText = Quill.Write(banner, Quill.Roman, 34, Quill.Ink, TextAnchor.MiddleCenter, 30, 72, 880, 100);
             bannerFade.alpha = 0;
+            FitBanner();
+
+            wishPlate = Quill.Fill(glade, new Color(0.12f, 0.07f, 0.04f, 0.55f), 0, 0, 1000, 46).gameObject;
+            wishText = Quill.Write(wishPlate.transform, Quill.Italic, 30, Quill.Cream, TextAnchor.MiddleCenter, 10, 0, 980, 44);
 
             // The year on the left, sugar on the right.
             season = Quill.Write(Root, Quill.Roman, 42, Quill.Rubric, TextAnchor.MiddleLeft, 24, 8, 160, 50);
-            yearName = Quill.Write(Root, Quill.Italic, 24, Quill.Ink, TextAnchor.MiddleLeft, 176, 14, 240, 44);
+            yearName = Quill.Write(Root, Quill.Italic, 21, Quill.Ink, TextAnchor.MiddleLeft, 176, 8, 244, 54);
             yearName.resizeTextForBestFit = true;
             yearName.resizeTextMinSize = 16;
-            yearName.resizeTextMaxSize = 24;
+            yearName.resizeTextMaxSize = 21;
             BindTrack();
             pineLife = Quill.Write(Root, Quill.Roman, 22, Quill.Ink, TextAnchor.MiddleLeft, 24, 98, 236, 28);
             pineLife.horizontalOverflow = HorizontalWrapMode.Overflow;

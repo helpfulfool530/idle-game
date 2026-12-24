@@ -4,9 +4,10 @@ using System.Linq;
 using LiberSeminum;
 
 /// <summary>
-/// Plays whole games with the steward and reports how long they take, and checks the rules.
+/// Plays first woods and whole books with the steward, reports how long they take, and checks the rules.
 ///     dotnet run -c Release --project Packs/Tools/check [games] [-v]
 ///     dotnet run -c Release --project Packs/Tools/check bosses [games]    how every boss fight goes
+///     dotnet run -c Release --project Packs/Tools/check long [books]      how long all nine woods take, for three kinds of player
 ///     dotnet run -c Release --project Packs/Tools/check tune [games] [rounds]    finds boss numbers for the fights we want
 ///     dotnet run -c Release --project Packs/Tools/check cards [games] [birch oak ...]    what each card is worth
 /// </summary>
@@ -14,6 +15,7 @@ static class Program
 {
     static int Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "long") return Long.Run(args);
         if (args.Length > 0 && args[0] is "bosses" or "tune" or "cards") return Bosses.Run(args);
         int games = args.Length > 0 && int.TryParse(args[0], out int n) ? n : 40;
         bool verbose = args.Contains("-v");
@@ -24,7 +26,7 @@ static class Program
             var c = new Chronicle();
             double minutes = 0;
             int years = 0;
-            while (!c.IsOldGrowth && years < 40)
+            while (c.S.grown.Count == 0 && years < 40)
             {
                 var y = Player.PlayYear(c, (uint)(g * 7919 + years * 104729 + 1), Player.Steady, verbose && g == 0);
                 minutes += y.Minutes;
@@ -43,13 +45,18 @@ static class Program
             Console.WriteLine($"{i + 1,3} {y.Count,4}   {m[0],5:0.0} {m[m.Count / 2],5:0.0} {m[^1],5:0.0}   {100 * y.Count(a => a.Won) / y.Count,3}   {string.Join("/", Enumerable.Range(0, 4).Select(s => y.Count(a => !a.Won && a.Season == s)))}   {y.Average(a => a.Rings),5:0}  {y.Average(a => a.Opened),5:0}  {y.Average(a => a.Carved),5:0.0}");
         }
         var t = totals.Select(a => a.min).OrderBy(a => a).ToList();
-        Console.WriteLine($"old growth after {t[0]:0} to {t[^1]:0} minutes, middle {t[t.Count / 2]:0}; years {totals.Min(a => a.years)} to {totals.Max(a => a.years)}, middle {totals.Select(a => a.years).OrderBy(a => a).ElementAt(totals.Count / 2)}");
+        Console.WriteLine($"the first wood is grown after {t[0]:0} to {t[^1]:0} minutes, middle {t[t.Count / 2]:0}; years {totals.Min(a => a.years)} to {totals.Max(a => a.years)}, middle {totals.Select(a => a.years).OrderBy(a => a).ElementAt(totals.Count / 2)}");
         double first = byYear[0].Select(a => a.Minutes).OrderBy(a => a).ElementAt(games / 2), whole = t[t.Count / 2];
         Must("a first year lasts 5 to 13 minutes", first >= 5 && first <= 13);
-        Must("the whole book takes 40 to 100 minutes", whole >= 40 && whole <= 100);
+        Must($"the first wood takes 25 to 70 minutes (it is {whole:0})", whole >= 25 && whole <= 70);
         Must("a first year is not lost for everyone", byYear[0].Count(a => a.Won) >= games / 10);
         foreach (var (what, so) in Bosses.Fair(30)) Must(what, so);
+        foreach (var (what, so) in Long.Fair(12)) Must(what, so);
         Rules();
+        Lands();
+        Guests();
+        Valley();
+        Console.WriteLine(failed == 0 ? "everything holds" : "something does not hold");
         return failed;
     }
 
@@ -94,7 +101,7 @@ static class Program
         f.S.season = 3; Must("a birch makes no sugar in winter, and the pine does", f.Sugar(0) == 0 && f.Sugar(Field.First) > 0);
 
         string roles = string.Join(" ", Card.All.Where(c => c.IsTree).Select(c => c.Id + ":" + c.Role));
-        Must("the trees have the roles their badges show: " + roles, roles == "pine:Attack birch:Sugar hazel:Attack alder:Support willow:Defense oak:Attack yew:Defense rowan:Attack beech:Sugar");
+        Must("the trees have the roles their badges show: " + roles, roles == "pine:Attack birch:Sugar hazel:Attack alder:Support willow:Defense oak:Attack yew:Defense rowan:Attack beech:Sugar juniper:Sugar holly:Support");
 
         // A guess shown to the player must be what then happens.
         f = Fresh(); Set(f, 9, birch, 2); Set(f, 11, hazel, 2); Hold(f, alder); int before = f.SugarABreath, gain = f.Gain(f.S.hand[0], 2);
@@ -106,5 +113,147 @@ static class Program
         c.End(new[] { 0, 1, 2 }, () => "Old"); Must("a whole year keeps two trees", c.S.old.Count == 2 && c.S.chapter == 2);
         c.Begin(6); Must("old trees are there, full grown, the year after", c.S.year.plots[0].old && c.S.year.plots[0].stage == 3 && c.S.year.plots[2].Empty);
         Set(c.Field, 5, birch, 3); Must("no third of a kind may stay", c.MayStay().Count == 0);
+    }
+
+    // ---------- the valley ----------
+
+    static int Id(string card) => Card.Find(card);
+    static void Put(Field f, int p, string card, int stage) { f.S.plots[p] = new Plot { card = Id(card), stage = stage }; f.S.plots[p].hp = f.MaxHealth(p); }
+    static Field In(Rule nature, int season = 0)
+    {
+        var c = new Chronicle(); c.Begin(5); c.S.year.nature = (int)nature; c.S.year.season = season; c.S.year.nextWave = 1e9;
+        return c.Field;
+    }
+    static void Run(Field f, double seconds) { for (double t = 0; t < seconds; t += 0.05) { f.S.nextWave = 1e9; f.Tick(0.05); } }
+    static Beast Meet(Field f, string kind, double x, int row, double life = 1000)
+    {
+        var b = new Beast { id = 900 + f.S.beasts.Count, kind = BeastKind.Find(kind), side = x < 3 ? -1 : 1, x = x, y = row, hp = life, max = life, special = 1e9 };
+        f.S.beasts.Add(b); return b;
+    }
+
+    /// <summary>Each land does what its page says.</summary>
+    static void Lands()
+    {
+        var dry = In(Rule.None); var wet = In(Rule.Wet);
+        foreach (var f in new[] { dry, wet }) { Put(f, 14, "birch", 1); Put(f, 17, "alder", 1); Put(f, 0, "birch", 1); }
+        Must("on wet ground a birch has half its leaves, and an alder twice", wet.Leaves(14) == dry.Leaves(14) / 2 && wet.Leaves(17) == dry.Leaves(17) * 2 && wet.Leaves(0) == dry.Leaves(0));
+
+        var stony = In(Rule.Stony); Put(stony, 0, "birch", 0); Put(stony, 5, "birch", 0); Put(stony, 6, "alder", 1); Put(stony, 20, "juniper", 0);
+        Run(stony, 45);
+        Must("on stone a birch grows only beside an alder, and a juniper anywhere", stony.S.plots[0].stage == 0 && stony.S.plots[5].stage == 1 && stony.S.plots[20].stage == 1);
+
+        var fire = In(Rule.Fire, 1); fire.S.seasonTime = fire.Length(1) / 2 - 0.2; Put(fire, 0, "birch", 1); Put(fire, 5, "oak", 3);
+        Run(fire, 0.5);
+        Must("fire burns what is young, and leaves the rest half its life and a bough", fire.S.plots[0].Empty && fire.S.plots[5].rings == 1 && fire.S.plots[5].hp <= fire.MaxHealth(5) * 0.51 && !fire.S.plots[Field.First].Empty);
+
+        var dark = In(Rule.Dark); Put(dark, 0, "birch", 0); Put(dark, 7, "birch", 0);
+        Must("in the dell only the back row and the First Pine have sun", !dark.Shaded(0) && dark.Shaded(7) && !dark.Shaded(Field.First));
+
+        int Storm(Field f, int season) { f.S.season = season; int n = 0; bool was = false; for (double t = 0; t < f.Length(season); t += 0.5) { f.S.seasonTime = t; if (f.Weather && !was) n++; was = f.Weather; } return n; }
+        Must("bad weather comes once in a season, and twice on the cliff", Storm(In(Rule.None), 2) == 1 && Storm(In(Rule.Windy), 2) == 2);
+
+        var deer = In(Rule.Deer); bool stag = false; for (int i = 0; i < 60; i++) { deer.S.nextWave = 0; deer.Tick(0.01); stag |= deer.S.beasts.Any(b => b.Kind.Id == "stag"); deer.S.beasts.Clear(); }
+        var none = In(Rule.None); bool any = false; for (int i = 0; i < 60; i++) { none.S.nextWave = 0; none.Tick(0.01); any |= none.S.beasts.Any(b => b.Kind.Id == "stag"); none.S.beasts.Clear(); }
+        Must("stags come in spring to the park, and nowhere else", stag && !any);
+
+        var frost = In(Rule.Frost);
+        Must("spring is short at the pass, and winter almost twice as long", frost.Length(0) < Field.SeasonLength && frost.Length(3) > 1.6 * Field.SeasonLength && frost.Length(1) == Field.SeasonLength);
+
+        var book = new Chronicle();
+        Must("the Old Heart takes two natures every year, and not the same two again", Enumerable.Range(0, 60).All(y => System.Numerics.BitOperations.PopCount((uint)book.NatureOf(Wood.Heart, y)) == 2 && book.NatureOf(Wood.Heart, y) != book.NatureOf(Wood.Heart, y + 1)));
+    }
+
+    /// <summary>The cards that the woods give, and what use teaches.</summary>
+    static void Guests()
+    {
+        var f = In(Rule.None); Put(f, 0, "birch", 2); Put(f, 1, "hazel", 1); f.S.plots[0].helper = Id("bees");
+        int honey = f.Honey(0); f.S.season = 3;
+        Must("bees bring 3 sugar for their tree and for each other kind beside it, and none in winter", honey == 6 && f.Honey(0) == 0);
+
+        f = In(Rule.None); Put(f, 7, "birch", 2); f.S.plots[7].helper = Id("heron"); var near = Meet(f, "stag", 5, 1); var other = Meet(f, "stag", 5, 0);
+        Run(f, 3); Must("a heron strikes in its own row only", near.hp < 1000 && other.hp == 1000);
+
+        f = In(Rule.None); Put(f, 7, "birch", 2); f.S.plots[7].helper = Id("hart"); near = Meet(f, "snail", 5, 1); var great = Meet(f, "greatsnail", 5.5, 1);
+        Run(f, 0.1); Must("the White Hart drives creatures back, but no great beast", near.x > 5.5 && great.x < 5.6 && great.hp < 1000);
+
+        f = In(Rule.None); Put(f, 14, "birch", 2); f.S.plots[14].helper = Id("fox"); near = Meet(f, "hare", 0.2, 2); near.still = 9; Run(f, 0.1); double hare = 1000 - near.hp;
+        f = In(Rule.None); Put(f, 14, "birch", 2); f.S.plots[14].helper = Id("fox"); near = Meet(f, "caterpillar", 0.2, 2); near.still = 9; Run(f, 0.1);
+        Must($"a fox does twice the harm to hares ({hare} and {1000 - near.hp})", hare == 2 * (1000 - near.hp) && hare > 0);
+
+        double Struck(bool holly) { var g = In(Rule.None); Put(g, 0, "birch", 2); if (holly) Put(g, 1, "holly", 2); g.S.plots[0].helper = Id("tit"); var b = Meet(g, "stag", 6, 2, 1e6); b.still = 1e9; Run(g, 30); return 1e6 - b.hp; }
+        double without = Struck(false), with = Struck(true);
+        Must($"holly berries double the work of helpers ({without:0} and {with:0})", with > 1.7 * without && with < 2.2 * without);
+
+        f = In(Rule.None, 2); f.S.seasonTime = f.Length(2) / 2 + 1; near = Meet(f, "stag", 5, 1); f.S.hand.Clear(); f.S.hand.Add(new Held { card = Id("wind") });
+        bool stormy = f.Weather; f.Play(0, 3); double x = near.x; Run(f, 5);
+        Must("the Sleeping Wind ends a storm, and creatures stand still", stormy && !f.Weather && near.x == x);
+
+        f = In(Rule.None); Put(f, 0, "birch", 1); Put(f, 5, "oak", 3); f.S.hand.Clear(); f.S.hand.Add(new Held { card = Id("greenman") }); f.Play(0, 3);
+        Must("the Green Man grows every tree", f.S.plots[0].stage == 2 && f.S.plots[5].rings == 1);
+
+        var c = new Chronicle(); c.Begin(5); int hazel = Id("hazel"); Put(c.Field, 0, "hazel", 1); int weak = c.Field.Power(0);
+        for (int i = 0; i < Card.All[hazel].Asks[0]; i++) c.Field.Did(hazel);
+        Must("enough hazel nuts write a second note", c.Notes(hazel) == 1 && c.Field.Happened.Any(x => x.Kind == FxKind.Note));
+        c.S.year.over = true; c.End(new int[0], () => ""); c.Begin(6); Put(c.Field, 0, "hazel", 1);
+        Must("which makes hazels stronger from the next year on", c.Field.Power(0) == weak + Card.All[hazel].NotePower);
+        Must("every card has two further notes, and says what they ask and give", Card.All.All(k => k.Second != null && k.Third != null && k.Deed != null && k.Gives != null && k.Asks[0] < k.Asks[1]));
+    }
+
+    /// <summary>From wood to wood: what is asked, what stays, and what is taken along.</summary>
+    static void Valley()
+    {
+        void Win(Chronicle c) { c.S.year.season = 3; c.S.year.over = c.S.year.won = true; c.End(c.MayStay().Take(2), () => "Old"); }
+        void Grow(Chronicle c)
+        {
+            string[] kinds = { "birch", "hazel", "alder", "willow", "oak", "yew" };
+            for (int y = 0; c.S.wood >= 0 && y < 30; y++)
+            {
+                c.Begin((uint)(y + 1));
+                for (int k = 0, p = 0; k < 6 && p < Field.Plots; p++) if (c.Field.S.plots[p].Empty) { if (c.Lacks(Id(kinds[(k + y) % 6]))) Put(c.Field, p, kinds[(k + y) % 6], 3); k++; }
+                Win(c);
+            }
+        }
+
+        var b = new Chronicle();
+        Must("a new book stands in the Clearing, with three wishes to choose from", b.S.wood == 0 && b.S.wishes.Length == 3 && b.S.wishes.Distinct().Count() == 3 && !b.LastYear);
+        b.S.rings = 500; int first = Enumerable.Range(0, Boon.All.Count).First(i => b.Carve(i)); int second = Enumerable.Range(0, Boon.All.Count).First(i => b.Carve(i));
+        Must("no other wood can be gone to before it is grown", !Enumerable.Range(0, Wood.All.Count).Any(b.MayGo));
+        while (!b.LastYear) { b.Begin((uint)b.S.years + 1); for (int p = 0, k = 0; k < 4; p++) if (b.Field.S.plots[p].Empty) Put(b.Field, p, new[] { "birch", "hazel", "oak", "yew" }[k++], 3); Win(b); }
+        Must("its old trees alone do not finish it", b.S.wood == 0 && b.S.old.Count == Wood.All[0].Old && b.S.grown.Count == 0);
+        b.Begin(9); double boss = b.Field.S.last ? 1 : 0; b.S.year.over = true; b.End(new int[0], () => "");
+        Must("a last year that is lost may be tried again", boss == 1 && b.S.wood == 0 && b.LastYear);
+        b.Begin(10); Win(b);
+        Must("a last year that is won finishes it", b.S.wood == -1 && b.IsGrown(0) && b.S.grown[0].trees.Count == Wood.All[0].Old && b.S.packets[3] && b.Known(Id("bees")) && !b.Known(Id("heron")));
+        Must("nobody goes on before choosing what to keep", b.S.mayKeep && !b.MayGo(1) && b.Keep(first) && !b.Keep(second) && b.MayGo(1));
+        Must("the next two woods lie open, and no others", b.MayGo(1) && b.MayGo(2) && !b.MayGo(3) && !b.MayGo(Wood.Heart) && !b.MayGo(0));
+        b.Go(2);
+        Must("a new wood has the boon that was kept, and nothing else", b.S.boons[first] && b.Carved == 1 && b.S.rings == 0 && b.S.old.Count == 0 && b.S.chapter == 1);
+        Must("a year there has the nature of the hill", new Func<bool>(() => { b.Begin(3); return b.Field.Is(Rule.Stony) && b.Field.S.deep == 1; })());
+
+        var whole = new Chronicle(); int woods = 0;
+        while (!whole.S.ended && woods < 12)
+        {
+            if (whole.S.wood < 0)
+            {
+                int keep = Enumerable.Range(0, Boon.All.Count).FirstOrDefault(whole.MayKeep, -1); if (keep >= 0) whole.Keep(keep); else whole.S.mayKeep = false;
+                whole.Go(Enumerable.Range(0, Wood.All.Count).Last(whole.MayGo));
+            }
+            whole.S.rings = 1000; for (int i = 0; i < Boon.All.Count; i++) whole.Carve(i);
+            Grow(whole); woods++;
+        }
+        Must($"nine woods make the book, whichever way they are taken ({woods})", whole.S.ended && woods == 9 && whole.S.grown.Count == 9 && whole.S.kept.Count(k => k) == 8);
+        Must("and then any wood may be grown once more", whole.MayGo(4) && whole.Go(4) && whole.S.wood == 4);
+
+        // A book from before the valley: shorter lists, no edition, seven old trees and a year half gone.
+        var old = new ChronicleState { years = 6, chapter = 4, rings = 12, boons = new bool[22], packets = new[] { true, true, true, true }, seen = new bool[18], beaten = new bool[10], met = new bool[10], ended = false, wishes = null, deeds = null, kept = null };
+        old.boons[3] = old.seen[17] = true;
+        for (int i = 0; i < 7; i++) old.old.Add(new OldTree { plot = i, card = Id(new[] { "pine", "birch", "hazel", "alder", "willow", "oak", "yew" }[i]), name = "Old " + i, year = 1 });
+        var opened = new Chronicle(old);
+        Must("an older book opens as the Clearing with nothing lost", opened.FromBefore && opened.S.wood == 0 && opened.S.rings == 12 && opened.Has("fourth") && opened.S.boons.Length == Boon.All.Count && opened.S.seen[17] && opened.S.seen.Length == Card.All.Count && opened.S.old.Count == 7 && opened.LastYear && opened.S.wishes.Length == 3);
+        opened.Begin(4); Win(opened);
+        Must("and its next year can finish the wood", opened.S.wood == -1 && opened.S.grown[0].trees.Count == 7);
+        Must("a new book is not taken for an old one", !new Chronicle().FromBefore);
+
+        foreach (var w in Wish.All) Must("the wish '" + w.Id + "' has words for every place it is shown", !string.IsNullOrEmpty(w.Text) && !string.IsNullOrEmpty(w.Short) && w.Shows(In(Rule.None)) != "");
     }
 }

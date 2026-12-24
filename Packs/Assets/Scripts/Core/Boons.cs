@@ -13,7 +13,7 @@ namespace LiberSeminum
         public int Price;
 
         /// <summary>How many boons must be carved before each circle opens.</summary>
-        public static readonly int[] Opens = { 0, 2, 7, 14 };
+        public static readonly int[] Opens = { 0, 2, 7, 14, 19 };
 
         public static readonly IReadOnlyList<Boon> All = new List<Boon>
         {
@@ -46,6 +46,14 @@ namespace LiberSeminum
             new Boon { Circle = 3, Price = 34, Id = "rowan1", Name = "More Thrushes", Icon = "rowan", Does = "Rowans strike 8 harder at every stage." },
             new Boon { Circle = 3, Price = 40, Id = "autumn", Name = "Calling Home", Icon = "autumn", Does = "When autumn ends, each fallen leaf gives 30 sugar, not 10." },
             new Boon { Circle = 3, Price = 44, Id = "beech1", Name = "Leaves of Two Makes", Icon = "beech", Does = "Beeches have 8 more leaves at every stage." },
+
+            // the moss on the bark, for woods grown by those who have grown others
+            new Boon { Circle = 4, Price = 50, Id = "barns", Name = "Full Barns", Icon = "longday", Does = "The first six packets of every year cost 5 sugar each." },
+            new Boon { Circle = 4, Price = 52, Id = "evergreen", Name = "Evergreen Wood", Icon = "yew", Does = "Evergreen trees have 5 more leaves at every stage." },
+            new Boon { Circle = 4, Price = 54, Id = "elders", Name = "The Elders", Icon = "oak", Does = "Old trees have 300 more life, and mend 10 with every breath." },
+            new Boon { Circle = 4, Price = 56, Id = "goldseed", Name = "Golden Seed", Icon = "gold", Does = "A gilded card grows a tree by two stages, or by two boughs." },
+            new Boon { Circle = 4, Price = 58, Id = "pairs", Name = "In Pairs", Icon = "tit", Does = "Every helper comes as if two of its kind had been laid." },
+            new Boon { Circle = 4, Price = 60, Id = "sheltered", Name = "One Wood", Icon = "birch", Does = "One tree beside it, not two, sees a tree through bad weather." },
         };
 
         public static int Find(string id)

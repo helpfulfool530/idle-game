@@ -25,25 +25,23 @@ namespace LiberSeminum
         }
 
         /// <summary>
-        /// The packet to buy now, or -1 to go on saving. The best packet that is open, unless only another one holds kinds that
-        /// the old growth still lacks; and it saves up if that one is near.
+        /// The packet to buy now, or -1 to go on saving: the one that gives most for its price, as kinds bought often grow dear;
+        /// but first one that holds kinds the old growth still lacks. It saves up if that one is near.
         /// </summary>
         public static int Packet(Field f)
         {
-            int all = LiberSeminum.Packet.All.Length, best = -1, most = 0;
+            int all = LiberSeminum.Packet.All.Length, best = -1;
+            double most = 0;
             for (int p = all - 1; p >= 0; p--)
             {
                 if (!f.Open(p)) continue;
-                int lacks = Lacking(f, p);
-                if (best < 0 || lacks > 0 && most == 0) { best = p; most = lacks; }
+                double worth = Math.Pow(LiberSeminum.Packet.All[p].Price, 1.25) / f.Price(p) * (Lacking(f, p) > 0 ? 1.6 : 1);
+                if (worth > most * 1.0001) { most = worth; best = p; }
             }
-            for (int i = 0; i <= all; i++)
-            {
-                int p = i == 0 ? best : all - i;
-                if (p < 0 || !f.Open(p)) continue;
-                if (f.S.sugar >= f.Price(p)) return p;
-                if (f.Price(p) < f.S.sugar + f.SugarABreath * 6) return -1;
-            }
+            if (best < 0) return -1;
+            if (f.S.sugar >= f.Price(best)) return best;
+            if (f.Price(best) < f.S.sugar + f.SugarABreath * 6) return -1;
+            for (int p = all - 1; p >= 0; p--) if (f.Open(p) && f.S.sugar >= f.Price(p)) return p;
             return -1;
         }
 
@@ -87,6 +85,9 @@ namespace LiberSeminum
             }
             bool guard = c.Strike != Strike.None;
             double score = (f.Wanted[h.card] ? 1 : 0) + (guard ? 6 - Math.Abs(edge - 2) * 1.5 : 7 - edge * 1.5);
+            if (f.Is(Rule.Wet)) score += Field.Row(p) == Field.Rows - 1 ? c.Id == "alder" || c.Id == "willow" ? 4 : -1.5 : 0;
+            if (f.Is(Rule.Dark)) score += Field.Row(p) == 0 ? c.LovesShade ? -2 : 2 : c.LovesShade ? 2 : -1;
+            if (f.Is(Rule.Stony)) foreach (int q in Field.Beside(p)) if (!f.S.plots[q].Empty && (c.Feeds != null || Card.All[f.S.plots[q].card].Feeds != null)) score += 1;
             foreach (int q in Field.Beside(p))
             {
                 var o = f.S.plots[q];
