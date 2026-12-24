@@ -24,7 +24,7 @@ namespace Fishing.View
             Application.targetFrameRate = -1; Tour = Tour.FromCommandLine(); QualitySettings.vSyncCount = Tour != null ? 0 : 1; file = Path.Combine(Tour != null ? Tour.Folder : Application.persistentDataPath, Tour != null ? "tour.json" : "save.json"); if (Tour != null && File.Exists(file)) File.Delete(file);
             AudioListener.volume = Tour != null ? 0 : PlayerPrefs.GetFloat("volume", 0.8f); Keys.Sensitivity = PlayerPrefs.GetFloat("mouse", 1); Units.Metric = PlayerPrefs.GetInt("metric", 0) == 1;
             Save = Load() ?? Save.New(Tour != null ? 7 : Environment.TickCount & 0xFFFF); Save.DayBegins(Core.Sky.Day(Save.Hours));
-            World = new World(Save.Seed, Save.Hours); Trip = new Trip(World, Environment.TickCount & 0xFFF); Tied();
+            World = new World(Save.Seed, Save.Hours); World.Shoals.Know(Save.Gone); foreach (var o in Save.Reels) o.LineLeft = Mathf.Min(o.LineLeft, o.Full); Trip = new Trip(World, Environment.TickCount & 0xFFF); Tied();
 
             foreach (var c in FindObjectsByType<Camera>(FindObjectsSortMode.None)) Destroy(c.gameObject);
             var g = new GameObject("eye") { tag = "MainCamera" }; Eye = g.AddComponent<Camera>(); g.AddComponent<AudioListener>(); Eye.nearClipPlane = 0.06f; Eye.farClipPlane = 2200; Eye.clearFlags = CameraClearFlags.SolidColor; Eye.backgroundColor = Color.black; Eye.allowHDR = true; Eye.allowMSAA = true;
@@ -131,7 +131,7 @@ namespace Fishing.View
                     case What.Touch: Water.Ring(at, 0.16f + 0.1f * Mathf.Min(1, n.Size)); break;
                     case What.Taken: Water.Ring(at, 0.3f + 0.3f * Mathf.Min(1, n.Size)); Sound.Plop(at, 0.5f); if (Hud.Hints) Hud.Now("Bite! Right button to strike", Ui.Gold, 1.6f); break;
                     case What.BackIn: armed = false; break;
-                    case What.Hooked: Water.Ring(at, 1); Spray(new Vector3(at.x, 0, at.z), 8, 1); Hud.Say("Hooked", Ui.Good, 1.5f); break;
+                    case What.Hooked: Water.Ring(at, 1); Spray(new Vector3(at.x, 0, at.z), 8, 1); { float most = Shop.Holds(Trip.Rod, Trip.Reel, Save.Rig.Leader, Save.Rig.Hook); if (n.Size > most) Hud.Say(Hud.Hints ? "Something heavy. Let it run, and turn its head to the side" : "Something heavy", Ui.Gold, 5); else Hud.Say("Hooked", Ui.Good, 1.5f); } break;
                     case What.Jump: Water.Ring(at, 1.4f); Spray(new Vector3(at.x, 0, at.z), 40, 2.4f); Sound.Splash(at, 0.5f + n.Size * 0.3f); break;
                     case What.Broke: Sound.Snap(); Hud.Say(n.Text, Ui.Bad, 6); Water.Ring(at, 1); Store(); break;
                     case What.Lost: Hud.Say(n.Text, Ui.Bad, 6); Water.Ring(at, 0.8f); break;
@@ -170,8 +170,17 @@ namespace Fishing.View
 
         void Drop() { if (held != null) Destroy(held.Thing); held = null; heldFor = null; }
 
+        float rollIn = 12;
+        /// <summary>At its hour an old fish rolls at the surface now and then. That can be heard and seen from far along the shore.</summary>
+        void Roll(float dt)
+        {
+            if ((rollIn -= dt) > 0) return; rollIn = UnityEngine.Random.Range(14f, 34f); var near = World.Shoals.All.FindAll(s => s.Old && s.Fish.Count > 0 && s.Alarm < 0.3f && Core.Shoals.Willing(s, World.Hours, World.Weather) > 0.35f && Vector3.Distance(new Vector3(s.At.X, 0, s.At.Y), Walker.Feet) < 95); if (near.Count == 0) return;
+            var f = near[UnityEngine.Random.Range(0, near.Count)]; var at = new Vector3(f.At.X + UnityEngine.Random.Range(-1.5f, 1.5f), 0, f.At.Y + UnityEngine.Random.Range(-1.5f, 1.5f)); float size = Mathf.Clamp(0.5f + 0.12f * f.Fish[0], 0.5f, 1.6f); Water.Ring(at, 0.9f + size); Spray(at, (int)(12 + 14 * size), 1 + 0.6f * size); Sound.Splash(at, 0.25f + 0.4f * size);
+        }
+
         void Rings(float dt)
         {
+            Roll(dt);
             ringIn -= dt; if (ringIn > 0) return; if (Trip.Doing == Doing.Fighting && Rod.InWater) { ringIn = 0.35f; Water.Ring(Rod.Entry, 0.18f + 0.25f * Mathf.Clamp01(Trip.Fight.Pull / 12)); if (Trip.Fight.At.Y > -0.35f) { var at = RodView.U(Trip.Fight.At); at.y = 0; Water.Ring(at, 0.6f); Spray(at, 5, 1); if (UnityEngine.Random.value < 0.35f) Sound.Splash(at, 0.15f); } }
             else if (UnityEngine.Random.value < 0.1f + World.Weather.Rain * 6)
             {

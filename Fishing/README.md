@@ -10,6 +10,13 @@ Cedar Hollow Lake, a made-up lake in the Cascade foothills, fished with a float.
 - **The friction brake** gives line when the pull passes its setting. Closed, the leader breaks; open, the fish takes
   all the line or the slack lets it shake the hook out. Within a few metres of the angler a
   hand on the spool gives line in time, so nothing breaks while a fish is lifted out or brought to the net.
+- **Fish tire.** A fresh one runs until it is out of breath, then pauses, and every run is shorter than the one before. A
+  firm brake wears it down, and a rod held to the side of its run turns its head. A spool holds only so much line: a fish
+  too large for the brake can take all of it. The tackle page says how heavy a fish the tackle holds in steady hands; a
+  skilled angler lands one twice as heavy.
+- **Large fish have to be found.** Shoals hold nothing of trophy size. Seventeen old fish do, each alone at a drowned tree,
+  the cliffs, the creek mouth or the edge of the lilies, for four days at a time. Each feeds at its own hour, wants a big
+  bait, rolls at the surface now and then, and is talked of at the lodge. One that gets away goes home and can be tried again.
 - **Fish** are always somewhere. Each shoal looks for water of the depth, warmth, light and cover that its kind likes,
   changes place through the day, tires of being frightened and comes to groundbait. A bite depends on where the hook
   hangs, the bait, the size of the hook against the mouth, and how easily the leader is seen.
@@ -50,6 +57,8 @@ Fishing/Tools/local/friends.sh                # two games at once, one the guest
 Fishing/Tools/local/keep.sh                   # copies a good build to ~/Games/CedarHollow and puts it in the desktop's menu
 dotnet run --project Fishing/Tools/check -c Release          # bites, fights and the lake, with simulated anglers
 dotnet run --project Fishing/Tools/check -c Release party    # fishing together, over real connections
+dotnet run --project Fishing/Tools/check -c Release scale    # only the checks of large fish, tackle and places
+dotnet run --project Fishing/Tools/check -c Release fights   # who lands how large a fish with which tackle
 dotnet run --project Fishing/Tools/check -c Release days 6   # an ordinary player's first days: money and wear
 ```
 

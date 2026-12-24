@@ -26,8 +26,14 @@ namespace Fishing.Core
         public float LineOut;
         /// <summary>Newtons on the line.</summary>
         public float Pull;
-        /// <summary>From 1 (fresh) to 0 (spent).</summary>
+        /// <summary>From 1 (fresh) to 0 (spent). It comes back only on a loose line.</summary>
         public float Strength = 1;
+        /// <summary>From 1 to 0: what is left for this run. Out of breath, a fish has to pause, and gives the angler time to win line back.</summary>
+        public float Breath = 1;
+        /// <summary>From 0 to 1: how firmly the rod, held to the side, turns the fish's head.</summary>
+        public float Turning;
+        /// <summary>Metres of line still on the spool.</summary>
+        public float Spool => Math.Max(0, reel.LineLeft - LineOut);
         public Mood Mood = Mood.Run;
         public bool InPlants, Snagged, Airborne;
         /// <summary>Metres a second at which the brake is giving line.</summary>
@@ -43,10 +49,13 @@ namespace Fishing.Core
         public enum End { None, Broke, ThrewHook, ToreOut, Spooled }
         public End Over; public Part BrokePart;
 
-        Vector3 aim; float effort = 1, moodLeft, tick;
+        Vector3 aim, course; float effort = 1, moodLeft, tick; bool pausing;
+        /// <summary>Newtons of the fish when fresh, and the seconds that one run at full effort lasts it.</summary>
+        readonly float full, breathes;
 
         public Fight(Species kind, float weight, Vector3 at, float lineOut, OwnRod rod, OwnReel reel, Mono leader, Hook hook, Rand r)
         {
+            full = kind.Power * (float)Math.Pow(weight, 0.75); breathes = 8 * (float)(Math.Pow(weight, 0.45) * Math.Pow(kind.Wind / 18, 0.35));
             Kind = kind; Weight = weight; At = at; LineOut = lineOut; this.rod = rod; this.reel = reel; this.leader = leader; this.hook = hook; this.r = r;
             // A hook holds by the depth of its bend, up to what the skin of the mouth can bear.
             grip = kind.Lips * (float)Math.Pow(weight, 0.45) * M.Clamp(0.45f + hook.Gape / Math.Max(4, kind.MouthMm(weight)) * 1.1f, 0.45f, 1.15f) * r.Range(1.05f, 1.6f);
@@ -56,7 +65,10 @@ namespace Fishing.Core
         public float RodLimit => rod.Load;
         public float BrakeAt(float setting) => reel.MaxBrake * setting;
 
-        public bool Nettable(Vector3 angler) => Strength < 0.4f && At.Y > -1 && new Vector2(At.X - angler.X, At.Z - angler.Z).Length() < 4.2f;
+        /// <summary>Too tired to flee from the net. A large fish must be played out further.</summary>
+        public bool Tired => Strength < (Weight < 1 ? 0.4f : 0.28f);
+        /// <summary>The net on its long handle reaches a little beyond the rod's tip.</summary>
+        public bool Nettable(Vector3 angler) => Tired && At.Y > -1 && new Vector2(At.X - angler.X, At.Z - angler.Z).Length() < rod.Kind.Length + 1.6f;
         /// <summary>A small fish can simply be lifted out.</summary>
         public bool Liftable => Weight < 0.35f && Weight * 2.2f < Math.Min(leader.Strength, Math.Min(reel.LineLoad, grip));
 
@@ -96,7 +108,7 @@ namespace Fishing.Core
             // The brake holds until its setting is passed. A worn one sticks and lets go in jerks.
             float hold = reel.MaxBrake * brake * G * (1 + reel.Brake * 0.35f * (float)Math.Sin(Seconds * 31));
             // Close to the angler, a hand on the spool gives line long before anything breaks: nobody hoists a fish out by the leader.
-            if (LineOut < rod.Kind.Length * 1.6f && At.Y > -1.2f) hold = Math.Min(hold, 0.5f * G * Math.Min(Math.Min(leader.Strength * 0.92f, hook.Strength), Math.Min(Math.Min(rod.Load, reel.Load), Math.Min(reel.LineLoad, grip))));
+            float beside = LineOut / rod.Kind.Length; if (beside < 3 && At.Y > -2.5f) hold = Math.Min(hold, (0.5f + 0.4f * M.Clamp01((beside - 1.6f) / 1.4f)) * G * Math.Min(Math.Min(leader.Strength * 0.92f, hook.Strength), Math.Min(Math.Min(rod.Load, reel.Load), Math.Min(reel.LineLoad, grip))));
             if (Pull > hold)
             {
                 float give = Math.Min((Pull - hold) / spring, 14 * dt);
@@ -117,8 +129,9 @@ namespace Fishing.Core
             if (Over != End.None) return;
 
             Think(dt, tip, angler, bed, weed);
+            Steer(dt, axis, angler);
 
-            float power = Kind.Power * (float)Math.Pow(Weight, 0.75) * effort * (0.12f + 0.88f * Strength);
+            float power = full * effort * (0.12f + 0.88f * Strength);
             float mass = Weight * 1.15f, drag = 1.35f * (float)Math.Pow(Weight, 0.667) * (InPlants ? 5 : 1);
             var force = aim * power + along * Pull;
             Airborne = At.Y > 0.02f;
@@ -132,10 +145,12 @@ namespace Fishing.Core
             if (At.Y > -0.05f && Mood != Mood.Jump && !Airborne && (!Liftable || Pull * along.Y < Weight * G * 1.1f || LineOut > Math.Max(rod.Kind.Length * 1.2f, tip.Y + 0.8f) || along.Y < 0.9f)) { At.Y = -0.05f; if (Speed.Y > 0) Speed.Y = 0; }
             if (Lake.FromShore(At.X, At.Z) > -0.4f && !Airborne) { var inward = -Vector3.Normalize(new Vector3(At.X, 0, At.Z)); At += inward * 0.6f * dt; Speed += inward * 1.5f * dt; }
 
-            // Swimming hard costs strength, and being dragged costs a little more.
-            float dragged = Math.Max(0, Vector3.Dot(Speed, along)) * Pull / Math.Max(0.5f, Kind.Power * (float)Math.Pow(Weight, 0.75));
-            float lasts = 2.2f * Kind.Wind * (float)Math.Pow(Weight / Kind.Usual, 0.3);
-            Strength = M.Clamp01(Strength - dt * (effort * effort * (0.35f + 0.65f * M.Clamp01(Pull / (0.6f * power + 0.01f))) + 0.25f * dragged) / lasts + dt * (1 - effort) * 0.006f);
+            // Swimming hard costs strength, and more so against a firm pull or with the head turned. On light tackle a large fish hardly feels the line, and lasts long.
+            float firm = M.Clamp01(Pull / (0.5f * full)), work = effort * effort * (0.25f + 0.75f * firm) * (1 + 0.6f * Turning);
+            Strength = M.Clamp01(Strength - dt * work / (1.6f * Kind.Wind * (float)Math.Pow(Weight / Kind.Usual, 0.3)) + (Pull < 0.05f * full ? dt * (1 - effort) * 0.004f : 0));
+            if (effort > 0.35f) Breath -= dt * effort * effort * (0.45f + 0.55f * firm) * (1 + 0.6f * Turning) / breathes;
+            else Breath += dt * (1 - effort) / (breathes * (0.6f + 1.2f * firm));
+            Breath = M.Clamp(Breath, 0, 0.3f + 0.7f * Strength);
 
             // Around a drowned tree the line saws on the wood.
             if (At.Y < -bed + 1.5f)
@@ -143,12 +158,12 @@ namespace Fishing.Core
                     if (new Vector2(s.X - At.X, s.Z - At.Z).LengthSquared() < 2)
                     {
                         Snagged = true; reel.LineWear = Math.Min(1, reel.LineWear + dt * 0.02f);
-                        if (r.Chance(0.05f + 0.25f * LeaderLoad, dt)) { Over = End.Broke; BrokePart = Part.Leader; return; }
+                        if (r.Chance(0.03f + 0.17f * LeaderLoad, dt)) { Over = End.Broke; BrokePart = Part.Leader; return; }
                     }
 
             // A line that hangs loose for more than a moment lets a fish shake the hook out. A small fish hardly pulls, but its line is not loose for that.
             Loose = Math.Max(0, LineOut - (tip - At).Length()); Slack = Loose > 0.25f ? Slack + dt : Math.Max(0, Slack - 4 * dt);
-            if (Slack > 1.5f && r.Chance((Mood == Mood.Shake || Mood == Mood.Jump ? 0.25f : 0.07f) * (0.4f + Strength), dt)) Over = End.ThrewHook;
+            if (Slack > 1.5f && r.Chance((Mood == Mood.Shake || Mood == Mood.Jump ? 0.12f : 0.03f) * (0.4f + Strength), dt)) Over = End.ThrewHook;
         }
 
         public static void WearByTurning(OwnReel reel, float turning)
@@ -186,20 +201,37 @@ namespace Fishing.Core
             InPlants = weed > 0.55f && At.Y < -bed + 1.2f && Mood != Mood.Follow;
             moodLeft -= dt;
             var away = At - angler; away.Y = 0; float near = away.Length(); away /= Math.Max(0.1f, near);
-            bool frightened = near < 5 && Strength > 0.15f && Mood == Mood.Rest;
+            // It has seen the angler, and gathers itself once more.
+            bool frightened = near < 5.5f && Strength > 0.3f && Breath > 0.4f && pausing;
             if (moodLeft > 0 && !frightened) return;
 
-            // What it does next depends on its kind and on what is left of its strength.
-            float x = r.Next();
-            var turn = Turn(away, r.Range(-1.3f, 1.3f));
-            if (Seconds < 1.2f || frightened) Set(Mood.Run, Turn(away, r.Range(-0.6f, 0.6f)), r.Range(0.85f, 1), r.Range(1, 2.6f), -0.15f);
-            else if (x > 0.25f + 0.75f * Strength) Set(Strength < 0.3f ? Mood.Follow : Mood.Rest, turn, 0.12f, r.Range(0.8f, 2.2f), 0.05f);
-            else if ((Kind.Fights & Fights.Jumps) != 0 && Strength > 0.35f && At.Y > -1.8f && r.Next() < 0.35f) { Set(Mood.Jump, turn * 0.35f, 1, 0.9f, 1); Speed.Y += 2.2f + 1.2f * r.Next(); }
-            else if ((Kind.Fights & Fights.Dives) != 0 && r.Next() < 0.45f) Set(Mood.Dive, Vector3.Normalize(Cover(turn)), 0.95f, r.Range(1.2f, 3), -0.35f);
-            else if ((Kind.Fights & Fights.Bores) != 0 && r.Next() < 0.5f) Set(Mood.Bore, turn, 0.75f, r.Range(2, 5), -0.6f);
-            else if ((Kind.Fights & Fights.Shakes) != 0 && r.Next() < 0.45f) Set(Mood.Shake, turn, 0.7f, r.Range(0.5f, 1.4f), 0);
-            else if ((Kind.Fights & Fights.Rolls) != 0 && r.Next() < 0.4f) Set(Mood.Roll, Turn(away, 1.5f * (r.Next() < 0.5f ? -1 : 1)), 0.65f, r.Range(1, 2.5f), 0);
-            else Set(Mood.Run, turn, r.Range(0.6f, 1), r.Range(0.8f, 2.8f), r.Range(-0.4f, 0.1f));
+            // A fresh fish runs until it is out of breath, then it pauses and can be led. Every run is shorter than the one before.
+            if (frightened || Breath > 0.75f * (0.3f + 0.7f * Strength)) { if (pausing || Seconds < 0.1f) course = Turn(away, r.Range(-0.8f, 0.8f)); pausing = false; }
+            else if (Breath < 0.12f) pausing = true;
+            float x = r.Next(); var turn = Turn(course, r.Range(-0.4f, 0.4f)); float go = M.Clamp(breathes * r.Range(0.12f, 0.3f), 0.7f, 5);
+            if (Seconds < 1.2f || frightened) Set(Mood.Run, turn, r.Range(0.9f, 1), Math.Max(1, go), -0.15f);
+            else if (Strength < 0.15f) Set(Mood.Follow, turn, r.Next() < 0.2f ? 0.5f : 0.1f, r.Range(0.6f, 1.6f), 0.15f);
+            else if (pausing)
+            {
+                if ((Kind.Fights & Fights.Shakes) != 0 && x < 0.3f) Set(Mood.Shake, turn, 0.34f, r.Range(0.5f, 1.2f), 0);
+                else if ((Kind.Fights & Fights.Bores) != 0 && x < 0.5f) Set(Mood.Bore, turn, 0.32f, r.Range(1, 2.5f), -0.7f);
+                else Set(Strength < 0.3f ? Mood.Follow : Mood.Rest, turn, 0.15f, r.Range(0.8f, 2), 0.05f);
+            }
+            else if ((Kind.Fights & Fights.Jumps) != 0 && Strength > 0.35f && At.Y > -1.8f && x < 0.3f) { Set(Mood.Jump, turn * 0.35f, 1, 0.9f, 1); Speed.Y += 2.2f + 1.2f * r.Next(); }
+            else if ((Kind.Fights & Fights.Dives) != 0 && r.Next() < 0.4f) Set(Mood.Dive, Vector3.Normalize(Cover(turn)), 0.95f, go, -0.35f);
+            else if ((Kind.Fights & Fights.Bores) != 0 && r.Next() < 0.3f) Set(Mood.Bore, turn, 0.85f, go, -0.5f);
+            else if ((Kind.Fights & Fights.Rolls) != 0 && r.Next() < 0.25f) Set(Mood.Roll, Turn(course, 1.2f * (r.Next() < 0.5f ? -1 : 1)), 0.75f, go, 0);
+            else Set(Mood.Run, turn, r.Range(0.8f, 1), go, r.Range(-0.4f, 0.1f));
+        }
+
+        /// <summary>A rod held to one side pulls the fish's head around: it swims across instead of away, and tires sooner.</summary>
+        void Steer(float dt, Vector3 axis, Vector3 angler)
+        {
+            var d = At - angler; d.Y = 0; d /= Math.Max(0.1f, d.Length()); var across = axis - d * Vector3.Dot(axis, d); across.Y = 0; float side = across.Length();
+            Turning = effort < 0.35f || Mood == Mood.Jump || side < 0.05f ? 0 : M.Clamp01(side / 0.5f) * M.Clamp01(Pull / (0.12f * full + 0.01f));
+            if (Turning < 0.01f) return;
+            var to = Vector3.Normalize(across / side - d * 0.15f); float climb = aim.Y; aim.Y = 0; course = Vector3.Normalize(course + to * 0.32f * Turning * dt);
+            aim = Vector3.Normalize(aim + to * (0.42f * Turning * dt * Math.Max(0.1f, aim.Length()))); aim *= (float)Math.Sqrt(Math.Max(0.01f, 1 - climb * climb)); aim.Y = climb;
         }
 
         static Vector3 Turn(Vector3 v, float a)

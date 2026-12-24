@@ -111,6 +111,24 @@ namespace Fishing.Core
             return M.Bell(best, 0, 5);
         }
 
+        /// <summary>A place where a large fish may live, and how anglers would speak of it.</summary>
+        public struct Haunt { public Vector2 At; public string Where; }
+
+        /// <summary>The drowned trees, the cliffs, the creek mouth, the lilies of the bay: all within a cast of the shore.</summary>
+        public static readonly Haunt[] Haunts = MakeHaunts();
+
+        static Haunt[] MakeHaunts()
+        {
+            var list = new List<Haunt>(); string[] sides = { "east", "northeast", "north", "northwest", "west", "southwest", "south", "southeast" };
+            string Side(Vector2 p) => sides[((int)Math.Round(Math.Atan2(p.Y, p.X) / (Math.PI / 4)) + 8) % 8];
+            foreach (var s in Snags) { var p = new Vector2(s.X, s.Z); if (FromShore(p.X, p.Y) > -21) list.Add(new Haunt { At = p, Where = $"by a drowned tree off the {Side(p)} shore" }); }
+            void Off(float angle, float off, string where) { var p = ShorePoint(angle) * (1 - off / ShoreRadius(angle)); if (Depth(p) > 0.8f) list.Add(new Haunt { At = p, Where = where }); }
+            foreach (float a in new[] { 1.15f, 1.45f, 1.75f }) { Off(a, 7, "under the cliffs"); Off(a, 15, "off the cliffs, where it is deep"); }
+            Off(0.1f, 9, "at the creek mouth"); Off(-0.02f, 16, "off the creek mouth"); Off(0.24f, 15, "off the creek mouth");
+            foreach (float a in new[] { 2.7f, 3.0f, 3.3f, 3.6f }) { Off(a, 12, "in Lily Bay"); Off(a, 19, "at the outer edge of Lily Bay"); }
+            return list.ToArray();
+        }
+
         public static Bottom BottomAt(float x, float z)
         {
             if (Cliff(x, z) > 0.45f) return Bottom.Rock;

@@ -9,7 +9,7 @@ namespace Fishing.View
     /// <summary>What is shown while fishing: the hour and weather, the tackle, the load on its weakest part, and messages.</summary>
     public sealed class Hud
     {
-        public readonly RectTransform Root; readonly Text clock, sky, tackle, keys, say, thought, part, brake, power; readonly Image strip, load, loadBack, powerFill, powerBack, brakeFill, brakeBack, dot; readonly RectTransform fight, cast; readonly Queue<(string, Color, float)> waiting = new Queue<(string, Color, float)>(); float left, thoughtLeft, shown; public bool Hints = true;
+        public readonly RectTransform Root; readonly Text clock, sky, tackle, keys, say, thought, part, brake, power, state; readonly Image strip, load, loadBack, powerFill, powerBack, brakeFill, brakeBack, dot; readonly RectTransform fight, cast; readonly Queue<(string, Color, float)> waiting = new Queue<(string, Color, float)>(); float left, thoughtLeft, shown; public bool Hints = true;
         static readonly Vector2 tl = new Vector2(0, 1), tr = new Vector2(1, 1), bl = new Vector2(0, 0), br = new Vector2(1, 0), low = new Vector2(0.5f, 0), mid = new Vector2(0.5f, 0.5f);
 
         public Hud()
@@ -20,7 +20,7 @@ namespace Fishing.View
             strip = Ui.Panel(r, low, 0, 232, 100, 46, new Color(0.03f, 0.045f, 0.05f, 0.6f)); say = Ui.Shadowed(Ui.Label(r, low, 0, 236, 1100, 40, "", 27, Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold)); thought = Ui.Shadowed(Ui.Label(r, low, 0, 196, 1100, 34, "", 23, Ui.Paper, TextAnchor.MiddleCenter, Ui.Slant));
             dot = Ui.Panel(r, mid, 0, 0, 5, 5, new Color(1, 1, 1, 0.5f));
 
-            fight = Ui.Place(new GameObject("fight"), r, low, 0, 34, 640, 120);
+            fight = Ui.Place(new GameObject("fight"), r, low, 0, 34, 640, 150); state = Ui.Shadowed(Ui.Label(fight, low, 0, 113, 620, 28, "", 21, Ui.Paper, TextAnchor.MiddleCenter, Ui.Slant));
             loadBack = Ui.Panel(fight, low, 0, 62, 560, 20, new Color(0, 0, 0, 0.55f)); load = Ui.Panel(loadBack.transform, new Vector2(0, 0.5f), 3, 0, 0, 14, Ui.Good, false); part = Ui.Shadowed(Ui.Label(fight, low, 0, 86, 560, 28, "", 21, Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold));
             brakeBack = Ui.Panel(fight, low, 0, 34, 560, 10, new Color(0, 0, 0, 0.55f)); brakeFill = Ui.Panel(brakeBack.transform, new Vector2(0, 0.5f), 2, 0, 0, 6, new Color(0.62f, 0.74f, 0.80f), false); brake = Ui.Shadowed(Ui.Label(fight, low, 0, 4, 560, 26, "", 19, Ui.Paper, TextAnchor.MiddleCenter));
 
@@ -59,8 +59,10 @@ namespace Fishing.View
             if (on)
             {
                 var f = t.Fight; float q = Mathf.Clamp01(f.Load); load.rectTransform.sizeDelta = new Vector2(554 * q, 14); load.color = q < 0.6f ? Color.Lerp(Ui.Good, Ui.Gold, q / 0.6f) : Color.Lerp(Ui.Gold, Ui.Bad, (q - 0.6f) / 0.3f);
+                // What the hand feels of the fish at the other end.
+                state.text = f.Liftable ? "" : f.Tired ? "It is spent. Lead it to the net" : f.Strength < 0.5f ? "It is tiring" : f.Turning > 0.35f ? "Its head is turning" : f.Breath < 0.15f ? "It has to rest. Win line back now" : f.Strength < 0.8f ? "Its runs get shorter" : "It is fresh and strong"; state.color = f.Tired ? Ui.Good : Ui.Paper;
                 string[] names = { "", "Rod", "Reel", "Main line", "Leader", "Hook", "Hook hold" }; part.text = f.Snagged ? "Caught on a drowned tree" : f.InPlants ? "In the plants" : $"{names[(int)f.Weakest]}: {Mathf.RoundToInt(f.Load * 100)}% of what it can take"; part.color = q > 0.85f ? Ui.Bad : Ui.Paper;
-                brakeFill.rectTransform.sizeDelta = new Vector2(556 * s.Brake, 6); brake.text = f.Slip > 0.02f ? "The brake is giving line" : f.Nettable(RodView.N(g.Walker.Feet)) ? "Close enough for the net: press Space" : $"Brake {Mathf.RoundToInt(s.Brake * 100)}%";
+                brakeFill.rectTransform.sizeDelta = new Vector2(556 * s.Brake, 6); bool goes = f.Slip > 0.02f; brake.color = f.Spool < 15 ? Ui.Bad : f.Spool < 30 ? Ui.Gold : Ui.Paper; brake.text = goes || f.Spool < 15 ? $"{(goes ? "The brake is giving line, " : "")}{Units.Far(f.Spool)} left on the spool" : f.Nettable(RodView.N(g.Walker.Feet)) ? "Close enough for the net: press Space" : $"Brake {Mathf.RoundToInt(s.Brake * 100)}%";
             }
             bool up = casting > 0; if (cast.gameObject.activeSelf != up) cast.gameObject.SetActive(up); if (up) { powerFill.rectTransform.sizeDelta = new Vector2(254 * casting, 8); power.text = Units.Far(t.Reach * Mathf.Max(0.1f, casting)); }
 
@@ -74,7 +76,7 @@ namespace Fishing.View
             {
                 case Doing.Ready: return (g.NearHut ? "E   Enter the hut\n" : "") + "Hold and release left button   Cast\nX / Z   Hook deeper / shallower\nT   Tackle    M   Depth map    G   Groundbait\nH   Hide these hints";
                 case Doing.Waiting: return "Right button   Strike, when the float goes under\nLeft button   Hold to wind in, all the way for the next cast\nV   Look closer    M   Depth map";
-                case Doing.Fighting: return "Left button   Wind in\nRight button   Raise the rod\nWheel   Tighten or loosen the brake\nSpace   Net, once it tires";
+                case Doing.Fighting: return "Left button   Wind in, while it rests\nRight button   Raise the rod\nLook to one side   Turn a running fish\nWheel   Tighten or loosen the brake\nSpace   Net, once it is spent";
                 default: return "";
             }
         }

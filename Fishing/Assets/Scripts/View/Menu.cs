@@ -92,6 +92,7 @@ namespace Fishing.View
                 var (id, name, what) = rows[i]; var p = Ui.Panel(box, tl, 40, -132 - i * 76, 470, 68, pick == id ? new Color(0.95f, 0.47f, 0.18f, 0.20f) : Ui.Row); p.raycastTarget = true; var b = p.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None; b.onClick.AddListener(() => { pick = id; Draw(); g.Sound.Click(); });
                 Ui.Label(p.transform, tl, 18, -9, 200, 24, name, 18, Ui.Quiet); Ui.Label(p.transform, tl, 18, -31, 440, 30, what, 23, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold);
             }
+            float most = Shop.Holds(rod, reel, rig.Leader, rig.Hook); Ui.Label(box, tl, 44, -744, 1150, 30, $"This tackle holds a fish of about {Units.Weight(most)} in steady hands. With skill, one twice as heavy can be landed.", 19, Ui.Gold);
             float y = -132; void Choice(string title, string about, bool used, bool can, Action use)
             {
                 var p = Ui.Panel(box, tl, 540, y, 660, 68, Ui.Row); Ui.Label(p.transform, tl, 18, -9, 520, 28, title, 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(p.transform, tl, 18, -36, 520, 26, about, 18, Ui.Quiet);
@@ -144,7 +145,7 @@ namespace Fishing.View
                     x = 688; y = -190; foreach (var f in Shop.Floats) { var k = f; Good(f.Name, $"{f.Note} You have {S.Has(f.Id)}.", f.Price, () => S.Add(k.Id, 1)); } break;
                 case 3:
                     foreach (var r in Shop.Rods) if (r.Price > 0) { var k = r; Good(r.Name, $"{RodWords(r)}.", r.Price, () => { S.Rods.Add(new OwnRod { Id = k.Id }); note = $"{k.Name} is yours. Choose it in the tackle box (T)."; }); }
-                    x = 688; y = -190; foreach (var r in Shop.Reels) if (r.Price > 0) { var k = r; Good(r.Name, $"Brake {Units.Pull(r.Brake)}, {r.Turn:0} cm a turn. Comes with 0.18 mm line.", r.Price, () => { var o = new OwnReel { Id = k.Id }; o.FillLine(Shop.Find(Shop.Lines, "line_18")); S.Reels.Add(o); note = $"{k.Name} is yours. Choose it in the tackle box (T)."; }); } break;
+                    x = 688; y = -190; foreach (var r in Shop.Reels) if (r.Price > 0) { var k = r; Good(r.Name, $"Brake {Units.Pull(r.Brake)}, {r.Turn:0} cm a turn. Comes with {Shop.Find(Shop.Lines, r.LineId).Thick:0.00} mm line.", r.Price, () => { var o = new OwnReel { Id = k.Id }; o.FillLine(Shop.Find(Shop.Lines, k.LineId)); S.Reels.Add(o); note = $"{k.Name} is yours. Choose it in the tackle box (T)."; }); } break;
                 case 4:
                     foreach (var r in S.Rods) { var k = r; if (r.Broken) { Good(r.Kind.Name, "Broken. A new tip section is spliced in.", 4 + r.Kind.Price * 0.35f, () => { k.Broken = false; k.Blank = Mathf.Min(0.95f, k.Blank + 0.15f); }, "Splice"); continue; } Good(r.Kind.Name, $"Blank wear {Wear(r.Blank)}, which cannot be mended. Guides {Wear(r.Guides)}.", r.MendPrice, () => k.Guides = 0, "Mend"); }
                     x = 688; y = -190; foreach (var r in S.Reels) { var k = r; Good(r.Kind.Name, $"{(r.Broken ? "Broken gears. " : "")}Gears {Wear(r.Gears)}, brake {Wear(r.Brake)}, grease {Wear(r.Grease)}.", r.MendPrice, () => { k.Gears = k.Bearings = k.Brake = k.Grease = 0; k.Broken = false; }, "Service"); } break;
@@ -167,6 +168,7 @@ namespace Fishing.View
             Ui.Label(box, tl, 850, -190, 470, 30, "The lodge kitchen wants today", 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); y = -232;
             foreach (var o in S.Orders) { var p = Ui.Panel(box, tl, 846, y, 474, 88, Ui.Row); Ui.Label(p.transform, tl, 16, -10, 440, 28, $"{o.Count} {Species.Find(o.Kind).Name.ToLowerInvariant()}", 21, o.Done >= o.Count ? Ui.Good : Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(p.transform, tl, 16, -38, 440, 50, $"{Units.Weight(o.AtLeast)} or heavier, {Units.Money(o.Pays)} each\n{(o.Done >= o.Count ? "Delivered" : $"{o.Done} of {o.Count} delivered")}", 18, Ui.Quiet); y -= 96; }
             Ui.Label(box, tl, 850, y - 6, 470, 80, "Fish that fit an order are taken for it when you sell them.", 18, Ui.Quiet);
+            y -= 62; Ui.Label(box, tl, 850, y, 470, 30, "Talk at the lodge", 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); y -= 36; foreach (var t in g.World.Shoals.Talk(g.World.Hours, g.World.Follows)) { Ui.Label(box, tl, 850, y, 474, 50, t, 18, Ui.Quiet); y -= 54; }
         }
 
         // ---- journal, map, catch ----

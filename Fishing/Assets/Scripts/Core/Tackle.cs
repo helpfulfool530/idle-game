@@ -20,6 +20,8 @@ namespace Fishing.Core
     {
         /// <summary>Kilograms of friction with the brake fully closed, and centimetres of line wound in with one turn.</summary>
         public float Brake, Turn;
+        /// <summary>The line that it is sold with.</summary>
+        public string LineId = "line_18";
         /// <summary>Metres of 0.20 mm line that fit on it.</summary>
         public float Holds;
     }
@@ -66,10 +68,10 @@ namespace Fishing.Core
 
         public static readonly Reel[] Reels =
         {
-            new Reel { Id = "reel_pebble", Name = "Pebble 1000", Price = 0, Brake = 2.5f, Turn = 58, Holds = 120, Note = "Plastic, and the brake sticks a little." },
-            new Reel { Id = "reel_creek", Name = "Creek 2000", Price = 45, Brake = 4, Turn = 66, Holds = 160, Note = "An honest small reel." },
-            new Reel { Id = "reel_osprey", Name = "Osprey 2500", Price = 120, Brake = 6, Turn = 75, Holds = 220, Note = "Smooth brake, sealed bearings." },
-            new Reel { Id = "reel_granite", Name = "Granite 4000", Price = 240, Brake = 10, Turn = 86, Holds = 330, Note = "Metal body and gears for long fights." },
+            new Reel { Id = "reel_pebble", Name = "Pebble 1000", Price = 0, Brake = 2.5f, Turn = 58, Holds = 45, Note = "Plastic, and the brake sticks a little." },
+            new Reel { Id = "reel_creek", Name = "Creek 2000", Price = 45, Brake = 4, Turn = 66, Holds = 80, Note = "An honest small reel." },
+            new Reel { Id = "reel_osprey", Name = "Osprey 2500", Price = 120, Brake = 6, Turn = 75, Holds = 140, LineId = "line_22", Note = "Smooth brake, sealed bearings." },
+            new Reel { Id = "reel_granite", Name = "Granite 4000", Price = 240, Brake = 10, Turn = 86, Holds = 230, LineId = "line_28", Note = "Metal body and gears for long fights." },
         };
 
         public static readonly Mono[] Lines =
@@ -109,6 +111,21 @@ namespace Fishing.Core
         static Hook NewHook(int size, float gape, float kg) => new Hook { Id = "hook_" + size, Name = "Hook #" + size, Size = size, Gape = gape, Strength = kg, Price = 0.4f };
         static BaitTin Tin(Bait b, string name, float price, int pieces) => new BaitTin { Id = "bait_" + b, Name = name, Bait = b, Price = price, Pieces = pieces };
 
+        /// <summary>
+        /// Kilograms of the largest fish that a set of tackle holds in steady hands: one whose first run, with the brake a little below what the weakest part
+        /// bears, leaves a good part of the line on the spool. A skilled angler, who turns its head and never rests, lands about twice that.
+        /// </summary>
+        public static float Holds(OwnRod rod, OwnReel reel, Mono leader, Hook hook)
+        {
+            float weakest = Math.Min(Math.Min(Math.Min(leader.Strength * 0.92f, hook.Strength), Math.Min(rod.Load, reel.Load)), Math.Min(reel.LineLoad, reel.MaxBrake)), pull = 0.76f * weakest * 9.81f, room = Math.Max(10, reel.LineLeft - 18), kg = 0.1f;
+            for (; kg < 20; kg *= 1.03f)
+            {
+                float full = 12 * (float)Math.Pow(kg, 0.75), spare = full * 0.95f - pull; if (spare <= 0) continue;
+                float speed = (float)Math.Sqrt(spare / (1.35 * Math.Pow(kg, 0.667))), lasts = 9.6f * (float)Math.Pow(kg, 0.45) / (0.45f + 0.55f * Math.Min(1, pull / (0.5f * full))); if (speed * lasts > 0.7f * room) break;
+            }
+            return kg;
+        }
+
         public static T Find<T>(T[] list, string id) where T : Ware => Array.Find(list, w => w.Id == id) ?? list[0];
     }
 
@@ -140,6 +157,8 @@ namespace Fishing.Core
         public float Speed => Kind.Turn / 100 * (1 - 0.4f * Bearings);
         public float LineLoad => Line.Strength * 0.9f * (1 - 0.6f * LineWear);
         public float MendPrice => (5 + Kind.Price * 0.35f) * (0.4f * Gears + 0.25f * Bearings + 0.25f * Brake) + 2 * Grease + (Broken ? 5 + Kind.Price * 0.3f : 0);
-        public void FillLine(Mono m) { LineId = m.Id; LineWear = 0; LineLeft = Math.Min(150, Kind.Holds * 0.04f / (m.Thick * m.Thick)); }
+        public void FillLine(Mono m) { LineId = m.Id; LineWear = 0; LineLeft = Full; }
+        /// <summary>Metres of the line in use that fit on the spool. Thin line gives a running fish more room, thick line holds it better.</summary>
+        public float Full => Math.Min(200, Kind.Holds * 0.04f / (Line.Thick * Line.Thick));
     }
 }

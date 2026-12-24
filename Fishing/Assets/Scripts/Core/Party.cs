@@ -46,7 +46,7 @@ namespace Fishing.Core
     /// </summary>
     public sealed class Party : IDisposable
     {
-        public const int Version = 2, FirstPort = 27180, Ports = 16, Most = 4, KeyBits = 24;
+        public const int Version = 3, FirstPort = 27180, Ports = 16, Most = 4, KeyBits = 24;
         public enum State { Joining, Open, Closed }
         enum Msg : byte { Hello, Welcome, Refuse, Joined, Left, Pose, Lake, Fish, Deed, Say, Ping }
 
@@ -102,7 +102,7 @@ namespace Fishing.Core
             var p = new Party(w, name, true); var random = new byte[4]; using (var g = RandomNumberGenerator.Create()) g.GetBytes(random); p.Key = BitConverter.ToUInt32(random, 0) & ((1u << KeyBits) - 1);
             for (int i = 0; ; i++) try { p.door = new TcpListener(IPAddress.Any, FirstPort + i); p.door.Start(4); p.Port = FirstPort + i; break; } catch (SocketException) when (i < Ports - 1) { }
             new Thread(() => { try { while (!p.shut) { var c = p.door.AcceptTcpClient(); if (p.arrived.Count > 8) c.Close(); else p.arrived.Enqueue(c); } } catch { } }) { IsBackground = true, Name = "lake door" }.Start();
-            foreach (var s in w.Shoals.All) p.counts.Add(s.Fish.Count); w.Told += p.Tell; p.Now = State.Open; return p;
+            foreach (var s in w.Shoals.All) p.counts.Add(Mark(s)); w.Told += p.Tell; p.Now = State.Open; return p;
         }
 
         /// <summary>Begins to join another's lake. When Now turns Open, World is theirs.</summary>
@@ -153,6 +153,8 @@ namespace Fishing.Core
             o.Write((byte)w.Shoals.Feeds.Count); foreach (var f in w.Shoals.Feeds) { o.Write((short)(f.At.X * 100)); o.Write((short)(f.At.Y * 100)); o.Write((byte)(M.Clamp(f.Left, 0, 2) * 120)); }
         });
 
+        /// <summary>Changes whenever a shoal's fish must be sent again.</summary>
+        static int Mark(Shoal s) => s.Old && s.Fish.Count > 0 ? BitConverter.ToInt32(BitConverter.GetBytes(s.Fish[0]), 0) : s.Fish.Count;
         static byte[] FishOf(World w, int i) => Make(Msg.Fish, o => { var s = w.Shoals.All[i]; o.Write((byte)i); o.Write((byte)s.Fish.Count); foreach (var kg in s.Fish) o.Write(kg); });
 
         void TakeLake(BinaryReader r, bool first)
@@ -188,7 +190,7 @@ namespace Fishing.Core
                 if (l.Mate == null && l.Age > 6 || l.Heard > 20) l.Dead = true; if (!l.Dead) continue; links.RemoveAt(i); l.Dispose(); if (l.Mate == null) continue; Mates.Remove(l.Mate); News.Enqueue(l.Mate.Name + " has gone home"); byte id = l.Mate.Id; All(Make(Msg.Left, w => w.Write(id)));
             }
             poseIn -= dt; if (poseIn <= 0) { poseIn = 1 / 15f; var p = mine; All(Make(Msg.Pose, w => { w.Write((byte)0); p.Write(w); })); }
-            for (int i = 0; i < counts.Count; i++) if (World.Shoals.All[i].Fish.Count != counts[i]) { counts[i] = World.Shoals.All[i].Fish.Count; All(FishOf(World, i)); }
+            for (int i = 0; i < counts.Count; i++) if (Mark(World.Shoals.All[i]) != counts[i]) { counts[i] = Mark(World.Shoals.All[i]); All(FishOf(World, i)); }
             lakeIn -= dt; if (lakeIn <= 0 && links.Count > 0) { lakeIn = 0.5f; All(LakeNow(World)); }
         }
 

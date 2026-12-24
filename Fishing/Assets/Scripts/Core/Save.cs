@@ -25,6 +25,8 @@ namespace Fishing.Core
         public int OrderDay = -1;
         public List<Best> Journal = new List<Best>();
         public float Brake = 0.45f;
+        /// <summary>The old fish that were caught, see <see cref="Shoals.Gone"/>.</summary>
+        public List<int> Gone = new List<int>();
 
         public const int NetHolds = 60;
 

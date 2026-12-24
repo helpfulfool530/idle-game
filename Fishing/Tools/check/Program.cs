@@ -10,9 +10,11 @@ using Fishing.Core;
 ///   dotnet run --project Tools/check -c Release map        the lake in letters
 ///   dotnet run --project Tools/check -c Release kinds      what each kind bites on, where and when
 ///   dotnet run --project Tools/check -c Release party      three anglers on one lake, over real connections on this computer
+///   dotnet run --project Tools/check -c Release fights     who lands how large a fish with which tackle
+///   dotnet run --project Tools/check -c Release scale      only the checks of large fish, tackle and places
 ///   dotnet run --project Tools/check -c Release days 6     an ordinary player's first days, with money and wear
 /// </summary>
-static class Program
+static partial class Program
 {
     static int bad; static bool quick;
     static void Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) bad++; }
@@ -170,6 +172,8 @@ static class Program
         if (mode == "map") { Map(); return 0; }
         if (mode == "kinds") { Kinds(); return 0; }
         if (mode == "party") { Friends(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
+        if (mode == "fights") { Table(); return 0; }
+        if (mode == "scale") { Hoist(new Rand(9)); Scale(); Olds(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "days") { Days(a.Length > 1 ? int.Parse(a[1]) : 6); return 0; }
 
         // The lake.
@@ -233,6 +237,7 @@ static class Program
             Console.WriteLine($"      {k} of {kg} kg, brake {brake}: landed {won * 100 / 60}%, in {secs / Math.Max(1, won):0} s ({string.Join(", ", why.Select(x => x.Key + " " + x.Value))})");
         }
         Hoist(r);
+        Scale(); Olds();
         Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed.");
         return bad;
     }
