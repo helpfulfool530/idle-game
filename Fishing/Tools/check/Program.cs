@@ -206,6 +206,19 @@ static class Program
         Check(kept > 0.6f && kept < 0.97f, $"{kept * 100:0}% of the hooked fish are landed with the brake at a sensible setting");
         quick = true; var fast = new List<Tally>(); for (int seed = 1; seed <= 6; seed++) fast.Add(Go(Trip(seed, 30.5, "rod_alder", "reel_pebble", "line_16", "line_12", "hook_14", "float_quill", Bait.RedWorm, 1.2f), ByDock, 900, 0.45f, 0.45f, r)); quick = false; foreach (var t in fast) Console.WriteLine("      " + Say(t));
         float held = fast.Sum(t => t.Landed) / (float)Math.Max(1, fast.Sum(t => t.Hooked)); Check(held > 0.6f, $"{held * 100:0}% are landed by somebody who whips the rod up, with the first rig as it is");
+        // Somebody new, who casts off the dock at noon with the first rig and never touches the depth, and one who set it far too shallow.
+        foreach (var (name, depth, least) in new[] { ("as it comes", 1.2f, 40f), ("much too shallow", 0.55f, 20f) })
+        {
+            var lot = Enumerable.Range(1, 6).AsParallel().Select(seed => Go(Trip(seed, 36, "rod_alder", "reel_pebble", "line_16", "line_12", "hook_12", "float_quill", Bait.RedWorm, depth), Lake.DockStart + Lake.DockDir * (Lake.DockLength + 9), 600, 0.45f, 0.6f, new Rand((ulong)seed))).ToList();
+            float hour = 6f * lot.Sum(t => t.Bites) / lot.Count; Check(hour > least && hour < 140, $"off the dock at noon with the hook {name}: {hour:0} bites an hour, the first touch after {lot.Average(t => t.FirstTouch):0} s");
+        }
+        // Winding in to the end makes the rig ready again, from the high dock as from the shore.
+        foreach (var (name, stand, way, up) in new[] { ("dock", Lake.DockStart + Lake.DockDir * (Lake.DockLength - 0.5f), Lake.DockDir, Lake.DockHeight), ("shore", Lake.ShorePoint(2.2f) * 1.01f, -Vector2.Normalize(Lake.ShorePoint(2.2f)), 0.3f) })
+        {
+            var t = Trip(3, 36, "rod_alder", "reel_pebble", "line_16", "line_12", "hook_12", "float_quill", Bait.RedWorm, 1.2f); var feet = new Vector3(stand.X, up, stand.Y); var axis = Vector3.Normalize(new Vector3(way.X, 0.5f, way.Y)); float s = 0, far = 0;
+            var h = new Hands { Feet = feet, Brake = 0.45f, Axis = axis, Tip = feet + new Vector3(0, 1.4f, 0) + axis * t.Rod.Kind.Length }; t.Cast(h.Tip, way, 0.8f); for (int i = 0; i < 300; i++) t.Step(1 / 60f, h); far = t.LineOut; h.Wind = 0.55f;
+            while (t.Doing == Doing.Waiting && s < 60) { t.Step(1 / 60f, h); s += 1 / 60f; } Check(t.Doing == Doing.Ready && s < 14, $"from the {name}, {far:0} m of line are wound in after {s:0} s, and the next cast is ready");
+        }
         // Alone against big fish: the brake decides.
         foreach (var (name, brake, lo, hi) in new[] { ("closed", 1f, 0f, 0.35f), ("set right", 0.3f, 0.6f, 1f), ("almost open", 0.04f, 0f, 0.7f) })
         {

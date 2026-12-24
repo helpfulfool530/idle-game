@@ -24,7 +24,7 @@ Cedar Hollow Lake, a made-up lake in the Cascade foothills, fished with a float.
 
 | Path | What |
 | --- | --- |
-| `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `World` is what all share), `Bones` (how an angler's body bends: hands around a rod, a reel or a fish), `Save`, `Party` and `Router` (fishing together) |
+| `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `World` is what all share), `Chart` (the depth map's picture), `Bones` (how an angler's body bends: hands around a rod, a reel or a fish), `Save`, `Party` and `Router` (fishing together) |
 | `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape`, `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Menu`, `Sound`, `Person`, `MateView` and `Company` (the other anglers), `Tour` (plays by itself from a list of steps) |
 | `Assets/Resources/Shaders/` | Sky, ground, water, plants and things, fish, line. They share `Common.hlsl` |
 | `Assets/Resources/Art/` | Leaves painted by `Tools/art/plants.py`; reeds, water weed and lily pads, made with FLUX and cut out by `Tools/art/cutouts.py`; the mountains, the clouds, the far trees and shrubs, and the boards. Where they come from: `Tools/art/scenery-sources.md` |

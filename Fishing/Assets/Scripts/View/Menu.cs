@@ -12,11 +12,11 @@ namespace Fishing.View
     /// <summary>The screens that stop the fishing: tackle box, hut, journal, map, the fish in the hand and the settings.</summary>
     public sealed class Menu
     {
-        readonly Game g; readonly RectTransform root; RectTransform box; public Page Now; int tab; string pick = "rod"; Texture2D map; string note = "";
+        readonly Game g; readonly RectTransform root; RectTransform box; public Page Now; int tab; string pick = "rod"; string note = "";
         static readonly Vector2 tl = new Vector2(0, 1), tr = new Vector2(1, 1), mid = new Vector2(0.5f, 0.5f), low = new Vector2(0.5f, 0), br = new Vector2(1, 0), bl = new Vector2(0, 0), rm = new Vector2(1, 0.5f);
         Save S => g.Save;
 
-        public Menu(Game game) { g = game; root = Ui.Screen("menu", 5); map = MakeMap(660, 380, 0.5f); }
+        public Menu(Game game) { g = game; root = Ui.Screen("menu", 5); }
 
         public void Open(Page p, int at = 0) { Now = p; tab = at; note = ""; Draw(); g.Sound.Click(); }
         public void Close() { Now = Page.None; Ui.Clear(root); }
@@ -43,7 +43,7 @@ namespace Fishing.View
             float y = -256; Ui.Slide(box, 46, y, 530, "Sound", AudioListener.volume, 0, 1, v => { AudioListener.volume = v; PlayerPrefs.SetFloat("volume", v); }, v => $"{v * 100:0}%"); Ui.Slide(box, 46, y - 44, 530, "Mouse", Keys.Sensitivity, 0.2f, 3, v => { Keys.Sensitivity = v; PlayerPrefs.SetFloat("mouse", v); }, v => $"{v:0.0}");
             Ui.Label(box, tl, 46, y - 92, 200, 28, "Measures", 20, Ui.Paper); Ui.Press(box, tl, 246, y - 88, 158, 36, "Pounds, feet", () => { Units.Metric = false; PlayerPrefs.SetInt("metric", 0); Draw(); }, !Units.Metric, true, 18); Ui.Press(box, tl, 414, y - 88, 162, 36, "Kilograms, metres", () => { Units.Metric = true; PlayerPrefs.SetInt("metric", 1); Draw(); }, Units.Metric, true, 18);
             Ui.Label(box, tl, 46, y - 138, 200, 28, "Picture", 20, Ui.Paper); string[] q = { "Fast", "Good", "Best" }; for (int i = 0; i < 3; i++) { int k = i; Ui.Press(box, tl, 246 + i * 112, y - 134, 106, 36, q[i], () => { g.Quality(k); Draw(); }, g.Look == k, true, 18); }
-            Ui.Label(box, tl, 46, y - 196, 530, 260, "W A S D   Walk,  Shift to run\nLeft button   Hold and release to cast, then wind in\nRight button   Strike, and raise the rod in a fight\nWheel   Friction brake\nX / Z   Hook deeper or shallower\nSpace   Landing net      G   Groundbait\nV   Look closer      F   Head lamp\nT   Tackle    J   Journal    M   Map    E   Hut", 20, Ui.Quiet).lineSpacing = 1.18f;
+            Ui.Label(box, tl, 46, y - 196, 530, 260, "W A S D   Walk,  Shift to run\nLeft button   Hold and release to cast. Hold to wind in\nRight button   Strike, and raise the rod in a fight\nWheel   Friction brake\nX / Z   Hook deeper or shallower\nSpace   Landing net      G   Groundbait\nV   Look closer      F   Head lamp\nT   Tackle    J   Journal    M   Depth map    E   Hut", 20, Ui.Quiet).lineSpacing = 1.18f;
             Ui.Press(box, bl, 44, 98, 532, 48, "Fish with friends", () => Open(Page.Friends)); Ui.Press(box, bl, 44, 40, 532, 48, "Save and leave the game", () => g.Quit());
         }
 
@@ -52,7 +52,7 @@ namespace Fishing.View
         string typed = "";
 
         /// <summary>Draws the page again when something has changed by itself, as when a friend arrives.</summary>
-        public void Refresh() { if (Now != Page.Friends) return; string state = $"{g.Company.On} {g.Company.Joining} {g.Company.Asking} {g.Company.FarCode} {g.Company.FarTrouble} {g.Company.Trouble} {string.Join(",", g.Company.Names)}"; if (state == friendsState) return; friendsState = state; Draw(); }
+        public void Refresh() { if (Now == Page.Map) Point(); if (Now != Page.Friends) return; string state = $"{g.Company.On} {g.Company.Joining} {g.Company.Asking} {g.Company.FarCode} {g.Company.FarTrouble} {g.Company.Trouble} {string.Join(",", g.Company.Names)}"; if (state == friendsState) return; friendsState = state; Draw(); }
         string friendsState;
 
         void Friends()
@@ -182,27 +182,39 @@ namespace Fishing.View
             else Ui.Label(box, tl, 462, -530, 860, 120, "Other places, other hours and other baits bring other fish.", 22, Ui.Quiet);
         }
 
+        const int MapWide = 1290, MapHigh = 740; Chart whole, near; Texture2D sheet; RectTransform mapAt; Text under; bool wide, metricMap; Chart shown;
+
+        /// <summary>The bed of the lake in bands of depth: the water within a cast or two, or the whole lake.</summary>
         void Map()
         {
-            Sheet(1380, 900, Lake.Name, "North is up"); Shut(); const float w = 1290, h = 740; float k = w / 330; if (map == null) map = MakeMap(660, 380, 0.5f);
-            var o = new GameObject("map"); var m = Ui.Place(o, box, low, 0, 36, w, h); o.AddComponent<RawImage>().texture = map; Vector2 At(float x, float z) => new Vector2(x * k, z * k);
-            void Name(string s, float x, float z, float size = 21) { var p = At(x, z); p.y = Mathf.Clamp(p.y, -h / 2 + 22, h / 2 - 22); Ui.Shadowed(Ui.Label(m, mid, p.x, p.y, 260, 30, s, (int)size, Ui.Paper, TextAnchor.MiddleCenter, Ui.Slant)); }
-            var bay = Lake.ShorePoint(3.14f); var cliff = Lake.ShorePoint(1.45f); var creek = Lake.ShorePoint(0.1f); Name("Lily Bay", bay.X * 0.78f, bay.Y); Name("The Cliffs", cliff.X, cliff.Y * 1.16f); Name("Creek mouth", creek.X * 1.17f, creek.Y); Name("Dock", Lake.DockStart.X + 13, Lake.DockStart.Y + 9); Name("Hut", g.Land.Hut.x + 10, g.Land.Hut.z);
-            foreach (var c in S.Net.Where(c => c.Class >= 2)) { var p = At(c.X, c.Z); Ui.Panel(m, mid, p.x, p.y, 9, 9, Ui.Gold); }
-            var me = At(g.Walker.Feet.x, g.Walker.Feet.z); var mark = Ui.Panel(m, mid, me.x, me.y, 15, 15, Ui.Float); var tip = Ui.Panel(mark.transform, new Vector2(0.5f, 0), 0, 7, 4, 20, Ui.Float, false); tip.rectTransform.pivot = new Vector2(0.5f, 0); mark.rectTransform.localRotation = Quaternion.Euler(0, 0, -g.Walker.Yaw);
-            Ui.Label(m, bl, 16, 10, 700, 26, "Gold marks: where the fine fish in your keepnet were caught", 18, Ui.Paper);
+            Sheet(1380, 948, Lake.Name, $"North is up. Depth in {(Units.Metric ? "metres" : "feet")}"); Shut(); var me = new System.Numerics.Vector2(g.Walker.Feet.x, g.Walker.Feet.z); if (metricMap != Units.Metric) { whole = near = null; metricMap = Units.Metric; }
+            var ahead = g.Walker.Eye.transform.forward; var middle = me + new System.Numerics.Vector2(ahead.x, ahead.z) * 16;
+            if (wide) { if (whole == null) whole = new Chart(MapWide, MapHigh, default, 330f / MapWide, Units.Metric); } else if (near == null || System.Numerics.Vector2.Distance(near.Middle, middle) > 9) near = new Chart(MapWide, MapHigh, middle, 110f / MapWide, Units.Metric);
+            var c = shown = wide ? whole : near; c.Draw(S.Rig.Depth, me, g.Trip.Reach); if (sheet == null) sheet = new Texture2D(MapWide, MapHigh, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp }; sheet.LoadRawTextureData(c.Pixels); sheet.Apply(false);
+            Ui.Press(box, tr, -340, -32, 170, 42, "Around you", () => { wide = false; Draw(); g.Sound.Click(); }, !wide); Ui.Press(box, tr, -164, -32, 170, 42, "Whole lake", () => { wide = true; Draw(); g.Sound.Click(); }, wide);
+
+            // The colors, from the shore to the deepest place.
+            int n = c.Levels.Length; string Say(float m) => Units.Metric ? $"{m:0.#}" : $"{Mathf.RoundToInt(m * 3.2808f)}"; const float patch = 71;
+            for (int i = 0; i <= n; i++) { var b = Chart.Band(i, n); var q = Ui.Panel(box, tr, -45 - (n - i) * patch, -86, patch, 26, new Color(b.X, b.Y, b.Z), false); Ui.Label(q.transform, mid, 0, 0, patch, 26, i == n ? Say(c.Levels[n - 1]) + "+" : $"{(i == 0 ? "0" : Say(c.Levels[i - 1]))}-{Say(c.Levels[i])}", 17, i < 4 ? new Color(0.03f, 0.11f, 0.17f) : Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold); }
+
+            var o = new GameObject("map"); mapAt = Ui.Place(o, box, low, 0, 74, MapWide, MapHigh); o.AddComponent<RawImage>().texture = sheet; var m = mapAt;
+            Vector2 At(float x, float z) { var p = c.Point(new System.Numerics.Vector2(x, z)); return new Vector2(p.X - MapWide / 2f, p.Y - MapHigh / 2f); } bool In(Vector2 p, float edge = 0) => Mathf.Abs(p.x) < MapWide / 2f - edge && Mathf.Abs(p.y) < MapHigh / 2f - edge;
+            foreach (var k in c.Marks) { var t = Ui.Label(m, mid, k.At.X - MapWide / 2f, k.At.Y - MapHigh / 2f, 50, 24, Say(c.Levels[k.Level]), 17, k.Level < 4 ? new Color(0.03f, 0.11f, 0.17f) : Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold); t.rectTransform.localRotation = Quaternion.Euler(0, 0, k.Turn); }
+            void Name(string s, float x, float z) { var p = At(x, z); if (wide) p.y = Mathf.Clamp(p.y, -MapHigh / 2f + 22, MapHigh / 2f - 22); if (In(p, 20)) Ui.Shadowed(Ui.Label(m, mid, p.x, p.y, 260, 30, s, 21, Ui.Paper, TextAnchor.MiddleCenter, Ui.Slant)); }
+            var bay = Lake.ShorePoint(3.14f); var cliff = Lake.ShorePoint(1.45f); var creek = Lake.ShorePoint(0.1f); Name("Lily Bay", bay.X * 1.13f, bay.Y); Name("The Cliffs", cliff.X, cliff.Y * 1.16f); Name("Creek mouth", creek.X * 1.17f, creek.Y); if (wide) Name("Dock", Lake.DockStart.X + 13, Lake.DockStart.Y - 3); Name("Hut", g.Land.Hut.x, g.Land.Hut.z);
+            foreach (var f in S.Net.Where(f => f.Class >= 2)) { var p = At(f.X, f.Z); if (In(p, 6)) Ui.Panel(m, mid, p.x, p.y, 10, 10, Ui.Gold); }
+            if (g.Trip.Doing == Doing.Waiting) { var p = At(g.Trip.Float.X, g.Trip.Float.Z); if (In(p, 8)) { Ui.Panel(m, mid, p.x, p.y, 16, 16, Color.white); Ui.Panel(m, mid, p.x, p.y, 10, 10, Ui.Float); } }
+            var here = At(me.X, me.Y); if (In(here, 8)) { var mark = Ui.Panel(m, mid, here.x, here.y, 17, 17, Color.white); Ui.Panel(mark.transform, mid, 0, 0, 11, 11, Ui.Float); var tip = Ui.Panel(mark.transform, new Vector2(0.5f, 0), 0, 9, 5, 24, Color.white, false); tip.rectTransform.pivot = new Vector2(0.5f, 0); mark.rectTransform.localRotation = Quaternion.Euler(0, 0, -g.Walker.Yaw); }
+            under = Ui.Label(box, bl, 45, 40, 1290, 28, "", 21, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(box, bl, 45, 12, 1290, 26, $"<color=#FA7A28>Orange line</color>: your hook, set {Units.Deep(S.Rig.Depth)} deep, touches the bed here.    Broken circle: your longest cast.    Cross: drowned tree.    Green: plants.    Gold: a fine fish from your keepnet.", 18, Ui.Quiet); Point();
         }
 
-        static Texture2D MakeMap(int w, int h, float step)
+        /// <summary>Says how deep it is under the mouse, or else at the float.</summary>
+        void Point()
         {
-            var px = new Color[w * h]; for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
-            {
-                float X = (x - w / 2f) * step, Z = (y - h / 2f) * step, g = Lake.Ground(X, Z); Color c;
-                if (g < 0) { c = Color.Lerp(new Color(0.22f, 0.40f, 0.44f), new Color(0.12f, 0.25f, 0.31f), Mathf.Clamp01(-g / 2.5f)); if (Lake.Lilies(X, Z) > 0.5f || Lake.Weed(X, Z) > 0.6f) c = Color.Lerp(c, new Color(0.24f, 0.38f, 0.22f), 0.5f); }
-                else { float slope = Lake.Ground(X + 2, Z + 2) - Lake.Ground(X - 2, Z - 2); c = new Color(0.20f, 0.27f, 0.17f) * (1 + Mathf.Clamp(slope * 0.10f, -0.3f, 0.4f)) * (0.92f + 0.16f * M.Fractal(X * 0.2f + 50, Z * 0.2f + 50, 3)); if (g < 0.4f) c = new Color(0.50f, 0.45f, 0.34f); if (Lake.FromShore(X, Z) > Lake.Walk) c *= 0.72f; }
-                if (Lake.OnDock(X, Z)) c = new Color(0.62f, 0.52f, 0.38f); c.a = 1; px[y * w + x] = c;
-            }
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp }; t.SetPixels(px); t.Apply(); return t;
+            if (under == null || shown == null) return; var mouse = UnityEngine.InputSystem.Mouse.current; string text = "Move the mouse over the water to read its depth.";
+            string Read(System.Numerics.Vector2 p, string what) { float d = Lake.Depth(p); if (d <= 0) return "Land"; string bed = Lake.BottomAt(p.X, p.Y).ToString().ToLowerInvariant(); float far = System.Numerics.Vector2.Distance(p, new System.Numerics.Vector2(g.Walker.Feet.x, g.Walker.Feet.z)); return $"{what}: {Units.Deep(d)} deep, {bed}{(Lake.Weed(p.X, p.Y) > 0.5f ? " with plants" : "")}, {Units.Far(far)} away"; }
+            if (mouse != null && RectTransformUtility.ScreenPointToLocalPointInRectangle(mapAt, mouse.position.ReadValue(), null, out var at) && Mathf.Abs(at.x) < MapWide / 2f && at.y > 0 && at.y < MapHigh) text = Read(shown.Place(at.x + MapWide / 2f, at.y), "Here");
+            else if (g.Trip.Doing == Doing.Waiting) text = Read(new System.Numerics.Vector2(g.Trip.Float.X, g.Trip.Float.Z), "At your float"); if (under.text != text) under.text = text;
         }
 
         void InHand()

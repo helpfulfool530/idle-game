@@ -85,7 +85,7 @@ namespace Fishing.View
             if (!still) Trip.Step(dt, hands); if (k.BackIn && Trip.Doing == Doing.Waiting) Trip.BackIn(); Listen(); Feed(k, dt);
 
             Rod.Show(dt, Trip, Eye, wind); Rings(dt); Fish.Show(Trip, Eye.transform.position, dt); Hold(dt); Sky.Show(World, Eye.transform, dt); Water.Show(dt); Company.Step(dt); Land.Draw(Eye.transform.position, Sky.Night); Hud.Root.gameObject.SetActive(Menu.Now == Page.None || Menu.Now == Page.Catch); Hud.Show(this, dt, casting); Sound.Show(this, Sky, dt, wind);
-            if (Trip.Doing == Doing.Waiting && Trip.Quiet > 40) { quiet -= dt; if (quiet < 0) { quiet = 45; Hud.Think(Trip.Clue()); } } else quiet = 0;
+            if (Trip.Doing == Doing.Waiting && Trip.Quiet > 30) { quiet -= dt; if (quiet < 0) { quiet = 45; Hud.Think(Trip.Clue()); } } else quiet = 0;
             storeIn -= dt; if (storeIn < 0) Store();
         }
 
@@ -129,7 +129,8 @@ namespace Fishing.View
                 {
                     case What.Splash: Water.Ring(at, 0.7f); Spray(at, 10, 0.9f); Sound.Splash(at, 0.12f + n.Size * 0.25f); break;
                     case What.Touch: Water.Ring(at, 0.16f + 0.1f * Mathf.Min(1, n.Size)); break;
-                    case What.Taken: Water.Ring(at, 0.3f + 0.3f * Mathf.Min(1, n.Size)); Sound.Plop(at, 0.25f); break;
+                    case What.Taken: Water.Ring(at, 0.3f + 0.3f * Mathf.Min(1, n.Size)); Sound.Plop(at, 0.5f); if (Hud.Hints) Hud.Now("Bite! Right button to strike", Ui.Gold, 1.6f); break;
+                    case What.BackIn: armed = false; break;
                     case What.Hooked: Water.Ring(at, 1); Spray(new Vector3(at.x, 0, at.z), 8, 1); Hud.Say("Hooked", Ui.Good, 1.5f); break;
                     case What.Jump: Water.Ring(at, 1.4f); Spray(new Vector3(at.x, 0, at.z), 40, 2.4f); Sound.Splash(at, 0.5f + n.Size * 0.3f); break;
                     case What.Broke: Sound.Snap(); Hud.Say(n.Text, Ui.Bad, 6); Water.Ring(at, 1); Store(); break;

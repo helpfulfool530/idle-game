@@ -177,6 +177,24 @@ namespace Fishing.Core
             foreach (var s in All) { s.Alarm = Math.Max(0, s.Alarm - dt / 90); var to = s.Goal - s.At; float far = to.Length(); if (far > 0.4f) s.At += to / far * Math.Min(far, Pace(s) * dt); }
         }
 
+        /// <summary>
+        /// The scent of a bait spreads. One shoal from farther off that likes it, and would feel at home there, swims over.
+        /// So a good place is worth waiting at, and a wrong bait or a wrong place still calls nobody.
+        /// </summary>
+        public void Call(Vector2 at, int bait, double hours)
+        {
+            var w = sky.At(hours); float light = sky.Light(hours, w), most = 0.06f; Shoal come = null; if (bait < 0) return;
+            foreach (var s in All)
+            {
+                float far = Vector2.Distance(s.At, at); if (s.Fish.Count == 0 || s.Alarm > 0.4f || bait >= s.Kind.Likes.Length) continue;
+                if (far < 5 || Vector2.Distance(s.Goal, at) < 4) { if (s.Keen * s.Kind.Likes[bait] > 0.3f) { s.Rest = Math.Max(s.Rest, 20); return; } continue; }
+                if (far > 60) continue; float home = Math.Min(1, Worth(s.Kind, at, hours, w, light)), v = home * s.Kind.Likes[bait] * (1 - 0.6f * s.Fed) * M.Bell(far, 0, 30) * r.Range(0.4f, 1);
+                if (v > most) { most = v; come = s; }
+            }
+            if (come == null) return; come.Goal = at + new Vector2(r.Normal(), r.Normal()) * 1.6f; come.Rest = r.Range(50, 110);
+            if (Lake.FromShore(come.Goal.X, come.Goal.Y) > -1) come.Goal = at;
+        }
+
         public void Scare(Vector2 at, float radius, float how)
         {
             foreach (var s in All)

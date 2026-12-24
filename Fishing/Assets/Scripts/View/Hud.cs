@@ -28,6 +28,8 @@ namespace Fishing.View
         }
 
         public void Say(string text, Color? c = null, float seconds = 4) { if (string.IsNullOrEmpty(text) || say.text == text && left > 0) return; waiting.Enqueue((text, c ?? Ui.Paper, seconds)); if (waiting.Count > 3) waiting.Dequeue(); if (left > 1.2f) left = 1.2f; }
+        /// <summary>Something that cannot wait for its turn.</summary>
+        public void Now(string text, Color c, float seconds) { waiting.Clear(); say.text = text; say.color = c; left = seconds; }
         public void Think(string text, float seconds = 8) { thought.text = text; thoughtLeft = seconds; }
 
         public static string WeatherWords(in Weather w)
@@ -50,7 +52,7 @@ namespace Fishing.View
                 shown = 0.2f; clock.text = Sky.Clock(hours); string trend = w.Trend > 0.25f ? "rising" : w.Trend < -0.25f ? "falling" : "steady"; float bed = Lake.Depth(g.Walker.Feet.x, g.Walker.Feet.z);
                 sky.text = $"{WeatherWords(w)}, air {Units.Heat(w.Air)}\n{WindWords(w)}\nPressure {w.Pressure:0}, {trend}\nSurface water {Units.Heat(g.World.Sky.Water(g.World.Hours, 3, 0.3f, w))}";
                 var bait = (Bait)s.Rig.Bait; string name = Array.Find(Shop.Baits, b => b.Bait == bait).Name; string hook = t.LostHook ? "No hook" : t.Baited ? name : "Bare hook";
-                tackle.text = $"{hook}, {s.Has("bait_" + bait)} left\nHook {Units.Deep(s.Rig.Depth)} deep\nBrake {Mathf.RoundToInt(s.Brake * 100)}%, slips at {Units.Pull(s.Reels[s.Reel].MaxBrake * s.Brake)}\n" + (t.Doing == Doing.Waiting || t.Doing == Doing.Fighting ? $"Line out {Units.Far(t.LineOut)}" : $"Keepnet {s.Net.Count} of {Save.NetHolds},  {Units.Money(s.Money)}");
+                tackle.text = $"{hook}, {s.Has("bait_" + bait)} left\nHook {Units.Deep(s.Rig.Depth)} deep\nBrake {Mathf.RoundToInt(s.Brake * 100)}%, slips at {Units.Pull(s.Reels[s.Reel].MaxBrake * s.Brake)}\n" + (t.Settled ? $"Lake bed {Units.Deep(Mathf.Round(Lake.Depth(t.Float.X, t.Float.Z) * 13) / 13)} deep here\n" : "") + (t.Doing == Doing.Waiting || t.Doing == Doing.Fighting ? $"Line out {Units.Far(t.LineOut)}" : $"Keepnet {s.Net.Count} of {Save.NetHolds},  {Units.Money(s.Money)}");
                 keys.text = Hints ? Help(g) : ""; dot.enabled = t.Doing == Doing.Ready || t.Doing == Doing.Waiting;
             }
             bool on = t.Doing == Doing.Fighting; if (fight.gameObject.activeSelf != on) fight.gameObject.SetActive(on);
@@ -70,8 +72,8 @@ namespace Fishing.View
         {
             switch (g.Trip.Doing)
             {
-                case Doing.Ready: return (g.NearHut ? "E   Enter the hut\n" : "") + "Hold and release left button   Cast\nX / Z   Hook deeper / shallower\nT   Tackle    G   Throw groundbait\nH   Hide these hints";
-                case Doing.Waiting: return "Right button   Strike, when the float goes under\nLeft button   Wind in  (Shift: faster)\nV   Look closer\nBackspace   Bring the rig back";
+                case Doing.Ready: return (g.NearHut ? "E   Enter the hut\n" : "") + "Hold and release left button   Cast\nX / Z   Hook deeper / shallower\nT   Tackle    M   Depth map    G   Groundbait\nH   Hide these hints";
+                case Doing.Waiting: return "Right button   Strike, when the float goes under\nLeft button   Hold to wind in, all the way for the next cast\nV   Look closer    M   Depth map";
                 case Doing.Fighting: return "Left button   Wind in\nRight button   Raise the rod\nWheel   Tighten or loosen the brake\nSpace   Net, once it tires";
                 default: return "";
             }

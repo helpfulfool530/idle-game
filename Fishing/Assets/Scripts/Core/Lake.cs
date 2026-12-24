@@ -66,7 +66,9 @@ namespace Fishing.Core
                 float slope = 0.13f - 0.085f * bay + 0.32f * cliff - 0.03f * creek;
                 float deepest = 6.5f - 4.7f * bay + 2.5f * cliff - 2.5f * creek;
                 slope += (0.3f - slope) * middle; deepest += (10.5f - deepest) * middle;
-                float depth = deepest * (1 - (float)Math.Exp(off * slope / deepest));
+                // In the very middle every direction must agree on the depth.
+                float into = off + (-92 - off) * M.Smooth(0.55f, 0.97f, -off / ShoreRadius((float)Math.Atan2(z, x)));
+                float depth = deepest * (1 - (float)Math.Exp(into * slope / deepest));
                 // Holes and humps, which matter to somebody who sets a depth in centimetres.
                 depth += (M.Fractal(x * 0.09f, z * 0.09f, 3) - 0.5f) * 1.3f * M.Smooth(2, 14, -off) * M.Smooth(0.2f, 2.5f, depth);
                 return -Math.Max(0.02f, depth);
