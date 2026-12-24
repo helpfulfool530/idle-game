@@ -10,12 +10,24 @@ namespace LiberSilvae
         const float X = 850, W = 634, ArtX = 114, ArtY = 76, ArtW = 612, ArtH = 668;
 
         readonly PlateButton[] list = new PlateButton[Lesson.All.Count];
-        readonly Text title, text, inPlay, met, caption;
-        readonly Image art;
+        Text title, text, inPlay, met, caption;
+        Image art;
         int open;
         bool cut;
 
+        // On an upright page the list and the lesson each have the page to themselves.
+        GameObject listBox, lessonBox;
+        RectTransform roll, line;
+        /// <summary>The lesson that is being read, or -1 while the list is shown.</summary>
+        public int Reading { get; private set; } = -1;
+
         public LessonsPage(Book book) : base(book, "LessonsPage", "book")
+        {
+            if (Sheet.Tall) BindTall();
+            else BindWide();
+        }
+
+        void BindWide()
         {
             art = Quill.Fill(Leaf, Color.white, ArtX, ArtY, ArtW, ArtH);
             Quill.Touch(Leaf, ArtX, ArtY, ArtW, ArtH, () => { cut = !cut; Refresh(); });
@@ -37,12 +49,68 @@ namespace LiberSilvae
             inPlay = Quill.Write(plate, Quill.Italic, 21, Quill.FadedInk, TextAnchor.MiddleLeft, 20, 316, W - 40, 72);
         }
 
+        void BindTall()
+        {
+            float foot = Book.TabsY - 10;
+            listBox = Quill.Box(Leaf, "List", 0, 0, Sheet.W, Sheet.H).gameObject;
+            Quill.Write(listBox.transform, Quill.Uncial, 40, Quill.Rubric, TextAnchor.MiddleLeft, 26, 16, 400, 54, "The Lessons");
+            met = Quill.Write(listBox.transform, Quill.Italic, 25, Quill.FadedInk, TextAnchor.MiddleLeft, 28, 70, 664, 34);
+            var on = Quill.Scroll(listBox.transform, 20, 116, 676, foot - 116, list.Length * 72);
+            for (int i = 0; i < list.Length; i++)
+            {
+                int n = i;
+                list[i] = Quill.Button(on, 0, i * 72, 672, 66, 28, () => Read(n));
+            }
+
+            lessonBox = Quill.Box(Leaf, "Lesson", 0, 0, Sheet.W, Sheet.H).gameObject;
+            roll = Quill.Scroll(lessonBox.transform, 20, 18, 676, foot - 18 - 86, 1000);
+            art = Quill.Fill(roll, Color.white, 82, 4, 512, 512 * ArtH / ArtW, true);
+            art.gameObject.AddComponent<Button>().onClick.AddListener(() => { cut = !cut; Refresh(); });
+            caption = Quill.Write(roll, Quill.Italic, 23, Quill.FadedInk, TextAnchor.MiddleCenter, 0, 566, 676, 32);
+            title = Quill.Write(roll, Quill.Uncial, 34, Quill.Rubric, TextAnchor.UpperLeft, 10, 612, 656, 44);
+            text = Quill.Write(roll, Quill.Roman, 29, Quill.Ink, TextAnchor.UpperLeft, 10, 0, 652, 10);
+            text.lineSpacing = 1;
+            line = Quill.Fill(roll, new Color(0.3f, 0.18f, 0.08f, 0.35f), 10, 0, 652, 1.5f).rectTransform;
+            inPlay = Quill.Write(roll, Quill.Italic, 27, Quill.FadedInk, TextAnchor.UpperLeft, 10, 0, 652, 10);
+            var back = Quill.Button(lessonBox.transform, 20, foot - 78, 680, 72, 28, Shut);
+            back.Label.text = "Back to the lessons";
+            Shut();
+        }
+
+        /// <summary>Goes back to the list, where there is one.</summary>
+        public void Shut()
+        {
+            Reading = -1;
+            if (!listBox) return;
+            listBox.SetActive(true);
+            lessonBox.SetActive(false);
+        }
+
+        /// <summary>Sets the lesson down the page, each part below the one before.</summary>
+        void Lay()
+        {
+            float y = 612;
+            void Down(Text t, float x, float gap) { Quill.Place(t.rectTransform, x, y, 652, 10); float h = t.preferredHeight; Quill.Place(t.rectTransform, x, y, 652, h); y += h + gap; }
+            Down(title, 10, 14);
+            Down(text, 10, 22);
+            Quill.Place(line, 10, y, 652, 1.5f);
+            y += 18;
+            Down(inPlay, 10, 24);
+            Quill.Unroll(roll, y);
+        }
+
         public void Read(int lesson)
         {
-            open = lesson;
+            open = Reading = lesson;
             cut = false;
+            if (listBox)
+            {
+                listBox.SetActive(false);
+                lessonBox.SetActive(true);
+            }
             if (Codex.Read(lesson)) Book.Game.Save();
             Refresh();
+            if (listBox) Lay();
         }
 
         public override void Refresh()
@@ -53,7 +121,7 @@ namespace LiberSilvae
             for (int i = 0; i < list.Length; i++)
             {
                 bool seen = Codex.S.lessons[i];
-                list[i].Choose(seen ? Lesson.All[i].Title + (Codex.S.read[i] ? "" : "  " + Red("new")) : "not yet met", i == open && seen);
+                list[i].Choose(seen ? Lesson.All[i].Title + (Codex.S.read[i] ? "" : "  " + Red("new")) : "not yet met", i == open && seen && !Sheet.Tall);
                 list[i].Label.color = seen ? Quill.Ink : Quill.FadedInk;
                 list[i].Button.interactable = seen;
             }

@@ -1,2 +1,3 @@
 Assets/Resources/Fonts/*.ttf !filter !diff !merge -text
 Assets/WebGLTemplates/Manuscript/cover.jpg -filter -diff -merge -text
+Assets/WebGLTemplates/Manuscript/icon.png -filter -diff -merge -text

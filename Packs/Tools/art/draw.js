@@ -89,6 +89,15 @@ const SIGNS = {
 };
 
 window.ART = {
+  // The upright page of a phone. It is stretched to the height of the window.
+  page_tall: { w: 720, h: 1400, scale: 1.25, jpg: true, draw(g, w, h) {
+    g.fillStyle = '#5b2018'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = C.goldDark; g.lineWidth = 1.6; g.strokeRect(3.5, 3.5, w - 7, h - 7);
+    const X = 6, Y = 6, W = w - 12, H = h - 12; g.save(); g.beginPath(); g.rect(X, Y, W, H); g.clip(); g.fillStyle = C.page; g.fillRect(X, Y, W, H);
+    noise(g, w, h, .05, 200, '150,100,40'); noise(g, w, h, .01, 70, '255,248,225');
+    for (const [x0, y0, x1, y1] of [[X, 0, X + 40, 0], [X + W, 0, X + W - 40, 0], [0, Y, 0, Y + 40], [0, Y + H, 0, Y + H - 40]]) { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, 'rgba(120,75,30,.3)'); q.addColorStop(1, 'rgba(120,75,30,0)'); g.fillStyle = q; g.fillRect(X, Y, W, H); }
+    g.restore();
+  } },
   page: { w: 1600, h: 900, jpg: true, draw(g, w, h) {
     g.fillStyle = '#23160f'; g.fillRect(0, 0, w, h);
     g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 24; g.fillStyle = '#5b2018'; g.beginPath(); g.roundRect(8, 6, w - 16, h - 12, 10); g.fill(); g.shadowColor = 'transparent';

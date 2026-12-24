@@ -49,5 +49,6 @@
 Assets/Resources/Fonts/*.ttf !filter !diff !merge -text
 *.bytes -text
 
-# The cover is served as it is, so it stays an ordinary file.
+# The cover and the icon are served as they are, so they stay ordinary files.
 Assets/WebGLTemplates/Manuscript/cover.jpg -filter -diff -merge -text
+Assets/WebGLTemplates/Manuscript/icon.png -filter -diff -merge -text

@@ -6,11 +6,9 @@ using UnityEngine.UI;
 namespace LiberSeminum
 {
     /// <summary>The year itself: the glade, the cards in hand, the packets for sale, and everything that moves.</summary>
-    public sealed class FieldPage : Leaf
+    public sealed partial class FieldPage : Leaf
     {
-        // The glade, in page units.
-        const float BX = 40, BY = 74, BW = 1160, BH = 612;
-        const float SideX = 1222, SideW = 340, DeskY = 372, DeskH = 170, HandY = 716;
+        const float SideX = 1222, SideW = 340, DeskY = 372, DeskH = 170;
         static readonly float[] StageHeight = { 56, 104, 158, 204 };
         static readonly string[] Lands = { "glade_spring", "glade_summer", "glade_autumn", "glade_winter" };
 
@@ -32,32 +30,32 @@ namespace LiberSeminum
         Field F => Folio.Game.Field;
         YearState S => F.S;
 
-        readonly RectTransform glade, ground, sky;
+        RectTransform glade, ground, sky;
         readonly RectTransform[] rows = new RectTransform[Field.Rows];
-        readonly Image land, landBefore;
+        Image land, landBefore;
         readonly TreeView[] trees = new TreeView[Field.Plots];
         readonly List<(int a, int b, Image line)> bonds = new List<(int, int, Image)>();
         readonly Dictionary<int, BeastView> beasts = new Dictionary<int, BeastView>();
         readonly Stack<BeastView> spareBeasts = new Stack<BeastView>();
         readonly Dictionary<Held, HandCard> hand = new Dictionary<Held, HandCard>();
         readonly Stack<CardView> spareCards = new Stack<CardView>();
-        readonly Flourish near, over;
+        Flourish near, over;
 
-        readonly Text season, yearName, sugar, breath, deskCount, deskHint, handNote, aboutTitle, aboutText, compost, pineLife, bossName;
-        readonly RectTransform snail, desk, banner;
-        readonly GameObject bossPlate;
-        readonly Text bannerTitle, bannerText;
-        readonly CanvasGroup bannerFade;
-        readonly Gauge pineGauge, bossGauge, breathGauge;
-        readonly Image deskPacket;
+        Text season, yearName, sugar, breath, deskCount, deskHint, handNote, aboutTitle, aboutText, compost, pineLife, bossName;
+        RectTransform snail, desk, banner;
+        GameObject bossPlate;
+        Text bannerTitle, bannerText;
+        CanvasGroup bannerFade;
+        Gauge pineGauge, bossGauge, breathGauge;
+        Image deskPacket;
         readonly PlateButton[] buy = new PlateButton[Packet.All.Length], pace = new PlateButton[3];
         readonly Text[] packetNames = new Text[Packet.All.Length];
         readonly Image[] packetArt = new Image[Packet.All.Length];
-        readonly PlateButton novice, sound, stayButton;
-        readonly RectTransform handBox, stayBox;
-        readonly Image aboutBadge;
-        readonly Text stayWords;
-        readonly Image handMark;
+        PlateButton novice, sound, stayButton;
+        RectTransform handBox, stayBox;
+        Image aboutBadge;
+        Text stayWords;
+        Image handMark;
 
         CardView held;               // being dragged
         CardView chosen;             // picked by a press, waiting for a plot
@@ -77,11 +75,15 @@ namespace LiberSeminum
 
         public FieldPage(Folio folio) : base(folio, "Field")
         {
-            Quill.Picture(Root, "glade_frame", BX - 10, BY - 10, BW + 20, BH + 20);
+            if (Sheet.Tall) FrameTall();
+            else Quill.Picture(Root, "glade_frame", BX - 10, BY - 10, BW + 20, BH + 20);
             glade = Quill.Box(Root, "Glade", BX, BY, BW, BH);
+            glade.anchoredPosition = Flip(OnPage(new Vector2(BW / 2, BH / 2)));
+            glade.localScale = new Vector3(K, K, 1);
             glade.gameObject.AddComponent<RectMask2D>();
-            landBefore = Quill.Picture(glade, Lands[0], 0, 0, BW, BH);
-            land = Quill.Picture(glade, Lands[0], 0, 0, BW, BH);
+            float wide = Mathf.Max(BW, BH * 1160 / 612); // a tall glade shows the middle of the land
+            landBefore = Quill.Picture(glade, Lands[0], (BW - wide) / 2, 0, wide, BH);
+            land = Quill.Picture(glade, Lands[0], (BW - wide) / 2, 0, wide, BH);
             landBefore.preserveAspect = land.preserveAspect = false;
             ground = Quill.Box(glade, "Ground", 0, 0, BW, BH);
             for (int p = 0; p < Field.Plots; p++)
@@ -94,16 +96,24 @@ namespace LiberSeminum
             {
                 // The badge and the count of boughs lie over everything, or the row in front would hide them.
                 var foot = At(Field.Col(p), Field.Row(p));
-                trees[p].Bough = Quill.Write(sky, Quill.Roman, 20, Quill.Gold, TextAnchor.MiddleCenter, foot.x - 50, foot.y - 6, 100, 24);
-                trees[p].Badge = Quill.Picture(sky, "role_attack", foot.x - 34 * Size(Field.Row(p)) - 26, foot.y - 10, 26, 26);
+                trees[p].Bough = Quill.Write(sky, Quill.Roman, Sheet.Tall ? 28 : 20, Quill.Gold, TextAnchor.MiddleCenter, foot.x - 50, foot.y - 6, 100, Sheet.Tall ? 32 : 24);
+                float sign = Sheet.Tall ? 34 : 26;
+                trees[p].Badge = Quill.Picture(sky, "role_attack", foot.x - 34 * Size(Field.Row(p)) - sign, foot.y - sign * 0.38f, sign, sign);
                 trees[p].BoughRim = trees[p].Bough.gameObject.AddComponent<Outline>();
                 trees[p].BoughRim.effectDistance = new Vector2(1.7f, 1.7f);
             }
-            near = new Flourish(sky, BW);
+            near = new Flourish(sky, BW, Sheet.Tall ? 1.35f : 1);
             var touch = Quill.Fill(glade, Color.clear, 0, 0, BW, BH, true).gameObject.AddComponent<Touch>();
             touch.Moved = at => { pointer = ToGlade(at); pointerIn = true; };
             touch.Left = () => { pointerIn = false; over_ = -1; };
             touch.Pressed = at => { pointer = ToGlade(at); PressPlot(PlotAt(pointer)); };
+            if (Sheet.Tall) BindTall();
+            else BindWide();
+            stayBox.gameObject.SetActive(false);
+        }
+
+        void BindWide()
+        {
             bossPlate = Quill.Fill(glade, new Color(0.12f, 0.07f, 0.04f, 0.62f), 314, 4, 532, 60).gameObject;
             bossName = Quill.Write(glade, Quill.Roman, 25, Quill.Cream, TextAnchor.MiddleCenter, 280, 8, 600, 30);
             bossName.gameObject.AddComponent<Shadow>().effectColor = Color.black;
@@ -120,14 +130,7 @@ namespace LiberSeminum
             // The year, above the glade.
             season = Quill.Write(Root, Quill.Roman, 36, Quill.Rubric, TextAnchor.MiddleLeft, 44, 20, 150, 44);
             yearName = Quill.Write(Root, Quill.Italic, 20, Quill.Ink, TextAnchor.MiddleLeft, 178, 24, 190, 40);
-            Color[] shades = { new Color32(0x8C, 0xAE, 0x5A, 255), new Color32(0x3F, 0x80, 0x45, 255), new Color32(0xC9, 0x7A, 0x2C, 255), new Color32(0xD9, 0xE4, 0xEE, 255) };
-            Quill.Fill(Root, Quill.Ink, TrackX - 2, 42, TrackW + 4, 14);
-            for (int i = 0; i < 4; i++)
-            {
-                Quill.Fill(Root, shades[i], TrackX + i * TrackW / 4, 44, TrackW / 4 - 2, 10);
-                Quill.Fill(Root, new Color(0.16f, 0.1f, 0.06f, 0.5f), TrackX + (i + (float)(Field.WeatherFrom / Field.SeasonLength)) * TrackW / 4, 44, (float)(Field.WeatherFor / Field.SeasonLength) * TrackW / 4, 10);
-            }
-            snail = Quill.Picture(Root, "snail", TrackX, 16, 42, 28).rectTransform;
+            BindTrack();
             pineLife = Quill.Write(Root, Quill.Roman, 19, Quill.Ink, TextAnchor.MiddleRight, 880, 18, 318, 24);
             pineGauge = new Gauge(Root, Quill.Green, 960, 44, 238, 14);
 
@@ -177,10 +180,9 @@ namespace LiberSeminum
                 t.verticalOverflow = VerticalWrapMode.Truncate;
             }
 
-            string[] marks = { "II", "\u203A", "\u203A\u203A" };
             for (int i = 0; i < 3; i++) { int k = i; pace[i] = Quill.Button(Root, SideX + i * 50, 794, 46, 40, 20, () => { Folio.Game.Pace = k; Refresh(); }); }
-            novice = Quill.Button(Root, SideX + 154, 794, SideW - 154, 40, 18, () => { Chronicle.S.novice = (Chronicle.S.novice + 1) % 3; Refresh(); });
-            Quill.Button(Root, SideX, 840, 166, 40, 20, () => { Folio.Game.Save(); Folio.ToHerbal(); }).Label.text = "The Herbal";
+            novice = Quill.Button(Root, SideX + 154, 794, SideW - 154, 40, 18, NextNovice);
+            Quill.Button(Root, SideX, 840, 166, 40, 20, ToHerbal).Label.text = "The Herbal";
             sound = Quill.Button(Root, SideX + 174, 840, 166, 40, 20, () => { Folio.Mute(); Refresh(); });
 
             // The hand.
@@ -195,22 +197,32 @@ namespace LiberSeminum
             Quill.Write(stayBox, Quill.Roman, 36, Quill.Rubric, TextAnchor.MiddleCenter, 60, 704, 1120, 46, "Which tree shall stand for ever?");
             stayWords = Quill.Write(stayBox, Quill.Roman, 23, Quill.Ink, TextAnchor.MiddleCenter, 60, 750, 1120, 34);
             stayButton = Quill.Button(stayBox, 420, 796, 400, 66, 28, StayDone);
-            stayBox.gameObject.SetActive(false);
         }
 
-        const float TrackX = 372, TrackW = 500;
+        void BindTrack()
+        {
+            Color[] shades = { new Color32(0x8C, 0xAE, 0x5A, 255), new Color32(0x3F, 0x80, 0x45, 255), new Color32(0xC9, 0x7A, 0x2C, 255), new Color32(0xD9, 0xE4, 0xEE, 255) };
+            Quill.Fill(Root, Quill.Ink, TrackX - 2, TrackY - 2, TrackW + 4, 14);
+            for (int i = 0; i < 4; i++)
+            {
+                Quill.Fill(Root, shades[i], TrackX + i * TrackW / 4, TrackY, TrackW / 4 - 2, 10);
+                Quill.Fill(Root, new Color(0.16f, 0.1f, 0.06f, 0.5f), TrackX + (i + (float)(Field.WeatherFrom / Field.SeasonLength)) * TrackW / 4, TrackY, (float)(Field.WeatherFor / Field.SeasonLength) * TrackW / 4, 10);
+            }
+            snail = Quill.Picture(Root, "snail", TrackX, TrackY - 28, 42, 28).rectTransform;
+        }
+
+        void NextNovice() { Chronicle.S.novice = (Chronicle.S.novice + 1) % 3; Refresh(); }
+        void ToHerbal() { Folio.Game.Save(); Folio.ToHerbal(); }
 
         /// <summary>Where a plot or creature stands, in glade units: the foot of it.</summary>
         static Vector2 At(double x, double y)
         {
             float t = (float)y / 2;
-            return new Vector2(BW / 2 + (float)(x - 3) * Mathf.Lerp(142, 158, t), Mathf.Lerp(250, 582, t));
+            return new Vector2(BW / 2 + (float)(x - 3) * Mathf.Lerp(FarGap, NearGap, t), Mathf.Lerp(FarRow, NearRow, t));
         }
         static float Size(double y) => Mathf.Lerp(0.84f, 1.08f, (float)y / 2);
-        static Vector2 OnPage(Vector2 g) => g + new Vector2(BX, BY);
+        static Vector2 OnPage(Vector2 g) => g * K + new Vector2(BX, BY);
         static Vector2 Flip(Vector2 v) => new Vector2(v.x, -v.y);
-        static readonly Vector2 SugarAt = new Vector2(SideX + 24, 46);
-        static readonly Vector2 DeskAt = new Vector2(SideX + 76, DeskY + 85);
 
         Vector2 ToGlade(Vector2 screen)
         {
@@ -221,7 +233,7 @@ namespace LiberSeminum
         Vector2 ToPage(Vector2 screen)
         {
             RectTransformUtility.ScreenPointToLocalPointInRectangle(Root, screen, null, out var p);
-            return new Vector2(p.x + 800, 450 - p.y);
+            return new Vector2(p.x + Sheet.W / 2, Sheet.H / 2 - p.y);
         }
 
         static int PlotAt(Vector2 g)
@@ -231,7 +243,8 @@ namespace LiberSeminum
             for (int p = 0; p < Field.Plots; p++)
             {
                 var d = g - (At(Field.Col(p), Field.Row(p)) - new Vector2(0, 38));
-                float far = Mathf.Max(Mathf.Abs(d.x), Mathf.Abs(d.y));
+                // On an upright page the rows stand further apart than the trees in a row.
+                float far = Mathf.Max(Mathf.Abs(d.x), Mathf.Abs(d.y) * (Sheet.Tall ? NearGap / (NearRow - FarRow) * 2 : 1));
                 if (far < near) { near = far; best = p; }
             }
             return best;
@@ -296,6 +309,7 @@ namespace LiberSeminum
             newest = -1;
             staying = false;
             stay.Clear();
+            told = toldPacket = -1;
             stayBox.gameObject.SetActive(false);
             handBox.gameObject.SetActive(true);
             foreach (var t in trees) { t.Shown = ""; t.Pop = 0; }
@@ -317,7 +331,7 @@ namespace LiberSeminum
             {
                 // The pointer is a pen: it scratches whatever it rests on.
                 scratchWait = 0.3f;
-                double y = Mathf.InverseLerp(250, 582, pointer.y + 26) * 2, x = 3 + (pointer.x - BW / 2) / Mathf.Lerp(142, 158, (float)y / 2);
+                double y = Mathf.InverseLerp(FarRow, NearRow, pointer.y + 26) * 2, x = 3 + (pointer.x - BW / 2) / Mathf.Lerp(FarGap, NearGap, (float)y / 2);
                 if (F.Scratch(x, y)) { Folio.Lute.Scratch(); near.Puff("scratch", pointer, 0.25f, 34, 46, Quill.Ink); }
             }
             PlaceTrees(dt, moved);
@@ -334,7 +348,7 @@ namespace LiberSeminum
             sugar.text = Scribe.Number(Mathf.Abs(shownSugar - (float)S.sugar) < 1 ? S.sugar : shownSugar);
             breathGauge.Show(S.breath / Field.Breath);
             float along = (S.season + (S.bossOut ? 1 : (float)(S.seasonTime / Field.SeasonLength))) / 4;
-            snail.anchoredPosition = new Vector2(TrackX + along * TrackW - 4, -31 + (moved > 0 ? Mathf.Sin(Time.unscaledTime * 3) : 0));
+            snail.anchoredPosition = new Vector2(TrackX + along * TrackW - 4, 13 - TrackY + (moved > 0 ? Mathf.Sin(Time.unscaledTime * 3) : 0));
             deskPacket.rectTransform.localScale = Vector3.one * (1 + (S.waiting.Count > 0 ? 0.03f * Mathf.Sin(Time.unscaledTime * 4) + 0.1f * sweep / 90 : 0));
             if ((refresh -= dt) <= 0) Refresh();
             if (S.over && !staying && !Folio.Reading && Chronicle.S.inYear) YearOver();
@@ -357,7 +371,7 @@ namespace LiberSeminum
             var card = held ? HeldOf(held) : chosen ? HeldOf(chosen) : null;
             bool weather = F.Weather;
             // A tree that stands before the one being looked at lets it show through.
-            int behind = over_ >= 0 && !staying ? over_ + Field.Cols : -1;
+            int look = Look, behind = look >= 0 && !staying ? look + Field.Cols : -1;
             bool snow = S.season == 3;
             for (int p = 0; p < Field.Plots; p++)
             {
@@ -366,8 +380,8 @@ namespace LiberSeminum
                 bool may = card != null && Card.All[card.card].Sort != Sort.Sky && F.Would(card, p) != Field.Use.No;
                 bool canStay = staying && stay.Contains(p);
                 bool bright = staying && mayStay.Contains(p);
-                v.Ring.enabled = bright || may || card == null && p == over_ && !staying;
-                v.Ring.color = bright ? canStay ? new Color(1, 0.8f, 0.2f, 1) : new Color(1, 0.95f, 0.75f, 0.6f) : p == over_ ? (may && F.Would(card, p) == Field.Use.Replace ? new Color(1, 0.35f, 0.25f, 1) : new Color(1, 0.9f, 0.5f, 1)) : new Color(1, 1, 0.85f, 0.45f);
+                v.Ring.enabled = bright || may || card == null && p == look && !staying;
+                v.Ring.color = bright ? canStay ? new Color(1, 0.8f, 0.2f, 1) : new Color(1, 0.95f, 0.75f, 0.6f) : p == look ? (may && F.Would(card, p) == Field.Use.Replace ? new Color(1, 0.35f, 0.25f, 1) : new Color(1, 0.9f, 0.5f, 1)) : new Color(1, 1, 0.85f, 0.45f);
                 bool any = !t.Empty;
                 if (v.Art.gameObject.activeSelf != any)
                 {
@@ -395,7 +409,7 @@ namespace LiberSeminum
                 float lean = v.Shake * 4 * Mathf.Sin(Time.unscaledTime * 40) + (weather && S.season == 2 ? 5 * Mathf.Sin(Time.unscaledTime * 5 + p) * (caught ? 1.6f : 0.6f) : 0);
                 rt.localRotation = Quaternion.Euler(0, 0, lean);
                 v.Art.color = t.asleep > 0 || caught && S.season != 2 ? new Color(0.66f, 0.76f, 1f) : staying && !bright ? new Color(0.4f, 0.36f, 0.33f, 0.55f) : Color.white;
-                bool before = p == behind || behind >= 0 && t.stage > 1 && (p == behind - 1 && Field.Col(over_) > 0 || p == behind + 1 && Field.Col(over_) < Field.Cols - 1);
+                bool before = p == behind || behind >= 0 && t.stage > 1 && (p == behind - 1 && Field.Col(look) > 0 || p == behind + 1 && Field.Col(look) < Field.Cols - 1);
                 v.Clear = Mathf.MoveTowards(v.Clear, !before ? 1 : p == behind ? 0.35f : 0.7f, dt * 4);
                 if (v.Clear < 1) { var see = v.Art.color; see.a *= v.Clear; v.Art.color = see; }
                 v.Earth.gameObject.SetActive(t.stage == 0);
@@ -465,7 +479,7 @@ namespace LiberSeminum
                         v.Life = new Gauge(v.Rt, Quill.Rubric, 0, -8, 40, 7);
                     }
                     beasts[b.id] = v;
-                    v.Size = BeastSize[kind.Id];
+                    v.Size = BeastSize[kind.Id] * (!Sheet.Tall ? 1 : kind.Boss ? 1.1f : 1.3f);
                     v.Img.sprite = Quill.Art((kind.Boss ? "boss_" : "beast_") + kind.Id);
                     v.Rt.sizeDelta = new Vector2(v.Size, v.Size);
                     v.At = At(b.x, b.y);
@@ -519,8 +533,8 @@ namespace LiberSeminum
                 Put(v);
                 hand.Remove(h);
             }
-            int n = S.hand.Count, fresh = 0;
-            float gap = n < 2 ? 0 : Mathf.Min(120, (1040 - CardView.W) / (n - 1));
+            int n = S.hand.Count, fresh = 0, place = 3;
+            float gap = n < 2 ? 0 : Mathf.Min(120 * CardS, (HandW - CardView.W * CardS) / (n - 1));
             for (int i = 0; i < n; i++)
             {
                 var h = S.hand[i];
@@ -531,10 +545,11 @@ namespace LiberSeminum
                     view.Show(h.card, h.gilt);
                     view.FaceUp(false);
                     c = hand[h] = new HandCard { View = view, At = DeskAt, Wait = 0.12f * fresh++ };
+                    if (laidAgain) { c.Up = true; view.FaceUp(true); } // it was in the hand before
                 }
                 if (!c.Up)
                 {
-                    if ((c.Wait -= dt) > -0.22f) { if (c.Wait > 0) { c.View.Rt.anchoredPosition = Flip(c.At); c.View.Rt.localScale = Vector3.one * 0.9f; continue; } }
+                    if ((c.Wait -= dt) > -0.22f) { if (c.Wait > 0) { c.View.Rt.anchoredPosition = Flip(c.At); c.View.Rt.localScale = Vector3.one * 0.9f * CardS; continue; } }
                     else
                     {
                         c.Up = true;
@@ -543,14 +558,17 @@ namespace LiberSeminum
                         else Folio.Lute.Pluck(3 + i * 2 % 9);
                     }
                 }
-                var to = new Vector2(48 + CardView.W / 2 + i * gap, HandY + CardView.H / 2 - (c.View == hovered || c.View == chosen ? 16 : 0));
+                var to = new Vector2(HandX + CardView.W * CardS / 2 + i * gap, HandY + CardView.H * CardS / 2 - (c.View == hovered || c.View == chosen ? 16 : 0));
                 if (c.View != held) c.At = Vector2.Lerp(c.At, to, 1 - Mathf.Exp(-13 * dt));
                 c.View.Rt.anchoredPosition = Flip(c.At);
                 float flip = c.Up ? 1 : Mathf.Abs(Mathf.Cos(Mathf.Clamp01(-c.Wait / 0.22f) * Mathf.PI / 2)) + 0.05f;
-                float s = c.View == held ? 0.72f : 1;
+                float s = (c.View == held ? HeldS : 1) * CardS;
                 c.View.Rt.localScale = new Vector3(s * flip, s, 1);
-                if (c.View != held && c.View.Rt.GetSiblingIndex() != i + 3) c.View.Rt.SetSiblingIndex(i + 3);
+                if (c.View == held) continue; // a carried card stays above the others
+                if (c.View.Rt.GetSiblingIndex() != place) c.View.Rt.SetSiblingIndex(place);
+                place++;
             }
+            laidAgain = false;
         }
 
         CardView MakeHandCard()
@@ -558,34 +576,46 @@ namespace LiberSeminum
             var v = CardView.Make(handBox, 0, 0);
             v.Entered = c => { hovered = c; Refresh(); };
             v.Left = c => { if (hovered == c) hovered = null; };
-            v.Pressed = c => { chosen = chosen == c ? null : c; Folio.Lute.Pluck(2); };
-            v.Lifted = c => { held = c; chosen = null; c.Rt.SetAsLastSibling(); };
+            v.Pressed = c => { chosen = chosen == c ? null : c; told = toldPacket = -1; Folio.Lute.Pluck(2); };
+            v.Lifted = c => { held = c; chosen = null; told = toldPacket = -1; c.Rt.SetAsLastSibling(); };
             v.Carried = (c, at) =>
             {
                 if (held != c) return;
-                foreach (var h in hand.Values) if (h.View == c) h.At = ToPage(at);
-                var g = ToGlade(at);
+                var aim = Aim(at);
+                foreach (var h in hand.Values) if (h.View == c) h.At = ToPage(aim) - new Vector2(0, aim == at ? 0 : 26 + CardView.H * CardS * HeldS / 2);
+                var g = ToGlade(aim);
                 over_ = g.x > 0 && g.y > 0 && g.x < BW && g.y < BH ? PlotAt(g) : -1;
+                Heap(over_ < 0 && CompostBox.Contains(ToPage(at)));
                 refresh = 0;
             };
             v.Dropped = (c, at) =>
             {
                 if (held != c) return;
                 held = null;
-                var g = ToGlade(at);
-                var page = ToPage(at);
+                Heap(false);
+                var g = ToGlade(Aim(at));
                 if (g.x > 0 && g.y > 0 && g.x < BW && g.y < BH) PlayOn(c, PlotAt(g));
-                else if (page.x > 1070 && page.x < SideX && page.y > HandY - 20) ToCompost(c);
+                else if (CompostBox.Contains(ToPage(at))) ToCompost(c);
             };
             return v;
         }
+
+        /// <summary>On an upright page the heap swells while a card is held over it.</summary>
+        void Heap(bool on)
+        {
+            overHeap = on && Sheet.Tall;
+            handMark.rectTransform.localScale = Vector3.one * (overHeap ? 1.18f : 1);
+        }
+
+        /// <summary>A finger hides what is under it, so a card that it carries goes where a point a little above the finger is.</summary>
+        Vector2 Aim(Vector2 screen) => Input.touchCount > 0 ? screen + new Vector2(0, 78 * Folio.Page.lossyScale.y) : screen;
 
         // ---------- what the player does ----------
 
         void Buy(int packet)
         {
             if (!F.Buy(packet)) return;
-            over.Fly("packet_" + packet, new Vector2(SideX + 30, 124 + packet * 68), DeskAt, 0.25f, 70, 20);
+            over.Fly("packet_" + packet, PacketAt(packet), DeskAt, 0.25f, 70, 20);
             Folio.Lute.Pluck(1 + packet * 2);
             Refresh();
         }
@@ -594,12 +624,13 @@ namespace LiberSeminum
         {
             if (sinceOpen < 0.18f) return;
             if (S.waiting.Count == 0) { sweep = 0; return; }
+            told = toldPacket = -1;
             int packet = S.waiting[0];
             var before = new bool[Card.All.Count];
             Chronicle.S.seen.CopyTo(before, 0);
             var drawn = F.Unseal();
             sweep = 0;
-            if (drawn == null) { deskHint.text = "Your hand is full.\nPlant some cards first."; return; }
+            if (drawn == null) { deskHint.text = HandFull; return; }
             sinceOpen = 0;
             foreach (var h in drawn) if (!before[h.card]) newest = h.card;
             Folio.Lute.Tear();
@@ -636,15 +667,15 @@ namespace LiberSeminum
             if (h == null) return;
             int worth = F.CompostWorth(h.card);
             if (!F.Compost(S.hand.IndexOf(h))) return;
-            over.Say("+" + worth, new Vector2(1146, HandY), Quill.Rubric);
+            over.Say("+" + worth, new Vector2(CompostBox.center.x, CompostBox.yMin + 20), Quill.Rubric);
             Folio.Lute.Pluck(0);
         }
 
         void PressPlot(int p)
         {
-            if (p < 0) return;
             if (staying)
             {
+                if (p < 0) return;
                 if (stay.Remove(p)) { }
                 else if (mayStay.Contains(p))
                 {
@@ -657,7 +688,16 @@ namespace LiberSeminum
                 Refresh();
                 return;
             }
-            if (!chosen) return;
+            if (!chosen)
+            {
+                // A finger rests on nothing, so what it has pressed is told of until something else is.
+                if (Input.touchCount == 0) return;
+                told = p >= 0 && !S.plots[p].Empty ? p : -1;
+                toldPacket = -1;
+                Refresh();
+                return;
+            }
+            if (p < 0 && Card.All[HeldOf(chosen).card].Sort != Sort.Sky) return;
             var c = chosen;
             chosen = null;
             PlayOn(c, p);
@@ -771,7 +811,7 @@ namespace LiberSeminum
             refresh = 0.12f;
             season.text = Field.SeasonNames[S.season];
             yearName.text = "in year " + Scribe.Roman(Chronicle.S.years + 1) + (S.chapter > 1 ? ", book " + Scribe.Roman(S.chapter) : "");
-            breath.text = "+" + Scribe.Number(F.SugarABreath) + "\nevery breath";
+            breath.text = "+" + Scribe.Number(F.SugarABreath) + (Sheet.Tall ? " every breath" : "\nevery breath");
             var first = S.plots[Field.First];
             pineLife.text = "The First Pine  " + Math.Max(0, Math.Ceiling(first.hp)) + " of " + F.MaxHealth(Field.First);
             double pine = first.hp / F.MaxHealth(Field.First);
@@ -781,19 +821,21 @@ namespace LiberSeminum
             {
                 bool open = F.Open(i);
                 packetArt[i].color = open ? Color.white : new Color(0.62f, 0.56f, 0.5f, 0.75f);
-                packetNames[i].text = open ? Packet.All[i].Name + "\n<size=16><i>" + Packet.All[i].From + "</i></size>" : "<size=17><i>Drive off " + BossOf(i).Replace("The ", "the ") + " to open this</i></size>";
+                packetNames[i].text = Sheet.Tall ? open ? "" : "after the\n" + BossOf(i).Replace("The ", "") : open ? Packet.All[i].Name + "\n<size=16><i>" + Packet.All[i].From + "</i></size>" : "<size=17><i>Drive off " + BossOf(i).Replace("The ", "the ") + " to open this</i></size>";
                 buy[i].gameObject.SetActive(open);
                 if (open) buy[i].Set(Scribe.Number(F.Price(i)), S.sugar >= F.Price(i) && !S.over);
             }
             bool any = S.waiting.Count > 0;
             deskPacket.enabled = any;
             if (any) deskPacket.sprite = Quill.Art("packet_" + S.waiting[0]);
-            deskCount.text = S.waiting.Count > 1 ? S.waiting.Count + " waiting" : "";
-            deskHint.text = !any ? "Bought packets\nwait here" : S.hand.Count + F.G.CardsInPacket > Field.HandSize ? "Your hand is full.\nPlant some cards first." : "Sweep across it\nto break the seal";
+            deskCount.text = S.waiting.Count > 1 ? S.waiting.Count + (Sheet.Tall ? "" : " waiting") : "";
+            bool full = S.hand.Count + F.G.CardsInPacket > Field.HandSize;
+            if (Sheet.Tall) deskPacket.color = full ? new Color(0.5f, 0.45f, 0.4f) : Color.white; // so that the words on it can be read
+            deskHint.text = !any ? Sheet.Tall ? "Bought\npackets\nwait here" : "Bought packets\nwait here" : full ? HandFull : !Sheet.Tall ? "Sweep across it\nto break the seal" : S.opened < 3 ? "Press to open" : "";
             for (int i = 0; i < 3; i++) pace[i].Choose(pace[i].Label.text == "" ? new[] { "II", ">", ">>" }[i] : pace[i].Label.text, Folio.Game.Pace == i);
             novice.Choose(new[] { "Let a novice help", "Novice plants cards", "Novice does it all" }[Chronicle.S.novice], Chronicle.S.novice > 0);
             sound.Choose(Chronicle.S.mute ? "Sound is off" : "Sound is on", !Chronicle.S.mute);
-            handNote.text = S.hand.Count > 0 ? "" : S.opened == 0 && Chronicle.S.years == 0 ? "Buy your first packet on the right, then sweep across it to open it."
+            handNote.text = S.hand.Count > 0 ? "" : S.opened == 0 && Chronicle.S.years == 0 ? Sheet.Tall ? "Buy your first packet below, then press it on the desk to open it." : "Buy your first packet on the right, then sweep across it to open it."
                 : "In the margin: \u201C" + Names.Remark(S.opened * 5 + Chronicle.S.years * 11) + "\u201D";
             compost.text = "Compost";
             if (staying)
@@ -819,20 +861,32 @@ namespace LiberSeminum
                 var c = Card.All[card.card];
                 aboutTitle.text = (card.gilt ? "Gilded " : "") + c.Name;
                 string words = Purpose(c) + ". " + c.Does + (card.gilt ? " " + Quill.Red("Gilded: twice the leaves, strength and life.") : "");
-                if (over_ >= 0 && (held || chosen)) words += "\n\n" + WouldDo(card, over_);
+                if (overHeap && held) words += "\n\n" + Quill.Greened("Let go to make compost of it, for " + F.CompostWorth(card.card) + " sugar.");
+                else if (over_ >= 0 && (held || chosen)) words += "\n\n" + WouldDo(card, over_);
                 else words += "\n\n" + Quill.Faded("<i>" + c.Gloss + "</i>");
-                aboutText.text = words;
+                aboutText.text = Closer(words);
                 return;
             }
-            if (over_ >= 0 && !S.plots[over_].Empty) { AboutTree(over_); return; }
+            if (Look >= 0 && !S.plots[Look].Empty) { AboutTree(Look); return; }
+            if (toldPacket >= 0) { AboutPacket(toldPacket); return; }
             if (newest >= 0)
             {
                 aboutTitle.text = "New: " + Card.All[newest].Name;
-                aboutText.text = Purpose(Card.All[newest]) + ". " + Card.All[newest].Does + "\n\n" + Quill.Faded("<i>" + Card.All[newest].Gloss + "</i>");
+                aboutText.text = Closer(Purpose(Card.All[newest]) + ". " + Card.All[newest].Does + "\n\n" + Quill.Faded("<i>" + Card.All[newest].Gloss + "</i>"));
                 return;
             }
             aboutTitle.text = "The Wood";
-            aboutText.text = "Rest the pointer on a tree or a card to read about it.\n\nTrees of different kinds side by side share their roots, and have more leaves for it.";
+            aboutText.text = (Sheet.Tall ? "Press a tree or a card to read about it.\n" : "Rest the pointer on a tree or a card to read about it.\n\n") + "Trees of different kinds side by side share their roots, and have more leaves for it.";
+        }
+
+        /// <summary>The wide and low plate of an upright page has no room for empty lines.</summary>
+        static string Closer(string words) => Sheet.Tall ? words.Replace("\n\n", "\n") : words;
+
+        void AboutPacket(int i)
+        {
+            aboutTitle.text = Packet.All[i].Name;
+            aboutText.text = "A sealed packet. " + Packet.All[i].From + ".\n" + (!F.Open(i) ? "Drive off " + BossOf(i).Replace("The ", "the ") + " to open this."
+                : S.sugar < F.Price(i) ? "It costs " + Scribe.Number(F.Price(i)) + " sugar. The next one always costs a little more." : "Press it on the desk to open it.");
         }
 
         /// <summary>The role in words, and its badge in the corner.</summary>
@@ -850,7 +904,7 @@ namespace LiberSeminum
             if (c.Sort == Sort.Sky) return Quill.Greened("Let go anywhere on the wood to use it.");
             string old = t.Empty ? "" : Card.All[t.card].Name.ToLowerInvariant();
             int gain = F.Gain(h, p);
-            string sugarToo = c.IsTree ? "\n" + (gain >= 0 ? Quill.Greened("+" + gain + " sugar every breath") : Quill.Red(gain + " sugar every breath")) : "";
+            string sugarToo = c.IsTree ? (Sheet.Tall ? " " : "\n") + (gain >= 0 ? Quill.Greened("+" + gain + " sugar every breath") : Quill.Red(gain + " sugar every breath")) : "";
             switch (F.Would(h, p))
             {
                 case Field.Use.Plant: return "Plant it here." + sugarToo;
@@ -876,7 +930,7 @@ namespace LiberSeminum
             if (F.Power(p) > 0) words += (c.Strike == Strike.Bitten ? "Hurts biters by " : "Strikes for ") + F.Power(p) + (F.Lent(p) > 0 && t.stage > 0 ? ", helped by its neighbours" : "") + "\n";
             if (t.helper >= 0) words += Card.All[t.helper].Name + (t.helperRank > 0 ? " " + Scribe.Roman(t.helperRank + 1) : "") + (Card.All[t.helper].Strike == Strike.Heal ? ": mends " + F.HelperPower(p) * 2 : Card.All[t.helper].Strike == Strike.Sow ? " lives here" : ": strikes for " + F.HelperPower(p)) + "\n";
             words += "Life " + Math.Ceiling(t.hp) + " of " + F.MaxHealth(p);
-            aboutText.text = words;
+            aboutText.text = Sheet.Tall ? words.Replace("\n", ".  ") + "." : words;
         }
 
         // ---------- the end of the year ----------
@@ -894,19 +948,36 @@ namespace LiberSeminum
                 + Row(t.FromYear, "one more year of growth")
                 + "\nThe trunk has grown " + Quill.Red(Scribe.Count(t.Rings, "ring")) + ".";
             mayStay = Chronicle.MayStay();
-            bool can = mayStay.Count > 0, two = S.won && mayStay.Count > 1;
+            bool can = mayStay.Count > 0;
             Folio.Say(S.won ? "The Year Is Done" : "The Year Ends Early", words, can ? "Choose an old tree" : "To the rings", () =>
             {
                 if (!can) { Close(); return; }
-                staying = true;
                 stay.Clear();
                 Folio.Game.Waiting = true;
-                handBox.gameObject.SetActive(false);
-                stayBox.gameObject.SetActive(true);
-                stayWords.text = "Choose " + (two ? "two" : "one") + " of the bright ones. Every year after this begins with " + (two ? "them" : "it") + " full grown.";
-                bannerLeft = 0;
-                Refresh();
+                AskWhoStays();
             });
+        }
+
+        void AskWhoStays()
+        {
+            bool two = S.won && mayStay.Count > 1;
+            staying = true;
+            handBox.gameObject.SetActive(false);
+            stayBox.gameObject.SetActive(true);
+            stayWords.text = "Choose " + (two ? "two" : "one") + " of the bright ones. Every year after this begins with " + (two ? "them" : "it") + " full grown.";
+            bannerLeft = 0;
+            Refresh();
+        }
+
+        /// <summary>The page has been laid out anew in the middle of a year: this one goes on from where the last one was.</summary>
+        public void GoOnFrom(FieldPage last)
+        {
+            laidAgain = true;
+            newest = last.newest;
+            if (!last.staying) return;
+            mayStay = last.mayStay;
+            stay.AddRange(last.stay);
+            AskWhoStays();
         }
 
         static string Row(int rings, string what) => rings <= 0 ? "" : what + ": " + Quill.Red("+" + rings) + "\n";

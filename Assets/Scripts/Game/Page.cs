@@ -13,8 +13,8 @@ namespace LiberSilvae
         protected Page(Book book, string name, string paper)
         {
             Book = book;
-            Leaf = Quill.Box(book.Spread, name, 0, 0, 1600, 900);
-            Quill.Picture(Leaf, paper, 0, 0, 1600, 900);
+            Leaf = Quill.Box(book.Spread, name, 0, 0, Sheet.W, Sheet.H);
+            Quill.Picture(Leaf, Sheet.Tall ? "page_tall" : paper, 0, 0, Sheet.W, Sheet.H);
         }
 
         public void Show(bool open) => Leaf.gameObject.SetActive(open);

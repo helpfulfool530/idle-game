@@ -1,0 +1,10 @@
+{
+  "name": "Liber Seminum",
+  "short_name": "Liber Seminum",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#23160f",
+  "theme_color": "#23160f",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

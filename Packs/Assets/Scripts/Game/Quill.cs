@@ -5,6 +5,33 @@ using UnityEngine.UI;
 
 namespace LiberSeminum
 {
+    /// <summary>The page that everything is laid out on: a wide spread of 1600 by 900, or an upright page for a phone, 720 across and as tall as the window.</summary>
+    public static class Sheet
+    {
+        const float Across = 720, Least = 1060, Most = 1640;
+
+        public static bool Tall { get; private set; }
+        public static float W { get; private set; } = 1600;
+        public static float H { get; private set; } = 900;
+
+        static bool TallNow => Screen.width < Screen.height * 0.9f;
+        static float HNow => TallNow ? Mathf.Clamp(Mathf.Round(Across * Screen.height / Mathf.Max(1, Screen.width)), Least, Most) : 900;
+
+        /// <summary>Whether the window has become so different that everything must be laid out again. A phone's address bar comes and goes, and such a small change only scales the page.</summary>
+        public static bool Misfits => Screen.width > 0 && Screen.height > 0 && (TallNow != Tall || Mathf.Abs(HNow - H) >= 24);
+
+        /// <summary>Fits the page to the window. Everything must be laid out right after it.</summary>
+        public static void Fit()
+        {
+            Tall = TallNow;
+            W = Tall ? Across : 1600;
+            H = HNow;
+        }
+
+        /// <summary>How far a finger may slip, in pixels, before a press becomes a drag.</summary>
+        public static int Slip => Mathf.Max(10, Mathf.RoundToInt(18 * Mathf.Min(Screen.width / W, Screen.height / H)));
+    }
+
     /// <summary>
     /// Builds interface pieces in code. Positions are in page units: a page of 1600 by 900,
     /// measured from the top left of the parent, y downward.
@@ -106,12 +133,45 @@ namespace LiberSeminum
             return t;
         }
 
+        /// <summary>A window that a finger or a wheel can move over something taller than it. Returns what moves.</summary>
+        public static RectTransform Scroll(Transform parent, float x, float y, float w, float h, float tall)
+        {
+            var window = Fill(parent, Color.clear, x, y, w, h, true).rectTransform;
+            window.gameObject.AddComponent<RectMask2D>();
+            var inner = Box(window, "Scroll", 0, 0, w, Mathf.Max(h, tall));
+            var scroll = window.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = window;
+            scroll.content = inner;
+            scroll.horizontal = false;
+            scroll.scrollSensitivity = 40;
+            var bar = Fill(parent, new Color(0.3f, 0.18f, 0.08f, 0.12f), x + w + 3, y, 6, h).gameObject.AddComponent<Scrollbar>();
+            var thumb = Fill(bar.transform, new Color(0.3f, 0.18f, 0.08f, 0.5f), 0, 0, 6, h);
+            bar.direction = Scrollbar.Direction.BottomToTop;
+            bar.transition = Selectable.Transition.None;
+            bar.handleRect = thumb.rectTransform;
+            thumb.rectTransform.offsetMin = thumb.rectTransform.offsetMax = Vector2.zero;
+            scroll.verticalScrollbar = bar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            return inner;
+        }
+
+        /// <summary>Makes a scrolling page as tall as what is on it now, and goes back to its top.</summary>
+        public static void Unroll(RectTransform inner, float tall)
+        {
+            var window = (RectTransform)inner.parent;
+            Place(inner, 0, 0, window.sizeDelta.x, Mathf.Max(window.sizeDelta.y, tall));
+            window.GetComponent<ScrollRect>().StopMovement();
+        }
+
         public static PlateButton Button(Transform parent, float x, float y, float w, float h, int size, UnityAction onClick)
         {
             var img = Picture(parent, "btn_gold", x, y, w, h, 8, true);
             var b = img.gameObject.AddComponent<PlateButton>();
             b.Plate = img;
             b.Label = Write(img.transform, Roman, size, Ink, TextAnchor.MiddleCenter, 4, 0, w - 8, h);
+            var at = b.Label.rectTransform; // the words stay in the middle when the button changes its size
+            at.anchorMin = Vector2.zero; at.anchorMax = Vector2.one;
+            at.offsetMin = new Vector2(4, 0); at.offsetMax = new Vector2(-4, 0);
             b.Button = img.gameObject.AddComponent<Button>();
             b.Button.targetGraphic = img;
             b.Button.navigation = new Navigation { mode = Navigation.Mode.None };

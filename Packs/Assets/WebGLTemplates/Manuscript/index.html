@@ -2,24 +2,44 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#23160f">
+<link rel="manifest" href="game.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <title>{{{ PRODUCT_NAME }}}</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #23160f; overflow: hidden; }
-  canvas { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none; }
+  html, body { margin: 0; height: 100%; background: #23160f; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  /* As much as can be seen between a phone's bars, and clear of its notch. */
+  body { --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px); --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px); }
+  canvas { position: fixed; left: var(--l); top: var(--t); width: calc(100vw - var(--l) - var(--r)); height: calc(100vh - var(--t) - var(--b)); height: calc(100dvh - var(--t) - var(--b)); outline: none; touch-action: none; }
   #loading { position: fixed; inset: 0; display: grid; place-content: center; gap: 18px; text-align: center; background: #23160f; color: #f0e2be; font: italic 22px Georgia, serif; }
   #loading h1 { margin: 0; font: 44px Georgia, serif; color: #f3d47c; }
   #loading img { width: min(860px, 80vw, 100vh); border-radius: 6px; margin: auto; }
   #loading small { font-size: 14px; opacity: .6; }
   #track { width: min(420px, 70vw); height: 12px; border: 2px solid #d9a83a; padding: 2px; margin: auto; }
   #bar { height: 100%; width: 0; background: #b3322a; }
+  #upright { display: none; position: fixed; inset: 0; place-content: center; justify-items: center; gap: 14px; text-align: center; background: rgba(35, 22, 15, .94); color: #f0e2be; font: 20px Georgia, serif; }
+  #upright button { padding: 12px 22px; border: 2px solid #a8302a; border-radius: 6px; background: #e6bd55; color: #2a1a10; font: 18px Georgia, serif; }
+  @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) { #upright.ask { display: grid; } }
+  @media (max-width: 500px) { #loading h1 { font-size: 34px; } #loading { font-size: 19px; } }
 </style>
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
 <div id="loading"><img src="cover.jpg" alt="" onerror="this.remove()"><h1>{{{ PRODUCT_NAME }}}</h1><div id="track"><div id="bar"></div></div><div id="words">The scribe is sealing the packets</div><small>Paintings made with AI (FLUX)</small></div>
+<div id="upright" class="ask"><div>Hold the phone upright, and everything is larger.</div><button>Go on like this</button></div>
+<script>
+  // Unity 6000.7 stops at the first touch in a browser that can suspend WebAssembly, such as Chrome: its touch handler enters
+  // the main loop from where it may not wait. Only WebGPU needs to suspend, and this game draws with WebGL, so Unity
+  // is shown a browser that cannot, and uses its own way around that.
+  delete WebAssembly.promising;
+  delete WebAssembly.Suspending;
+</script>
 <script src="Build/{{{ LOADER_FILENAME }}}"></script>
 <script>
+  const upright = document.getElementById('upright');
+  upright.querySelector('button').onclick = () => upright.classList.remove('ask');
   const loading = document.getElementById('loading');
   createUnityInstance(document.getElementById('unity-canvas'), {
     dataUrl: 'Build/{{{ DATA_FILENAME }}}',
@@ -32,6 +52,7 @@
     companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
     productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
     productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+    devicePixelRatio: Math.min(devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 2 : 4), // a phone need not paint every last dot
   }, p => { document.getElementById('bar').style.width = 100 * p + '%'; })
     .then(game => {
       loading.remove();

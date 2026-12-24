@@ -14,6 +14,8 @@ namespace LiberSeminum
         public Action<CardView> Pressed, Lifted, Entered, Left;
         public Action<CardView, Vector2> Carried, Dropped;
         public RectTransform Rt { get; private set; }
+        /// <summary>For a card on a page that scrolls: a drag moves the page.</summary>
+        public bool PassDrags;
 
         Image back, frame, art, gold, badge;
         Text title, foot;
@@ -73,7 +75,14 @@ namespace LiberSeminum
         /// <summary>Turns the card face down, for the flip as it comes out of its packet.</summary>
         public void FaceUp(bool up) { face.SetActive(up); reverse.SetActive(!up); }
 
-        public void OnBeginDrag(PointerEventData e) => Lifted?.Invoke(this);
+        public void OnBeginDrag(PointerEventData e)
+        {
+            if (!PassDrags) { Lifted?.Invoke(this); return; }
+            var page = GetComponentInParent<ScrollRect>();
+            e.pointerDrag = page.gameObject;
+            page.OnInitializePotentialDrag(e);
+            page.OnBeginDrag(e);
+        }
         public void OnDrag(PointerEventData e) => Carried?.Invoke(this, e.position);
         public void OnEndDrag(PointerEventData e) => Dropped?.Invoke(this, e.position);
         public void OnPointerClick(PointerEventData e) { if (!e.dragging) Pressed?.Invoke(this); }
