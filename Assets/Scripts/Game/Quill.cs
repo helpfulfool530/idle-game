@@ -52,11 +52,23 @@ namespace LiberSilvae
         public static Font Roman => roman ? roman : roman = Resources.Load<Font>("Fonts/SilvaeRoman");
         public static Font Italic => italic ? italic : italic = Resources.Load<Font>("Fonts/SilvaeItalic");
 
+        /// <summary>What is shown until a picture is painted. An entry does nothing once its own picture is there.</summary>
+        static readonly Dictionary<string, string> StandIns = new Dictionary<string, string>
+        {
+            { "card_purse", "card_worms" }, { "card_bell", "card_owl" }, { "card_clearing", "card_try_empty" }, { "card_bright", "card_waxed_leaves" },
+            { "card_wet", "card_try_water" }, { "card_stock", "card_slow_heart" }, { "card_soil", "card_moss" }, { "card_gifts", "card_early_leaves" },
+            { "card_bark", "card_stout_trunk" }, { "card_fellowship", "card_bluebells" }, { "card_hares", "card_ferns" },
+            { "card_try_narrow", "card_waxed_leaves" }, { "card_try_cover", "card_moss" }, { "card_try_juniper", "card_try_pine" }, { "card_try_hazel", "card_ferns" },
+            { "card_try_lean", "card_tall_trunk" }, { "card_try_fell", "card_beetles" }, { "card_try_raise", "card_high_branches" }, { "card_try_beech", "card_slow_heart" },
+            { "tree_juniper_sapling", "tree_yew_sapling" }, { "tree_juniper_young", "tree_yew_young" }, { "tree_juniper_mature", "tree_yew_mature" }, { "tree_juniper_ancient", "tree_yew_ancient" },
+        };
+
         /// <summary>Ornaments are drawn by Tools/art, and pictures are painted by FLUX and picked in Tools/art/flux.</summary>
         public static Sprite Art(string name, float border = 0)
         {
             if (sprites.TryGetValue(name, out var s) && s) return s;
             var file = Resources.Load<TextAsset>("Art/" + name);
+            if (!file && StandIns.TryGetValue(name, out var other)) return Art(other);
             var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = name }; // smaller copies as well: a seedling is drawn at a sixth of its size
             if (file) tex.LoadImage(file.bytes, true);
             else
@@ -77,7 +89,7 @@ namespace LiberSilvae
         public static bool Has(string name)
         {
             if (sprites.TryGetValue(name, out var s) && s || known.Contains(name)) return true;
-            if (!Resources.Load<TextAsset>("Art/" + name)) return false;
+            if (!Resources.Load<TextAsset>("Art/" + name)) return StandIns.TryGetValue(name, out var other) && Has(other);
             return known.Add(name);
         }
 
