@@ -45,7 +45,15 @@ namespace Fishing.Core
         /// <summary>From 0 to 1, in the order of <see cref="Bait"/>.</summary>
         public float[] Likes;
 
-        public float Length(float kg) => (float)Math.Pow(kg * 1000 / A, 1 / B);
+        /// <summary>Centimetres. A fat fish is shorter than a lean one of the same weight.</summary>
+        public float Length(float kg) => (float)Math.Pow(kg * 1000 / (A * Plump(kg)), 1 / B);
+
+        /// <summary>How heavy a fish is for its length: 1 is normal, 0.82 lean, 1.22 fat. It is read from the last digits of the weight, so that it stays with the fish and is the same for everyone at the lake.</summary>
+        public static float Plump(float kg)
+        {
+            uint h = (uint)BitConverter.ToInt32(BitConverter.GetBytes(kg), 0) * 2654435761u; h = (h ^ (h >> 15)) * 2246822519u; h ^= h >> 13;
+            float a = (h & 0xffff) / 65535f, b = (h >> 16) / 65535f; return (float)Math.Exp((a + b - 1) * 0.2f);
+        }
         public float MouthMm(float kg) => Length(kg) * 10 * Mouth;
 
         public float RandomWeight(Rand r)

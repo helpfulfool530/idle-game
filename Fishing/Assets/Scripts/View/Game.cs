@@ -154,7 +154,7 @@ namespace Fishing.View
         /// <summary>The fish that was landed, held before the eyes.</summary>
         void Hold(float dt)
         {
-            if (Trip.InHand == null) return; var c = Trip.InHand; var e = Eye.transform; float m = c.Length / 100, far = m < 0.24f ? 0.36f : Mathf.Clamp(m * 1.2f, 0.42f, 0.80f), t = Time.time; if (heldFor != c) { Drop(); heldFor = c; held = new FishBody(c.Kind); }
+            if (Trip.InHand == null) return; var c = Trip.InHand; var e = Eye.transform; float m = c.Length / 100, far = Mathf.Min(0.40f + 0.38f * m, 0.82f), t = Time.time; if (heldFor != c) { Drop(); heldFor = c; held = new FishBody(c.Kind); }
             var at = e.position + e.rotation * new Vector3(-0.30f * far + 0.002f * Mathf.Sin(t * 0.7f), -0.07f * far + 0.003f * Mathf.Sin(t * 1.2f), far); var turn = Quaternion.AngleAxis(Turned + 3 * Mathf.Sin(t * 0.5f), Vector3.up); var ahead = turn * -e.right; var back = Quaternion.AngleAxis(Tipped, ahead) * Vector3.up;
             held.Show(at, ahead, m, 0.1f, dt, Tipped); held.Thing.layer = WaterView.HandLayer; Rod.Present(c.Kind, at, ahead, back, m);
         }
