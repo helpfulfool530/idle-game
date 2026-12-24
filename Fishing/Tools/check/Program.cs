@@ -14,7 +14,7 @@ using Fishing.Core;
 /// </summary>
 static class Program
 {
-    static int bad;
+    static int bad; static bool quick;
     static void Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) bad++; }
 
     sealed class Tally { public int Bites, Strikes, Hooked, Landed, Broke, Threw, Tore; public float Kg, Money, Seconds, FightSeconds, FirstTouch; public int Casts; public readonly Dictionary<string, int> By = new Dictionary<string, int>(); public readonly List<Catch> Fish = new List<Catch>(); public Dictionary<string, int> Parts = new Dictionary<string, int>(); }
@@ -43,7 +43,7 @@ static class Program
                 if (f.Load > 0.8f) h.Brake *= 0.8f;
             }
             // Arms take a moment to follow.
-            h.Axis = rodAxis = Vector3.Normalize(Vector3.Lerp(rodAxis, h.Axis, dt * 3));
+            h.Axis = rodAxis = Vector3.Normalize(Vector3.Lerp(rodAxis, h.Axis, dt * (quick ? 14 : 3)));
             h.Tip = feet + new Vector3(0, 1.4f, 0) + h.Axis * t.Rod.Kind.Length;
             if (t.Doing == Doing.Ready)
             {
@@ -204,6 +204,8 @@ static class Program
         Check(sum.Average(t => t.FirstTouch) < 150, $"the first touch comes after {sum.Average(t => t.FirstTouch):0} seconds");
         float kept = sum.Sum(t => t.Landed) / (float)Math.Max(1, sum.Sum(t => t.Hooked));
         Check(kept > 0.6f && kept < 0.97f, $"{kept * 100:0}% of the hooked fish are landed with the brake at a sensible setting");
+        quick = true; var fast = new List<Tally>(); for (int seed = 1; seed <= 6; seed++) fast.Add(Go(Trip(seed, 30.5, "rod_alder", "reel_pebble", "line_16", "line_12", "hook_14", "float_quill", Bait.RedWorm, 1.2f), ByDock, 900, 0.45f, 0.45f, r)); quick = false; foreach (var t in fast) Console.WriteLine("      " + Say(t));
+        float held = fast.Sum(t => t.Landed) / (float)Math.Max(1, fast.Sum(t => t.Hooked)); Check(held > 0.6f, $"{held * 100:0}% are landed by somebody who whips the rod up, with the first rig as it is");
         // Alone against big fish: the brake decides.
         foreach (var (name, brake, lo, hi) in new[] { ("closed", 1f, 0f, 0.35f), ("set right", 0.3f, 0.6f, 1f), ("almost open", 0.04f, 0f, 0.7f) })
         {

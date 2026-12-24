@@ -23,7 +23,7 @@ namespace Fishing.View
             foreach (var p in Art.Kit.Props) { if (!kit.TryGetValue(p.Use, out var l)) kit[p.Use] = l = new List<Prop>(); l.Add(p); }
             Hut = dock - dockDir * 13 + dockSide * 8; Hut.y = Lake.Ground(Hut.x, Hut.z) + 0.25f; HutTurn = Quaternion.LookRotation(dock - dockDir * 4 - new Vector3(Hut.x, 0, Hut.z));
             Door = Hut + HutTurn * new Vector3(0, 0, 2.6f);
-            Land(); Forest(); Undergrowth(); InTheWater(); Dock(); House();
+            Land(); Mountains(); Forest(); Undergrowth(); InTheWater(); Dock(); House();
         }
 
         static float Clearing(float x, float z) => Mathf.Clamp01(1.25f - Vector2.Distance(new Vector2(x, z), new Vector2(dock.x - dockDir.x * 7 + dockSide.x * 4, dock.z - dockDir.z * 7 + dockSide.z * 4)) / 17);
@@ -66,6 +66,24 @@ namespace Fishing.View
             Still("land", mesh, m, root, under == 0);
         }
 
+        /// <summary>Two ridges far behind the forest, and one snowy peak. They stand closer than they would, and the haze makes up for it.</summary>
+        void Mountains()
+        {
+            const int w = 1024, h = 128, around = 360, up = 26; var px = new Color[w * h]; var forest = new Color(0.055f, 0.085f, 0.055f); var rock = new Color(0.20f, 0.19f, 0.18f); var snow = new Color(0.80f, 0.83f, 0.88f);
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { float v = y / (float)h, a = M.Fractal(x * 0.05f + 9, y * 0.09f + 4, 4), b = M.Fractal(x * 0.17f + 70, y * 0.06f + 40, 3); var c = Color.Lerp(forest * (0.75f + 0.6f * b), rock * (0.6f + 0.8f * a), M.Smooth(0.50f, 0.62f, v + (a - 0.5f) * 0.5f)); c = Color.Lerp(c, snow, M.Smooth(0.68f, 0.76f, v + (b - 0.5f) * 0.55f)); c.a = 1; px[y * w + x] = c; }
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "mountains", wrapMode = TextureWrapMode.Clamp, wrapModeU = TextureWrapMode.Repeat }; t.SetPixels(px); t.Apply(true, true); var m = Art.Thing(t, null, 1); m.SetFloat("_Vary", 0);
+            foreach (var (far, tall, seed) in new[] { (1050f, 215f, 3), (1500f, 330f, 31) })
+            {
+                var s = new Shape(); float High(float a) { float x = Mathf.Cos(a) * 3.1f + seed, z = Mathf.Sin(a) * 3.1f + seed; float ridge = 0.45f + 0.55f * M.Fractal(x + 20, z + 20, 5) + 0.10f * (1 - Mathf.Abs(2 * M.Noise(x * 7 + 50, z * 7 + 50) - 1)); float peak = seed > 9 ? 1.15f * Mathf.Exp(-Mathf.Pow(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 68) / 7.5f, 2)) : 0; return tall * (ridge + peak * 0.9f); }
+                for (int i = 0; i <= around; i++) for (int j = 0; j <= up; j++)
+                {
+                    float a = i * Mathf.PI * 2 / around, v = j / (float)up, top = High(a), y = top * v, rough = M.Fractal(Mathf.Cos(a) * 22 + 40, Mathf.Sin(a) * 22 + 40 + v * 3, 4) - 0.5f, r = far + 330 * v + rough * 190 * v * (1.2f - v); s.Point(new Vector3(Mathf.Cos(a) * r, y - 20, Mathf.Sin(a) * r), Vector3.up, new Vector2(i * 6f / around, Mathf.Clamp(y / (seed > 9 ? 560 : 520), 0.01f, 0.98f)));
+                }
+                for (int i = 0; i < around; i++) for (int j = 0; j < up; j++) { int a = i * (up + 1) + j; s.Tri(a, a + 1, a + up + 1); s.Tri(a + 1, a + up + 2, a + up + 1); }
+                var mesh = s.Make("ridge"); mesh.RecalculateNormals(); if (Vector3.Dot(mesh.normals[up / 2], new Vector3(-1, 0.3f, 0)) < 0) { var tri = mesh.triangles; for (int i = 0; i < tri.Length; i += 3) (tri[i], tri[i + 1]) = (tri[i + 1], tri[i]); mesh.triangles = tri; mesh.RecalculateNormals(); } Still("mountains", mesh, m, root, false);
+            }
+        }
+
         static void Weights(float x, float z, float y, float up, out Color c, out Vector2 more)
         {
             float needles = 0, moss = 0, gravel = 0, mud = 0, rock = 0, grass = 0, patch = M.Fractal(x * 0.11f + 60, z * 0.11f + 30, 3);
@@ -101,7 +119,7 @@ namespace Fishing.View
 
         void Forest()
         {
-            var firs = Some("fir", () => new[] { Grow.Conifer("own fir a", 3, 24, "bough_fir", Color.white), Grow.Conifer("own fir b", 8, 19, "bough_fir", new Color(0.92f, 1, 0.92f)), Grow.Conifer("own hemlock", 5, 21, "bough_hemlock", Color.white) });
+            var pointed = new List<Prop> { Grow.Conifer("far fir a", 3, 24, "bough_fir", new Color(0.86f, 0.92f, 0.86f)), Grow.Conifer("far fir b", 8, 19, "bough_fir", new Color(0.78f, 0.88f, 0.80f)), Grow.Conifer("far hemlock", 5, 21, "bough_hemlock", new Color(0.88f, 0.92f, 0.86f)) }; var firs = Some("fir", () => new[] { Grow.Conifer("own fir a", 3, 24, "bough_fir", Color.white), Grow.Conifer("own fir b", 8, 19, "bough_fir", new Color(0.92f, 1, 0.92f)), Grow.Conifer("own hemlock", 5, 21, "bough_hemlock", Color.white) });
             var pines = Some("pine", () => new Prop[0]); var young = Some("youngfir", () => new[] { Grow.Conifer("own young fir", 12, 7, "bough_fir", new Color(1.05f, 1.1f, 1)) }); var broad = Some("broadleaf", () => new Prop[0]);
             var dynamic = new Dictionary<Prop, Crowd>(); var still = new Dictionary<Prop, List<Matrix4x4>>(); var r = new Rand(31);
             const float gap = 5.2f;
@@ -112,8 +130,8 @@ namespace Fishing.View
                 float thick = M.Fractal(px * 0.02f + 11, pz * 0.02f + 4, 3), y = Lake.Ground(px, pz);
                 if (lot > (off < 9 ? 0.34f : 0.35f + 0.75f * thick) * (off > 130 ? 0.75f : 1)) continue;
                 List<Prop> from = off < 8 && pick < 0.4f && broad.Count > 0 ? broad : pick < 0.2f ? young : pick < 0.42f && pines.Count > 0 ? pines : firs;
-                if (from.Count == 0) from = firs;
-                var kind = from[r.Pick(from.Count)]; if (from == firs || from == pines) size *= 1.25f; if (from == broad) size *= 1.6f;
+                if (from.Count == 0) from = firs; if (off > Lake.Walk + 12 && lot * 7 % 1 < 0.75f) from = pointed;
+                var kind = from[r.Pick(from.Count)]; if (from == firs || from == pines || from == pointed) size *= 1.25f; if (from == broad) size *= 1.6f;
                 var at = new Vector3(px, y - 0.12f, pz); var q = Quaternion.Euler(r.Range(-2, 2), turn, r.Range(-2, 2)); var scale = new Vector3(size, size * r.Range(0.92f, 1.12f), size);
                 if (off > 120) { if (!still.TryGetValue(kind, out var l)) still[kind] = l = new List<Matrix4x4>(); l.Add(Matrix4x4.TRS(at, q, scale)); }
                 else { if (!dynamic.TryGetValue(kind, out var c)) dynamic[kind] = c = new Crowd(kind, 22, 75, from == broad ? 22 : 26, 85, 900); c.Add(at, q, scale); if (off < Lake.Walk + 3) Block(at, 0.32f * size); }

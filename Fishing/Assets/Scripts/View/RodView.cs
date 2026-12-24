@@ -28,10 +28,10 @@ namespace Fishing.View
         public RodView()
         {
             blankMesh = new Mesh { name = "blank" }; blankMesh.MarkDynamic(); blank = Landscape.Still("blank", blankMesh, Art.Plain(new Color(0.035f, 0.045f, 0.05f), 0.28f), null);
-            var metal = Art.Plain(new Color(0.42f, 0.43f, 0.45f), 0.3f); var dark = Art.Plain(new Color(0.05f, 0.055f, 0.06f), 0.4f); var cork = Art.Plain(new Color(0.55f, 0.38f, 0.22f), 0.85f); var glove = Art.Plain(new Color(0.115f, 0.13f, 0.095f), 0.95f); var sleeve = Art.Plain(new Color(0.10f, 0.115f, 0.14f), 0.95f); var skin = Art.Plain(new Color(0.60f, 0.38f, 0.28f), 0.6f);
+            var metal = Art.Plain(new Color(0.42f, 0.43f, 0.45f), 0.3f); var dark = Art.Plain(new Color(0.05f, 0.055f, 0.06f), 0.4f); var cork = Art.Thing(Speckled(new Color(0.47f, 0.35f, 0.23f), new Color(0.22f, 0.14f, 0.09f)), null, 0.9f); cork.SetFloat("_Vary", 0); var glove = Art.Plain(new Color(0.115f, 0.13f, 0.095f), 0.95f); var sleeve = Art.Plain(new Color(0.10f, 0.115f, 0.14f), 0.95f); var skin = Art.Plain(new Color(0.60f, 0.38f, 0.28f), 0.6f);
             grip = new GameObject("grip"); var g = grip.transform;
 
-            var s = new Shape(); s.Tube(new[] { V(0, 0, -0.40f), V(0, 0, -0.39f), V(0, 0, -0.18f), V(0, 0, -0.06f) }, new[] { 0.014f, 0.0165f, 0.0145f, 0.0145f }, 14, 1, 1, true); s.Tube(new[] { V(0, 0, 0.085f), V(0, 0, 0.12f), V(0, 0, 0.26f), V(0, 0, 0.275f) }, new[] { 0.0145f, 0.0155f, 0.0125f, 0.009f }, 14, 1, 1, true); Landscape.Still("cork", s.Make("cork"), cork, g);
+            var s = new Shape(); s.Tube(new[] { V(0, 0, -0.40f), V(0, 0, -0.39f), V(0, 0, -0.18f), V(0, 0, -0.06f) }, new[] { 0.014f, 0.0165f, 0.0145f, 0.0145f }, 14, 1, 10, true); s.Tube(new[] { V(0, 0, 0.085f), V(0, 0, 0.12f), V(0, 0, 0.26f), V(0, 0, 0.275f) }, new[] { 0.0145f, 0.0155f, 0.0125f, 0.009f }, 14, 1, 10, true); Landscape.Still("cork", s.Make("cork"), cork, g);
             s = new Shape(); s.Tube(new[] { V(0, 0, -0.06f), V(0, 0, 0.085f) }, new[] { 0.0125f, 0.0125f }, 12); s.Tube(new[] { V(0, -0.012f, 0.012f), V(0, -0.045f, 0.018f), V(0, -0.075f, 0.03f) }, new[] { 0.008f, 0.007f, 0.011f }, 8); s.Tube(new[] { V(0, -0.085f, -0.022f), V(0, -0.085f, -0.012f), V(0, -0.085f, 0.030f), V(0, -0.085f, 0.038f) }, new[] { 0.012f, 0.023f, 0.026f, 0.02f }, 16, 1, 1, true); s.Tube(new[] { V(0, -0.012f, -0.035f), V(0, -0.012f, 0.06f) }, new[] { 0.005f, 0.005f }, 6); Landscape.Still("seat", s.Make("seat"), dark, g);
             rotor = new GameObject("rotor"); rotor.transform.SetParent(g, false); rotor.transform.localPosition = V(0, -0.085f, 0.04f); s = new Shape(); s.Tube(new[] { V(0, 0, 0), V(0, 0, 0.018f) }, new[] { 0.027f, 0.029f }, 18, 1, 1, true); foreach (int q in new[] { -1, 1 }) s.Tube(new[] { V(q * 0.027f, 0, 0.01f), V(q * 0.033f, 0, 0.03f), V(q * 0.031f, 0, 0.052f) }, new[] { 0.005f, 0.005f, 0.004f }, 7); var arc = new List<Vector3>(); var thin = new List<float>(); for (int i = 0; i <= 10; i++) { float a = Mathf.PI * i / 10; arc.Add(V(Mathf.Cos(a) * 0.032f, Mathf.Sin(a) * 0.035f, 0.052f + 0.012f * Mathf.Sin(a))); thin.Add(0.0011f); } s.Tube(arc, thin, 5); Landscape.Still("rotor", s.Make("rotor"), metal, rotor.transform);
             s = new Shape(); s.Tube(new[] { V(0, -0.085f, 0.056f), V(0, -0.085f, 0.061f), V(0, -0.085f, 0.062f), V(0, -0.085f, 0.084f), V(0, -0.085f, 0.085f), V(0, -0.085f, 0.092f) }, new[] { 0.022f, 0.022f, 0.0185f, 0.0185f, 0.0215f, 0.018f }, 20, 1, 1, true); Landscape.Still("spool", s.Make("spool"), Art.Plain(new Color(0.34f, 0.36f, 0.35f), 0.45f), g);
@@ -46,6 +46,13 @@ namespace Fishing.View
             s = new Shape(); var j = new List<Vector3> { V(0, 0.012f, 0), V(0, 0, 0) }; for (int i = 0; i <= 8; i++) { float a = Mathf.PI * i / 8; j.Add(V(0.004f - 0.004f * Mathf.Cos(a), -0.004f - 0.004f * Mathf.Sin(a), 0)); } j.Add(V(0.008f, 0.001f, 0)); var jr = new List<float>(); for (int i = 0; i < j.Count; i++) jr.Add(i == j.Count - 1 ? 0.0001f : 0.0007f); s.Tube(j, jr, 6); s.Tube(new[] { V(0, 0.12f, 0), V(0, 0.122f, 0), V(0, 0.127f, 0), V(0, 0.129f, 0) }, new[] { 0.0008f, 0.0028f, 0.0028f, 0.0008f }, 8); Landscape.Still("hook", s.Make("hook"), metal, hook, false);
             baits = new GameObject[Shop.BaitSize.Length]; for (int i = 0; i < baits.Length; i++) baits[i] = MakeBait((Bait)i, hook);
             Hand(blank); Hand(grip); Hand(left); Hand(hook.gameObject);
+        }
+
+        /// <summary>Cork: pale, with dark pores.</summary>
+        static Texture2D Speckled(Color pale, Color pore)
+        {
+            const int n = 128; var px = new Color[n * n]; for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { float a = M.Fractal(x * 0.09f + 3, y * 0.09f, 3), b = M.Noise(x * 0.42f + 60, y * 0.27f + 9); px[y * n + x] = Color.Lerp(pale * (0.82f + 0.36f * a), pore, M.Smooth(0.70f, 0.84f, b) * 0.8f); px[y * n + x].a = 1; }
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, name = "cork" }; t.SetPixels(px); t.Apply(true, true); return t;
         }
 
         static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
@@ -104,8 +111,8 @@ namespace Fishing.View
             madeFloat = b.Id; foreach (Transform x in bobber) Object.Destroy(x.gameObject); float k = 0.75f + 0.035f * b.Shot; var body = new Shape(); var tip = new Shape(); var band = new Shape();
             float fat = b.Id == "float_cork" ? 0.012f : b.Id == "float_waggler" ? 0.006f : b.Id == "float_quill" ? 0.0042f : 0.0035f;
             body.Tube(new[] { V(0, -0.17f, 0) * k, V(0, -0.12f, 0) * k, V(0, -0.075f, 0) * k, V(0, -0.03f, 0) * k, V(0, 0.004f, 0) * k }, new[] { 0.0012f, 0.0018f, fat, fat * 0.9f, 0.0022f }, 12, 1, 1, true);
-            band.Tube(new[] { V(0, 0.004f, 0) * k, V(0, 0.024f, 0) * k }, new[] { 0.0022f, 0.0021f }, 10, 1, 1, true); tip.Tube(new[] { V(0, 0.024f, 0) * k, V(0, 0.068f, 0) * k, V(0, 0.070f, 0) * k }, new[] { 0.0023f, 0.0023f, 0.0012f }, 10, 1, 1, true);
-            Landscape.Still("body", body.Make("body"), Art.Plain(b.Id == "float_cork" ? new Color(0.50f, 0.34f, 0.19f) : new Color(0.13f, 0.17f, 0.11f), 0.35f), bobber, false); Landscape.Still("band", band.Make("band"), Art.Plain(new Color(0.02f, 0.02f, 0.02f), 0.4f), bobber, false); Landscape.Still("tip", tip.Make("tip"), Art.Plain(new Color(1.6f, 0.34f, 0.05f), 0.5f), bobber, false);
+            band.Tube(new[] { V(0, 0.004f, 0) * k, V(0, 0.024f, 0) * k }, new[] { 0.0022f, 0.0021f }, 10, 1, 1, true); tip.Tube(new[] { V(0, 0.024f, 0) * k, V(0, 0.068f, 0) * k, V(0, 0.070f, 0) * k }, new[] { 0.0030f, 0.0030f, 0.0016f }, 10, 1, 1, true);
+            Landscape.Still("body", body.Make("body"), Art.Plain(b.Id == "float_cork" ? new Color(0.50f, 0.34f, 0.19f) : new Color(0.13f, 0.17f, 0.11f), 0.35f), bobber, false); Landscape.Still("band", band.Make("band"), Art.Plain(new Color(0.02f, 0.02f, 0.02f), 0.4f), bobber, false); Landscape.Still("tip", tip.Make("tip"), Art.Plain(new Color(2.2f, 0.42f, 0.05f), 0.5f), bobber, false);
         }
 
         /// <summary>Holds the rod for this frame. Comes before the model moves on, because it needs the tip.</summary>
@@ -114,7 +121,7 @@ namespace Fishing.View
             if (trip.Rod.Id != madeRod) Build(trip.Rod.Kind); if (trip.Rig.FloatId != madeFloat) BuildFloat(trip.Rig.Float);
             if (!begun) { yaw = who.Yaw; pitch = who.Pitch; }
             yaw = Mathf.LerpAngle(yaw, who.Yaw, 1 - Mathf.Exp(-dt * 11)); pitch = Mathf.Lerp(pitch, who.Pitch, 1 - Mathf.Exp(-dt * 11));
-            Raised = Mathf.MoveTowards(Raised, raise ? 1 : 0, dt * (raise ? 5.5f : 2.2f)); if (threw) forward = 1; forward = Mathf.MoveTowards(forward, 0, dt * 1.5f); Back = Mathf.MoveTowards(Back, power > 0 ? 0.35f + 0.65f * power : 0, dt * (power > 0 ? 3 : 7));
+            Raised = Mathf.MoveTowards(Raised, raise ? 1 : 0, dt * (raise ? Raised < 0.45f ? 4.5f : 1.8f : 1.6f)); if (threw) forward = 1; forward = Mathf.MoveTowards(forward, 0, dt * 1.5f); Back = Mathf.MoveTowards(Back, power > 0 ? 0.35f + 0.65f * power : 0, dt * (power > 0 ? 3 : 7));
             float low = trip.Doing == Doing.Fighting ? 34 : trip.Doing == Doing.Ready ? 38 : 20, angle = Mathf.Lerp(low, 74, Mathf.SmoothStep(0, 1, Raised)); angle = Mathf.Lerp(angle, 128, Mathf.SmoothStep(0, 1, Back)); angle = Mathf.Lerp(angle, 8, Mathf.Sin(forward * Mathf.PI) * 0.9f);
             var body = Quaternion.Euler(Mathf.Clamp(pitch, -50, 60) * 0.55f, yaw, 0); var level = Quaternion.Euler(Mathf.Clamp(pitch, -40, 55) * 0.35f, yaw, 0);
             gripAt = who.Eye.transform.position + body * new Vector3(0.205f - 0.03f * Raised + 0.07f * Back, -0.315f + 0.05f * Raised + 0.20f * Back, 0.50f - 0.06f * Raised - 0.28f * Back);
@@ -160,7 +167,7 @@ namespace Fishing.View
             else if (trip.Doing == Doing.Casting) { var f = U(trip.Float); Sag(from, f, 0.6f + 0.05f * Vector3.Distance(from, f), -10); bobber.gameObject.SetActive(true); Float(f, Quaternion.FromToRotation(Vector3.up, (from - f).normalized), 1.3f); hook.gameObject.SetActive(false); hang = f; hangSpeed = Vector3.zero; }
             else if (trip.Doing == Doing.Waiting)
             {
-                var f = U(trip.Float); far = Vector3.Distance(f, eye.transform.position); float size = Mathf.Clamp(far / 6 * view, 1, 3.4f), bob = 0.004f * Mathf.Sin(Time.time * 2.1f) + 0.003f * Mathf.Sin(Time.time * 3.7f + 1); Entry = f; InWater = true;
+                var f = U(trip.Float); far = Vector3.Distance(f, eye.transform.position); float size = Mathf.Clamp(far / 4 * view, 1, 5), bob = 0.004f * Mathf.Sin(Time.time * 2.1f) + 0.003f * Mathf.Sin(Time.time * 3.7f + 1); Entry = f; InWater = true;
                 var lean = new Vector3(from.x - f.x, 0, from.z - f.z).normalized; var q = Quaternion.AngleAxis(trip.Tilt * 84 + 4 * Mathf.Sin(Time.time * 1.7f), Vector3.Cross(Vector3.up, -lean)); bobber.gameObject.SetActive(true); Float(f + Vector3.up * (bob - trip.Dip * Mathf.Max(1, size * 0.6f)), q, size); hook.gameObject.SetActive(false);
                 Sag(from, f + Vector3.up * 0.004f, Mathf.Max(0.02f, trip.LineOut - Vector3.Distance(from, f)), 0.006f); hang = f; hangSpeed = Vector3.zero;
             }

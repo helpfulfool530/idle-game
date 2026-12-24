@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Fishing.Core;
 using UnityEngine;
@@ -30,7 +31,7 @@ namespace Fishing.View
 
         public static Mesh Shape(string id)
         {
-            if (shapes.TryGetValue(id, out var m)) return m;
+            if (shapes.TryGetValue(id, out var m)) return m; if (FishPicture.Find(id) is FishPicture picture) return shapes[id] = picture.Body();
             var k = looks[id]; var s = new Shape(); const int rings = 26, around = 16;
             // Along the body from the tail's root (0) to the snout (1).
             float Tall(float t) => k.Deep * (0.17f + 0.83f * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Pow(Mathf.Clamp01(t * 0.93f + 0.045f), 0.78f)), 1.15f)) * Mathf.Lerp(1, Mathf.Pow(Mathf.Clamp01((1 - t) / 0.2f), k.Nose), t > 0.8f ? 1 : 0);
@@ -62,7 +63,7 @@ namespace Fishing.View
 
         public static Material Skin(string id)
         {
-            if (skins.TryGetValue(id, out var m)) return m;
+            if (skins.TryGetValue(id, out var m)) return m; if (FishPicture.Find(id) is FishPicture picture) return skins[id] = picture.Skin();
             var k = looks[id]; const int w = 512, h = 256; var px = new Color[w * h]; bool Has(string x) => k.Marks.Contains(x); var r = new Rand(17); var spots = new List<Vector3>();
             if (Has("spots")) for (int i = 0; i < 190; i++) { float u = r.Next(); spots.Add(new Vector3(0.03f + 0.95f * u, r.Range(0.34f, 0.71f) + 0.05f * (1 - u), r.Range(0.0035f, 0.0075f))); }
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
@@ -102,6 +103,67 @@ namespace Fishing.View
         }
     }
 
+    /// <summary>
+    /// A fish made from a picture of its side, with its outline traced: Resources/Fish/perch (the tracing), perch_colour,
+    /// perch_mask and perch_bump. Tools/art/fish.py makes them. Pixels count from the upper left; the head points right.
+    /// </summary>
+    [Serializable]
+    public sealed class FishPicture
+    {
+        public int w, h;
+        /// <summary>The ends of the whole fish, tail to snout, and of its body, from the root of the tail to the snout.</summary>
+        public float x0, x1, body0, body1;
+        /// <summary>The outline of the body without its fins, at even steps from body0 to body1.</summary>
+        public float[] top, bottom;
+        /// <summary>The greatest width, as a share of the greatest depth.</summary>
+        public float wide = 0.55f;
+        /// <summary>The fin behind the gills: x, y, x, y and so on. The first two points are its root.</summary>
+        public float[] pectoral;
+
+        static readonly Dictionary<string, FishPicture> all = new Dictionary<string, FishPicture>(); string id;
+
+        public static FishPicture Find(string id)
+        {
+            if (all.TryGetValue(id, out var f)) return f; var t = Resources.Load<TextAsset>("Fish/" + id); f = t == null ? null : JsonUtility.FromJson<FishPicture>(t.text); if (f != null) f.id = id; if (f?.top == null || f.top.Length < 4 || f.bottom.Length != f.top.Length) f = null; return all[id] = f;
+        }
+
+        public Mesh Body()
+        {
+            int n = top.Length; float whole = x1 - x0, mid = 0, most = 0; for (int i = 0; i < n; i++) { most = Mathf.Max(most, bottom[i] - top[i]); mid += (top[i] + bottom[i]) / 2 / n; }
+            float Z(float px) => (px - x0) / whole - 0.5f; float Y(float py) => (mid - py) / whole; Vector2 At(float px, float py) => new Vector2(px / w, 1 - py / h);
+            float Read(float[] a, float t) { t = Mathf.Clamp01(t) * (n - 1); int i = Mathf.Min((int)t, n - 2); return Mathf.Lerp(a[i], a[i + 1], t - i); } float Half(float t) { float deep = (Read(bottom, t) - Read(top, t)) / most; return wide * most / whole / 2 * Mathf.Pow(Mathf.Max(0, deep), 0.72f) * Mathf.Lerp(0.45f, 1, M.Smooth(0, 0.55f, t)); }
+            var s = new Shape(); var fin = new List<Vector2>(); const int rings = 48, around = 28;
+            for (int i = 0; i <= rings; i++)
+            {
+                // More rings toward the head, where the shape turns quickly.
+                float t = 1 - Mathf.Pow(1 - i / (float)rings, 1.35f), px = Mathf.Lerp(body0, body1, t), a0 = Read(top, t), b0 = Read(bottom, t), c = (a0 + b0) / 2, tall = (b0 - a0) / 2, half = Half(t);
+                for (int j = 0; j <= around; j++) { float a = j * Mathf.PI * 2 / around, x = Mathf.Sin(a), y = Mathf.Cos(a); s.Point(new Vector3(x * half, Y(c - y * tall), Z(px)), Vector3.up, At(px, c - y * tall * 0.955f)); fin.Add(Vector2.zero); }
+            }
+            int row = around + 1; for (int i = 0; i < rings; i++) for (int j = 0; j < around; j++) { int a = i * row + j; s.Tri(a, a + row, a + 1); s.Tri(a + 1, a + row, a + row + 1); }
+            for (int i = 0; i <= rings; i++) for (int j = 0; j <= around; j++) { int up = Mathf.Min(i + 1, rings), dn = Mathf.Max(i - 1, 0), jn = (j + 1) % around, jp = (j + around - 1) % around; var along = s.P[up * row + j] - s.P[dn * row + j]; var over = s.P[i * row + jn] - s.P[i * row + jp]; var q = Vector3.Cross(over, along); s.N[i * row + j] = q.sqrMagnitude > 1e-12f ? q.normalized : i == rings ? Vector3.forward : Vector3.back; if (Vector3.Dot(s.N[i * row + j], new Vector3(s.P[i * row + j].x, 0, 0)) < 0) s.N[i * row + j] = -s.N[i * row + j]; }
+            // All the other fins stand in the middle: one sheet with the whole picture, of which the body hides its own part.
+            const int steps = 30; int first = s.P.Count; for (int i = 0; i <= steps; i++) { float px = w * i / (float)steps; s.Point(new Vector3(0, Y(h), Z(px)), Vector3.right, At(px, h)); s.Point(new Vector3(0, Y(0), Z(px)), Vector3.right, At(px, 0)); fin.Add(Vector2.right); fin.Add(Vector2.right); }
+            for (int i = 0; i < steps; i++) { int a = first + i * 2; s.Tri(a, a + 1, a + 2); s.Tri(a + 2, a + 1, a + 3); }
+            if (pectoral != null && pectoral.Length >= 6)
+                foreach (int side in new[] { -1, 1 })
+                {
+                    int k = pectoral.Length / 2; var a = new Vector2(pectoral[0], pectoral[1]); var b = new Vector2(pectoral[2], pectoral[3]); var hinge = (b - a).normalized; float at = Half(Mathf.InverseLerp(body0, body1, (a.x + b.x) / 2)) * 0.93f; first = s.P.Count;
+                    for (int i = 0; i < k; i++) { var q = new Vector2(pectoral[2 * i], pectoral[2 * i + 1]); var from = q - a; var on = a + hinge * Vector2.Dot(from, hinge); var off = q - on; var p = on + off * 0.86f; s.Point(new Vector3(side * (at + off.magnitude / whole * 0.5f), Y(p.y), Z(p.x)), new Vector3(side, 0.2f, 0.3f).normalized, At(q.x, q.y)); fin.Add(Vector2.right); } for (int i = 1; i + 1 < k; i++) s.Tri(first, first + i, first + i + 1);
+                }
+            var m = s.Make(id); m.SetUVs(1, fin); return m;
+        }
+
+        static Texture2D Load(string name) { var f = Resources.Load<TextAsset>("Fish/" + name); if (f == null) return null; var t = new Texture2D(2, 2, TextureFormat.RGBA32, false); t.LoadImage(f.bytes); return t; }
+
+        public Material Skin()
+        {
+            var colour = Load(id + "_colour"); var mask = Load(id + "_mask"); var bump = Load(id + "_bump"); var px = colour.GetPixels32(); if (mask != null && mask.width == colour.width && mask.height == colour.height) { var a = mask.GetPixels32(); for (int i = 0; i < px.Length; i++) px[i].a = a[i].r; }
+            var t = new Texture2D(colour.width, colour.height, TextureFormat.RGBA32, true) { name = id, wrapMode = TextureWrapMode.Clamp, anisoLevel = 8 }; t.SetPixels32(px); t.Apply(true, false); t.Compress(true); t.Apply(false, true); var m = Art.Fish(); m.SetTexture("_MainTex", t); m.SetFloat("_Shine", 1);
+            if (bump != null) { var b = new Texture2D(bump.width, bump.height, TextureFormat.RGBA32, true, true) { name = id + " bump", wrapMode = TextureWrapMode.Clamp, anisoLevel = 8 }; b.SetPixels32(bump.GetPixels32()); b.Apply(true, true); m.SetTexture("_BumpMap", b); m.SetFloat("_Bump", 1); UnityEngine.Object.Destroy(bump); }
+            UnityEngine.Object.Destroy(colour); if (mask != null) UnityEngine.Object.Destroy(mask); return m;
+        }
+    }
+
     /// <summary>One fish that can be seen.</summary>
     public sealed class FishBody
     {
@@ -109,7 +171,7 @@ namespace Fishing.View
 
         public FishBody(string kind)
         {
-            Kind = kind; skin = new Material(FishMaker.Skin(kind)); Thing = Landscape.Still("fish", FishMaker.Shape(kind), skin, null); t = Thing.transform; phase = Random.value * 6;
+            Kind = kind; skin = new Material(FishMaker.Skin(kind)); Thing = Landscape.Still("fish", FishMaker.Shape(kind), skin, null); t = Thing.transform; phase = UnityEngine.Random.value * 6;
         }
 
         public void Show(Vector3 at, Vector3 way, float metres, float speed, float dt, float roll = 0)

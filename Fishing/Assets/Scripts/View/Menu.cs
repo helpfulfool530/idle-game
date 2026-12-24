@@ -16,7 +16,7 @@ namespace Fishing.View
         static readonly Vector2 tl = new Vector2(0, 1), tr = new Vector2(1, 1), mid = new Vector2(0.5f, 0.5f), low = new Vector2(0.5f, 0), br = new Vector2(1, 0), bl = new Vector2(0, 0), rm = new Vector2(1, 0.5f);
         Save S => g.Save;
 
-        public Menu(Game game) { g = game; root = Ui.Screen("menu", 5); }
+        public Menu(Game game) { g = game; root = Ui.Screen("menu", 5); map = MakeMap(660, 380, 0.5f); }
 
         public void Open(Page p, int at = 0) { Now = p; tab = at; note = ""; Draw(); g.Sound.Click(); }
         public void Close() { Now = Page.None; Ui.Clear(root); }

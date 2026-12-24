@@ -141,7 +141,7 @@ namespace Fishing.Core
         /// <summary>Real seconds since the hook came to rest without a touch.</summary>
         public float Quiet;
 
-        readonly Rand r; float tilt, dip, sunk; bool settled;
+        readonly Rand r; float tilt, dip, sunk; bool settled; Vector3 soft;
 
         /// <param name="luck">Different for each angler, so that two of them do not get the same bites.</param>
         public Trip(World world, int luck) { World = world; r = new Rand((ulong)luck * 7 + 3); }
@@ -370,14 +370,16 @@ namespace Fishing.Core
             }
             World.Do(new Deed { What = Deed.Kind.Take, Shoal = Shoals.All.IndexOf(v.From), A = v.Weight });
             Visitors.Clear(); Doing = Doing.Fighting; Baited = false; Dip = 0; dip = 0;
-            Fight = new Fight(v.Kind, v.Weight, Hook, Vector3.Distance(h.Tip, Hook) - 0.15f, Rod, Reel, Rig.Leader, Rig.Hook, r);
+            soft = h.Tip; Fight = new Fight(v.Kind, v.Weight, Hook, Vector3.Distance(h.Tip, Hook) - 0.15f, Rod, Reel, Rig.Leader, Rig.Hook, r);
             Say(What.Hooked, null, Hook, v.Weight);
         }
 
         void Play(float dt, in Hands h)
         {
+            // Wrist and blank give: however quickly the hand goes up, the line never feels more than a firm lift.
+            var lift = h.Tip - soft; float way = lift.Length(), most = 3.2f * dt; soft = way > most && way < 12 ? soft + lift / way * most : h.Tip;
             var before = Fight.Mood;
-            Fight.Step(dt, h.Tip, h.Axis, h.Feet, h.Wind, h.Brake);
+            Fight.Step(dt, soft, h.Axis, h.Feet, h.Wind, h.Brake);
             LineOut = Fight.LineOut; Hook = Fight.At;
             // The float slides up the line behind the fish.
             var up = Vector3.Normalize(h.Tip - Fight.At);

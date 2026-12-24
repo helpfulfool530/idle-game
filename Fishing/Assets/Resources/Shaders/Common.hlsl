@@ -77,7 +77,7 @@ float3 LitBy(float3 pos, float3 n, float3 view, float3 albedo, float rough, floa
     c += albedo * thin * light * saturate(-nl * 0.8 + 0.2) * (0.5 + 0.9 * pow(saturate(dot(-view, sun.direction)), 4));
     float3 h = normalize(sun.direction + view); float g = exp2(10 * (1 - rough) + 1);
     c += light * saturate(nl) * pow(saturate(dot(n, h)), g) * (g + 8) * 0.02 * (0.04 + 0.5 * pow(1 - saturate(dot(h, view)), 5)) * (1 - rough * 0.6);
-    c += albedo * SkyLight(n) * occ * lerp(1, 0.55 + 0.45 * water, step(pos.y, 0));
+    c += albedo * (SkyLight(n) * 1.2 + _GroundLight.rgb * 0.35) * occ * lerp(1, 0.55 + 0.45 * water, step(pos.y, 0));
     c += albedo * Lamp(pos, n, 0.15) * occ;
     return c;
 }
@@ -85,9 +85,13 @@ float3 LitBy(float3 pos, float3 n, float3 view, float3 albedo, float rough, floa
 float3 InAir(float3 c, float3 pos)
 {
     float3 d = pos - _WorldSpaceCameraPos; float far = length(d); d /= max(far, 0.001);
-    float low = min(pos.y, _WorldSpaceCameraPos.y), high = max(pos.y, _WorldSpaceCameraPos.y);
-    float layer = exp(-max(0, low) / _Air.z) * saturate(_Air.z / max(high - low, 0.001)) + exp(-max(0, high) / _Air.z);
-    float f = 1 - exp(-far * _Air.x - far * _Air.y * saturate(layer));
+    // The mirror's eye is under water: of its way only the part above the water counts, the surface adds the rest.
+    float eye = _WorldSpaceCameraPos.y; if (eye < 0) { far *= saturate(pos.y / max(pos.y - eye, 0.01)); eye = 0; }
+    float low = max(0, min(pos.y, eye)), high = max(0.01, max(pos.y, eye)), z = _Air.z;
+    // The mean thickness of a mist that thins out upward, along the way, and drifting in banks.
+    float layer = high - low < 0.02 ? exp(-low / z) : z * (exp(-low / z) - exp(-high / z)) / (high - low);
+    float2 where = lerp(_WorldSpaceCameraPos.xz, pos.xz, 0.7) * 0.006; float bank = SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, where + _WindNow.w * 0.0009 * (_WindNow.xy + 0.2), 0).r;
+    float f = 1 - exp(-far * _Air.x - far * _Air.y * layer * lerp(0.35, 1.65, smoothstep(0.3, 0.7, bank)));
     float3 air = lerp(_Horizon.rgb, _Zenith.rgb, 0.12) * 0.95 + _SunGlow.rgb * pow(saturate(dot(d, _SunDir.xyz)), 5) * 0.4;
     return lerp(c, air, f);
 }

@@ -9,7 +9,7 @@ namespace Fishing.View
     /// <summary>What is shown while fishing: the hour and weather, the tackle, the load on its weakest part, and messages.</summary>
     public sealed class Hud
     {
-        public readonly RectTransform Root; readonly Text clock, sky, tackle, keys, say, thought, part, brake, power; readonly Image load, loadBack, powerFill, powerBack, brakeFill, brakeBack, dot; readonly RectTransform fight, cast; readonly Queue<(string, Color, float)> waiting = new Queue<(string, Color, float)>(); float left, thoughtLeft, shown; public bool Hints = true;
+        public readonly RectTransform Root; readonly Text clock, sky, tackle, keys, say, thought, part, brake, power; readonly Image strip, load, loadBack, powerFill, powerBack, brakeFill, brakeBack, dot; readonly RectTransform fight, cast; readonly Queue<(string, Color, float)> waiting = new Queue<(string, Color, float)>(); float left, thoughtLeft, shown; public bool Hints = true;
         static readonly Vector2 tl = new Vector2(0, 1), tr = new Vector2(1, 1), bl = new Vector2(0, 0), br = new Vector2(1, 0), low = new Vector2(0.5f, 0), mid = new Vector2(0.5f, 0.5f);
 
         public Hud()
@@ -17,7 +17,7 @@ namespace Fishing.View
             Root = Ui.Screen("hud", 1); var r = Root;
             clock = Ui.Shadowed(Ui.Label(r, tl, 34, -26, 400, 44, "", 36, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold)); sky = Ui.Shadowed(Ui.Label(r, tl, 35, -70, 460, 90, "", 21, Ui.Paper));
             tackle = Ui.Shadowed(Ui.Label(r, br, -34, 30, 460, 190, "", 21, Ui.Paper, TextAnchor.LowerRight)); keys = Ui.Shadowed(Ui.Label(r, bl, 34, 30, 520, 190, "", 19, Ui.Quiet, TextAnchor.LowerLeft));
-            say = Ui.Shadowed(Ui.Label(r, low, 0, 236, 1100, 40, "", 27, Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold)); thought = Ui.Shadowed(Ui.Label(r, low, 0, 196, 1100, 34, "", 23, Ui.Paper, TextAnchor.MiddleCenter, Ui.Slant));
+            strip = Ui.Panel(r, low, 0, 232, 100, 46, new Color(0.03f, 0.045f, 0.05f, 0.6f)); say = Ui.Shadowed(Ui.Label(r, low, 0, 236, 1100, 40, "", 27, Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold)); thought = Ui.Shadowed(Ui.Label(r, low, 0, 196, 1100, 34, "", 23, Ui.Paper, TextAnchor.MiddleCenter, Ui.Slant));
             dot = Ui.Panel(r, mid, 0, 0, 5, 5, new Color(1, 1, 1, 0.5f));
 
             fight = Ui.Place(new GameObject("fight"), r, low, 0, 34, 640, 120);
@@ -63,7 +63,7 @@ namespace Fishing.View
             bool up = casting > 0; if (cast.gameObject.activeSelf != up) cast.gameObject.SetActive(up); if (up) { powerFill.rectTransform.sizeDelta = new Vector2(254 * casting, 8); power.text = Units.Far(t.Reach * Mathf.Max(0.1f, casting)); }
 
             left -= dt; if (left <= 0 && waiting.Count > 0) { var (text, c, seconds) = waiting.Dequeue(); say.text = text; say.color = c; left = seconds; }
-            var fade = say.color; fade.a = Mathf.Clamp01(left * 2); say.color = fade; thoughtLeft -= dt; fade = thought.color; fade.a = Mathf.Clamp01(thoughtLeft) * 0.95f; thought.color = fade;
+            var fade = say.color; fade.a = Mathf.Clamp01(left * 2); say.color = fade; strip.color = new Color(0.03f, 0.045f, 0.05f, 0.6f * fade.a); strip.rectTransform.sizeDelta = new Vector2(say.preferredWidth + 44, 46); thoughtLeft -= dt; fade = thought.color; fade.a = Mathf.Clamp01(thoughtLeft) * 0.95f; thought.color = fade;
         }
 
         static string Help(Game g)

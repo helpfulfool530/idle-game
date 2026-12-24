@@ -16,7 +16,7 @@ namespace Fishing.View
         static Vector3 V(float r, float g, float b) => new Vector3(r, g, b);
 
         readonly Light light; readonly Transform dome, rain; readonly ParticleSystem drops; readonly ColorAdjustments grade;
-        float seconds; Vector2 drift; bool lampOn;
+        float seconds, under; Vector2 drift; bool lampOn;
 
         /// <summary>How dark it is, from 0 (day) to 1 (night), and the rain, for the sounds.</summary>
         public float Night, Rain, Wind;
@@ -42,7 +42,7 @@ namespace Fishing.View
             var v = new GameObject("grade").AddComponent<Volume>(); v.isGlobal = true; var profile = ScriptableObject.CreateInstance<VolumeProfile>(); v.sharedProfile = profile;
             var tone = profile.Add<Tonemapping>(true); tone.mode.Override(TonemappingMode.ACES);
             var bloom = profile.Add<Bloom>(true); bloom.intensity.Override(0.35f); bloom.threshold.Override(1.1f); bloom.scatter.Override(0.65f);
-            grade = profile.Add<ColorAdjustments>(true); grade.postExposure.Override(0); grade.contrast.Override(6); grade.saturation.Override(4);
+            grade = profile.Add<ColorAdjustments>(true); grade.postExposure.Override(0); grade.contrast.Override(2); grade.saturation.Override(4);
             var edge = profile.Add<Vignette>(true); edge.intensity.Override(0.17f); edge.smoothness.Override(0.5f);
         }
 
@@ -78,13 +78,13 @@ namespace Fishing.View
             void Set(string name, Vector3 c, float a = 0) => Shader.SetGlobalVector(name, new Vector4(c.x, c.y, c.z, a));
             Set("_Zenith", top); Set("_Horizon", side); Set("_SunDir", from); Set("_SunDisc", beam); Set("_SunGlow", night ? beam * 0.6f : Vector3.Scale(sun, V(0.5f, 0.33f, 0.2f)) * Mathf.Lerp(1, 0.35f, M.Smooth(5, 40, deg)) * (1 - 0.8f * thick));
             float bounce = Mathf.Clamp01(up) * (1 - thick); Set("_GroundLight", side * 0.16f + Vector3.Scale(beam, V(0.045f, 0.045f, 0.025f)) * bounce);
-            Shader.SetGlobalVector("_Air", new Vector4(0.0011f + 0.0035f * w.Rain + 0.0008f * cover, 0.03f * w.Mist, 2.2f, Mathf.Clamp01(w.Rain * 2.5f)));
+            Shader.SetGlobalVector("_Air", new Vector4(0.0011f + 0.0035f * w.Rain + 0.0008f * cover, 0.013f * w.Mist, 3.6f, Mathf.Clamp01(w.Rain * 2.5f)));
             Shader.SetGlobalVector("_WindNow", new Vector4(Mathf.Cos(w.WindAngle), Mathf.Sin(w.WindAngle), Wind, seconds));
             Shader.SetGlobalVector("_Clouds", new Vector4(cover, drift.x, drift.y, 1.25f)); Shader.SetGlobalVector("_Stars", new Vector4(M.Smooth(-6, -14, deg) * 0.05f, 0, 0, 0));
             var lamp = eye.position + eye.up * 0.12f; Shader.SetGlobalVector("_LampPos", lamp); Shader.SetGlobalVector("_LampDir", (eye.forward - eye.up * 0.05f).normalized); Set("_LampLight", lampOn ? V(1.6f, 1.45f, 1.15f) * Mathf.Lerp(0.4f, 1, Night) : Vector3.zero);
 
             // Eyes grow used to the dark, though never quite.
-            grade.postExposure.value = Mathf.Lerp(0.15f + 0.35f * thick, 2.1f, Night);
+            under = Mathf.MoveTowards(under, M.Smooth(6, 16, Lake.FromShore(eye.position.x, eye.position.z)), dt * 0.35f); grade.postExposure.value = Mathf.Lerp(0.15f + 0.35f * thick + 0.6f * under, 2.1f, Night);
             dome.position = eye.position; rain.position = eye.position + Vector3.up * 8;
             var emit = drops.emission; emit.rateOverTime = w.Rain * 4200; var fall = drops.velocityOverLifetime; fall.x = Mathf.Cos(w.WindAngle) * w.Wind * 0.5f; fall.y = -9; fall.z = Mathf.Sin(w.WindAngle) * w.Wind * 0.5f;
         }
