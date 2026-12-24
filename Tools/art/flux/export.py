@@ -203,22 +203,29 @@ def no_pink_foot(lifted):
     return Image.fromarray(px, "RGBA")
 
 
-def cut_sky(im, snow=False):
-    """The earth picture without the sky above it, so that its grass or snow stands before whatever is behind. The soil begins EARTH_LINE rows down."""
+def cut_sky(im, snow=False, deep=False):
+    """The earth picture without the sky above it, so that its grass or snow stands before whatever is behind. The soil begins EARTH_LINE rows down.
+    deep: the sky comes down further, so all that is sky must join the top, and nothing may hang in it."""
     rgb = np.asarray(im.convert("RGB")).astype(np.float32) / 255
     h, w = rgb.shape[:2]
     lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)
     blue = cv2.GaussianBlur(lab[..., 2], (0, 0), 0.7)
     edge = -3 if snow else 8  # snow is as pale as the sky, but not as blue
     sky = (blue < edge) & (lab[..., 0] > 58)
-    sky[h // (5 if snow else 4):] = False
+    sky[h // (3 if deep else 5 if snow else 4):] = False
     sky[:4] = True
-    if snow:  # all that lies above the snow, clouds and dots as well
+    if snow and not deep:  # all that lies above the snow, clouds and dots as well
         white = cv2.erode(((lab[..., 0] > 88) & ~sky).astype(np.uint8), np.ones((5, 25), np.uint8)) > 0
         for x in range(w):
             rows = np.flatnonzero(white[:, max(0, x - 12):x + 13].any(1))
             if len(rows):
                 sky[:max(rows[0] - 9, 0), x] = True
+    if deep:
+        _, parts = cv2.connectedComponents(sky.astype(np.uint8), connectivity=4)
+        _, parts, stats, _ = cv2.connectedComponentsWithStats((parts != parts[0, 0]).astype(np.uint8), connectivity=4)
+        sky = parts != 1 + stats[1:, cv2.CC_STAT_AREA].argmax()
+        if snow:  # a dot that touches the snow is no part of it
+            sky |= cv2.morphologyEx((~sky).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 19), np.uint8)) == 0
     core = cv2.erode(sky.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
     away = cv2.dilate(sky.astype(np.uint8), np.ones((3, 3), np.uint8)) == 0
     # Between sky and paint lies an edge: it takes the colour of the nearest paint.
@@ -231,6 +238,8 @@ def cut_sky(im, snow=False):
     soil = (rgb[..., 0] < 0.47) & (rgb[..., 0] > rgb[..., 1] + 0.06) & away
     soil[:40] = False
     line = int(np.median(soil.argmax(0)))  # summer and winter have their soil in the same row
+    if deep:  # pale brown earth: the first row that is brown for the most part
+        line = int((np.median(rgb[..., 0] - rgb[..., 1], 1) > 0.08).argmax())
     return out.crop((0, line - EARTH_LINE, w, line - EARTH_LINE + EARTH_TALL))
 
 
@@ -320,7 +329,7 @@ def game_files(home, name, file, bare):
             im = fit(lifted, box, **{"wide" if box[2] - box[0] >= box[3] - box[1] else "tall": 360})
         return [done(im, small(im))]
     if kind == "earth":
-        im = cut_sky(load(file).resize((1536, 512), Image.LANCZOS), rest.endswith("winter"))
+        im = cut_sky(load(file).resize((1536, 512), Image.LANCZOS), rest.endswith("winter"), rest.startswith("stony"))
         return [done(im, small(im))]
     if kind == "glade":
         im = load(file).resize((1536, 640), Image.LANCZOS)

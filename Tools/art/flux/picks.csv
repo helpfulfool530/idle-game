@@ -333,3 +333,45 @@ winter_willow_mature_v2,picked,11,winter/candidates/winter_willow_mature_v2_s11.
 winter_willow_sapling_v3,picked,11,winter/candidates/winter_willow_sapling_v3_s11.png,version 2 turned its leaves brown and kept them
 winter_willow_sapling_v3,fallback,222,winter/candidates/winter_willow_sapling_v3_s222.png,
 winter_willow_young_v3,picked,11,winter/candidates/winter_willow_young_v3_s11.png,version 2 kept its leaves
+glade_stony_spring_v1,picked,3333,candidates16/glade_stony_spring_v1_s3333.png,
+glade_stony_spring_v1,fallback,666666,candidates16/glade_stony_spring_v1_s666666.png,
+glade_stony_summer_v1,picked,3333,candidates16/glade_stony_summer_v1_s3333.png,
+glade_stony_summer_v1,fallback,666666,candidates16/glade_stony_summer_v1_s666666.png,
+glade_stony_autumn_v1,picked,3333,candidates16/glade_stony_autumn_v1_s3333.png,
+glade_stony_autumn_v1,fallback,666666,candidates16/glade_stony_autumn_v1_s666666.png,
+glade_stony_winter_v1,picked,3333,candidates16/glade_stony_winter_v1_s3333.png,
+glade_stony_winter_v1,fallback,666666,candidates16/glade_stony_winter_v1_s666666.png,
+glade_windy_spring_v1,picked,11,candidates16/glade_windy_spring_v1_s11.png,
+glade_windy_spring_v1,fallback,55555,candidates16/glade_windy_spring_v1_s55555.png,
+glade_windy_summer_v1,picked,11,candidates16/glade_windy_summer_v1_s11.png,
+glade_windy_summer_v1,fallback,55555,candidates16/glade_windy_summer_v1_s55555.png,
+glade_windy_autumn_v1,picked,11,candidates16/glade_windy_autumn_v1_s11.png,a few red bushes stand in the meadow at the left
+glade_windy_autumn_v1,fallback,55555,candidates16/glade_windy_autumn_v1_s55555.png,
+glade_windy_winter_v1,picked,11,candidates16/glade_windy_winter_v1_s11.png,
+glade_windy_winter_v1,fallback,55555,candidates16/glade_windy_winter_v1_s55555.png,
+earth_stony_summer_v1,picked,222,candidates16/earth_stony_summer_v1_s222.png,the only seed that is level in both seasons
+earth_stony_summer_v1,fallback,55555,candidates16/earth_stony_summer_v1_s55555.png,
+earth_stony_winter_v1,picked,222,candidates16/earth_stony_winter_v1_s222.png,
+earth_stony_winter_v1,fallback,3333,candidates16/earth_stony_winter_v1_s3333.png,
+card_try_water_v1,picked,44444,candidates16/card_try_water_v1_s44444.png,
+card_try_water_v1,fallback,11,candidates16/card_try_water_v1_s11.png,
+card_try_ring_v1,picked,222,candidates16/card_try_ring_v1_s222.png,
+card_try_ring_v1,fallback,11,candidates16/card_try_ring_v1_s11.png,
+card_try_prune_v1,picked,55555,candidates16/card_try_prune_v1_s55555.png,
+card_try_prune_v1,fallback,11,candidates16/card_try_prune_v1_s11.png,
+card_try_birch_v1,picked,222,candidates16/card_try_birch_v1_s222.png,44444 has a mark like a signature on the hill
+card_try_birch_v1,fallback,44444,candidates16/card_try_birch_v1_s44444.png,
+card_try_pine_v1,picked,222,candidates16/card_try_pine_v1_s222.png,
+card_try_pine_v1,fallback,11,candidates16/card_try_pine_v1_s11.png,
+card_try_empty_v1,picked,55555,candidates16/card_try_empty_v1_s55555.png,
+card_try_empty_v1,fallback,222,candidates16/card_try_empty_v1_s222.png,
+riddle_v1,picked,7777777,candidates16/riddle_v1_s7777777.png,two seedlings in the front bed
+riddle_v1,fallback,1450,candidates16/riddle_v1_s1450.png,
+stands_v1,picked,3333,candidates16/stands_v1_s3333.png,no painted frame
+stands_v1,fallback,40251557,candidates16/stands_v1_s40251557.png,
+wood_field_v1,picked,222,candidates16/wood_field_v1_s222.png,
+wood_field_v1,fallback,3333,candidates16/wood_field_v1_s3333.png,
+wood_bank_v1,picked,11,candidates16/wood_bank_v1_s11.png,
+wood_bank_v1,fallback,40251557,candidates16/wood_bank_v1_s40251557.png,
+wood_corner_v1,picked,40251557,candidates16/wood_corner_v1_s40251557.png,exactly four trees
+wood_corner_v1,fallback,44444,candidates16/wood_corner_v1_s44444.png,
