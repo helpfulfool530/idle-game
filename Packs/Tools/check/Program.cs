@@ -55,6 +55,7 @@ static class Program
         Rules();
         Lands();
         Guests();
+        Told();
         Valley();
         Console.WriteLine(failed == 0 ? "everything holds" : "something does not hold");
         return failed;
@@ -101,7 +102,7 @@ static class Program
         f.S.season = 3; Must("a birch makes no sugar in winter, and the pine does", f.Sugar(0) == 0 && f.Sugar(Field.First) > 0);
 
         string roles = string.Join(" ", Card.All.Where(c => c.IsTree).Select(c => c.Id + ":" + c.Role));
-        Must("the trees have the roles their badges show: " + roles, roles == "pine:Attack birch:Sugar hazel:Attack alder:Support willow:Defense oak:Attack yew:Defense rowan:Attack beech:Sugar juniper:Sugar holly:Support");
+        Must("the trees have the roles their badges show: " + roles, roles == "pine:Attack birch:Sugar hazel:Attack alder:Support willow:Defense oak:Attack yew:Defense rowan:Attack beech:Sugar juniper:Attack holly:Support");
 
         // A guess shown to the player must be what then happens.
         f = Fresh(); Set(f, 9, birch, 2); Set(f, 11, hazel, 2); Hold(f, alder); int before = f.SugarABreath, gain = f.Gain(f.S.hand[0], 2);
@@ -198,6 +199,51 @@ static class Program
         c.S.year.over = true; c.End(new int[0], () => ""); c.Begin(6); Put(c.Field, 0, "hazel", 1);
         Must("which makes hazels stronger from the next year on", c.Field.Power(0) == weak + Card.All[hazel].NotePower);
         Must("every card has two further notes, and says what they ask and give", Card.All.All(k => k.Second != null && k.Third != null && k.Deed != null && k.Gives != null && k.Asks[0] < k.Asks[1]));
+    }
+
+    /// <summary>What comes up by itself, what a packet promises, and what the player is told of the creatures.</summary>
+    static void Told()
+    {
+        int Trees(Field f) => f.S.plots.Count(p => !p.Empty);
+        var f = In(Rule.None); Put(f, 0, "beech", 1); f.S.plots[0].grown = -1e9; Run(f, 60); int young = Trees(f);
+        Put(f, 0, "beech", 3); Run(f, 60);
+        Must("a grown beech drops nuts that sprout, and a young one does not", young == 2 && Trees(f) > 2);
+
+        f = In(Rule.None); for (int p = 0; p < Field.Plots; p++) if (p != Field.First) Put(f, p, "birch", 3);
+        f.S.plots[Field.First].stage = 3; f.S.plots[0].helper = Id("squirrel"); f.S.plots[0].helperRank = 30; Run(f, 120);
+        Must("hidden seeds give a tree three boughs, and no more", f.S.plots.All(p => p.rings == Field.SownBoughs));
+
+        var c = new Chronicle(); c.S.packets[1] = true; c.S.years = 1; c.S.woodYears = 1; c.Begin(77); f = c.Field;
+        for (int i = 0; i < c.S.seen.Length; i++) c.S.seen[i] = Card.All[i].Id != "rain";
+        int most = 0, since = 0; bool kept = true;
+        for (int i = 0; i < 300; i++)
+        {
+            bool promised = f.Promised(1);
+            f.S.waiting.Add(1); f.S.hand.Clear(); var got = f.Unseal();
+            bool has = got.Any(h => h.card == Id("rain"));
+            if (promised && !has) kept = false;
+            since = has ? 0 : since + 1; most = Math.Max(most, since);
+            c.S.seen[Id("rain")] = false;
+        }
+        Must($"a card never found is kept from the hand for {Field.Patience} packets at most (it was {most})", kept && most == Field.Patience);
+        c.S.seen[Id("rain")] = true; f.S.dry[1] = 50;
+        Must("nothing is promised once every card of a packet is found", !f.Promised(1));
+
+        Must("every creature has two cards that are good against it, and one great beast closes each season", BeastKind.All.All(b => b.Answers.Length >= 2 && b.Answers.All(id => Card.Find(id) >= 0)) && Enumerable.Range(0, 4).All(s => BeastKind.Closing(s) != null));
+        c = new Chronicle(); c.Begin(5); f = c.Field; var snail = BeastKind.Closing(0);
+        string none = f.Against(snail); c.S.seen[Id("pine")] = c.S.seen[Id("oak")] = true; string pine = f.Against(snail); c.S.packets[2] = true; string both = f.Against(snail);
+        Must("only cards that are known and can be found are named", none == "" && pine == "Good against it: Pine." && both == "Good against it: Oak and Pine.");
+
+        f = In(Rule.None, 1); f.S.plots[Field.First].hp = 1; Put(f, 8, "birch", 0); f.S.plots[8].hp = 0.1; Meet(f, "stag", 0.3, 1).row = 1; Run(f, 40);
+        string why = f.WhyLost();
+        Must("a lost year says what broke the wood, and where: " + why, f.S.over && why.StartsWith("A stag broke through the middle row from the left and ate 1 tree there."));
+        f = In(Rule.None, 1); f.S.plots[Field.First].hp = 1; Meet(f, "drake", 6, 1).row = 1; f.S.bossOut = true; f.S.bossTime = 90; Run(f, 60);
+        Must("and that a great beast was left to rage: " + f.WhyLost(), f.S.over && f.WhyLost().Contains("from the right, where no tree stopped it.") && f.WhyLost().Contains("rage"));
+        Must("a year that was won says nothing of it", new Func<bool>(() => { f.S.won = true; return f.WhyLost() == ""; })());
+
+        for (int s = 0; s < 4; s++) Must("nobody who lost their first year meets a stronger " + BeastKind.Closing(s).Name, Field.BossLife[1, s] <= Field.BossLife[0, s] && Field.LifeTimes[1, s] <= Field.LifeTimes[0, s]);
+        var bare = new ChronicleState { inYear = true, year = new YearState { dry = null, gone = null } };
+        Must("a year saved before any of this goes on", new Chronicle(bare).Field.S.dry.Length == Packet.All.Length && bare.year.gone.Length == 6);
     }
 
     /// <summary>From wood to wood: what is asked, what stays, and what is taken along.</summary>

@@ -20,6 +20,7 @@ namespace LiberSeminum
     public sealed class Beast
     {
         public int id, kind, side;   // side: -1 came from the left margin, 1 from the right
+        public int row;              // where it came out of the margin
         public double x, y, hp, max, slow, special, still;
         public bool leapt;
         public BeastKind Kind => BeastKind.All[kind];
@@ -54,6 +55,11 @@ namespace LiberSeminum
         public bool wishKept, wishLost;
         public int eaten, helpers, axed;
         public double pineLow = 1, swiftest;
+
+        public int[] dry = new int[Packet.All.Length];   // packets of each kind opened since one held a card never found before
+        // What the closing page tells of a lost year: which kind felled the First Pine, and from where.
+        public int slayer = -1, slainRow, slainSide;
+        public int[] gone = new int[Field.Rows * 2];     // trees eaten this season, by row, on the left of the First Pine and on the right
     }
 
     public enum FxKind { Sugar, Shot, Burst, Row, Bite, Felled, Planted, Grew, Ring, Mended, Lost, Leaves, Boss, Season, Scorch, Horn, Cold, Packet, Weather, Sown, Fire, Honey, Drive, Calm, Wish, Note }
@@ -87,11 +93,15 @@ namespace LiberSeminum
         public readonly bool[] Known = new bool[Card.All.Count];
         /// <summary>The kinds of tree that the old growth still lacks.</summary>
         public readonly bool[] Wanted = new bool[Card.All.Count];
+        /// <summary>Set by the chronicle: whether a card has ever been found.</summary>
+        public Func<int, bool> Seen = c => true;
 
         public Field(YearState s, Gifts g, bool[] packetsOpen)
         {
             S = s; G = g; this.packetsOpen = packetsOpen;
             for (int c = 0; c < Known.Length; c++) Known[c] = Card.All[c].From == null;
+            if (s.dry == null || s.dry.Length < Packet.All.Length) s.dry = new int[Packet.All.Length];
+            if (s.gone == null || s.gone.Length < Rows * 2) s.gone = new int[Rows * 2];
         }
 
         // ---------- the page ----------
@@ -318,27 +328,37 @@ namespace LiberSeminum
             var drawn = new List<Held>();
             if (S.opened == 1 && !G.Seasoned) // the very first packet teaches: leaves, a guard, and a tree for the shade
                 foreach (string id in new[] { "birch", "pine", "hazel" }) drawn.Add(new Held { card = Card.Find(id) });
+            bool promised = Promised(packet), fresh = false;
+            foreach (var h in drawn) fresh |= !Seen(h.card);
             while (drawn.Count < G.CardsInPacket)
             {
-                int c = Draw(packet, drawn.Count == 0); // the first card is always a tree
+                bool keep = promised && !fresh && drawn.Count == G.CardsInPacket - 1;
+                int c = Draw(packet, drawn.Count == 0, keep); // the first card is always a tree
+                fresh |= !Seen(c);
                 drawn.Add(new Held { card = c, gilt = Card.All[c].Sort != Sort.Sky && Card.All[c].Sort != Sort.Root && Roll(G.GiltOneIn) == 0 });
             }
+            S.dry[packet] = fresh ? 0 : S.dry[packet] + 1;
             foreach (var h in drawn) { S.hand.Add(h); Drew?.Invoke(h.card); }
             return drawn;
         }
 
-        int Draw(int packet, bool tree)
+        int Draw(int packet, bool tree, bool unseen)
         {
+            bool May(int i) => Known[i] && Card.All[i].Packet == packet && (!tree || Card.All[i].IsTree) && (!unseen || !Seen(i));
             int all = 0;
-            for (int i = 0; i < Card.All.Count; i++) if (Known[i] && Card.All[i].Packet == packet && (!tree || Card.All[i].IsTree)) all += Card.All[i].Weight + G.Weight[i];
+            for (int i = 0; i < Card.All.Count; i++) if (May(i)) all += Card.All[i].Weight + G.Weight[i];
             int n = Roll(all);
-            for (int i = 0; i < Card.All.Count; i++)
-            {
-                var c = Card.All[i];
-                if (!Known[i] || c.Packet != packet || tree && !c.IsTree) continue;
-                if ((n -= c.Weight + G.Weight[i]) < 0) return i;
-            }
+            for (int i = 0; i < Card.All.Count; i++) if (May(i) && (n -= Card.All[i].Weight + G.Weight[i]) < 0) return i;
             return 0;
+        }
+
+        /// <summary>After so many packets of a kind with nothing new in them, the next holds a card never found before, while there is one.</summary>
+        public const int Patience = 3;
+        public bool Promised(int packet)
+        {
+            if (S.dry[packet] < Patience) return false;
+            for (int i = 0; i < Card.All.Count; i++) if (Known[i] && Card.All[i].Packet == packet && Card.All[i].Weight > 0 && !Seen(i)) return true;
+            return false;
         }
 
         public enum Use { No, Plant, Grow, Replace, Lay, Cast }
@@ -546,6 +566,7 @@ namespace LiberSeminum
                 if (caught && S.season == 3) continue;
                 if ((t.strike -= dt) <= 0 && (c.Strike == Strike.Drop || c.Strike == Strike.Burst || c.Strike == Strike.Far) && Hit(p, t.card, c, Power(p)))
                     t.strike = c.Every;
+                if (c.Sows > 0 && t.stage >= 2 && t.strike <= 0) { Sow(p, 1, t.card); t.strike = c.Sows; }
                 if (t.helper < 0) continue;
                 var h = Card.All[t.helper];
                 if ((t.helperStrike -= dt) <= 0 && Hit(p, t.helper, h, HelperPower(p)))
@@ -569,7 +590,7 @@ namespace LiberSeminum
                     if (any) Did?.Invoke(card);
                     return any;
                 case Strike.Sow:
-                    Sow(p, power);
+                    Sow(p, power, card);
                     Did?.Invoke(card);
                     return true;
                 case Strike.Row:
@@ -619,18 +640,27 @@ namespace LiberSeminum
             return true;
         }
 
-        void Sow(int from, int times)
+        void Sow(int from, int times, int card)
         {
+            Happened.Add(new Fx { Kind = FxKind.Sown, X = Col(from), Y = Row(from), Card = card });
             for (int n = 0; n < times; n++)
             {
                 var free = new List<int>();
                 var trees = new List<int>();
-                for (int p = 0; p < Plots; p++) if (S.plots[p].Empty) free.Add(p); else trees.Add(p);
-                Happened.Add(new Fx { Kind = FxKind.Sown, X = Col(from), Y = Row(from) });
-                if (free.Count == 0) { Grow(trees[Roll(trees.Count)]); continue; }
-                Plant(free[Roll(free.Count)], S.plots[trees[Roll(trees.Count)]].card, G.StartStage, false);
+                var thin = new List<int>();
+                for (int p = 0; p < Plots; p++)
+                {
+                    if (S.plots[p].Empty) { free.Add(p); continue; }
+                    trees.Add(p);
+                    if (S.plots[p].rings < SownBoughs) thin.Add(p);
+                }
+                if (free.Count > 0) Plant(free[Roll(free.Count)], S.plots[trees[Roll(trees.Count)]].card, G.StartStage, false);
+                else if (thin.Count > 0) Grow(thin[Roll(thin.Count)]);
+                else return;
             }
         }
+        /// <summary>Seeds that come up by themselves fill a wood, but only cards played by hand make its trees mighty.</summary>
+        public const int SownBoughs = 3;
 
         /// <summary>Your own quill: scratches at a creature under it.</summary>
         public bool Scratch(double x, double y)
@@ -689,6 +719,7 @@ namespace LiberSeminum
             S.bossTime = 0;
             S.waves = 0;
             S.calm = 0;
+            Array.Clear(S.gone, 0, S.gone.Length);
             S.nextWave = 6;
             Say(FxKind.Season, 3, 1, S.season);
         }
@@ -712,28 +743,28 @@ namespace LiberSeminum
         // year, then one for each year of the book; the columns are the seasons. Found by Tools/check tune, for fights of an even length.
         public static readonly double[,] LifeTimes =
         {
-            { 1.2, 2.2, 6.8, 3.5 },
-            { 1.4, 2.2, 6.8, 3.5 },
-            { 1.6, 3.4, 7.3, 3.7 },
-            { 2.4, 6.3, 10, 6.6 },
-            { 2.4, 8.8, 12, 8.7 },
-            { 2.7, 11, 15, 13 },
+            { 1.2, 1.9, 7.3, 3.5 },
+            { 1, 1.7, 5.4, 2.9 },
+            { 1.2, 4.2, 7.6, 3.5 },
+            { 1.8, 7.6, 9.8, 5.1 },
+            { 1.8, 9.8, 10, 6.1 },
+            { 3.1, 12, 11, 7.3 },
         };
         public static readonly double[,] BossLife =
         {
-            { 1.5, 3.8, 7, 8.3 },
-            { 1.5, 3.8, 7, 8.3 },
-            { 3, 6, 11, 14 },
-            { 4.3, 8.7, 17, 24 },
-            { 4.7, 11, 20, 31 },
-            { 5.1, 13, 26, 46 },
+            { 1.4, 4, 6.5, 7.9 },
+            { 0.97, 2.9, 4.5, 5.3 },
+            { 2.8, 5.3, 9.2, 10 },
+            { 4, 7.6, 12, 14 },
+            { 4.4, 9.1, 13, 15 },
+            { 5.1, 10, 16, 18 },
         };
         public static readonly double[,] BossBite =
         {
-            { 6, 0.53, 6, 6 },
-            { 6, 0.5, 0.5, 0.5 },
-            { 6, 1.8, 6, 6 },
-            { 6, 5.9, 6, 6 },
+            { 6, 0.6, 6, 6 },
+            { 6, 0.59, 0.71, 0.95 },
+            { 6, 1.9, 6, 6 },
+            { 6, 6, 6, 6 },
             { 6, 6, 6, 6 },
             { 6, 6, 6, 6 },
         };
@@ -743,13 +774,13 @@ namespace LiberSeminum
         public double Hardness => LifeTimes[Page, S.season] * DeepLife[Deep];
 
         // The same again for each wood already grown: what is kept from wood to wood must be met by stronger beasts.
-        public static readonly double[] DeepLife = { 0.64, 1.5, 1.6, 1.6, 2.1, 2.4, 2.4, 3.3, 4.3 };
-        public static readonly double[] DeepBoss = { 2.4, 5.9, 6.1, 8.2, 9, 11, 16, 16, 18 };
+        public static readonly double[] DeepLife = { 0.82, 1.6, 1.7, 1.7, 2.4, 2.5, 2.5, 3.2, 4 };
+        public static readonly double[] DeepBoss = { 3.5, 7.1, 7.2, 9.7, 10, 11, 11, 12, 18 };
         public static readonly double[] DeepBite = { 6, 6, 6, 6, 6, 6, 6, 6, 6 };
         int Deep => Math.Min(S.deep, DeepLife.Length - 1);
-        /// <summary>The very first year of the book is kinder still, for whoever plays it has never seen a great beast.</summary>
-        public static readonly double[] FirstOfAll = { 1, 0.7, 0.8, 0.65 };
-        bool Newcomer => S.deep == 0 && Page == 0;
+        /// <summary>Until the first year of the book is won the great beasts are kinder still, for whoever plays it has hardly seen one.</summary>
+        public static readonly double[] FirstOfAll = { 1, 0.35, 0.55, 0.42 };
+        bool Newcomer => S.deep == 0 && Page <= 1;
         /// <summary>In the last year of a wood the great beasts have this many times the life.</summary>
         public const double Crowned = 1.25;
 
@@ -787,7 +818,7 @@ namespace LiberSeminum
         {
             bool boss = BeastKind.All[kind].Boss;
             double life = Math.Ceiling(BeastKind.All[kind].Life * (boss ? BossLife[Page, S.season] * DeepBoss[Deep] * (S.last ? Crowned : 1) * (Newcomer ? FirstOfAll[S.season] : 1) : Hardness));
-            S.beasts.Add(new Beast { id = S.nextId++, kind = kind, side = side, y = row, x = (side < 0 ? -1.2 : Cols + 0.2) + side * Roll(100) * 0.006, hp = life, max = life, special = 5 });
+            S.beasts.Add(new Beast { id = S.nextId++, kind = kind, side = side, row = row, y = row, x = (side < 0 ? -1.2 : Cols + 0.2) + side * Roll(100) * 0.006, hp = life, max = life, special = 5 });
             Came?.Invoke(kind);
         }
 
@@ -812,7 +843,7 @@ namespace LiberSeminum
                         // Bitten trees answer once a second, whoever is biting.
                         if ((t.strike -= dt) <= 0) { t.strike = 1; striker = t.card; WoundBiters(p); if (!S.beasts.Contains(b)) continue; }
                     }
-                    if (Hurt(p, k.Bite * (k.Boss ? BossBiteHardness : BiteHardness) * dt) && S.over) return;
+                    if (Hurt(p, k.Bite * (k.Boss ? BossBiteHardness : BiteHardness) * dt, b) && S.over) return;
                     continue;
                 }
                 double step = k.Speed * dt * (b.slow > 0 ? 0.5 : 1);
@@ -856,11 +887,17 @@ namespace LiberSeminum
         }
 
         /// <summary>Takes life from a tree. True if that was the end of it.</summary>
-        bool Hurt(int p, double by)
+        bool Hurt(int p, double by, Beast who = null)
         {
             var t = S.plots[p];
             if (t.Empty || (t.hp -= by) > 0) return false;
-            if (!t.first) S.eaten++;
+            if (!t.first)
+            {
+                S.eaten++;
+                if (Col(p) <= 3) S.gone[Row(p) * 2]++;
+                if (Col(p) >= 3) S.gone[Row(p) * 2 + 1]++;
+            }
+            else if (who != null) { S.slayer = who.kind; S.slainRow = who.row; S.slainSide = who.side; }
             Lose(p);
             return true;
         }
@@ -872,6 +909,37 @@ namespace LiberSeminum
             S.plots[p] = new Plot();
         }
 
+        // ---------- what the player is told of the creatures ----------
+
+        static readonly string[] RowNames = { "back", "middle", "front" };
+
+        /// <summary>Two cards the player knows and can find this year that are good against a creature, or "" if there are none yet.</summary>
+        public string Against(BeastKind b)
+        {
+            string one = "";
+            foreach (string id in b.Answers)
+            {
+                int c = Card.Find(id);
+                if (!Known[c] || !Seen(c) || !Open(Card.All[c].Packet)) continue;
+                if (one != "") return "Good against it: " + one + " and " + Card.All[c].Name + ".";
+                one = Card.All[c].Name;
+            }
+            return one == "" ? "" : "Good against it: " + one + ".";
+        }
+
+        /// <summary>For the closing page of a lost year: where the wood broke, what broke it, and one thing that would have helped.</summary>
+        public string WhyLost()
+        {
+            if (S.won) return "";
+            if (S.slayer < 0) return S.season == 2 ? "The Great Wind tore it down. Two trees beside it would have sheltered it." : "";
+            var k = BeastKind.All[S.slayer];
+            int eaten = S.gone[S.slainRow * 2 + (S.slainSide < 0 ? 0 : 1)];
+            string words = (k.Boss ? k.Name : "A " + k.Name.ToLowerInvariant()) + " broke through the " + RowNames[S.slainRow] + " row from the " + (S.slainSide < 0 ? "left" : "right")
+                + (eaten > 0 ? " and ate " + Scribe.Count(eaten, "tree") + " there. " : ", where no tree stopped it. ");
+            if (k.Boss && Rage > 1) return words + "After a minute it began to rage: more trees that attack would have driven it off before that.";
+            return words + (eaten == 0 ? "Trees in that row would have held it up." : Against(k));
+        }
+
         void Special(Beast b)
         {
             switch (b.Kind.Id)
@@ -879,7 +947,7 @@ namespace LiberSeminum
                 case "drake":
                     b.special = 6;
                     Happened.Add(new Fx { Kind = FxKind.Scorch, X = b.x, Y = b.y, Amount = -b.side });
-                    for (int c = 0; c < Cols; c++) if ((c - b.x) * -b.side > 0 && (c - b.x) * -b.side < 3) Hurt((int)Math.Round(b.y) * Cols + c, 10 * BossBiteHardness);
+                    for (int c = 0; c < Cols; c++) if ((c - b.x) * -b.side > 0 && (c - b.x) * -b.side < 3) Hurt((int)Math.Round(b.y) * Cols + c, 10 * BossBiteHardness, b);
                     break;
                 case "hareking":
                     b.special = 7;

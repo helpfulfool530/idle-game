@@ -103,8 +103,9 @@ static class Bosses
                     off += Math.Abs(Math.Log(mid / Seconds(ch, s))) + 2 * Math.Abs(won - Won[ch, s]);
                 }
             Deepen(years, strength, ref off);
-            // A later year is never easier than the one before.
-            for (int ch = 1; ch < Pages; ch++) for (int s = 0; s < 4; s++) { waves[ch, s] = Math.Max(waves[ch, s], waves[ch - 1, s]); life[ch, s] = Math.Max(life[ch, s], life[ch - 1, s]); }
+            // A later year is never easier than the one before, but for page 1: nobody who lost their first year should meet a harder one.
+            for (int s = 0; s < 4; s++) { waves[1, s] = Math.Min(waves[1, s], waves[0, s]); life[1, s] = Math.Min(life[1, s], life[0, s]); }
+            for (int ch = 2; ch < Pages; ch++) for (int s = 0; s < 4; s++) { int was = ch == 2 ? 0 : ch - 1; waves[ch, s] = Math.Max(waves[ch, s], waves[was, s]); life[ch, s] = Math.Max(life[ch, s], life[was, s]); }
             if (round > rounds * 2 / 3)
             {
                 kept++;

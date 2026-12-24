@@ -231,7 +231,7 @@ namespace LiberSeminum
         public bool Has(string boon) => S.boons[Boon.Find(boon)];
         Field Bind(YearState y)
         {
-            var f = new Field(y, new Gifts(Has, S.years > 0, Notes), S.packets) { Drew = Found, Beat = Beaten, Came = kind => S.met[kind] = true, Did = DidIt };
+            var f = new Field(y, new Gifts(Has, S.years > 0, Notes), S.packets) { Drew = Found, Beat = Beaten, Came = kind => S.met[kind] = true, Did = DidIt, Seen = card => S.seen[card] };
             for (int c = 0; c < Card.All.Count; c++)
             {
                 f.Wanted[c] = Lacks(c);

@@ -130,7 +130,7 @@ namespace LiberSeminum
             deskPacket = Quill.Picture(desk, "packet_0", 8, 5, DeskW - 16, PacketH - 10);
             deskHint = Rimmed(Quill.Write(desk, Quill.Italic, 22, Quill.Cream, TextAnchor.LowerCenter, 2, 8, DeskW - 4, PacketH - 16));
             deskCount = Rimmed(Quill.Write(desk, Quill.Roman, 34, Quill.Gold, TextAnchor.UpperRight, 8, 4, DeskW - 18, 40));
-            Quill.Fill(desk, Color.clear, 0, 0, DeskW, PacketH, true).gameObject.AddComponent<Button>().onClick.AddListener(Unseal);
+            Quill.Fill(desk, Color.clear, 0, 0, DeskW, PacketH, true).gameObject.AddComponent<Button>().onClick.AddListener(OpenAll);
 
             for (int i = 0; i < 3; i++) { int k = i; pace[i] = Quill.Button(Root, 14 + i * 66, ButtonY, 62, ButtonH, 26, () => { Folio.Game.Pace = k; Refresh(); }); }
             novice = Quill.Button(Root, 212, ButtonY, 214, ButtonH, 23, NextNovice);

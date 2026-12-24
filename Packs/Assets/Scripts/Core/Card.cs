@@ -42,6 +42,8 @@ namespace LiberSeminum
         public Strike Strike;
         public double Every = 2, Reach = 2;
         public bool Sticky;
+        /// <summary>Seconds between the seeds that a full grown tree lets fall, or 0 if none of them come up.</summary>
+        public double Sows;
 
         /// <summary>The wood that must be grown old before this card is in any packet, or null if it is there from the start.</summary>
         public string From;
@@ -95,7 +97,7 @@ namespace LiberSeminum
                 Second = "Hazel hangs out its catkins in late winter, before any leaf is open to stop the pollen on the wind.",
                 Third = "Cut to the ground, a hazel sends up new rods from the sugar kept in its roots. Hazels cut again and again have lived for centuries." },
             new Card { Id = "tit", Name = "Titmouse", Latin = "Parus", Sort = Sort.Helper, Packet = 0, Weight = 3,
-                Power = new[] { 1 }, Strike = Strike.Far, Every = 0.9,
+                Power = new[] { 2 }, Strike = Strike.Far, Every = 0.9,
                 Does = "Nests in a tree, and pecks at creatures anywhere on the page.",
                 Gloss = "A pair of tits can carry several hundred caterpillars a day to one nest. Every caterpillar gone is a leaf left to catch light.",
                 Deed = "creatures driven off",
@@ -171,7 +173,7 @@ namespace LiberSeminum
 
             // ---------- the packet of the high wood ----------
             new Card { Id = "rowan", Name = "Rowan", Latin = "Sorbus", Sort = Sort.Tree, Packet = 3, Weight = 5,
-                Leaves = new[] { 2, 4, 7, 12 }, Health = new[] { 12, 26, 55, 110 }, Power = new[] { 3, 7, 16, 32 }, Seconds = new[] { 50, 120, 260 },
+                Leaves = new[] { 2, 4, 7, 12 }, Health = new[] { 12, 26, 55, 110 }, Power = new[] { 2, 5, 11, 22 }, Seconds = new[] { 50, 120, 260 },
                 Strike = Strike.Far, Every = 2.2,
                 Does = "Its berries call thrushes, which strike anywhere on the page.",
                 Gloss = "Rowan fills its red berries with sugar as pay for birds. They eat the fruit and drop the seeds far from the parent tree.",
@@ -179,8 +181,8 @@ namespace LiberSeminum
                 Second = "Rowan grows higher on the mountains than almost any other tree of these lands.",
                 Third = "A rowan seed seldom sprouts inside its berry. The flesh must be gone first, and a bird sees to that." },
             new Card { Id = "beech", Name = "Beech", Latin = "Fagus", Sort = Sort.Tree, Packet = 3, Weight = 4, LovesShade = true, Lends = new[] { 1, 4, 9, 18 },
-                Leaves = new[] { 3, 8, 20, 38 }, Health = new[] { 12, 32, 80, 170 }, Power = new[] { 0, 0, 0, 0 }, Seconds = new[] { 80, 190, 370 },
-                Does = "The most leaves of all, and fighters beside it strike much harder. Once grown, it shades them.",
+                Leaves = new[] { 3, 8, 20, 38 }, Health = new[] { 12, 32, 80, 170 }, Power = new[] { 0, 0, 0, 0 }, Seconds = new[] { 80, 190, 370 }, Sows = 45,
+                Does = "The most leaves of all, and fighters beside it strike much harder. Once grown it shades them, and drops nuts that sprout.",
                 Gloss = "A beech carries leaves of two makes: thick ones at the sunny top, thin wide ones below that live on the light which slips through.",
                 Deed = "grown to Ancient",
                 Second = "Beech shade is so deep that little grows below it but flowers that bloom before its leaves are open.",
@@ -194,7 +196,7 @@ namespace LiberSeminum
                 Third = "Its old nest holes become homes for tits, bats and bees, which cannot dig their own." },
             new Card { Id = "squirrel", Name = "Squirrel", Latin = "Sciurus", Sort = Sort.Helper, Packet = 3, Weight = 2,
                 Power = new[] { 1 }, Strike = Strike.Sow, Every = 30,
-                Does = "Hides seeds: now and then a new seedling comes up, or a tree grows a ring.",
+                Does = "Hides seeds: now and then a new seedling comes up, or a tree with fewer than three boughs grows.",
                 Gloss = "Squirrels bury nuts for winter and forget some of them. A buried nut starts life on sugar and fat its parent tree packed inside.",
                 Deed = "seeds hidden",
                 Second = "A red squirrel strips a cone scale by scale for the seeds, and leaves the core like an eaten apple.",
@@ -223,10 +225,11 @@ namespace LiberSeminum
                 Second = "What herons drop beneath their nests carries food from the river to the roots of the trees.",
                 Third = "A heron's neck folds like a spring, and the bill darts out faster than most fish can turn." },
             new Card { Id = "juniper", Name = "Juniper", Latin = "Juniperus", Sort = Sort.Tree, Packet = 0, Weight = 4, From = "hill", Evergreen = true,
-                Leaves = new[] { 2, 4, 7, 11 }, Health = new[] { 10, 20, 36, 64 }, Power = new[] { 0, 0, 0, 0 }, Seconds = new[] { 35, 70, 140 },
-                Does = "Green in winter, and grows by itself on any soil. Wants full sun.",
+                Leaves = new[] { 1, 3, 5, 8 }, Health = new[] { 10, 20, 36, 64 }, Power = new[] { 2, 4, 9, 18 }, Seconds = new[] { 35, 70, 140 },
+                Strike = Strike.Far, Every = 2.2,
+                Does = "Fieldfares come for its berries, and strike anywhere on the page. Green in winter, and grows by itself on any soil.",
                 Gloss = "Juniper lives on thin, poor soil where little else will grow. But it needs full light, and dies when taller trees close over it.",
-                Deed = "grown to Ancient",
+                Deed = "creatures driven off",
                 Second = "A juniper berry is really a small cone. Its scales grow fleshy and close up, and take two or three years to ripen.",
                 Third = "When the ice melted from the north, juniper was among the first woody plants to come back." },
             new Card { Id = "fox", Name = "Fox", Latin = "Vulpes", Sort = Sort.Helper, Packet = 2, Weight = 3, From = "heath",
@@ -267,13 +270,13 @@ namespace LiberSeminum
         /// <summary>How much is asked for the second and third note of each card. Found by Tools/check long: about a seventh and a half of what a whole book brings.</summary>
         static readonly Dictionary<string, int[]> asks = new Dictionary<string, int[]>
         {
-            ["pine"] = new[] { 80, 600 }, ["birch"] = new[] { 10, 70 }, ["hazel"] = new[] { 50, 320 }, ["tit"] = new[] { 25, 160 },
-            ["longday"] = new[] { 25, 160 }, ["alder"] = new[] { 12, 90 }, ["willow"] = new[] { 40, 270 }, ["hedgehog"] = new[] { 50, 320 },
-            ["rain"] = new[] { 30, 190 }, ["oak"] = new[] { 500, 3500 }, ["yew"] = new[] { 60, 380 }, ["threads"] = new[] { 45, 290 },
-            ["owl"] = new[] { 250, 1400 }, ["rowan"] = new[] { 1000, 7200 }, ["beech"] = new[] { 25, 180 }, ["woodpecker"] = new[] { 150, 1000 },
-            ["squirrel"] = new[] { 300, 2100 }, ["knight"] = new[] { 250, 1600 }, ["bees"] = new[] { 400, 2700 }, ["heron"] = new[] { 70, 430 },
-            ["juniper"] = new[] { 8, 40 }, ["fox"] = new[] { 12, 65 }, ["holly"] = new[] { 7, 35 }, ["wind"] = new[] { 8, 45 },
-            ["hart"] = new[] { 120, 700 }, ["greenman"] = new[] { 4, 22 },
+            ["pine"] = new[] { 100, 350 }, ["birch"] = new[] { 13, 45 }, ["hazel"] = new[] { 50, 180 }, ["tit"] = new[] { 80, 290 },
+            ["longday"] = new[] { 25, 90 }, ["alder"] = new[] { 16, 60 }, ["willow"] = new[] { 45, 150 }, ["hedgehog"] = new[] { 70, 240 },
+            ["rain"] = new[] { 30, 110 }, ["oak"] = new[] { 550, 1950 }, ["yew"] = new[] { 65, 230 }, ["threads"] = new[] { 45, 160 },
+            ["owl"] = new[] { 230, 800 }, ["rowan"] = new[] { 1100, 3900 }, ["beech"] = new[] { 35, 130 }, ["woodpecker"] = new[] { 310, 1100 },
+            ["squirrel"] = new[] { 360, 1250 }, ["knight"] = new[] { 330, 1150 }, ["bees"] = new[] { 500, 1750 }, ["heron"] = new[] { 80, 290 },
+            ["juniper"] = new[] { 120, 450 }, ["fox"] = new[] { 25, 85 }, ["holly"] = new[] { 7, 25 }, ["wind"] = new[] { 7, 25 },
+            ["hart"] = new[] { 130, 450 }, ["greenman"] = new[] { 8, 25 },
         };
 
         static Card()

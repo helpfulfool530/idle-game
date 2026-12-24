@@ -175,7 +175,7 @@ namespace LiberSeminum
                 if (sweep > 90) Unseal();
             };
             sweepTouch.Left = () => { sweptFrom = Vector2.zero; sweep = 0; };
-            sweepTouch.Pressed = at => Unseal();
+            sweepTouch.Pressed = at => OpenAll();
 
             // What the pointer rests on.
             Quill.Picture(Root, "plate", SideX, 552, SideW, 232, 6);
@@ -343,7 +343,7 @@ namespace LiberSeminum
             water.enabled = F.Is(Rule.Wet) && !Quill.Has("glade_stream_spring") || F.Is(Rule.Wet) && S.wood == Wood.Heart;
             gloom.enabled = F.Is(Rule.Dark) && (S.wood == Wood.Heart || !Quill.Has("glade_dell_spring"));
             MarkTrack();
-            if (S.time == 0) { later.Clear(); Banner(Wood.All[S.wood].Name, LandWords()); }
+            if (S.time == 0) { later.Clear(); Banner(Wood.All[S.wood].Name, LandWords()); ForetellBeast(); }
             Refresh();
         }
 
@@ -368,7 +368,7 @@ namespace LiberSeminum
             hand.Clear();
             held = chosen = hovered = null;
             newest = -1;
-            staying = false;
+            staying = opening = false;
             stay.Clear();
             told = toldPacket = -1;
             stayBox.gameObject.SetActive(false);
@@ -412,6 +412,7 @@ namespace LiberSeminum
             float along = (S.season + (S.bossOut ? 1 : (float)(S.seasonTime / F.Length(S.season)))) / 4;
             snail.anchoredPosition = new Vector2(TrackX + along * TrackW - 4, 13 - TrackY + (moved > 0 ? Mathf.Sin(Time.unscaledTime * 3) : 0));
             deskPacket.rectTransform.localScale = Vector3.one * (1 + (S.waiting.Count > 0 ? 0.03f * Mathf.Sin(Time.unscaledTime * 4) + 0.1f * sweep / 90 : 0));
+            if (opening && sinceOpen > 0.45f) Unseal();
             if ((refresh -= dt) <= 0) Refresh();
             if (S.over && !staying && !Folio.Reading && Chronicle.S.inYear) YearOver();
         }
@@ -685,19 +686,27 @@ namespace LiberSeminum
             Refresh();
         }
 
+        /// <summary>One press opens the packets one after another, until the hand is full or a card turns up that was never seen before.</summary>
+        void OpenAll()
+        {
+            opening = true;
+            Unseal();
+        }
+        bool opening;
+
         void Unseal()
         {
             if (sinceOpen < 0.18f) return;
-            if (S.waiting.Count == 0) { sweep = 0; return; }
+            if (S.waiting.Count == 0) { sweep = 0; opening = false; return; }
             told = toldPacket = -1;
             int packet = S.waiting[0];
             var before = new bool[Card.All.Count];
             Chronicle.S.seen.CopyTo(before, 0);
             var drawn = F.Unseal();
             sweep = 0;
-            if (drawn == null) { deskHint.text = HandFull; return; }
+            if (drawn == null) { deskHint.text = HandFull; opening = false; return; }
             sinceOpen = 0;
-            foreach (var h in drawn) if (!before[h.card]) newest = h.card;
+            foreach (var h in drawn) if (!before[h.card]) { newest = h.card; opening = false; }
             Folio.Lute.Tear();
             over.Toss("packet_top", DeskAt - new Vector2(0, 40), new Vector2(-90, -240), 0.8f, 110, 0.4f);
             over.Toss("packet_foot", DeskAt + new Vector2(0, 30), new Vector2(70, -90), 0.7f, 120, -0.2f);
@@ -805,7 +814,10 @@ namespace LiberSeminum
                         break;
                     case FxKind.Ring: v.Pop = v.Swell = 1; break;
                     case FxKind.Mended: near.Puff("glow", crown, 0.6f, 30, 110, new Color(0.5f, 0.8f, 1, 0.6f)); break;
-                    case FxKind.Sown: near.Fly("card_squirrel", at - new Vector2(60, 10), at + new Vector2(60, -10), 0.7f, 50, 30); break;
+                    case FxKind.Sown:
+                        if (Card.All[fx.Card].IsTree) near.Toss("shot_nut", crown, new Vector2(UnityEngine.Random.Range(-140, 140), -120), 0.9f, 18, 1.5f);
+                        else near.Fly("card_squirrel", at - new Vector2(60, 10), at + new Vector2(60, -10), 0.7f, 50, 30);
+                        break;
                     case FxKind.Lost:
                         near.Say("The " + Card.All[fx.Card].Name.ToLowerInvariant() + " is eaten", at - new Vector2(0, 40), new Color(1, 0.6f, 0.5f), 22, 1.8f);
                         for (int i = 0; i < 6; i++) near.Toss("leaf_fall", at - new Vector2(0, 40), new Vector2(UnityEngine.Random.Range(-150, 150), UnityEngine.Random.Range(-260, -80)), 0.9f, 20, 1.5f, Quill.Green);
@@ -826,6 +838,7 @@ namespace LiberSeminum
                         land.sprite = Quill.Art(LandArt(fx.Amount));
                         landFade = 1;
                         Banner(Field.SeasonNames[fx.Amount], SeasonWords[fx.Amount]);
+                        ForetellBeast();
                         Folio.Lute.Turn();
                         Folio.Game.Save();
                         break;
@@ -875,6 +888,7 @@ namespace LiberSeminum
             {
                 case "tit": near.Fly("card_tit", from, to, 0.5f, 34, 24, 0, null, null, true); break;
                 case "owl": near.Fly("card_owl", from, to, 0.8f, 74, 40, 0, null, null, true); break;
+                case "juniper":
                 case "rowan": near.Fly("thrush", from, to, 0.7f, 42, 30, 0, null, null, true); break;
                 case "oak": near.Fly("shot_acorn", from, to, 0.42f, 30, 90, 1.5f, null, () => { near.Puff("blot", to, 0.35f, 30, 120, new Color(0.45f, 0.28f, 0.1f, 0.7f)); Folio.Lute.Thud(); }); break;
                 case "heron": near.Fly("card_heron", from + new Vector2(0, 30), to, 0.35f, 78, 6, 0, null, null, true); break;
@@ -882,6 +896,13 @@ namespace LiberSeminum
                 case "hazel": near.Fly("shot_nut", from, to, 0.22f, 18, 18, 1); break;
                 default: near.Fly("shot_resin", from, to, 0.28f, 22, 26, 0.5f); break;
             }
+        }
+
+        /// <summary>Tells at the start of a season which great beast will close it, while there is still time to plant against it.</summary>
+        void ForetellBeast()
+        {
+            var b = BeastKind.Closing(S.season);
+            later.Enqueue(("At the End of " + Field.SeasonNames[S.season] + ", " + b.Name, (b.Note + " " + F.Against(b)).Trim()));
         }
 
         void Banner(string title, string words)
@@ -921,7 +942,7 @@ namespace LiberSeminum
             deskCount.text = S.waiting.Count > 1 ? S.waiting.Count + (Sheet.Tall ? "" : " waiting") : "";
             bool full = S.hand.Count + F.G.CardsInPacket > Field.HandSize;
             if (Sheet.Tall) deskPacket.color = full ? new Color(0.5f, 0.45f, 0.4f) : Color.white; // so that the words on it can be read
-            deskHint.text = !any ? Sheet.Tall ? "Bought\npackets\nwait here" : "Bought packets\nwait here" : full ? HandFull : !Sheet.Tall ? "Sweep across it\nto break the seal" : S.opened < 3 ? "Press to open" : "";
+            deskHint.text = !any ? Sheet.Tall ? "Bought\npackets\nwait here" : "Bought packets\nwait here" : full ? HandFull : !Sheet.Tall ? S.waiting.Count > 1 ? "Sweep to open one,\npress to open all" : "Sweep across it\nto break the seal" : S.opened < 3 ? "Press to open" : "";
             for (int i = 0; i < 3; i++) pace[i].Choose(pace[i].Label.text == "" ? new[] { "II", ">", ">>" }[i] : pace[i].Label.text, Folio.Game.Pace == i);
             novice.Choose(new[] { "Let a novice help", "Novice plants cards", "Novice does it all" }[Chronicle.S.novice], Chronicle.S.novice > 0);
             sound.Choose(Chronicle.S.mute ? "Sound is off" : "Sound is on", !Chronicle.S.mute);
@@ -970,9 +991,12 @@ namespace LiberSeminum
             }
             aboutTitle.text = Wood.All[S.wood].Name;
             string land = S.nature == 0 ? "Trees of different kinds side by side share their roots, and have more leaves for it." : LandWords() + (S.wood == Wood.Heart ? NatureWords() : " " + Wood.All[S.wood].Advice);
+            var last = BeastKind.Closing(S.season);
+            land += "\n" + Quill.Red((S.bossOut ? "Here now: " : "At the end of " + Field.SeasonNames[S.season].ToLowerInvariant() + ": ") + Lower(last.Name) + ".") + " " + F.Against(last);
             int asked = Wish.Find(S.wish);
             if (asked >= 0) land += "\n" + Quill.Greened("The wish: " + Wish.All[asked].Text);
-            aboutText.text = (Sheet.Tall ? "Press a tree or a card to read about it. " : "Rest the pointer on a tree or a card to read about it.\n\n") + land;
+            string how = Sheet.Tall ? "Press a tree or a card to read about it. " : "Rest the pointer on a tree or a card to read about it.\n\n";
+            aboutText.text = (Chronicle.S.years == 0 ? how : "") + land;
         }
 
         string NatureWords()
@@ -989,7 +1013,7 @@ namespace LiberSeminum
         {
             aboutTitle.text = Packet.All[i].Name;
             aboutText.text = "A sealed packet. " + Packet.All[i].From + ".\n" + (!F.Open(i) ? HowOpens(i) + "."
-                : S.sugar < F.Price(i) ? "It costs " + Scribe.Number(F.Price(i)) + " sugar. The next one always costs a little more." : "Press it on the desk to open it.");
+                : S.sugar < F.Price(i) ? "It costs " + Scribe.Number(F.Price(i)) + " sugar. The next one always costs a little more." : F.Promised(i) ? "The next one holds a card you have never found." : "Press it on the desk to open it.");
         }
 
         /// <summary>The role in words, and its badge in the corner.</summary>
@@ -1045,7 +1069,7 @@ namespace LiberSeminum
             var t = Chronicle.Count();
             Folio.Game.Save();
             if (S.won) Folio.Lute.Turn(); else Folio.Lute.Sad();
-            string words = (t.Grown ? "The old trees stand, and the wood has come through its last winter.\n\n" : S.won ? "The wood has come through winter.\n\n" : "The First Pine has fallen in " + Field.SeasonNames[S.season].ToLowerInvariant() + ".\nIts seed is still in the ground.\n\n")
+            string words = (t.Grown ? "The old trees stand, and the wood has come through its last winter.\n\n" : S.won ? "The wood has come through winter.\n\n" : "The First Pine has fallen in " + Field.SeasonNames[S.season].ToLowerInvariant() + ". Its seed is still in the ground.\n" + F.WhyLost() + "\n\n")
                 + Row(t.FromFelled, Scribe.Count(t.Felled, "creature") + " driven off")
                 + Row(t.FromSeasons, Scribe.Count(t.Seasons, "season") + " seen through")
                 + Row(t.FromCards, Scribe.Count(t.NewCards, "new card") + " for the herbal")
