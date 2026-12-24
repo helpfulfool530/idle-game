@@ -25,17 +25,17 @@ namespace Fishing.View
         public readonly Transform Root; public readonly Bones Bones; readonly Transform[] joints; readonly SkinnedMeshRenderer body;
 
         /// <summary>Unpacks somebody before the game begins, so that nobody's coming is seen as a halt.</summary>
-        public static void Ready(string name) => Find(name);
+        public static void Ready(string name) => Built(Find(name).Text.bones).Ready();
 
         public Person(string name, Transform parent = null)
         {
-            var m = Find(name); var bones = m.Text.bones; int n = bones.Length; var names = new string[n]; var parents = new int[n]; var heads = new N3[n]; var tails = new N3[n];
-            for (int i = 0; i < n; i++) { var b = bones[i]; names[i] = b.name; parents[i] = b.parent; heads[i] = new N3(b.head[0], b.head[1], b.head[2]); tails[i] = new N3(b.tail[0], b.tail[1], b.tail[2]); }
-            Bones = new Bones(names, parents, heads, tails); Root = new GameObject(name).transform; Root.SetParent(parent, false); joints = new Transform[n];
+            var m = Find(name); var bones = m.Text.bones; int n = bones.Length; Bones = Built(bones); Root = new GameObject(name).transform; Root.SetParent(parent, false); joints = new Transform[n];
             // Every joint hangs on the root itself, because Bones already knows where each of them is.
-            for (int i = 0; i < n; i++) { joints[i] = new GameObject(names[i]).transform; joints[i].SetParent(Root, false); joints[i].localPosition = RodView.U(heads[i]); }
+            for (int i = 0; i < n; i++) { joints[i] = new GameObject(bones[i].name).transform; joints[i].SetParent(Root, false); joints[i].localPosition = RodView.U(Bones.Head[i]); }
             var g = new GameObject("body"); g.transform.SetParent(Root, false); body = g.AddComponent<SkinnedMeshRenderer>(); body.sharedMesh = m.Mesh; body.bones = joints; body.rootBone = Root; body.sharedMaterials = m.Skins; body.quality = SkinQuality.Bone4; body.localBounds = new Bounds(new Vector3(0, 1, 0.2f), new Vector3(2.6f, 2.8f, 2.6f));
         }
+
+        static Bones Built(Bone[] all) { N3 At(float[] p) => new N3(p[0], p[1], p[2]); return new Bones(all.Select(b => b.name).ToArray(), all.Select(b => b.parent).ToArray(), all.Select(b => At(b.head)).ToArray(), all.Select(b => At(b.tail)).ToArray()); }
 
         public void Layer(int layer) { body.gameObject.layer = layer; }
         public void Shadows(bool on) { body.shadowCastingMode = on ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; }
@@ -78,7 +78,10 @@ namespace Fishing.View
         /// </summary>
         static Model Sleeved(Text text, Vector3[] p, Vector3[] normal, Vector2[] uv, BoneWeight[] w, byte[] b, int at)
         {
-            var parts = text.parts.Where(q => q.kind != "cloth").ToArray(); var P = new List<Vector3>(p); var N = new List<Vector3>(normal); var U = new List<Vector2>(uv); var W = new List<BoneWeight>(w); var C = new List<Color>(); for (int i = 0; i < p.Length; i++) C.Add(Color.white); var T = new List<int>();
+            var parts = text.parts.Where(q => q.kind != "cloth").ToArray(); var P = new List<Vector3>(p); var N = new List<Vector3>(normal); var U = new List<Vector2>(uv); var near = new bool[p.Length];
+            // The hands have a finer picture of their own (Tools/art/hands.py), made for the right one; the left one wears it mirrored.
+            for (int i = 0; i < uv.Length; i++) { var q = uv[i]; if (q.x > 0.565f) q.x = 1.12439f - q.x; if (near[i] = q.x > 0.358f && q.x < 0.558f && q.y > 0.008f && q.y < 0.200f) U[i] = new Vector2((q.x - 0.358f) / 0.200f, (q.y - 0.008f) / 0.192f); }
+            var W = new List<BoneWeight>(w); var C = new List<Color>(); for (int i = 0; i < p.Length; i++) C.Add(Color.white); var T = new List<int>();
             foreach (string hand in new[] { "L", "R" })
             {
                 int Joint(string n) => Array.FindIndex(text.bones, q => q.name == n + "." + hand); Vector3 Head(int i) => new Vector3(text.bones[i].head[0], text.bones[i].head[1], text.bones[i].head[2]);
@@ -89,7 +92,7 @@ namespace Fishing.View
                 {
                     // Past the last ring the cloth turns in under itself, which gives the hem its thickness.
                     int k = Mathf.Min(i, rings); float s = whole * k / rings, inside = Mathf.Max(0, i - rings); var c = Way(s) ; var dir = (Way(Mathf.Min(whole, s + 0.004f)) - Way(Mathf.Max(0, s - 0.004f))).normalized; if (inside > 1) c -= dir * (0.008f * (inside - 1)); u = (u - dir * Vector3.Dot(u, dir)).normalized; var v = Vector3.Cross(dir, u);
-                    float left = whole - s, cuff = M.Smooth(0.058f, 0.054f, left), radius = Mathf.Lerp(0.074f, 0.058f, M.Smooth(upper * 0.4f, upper * 1.05f, s)); radius = Mathf.Lerp(radius, 0.0455f, M.Smooth(upper * 0.9f, whole - 0.07f, s)) + 0.0020f * cuff - 0.0010f * Mathf.Exp(-Mathf.Pow((left - 0.057f) / 0.0025f, 2)) - 0.0012f * Mathf.Exp(-Mathf.Pow((left - 0.009f) / 0.0012f, 2));
+                    float left = whole - s, cuff = M.Smooth(0.058f, 0.054f, left), radius = Mathf.Lerp(0.074f, 0.058f, M.Smooth(upper * 0.4f, upper * 1.05f, s)); radius = Mathf.Lerp(radius, 0.0385f, M.Smooth(upper * 0.9f, whole - 0.05f, s)) + 0.0020f * cuff - 0.0010f * Mathf.Exp(-Mathf.Pow((left - 0.057f) / 0.0025f, 2)) - 0.0012f * Mathf.Exp(-Mathf.Pow((left - 0.009f) / 0.0012f, 2));
                     float bend = Mathf.Exp(-Mathf.Pow((s - upper) / 0.075f, 2)), gather = Mathf.Exp(-Mathf.Pow((left - 0.095f) / 0.035f, 2)), slack = (1 - cuff) * (0.0025f + 0.0060f * bend + 0.0045f * gather); BoneWeight bones = Bones4(s);
                     for (int j = 0; j <= around; j++)
                     {
@@ -104,9 +107,10 @@ namespace Fishing.View
                     float past = M.Smooth(upper - 0.055f, upper + 0.055f, s), far = M.Smooth(upper + lower * 0.35f, upper + lower * 0.80f, s), begin = M.Smooth(upper * 0.72f, upper * 0.52f, s); return new BoneWeight { boneIndex0 = up2, weight0 = (1 - past) * (1 - begin), boneIndex1 = low1, weight1 = past * (1 - far), boneIndex2 = low2, weight2 = past * far, boneIndex3 = up1, weight3 = (1 - past) * begin };
                 }
             }
-            var mesh = new Mesh { name = "arms", indexFormat = UnityEngine.Rendering.IndexFormat.UInt16 }; mesh.SetVertices(P); mesh.SetNormals(N); mesh.SetUVs(0, U); mesh.SetColors(C); mesh.boneWeights = W.ToArray(); mesh.bindposes = text.bones.Select(q => Matrix4x4.Translate(new Vector3(-q.head[0], -q.head[1], -q.head[2]))).ToArray(); mesh.subMeshCount = parts.Length + 1; var made = new Material[parts.Length + 1];
-            for (int k = 0; k < parts.Length; k++) { var t = new int[parts[k].count]; for (int i = 0; i < t.Length; i++) t[i] = BitConverter.ToInt32(b, at + (parts[k].first + i) * 4); mesh.SetTriangles(t, k, false); made[k] = Skin(parts[k]); }
-            mesh.SetTriangles(T, parts.Length, false); made[parts.Length] = Art.Cloth(new Color(0.275f, 0.300f, 0.205f)); mesh.RecalculateBounds(); mesh.RecalculateTangents(); mesh.UploadMeshData(false); return new Model { Text = text, Mesh = mesh, Skins = made };
+            var mesh = new Mesh { name = "arms", indexFormat = UnityEngine.Rendering.IndexFormat.UInt16 }; mesh.SetVertices(P); mesh.SetNormals(N); mesh.SetUVs(0, U); mesh.SetColors(C); mesh.boneWeights = W.ToArray(); mesh.bindposes = text.bones.Select(q => Matrix4x4.Translate(new Vector3(-q.head[0], -q.head[1], -q.head[2]))).ToArray(); mesh.subMeshCount = parts.Length + 2; var made = new Material[parts.Length + 2]; var hands = new List<int>();
+            for (int k = 0; k < parts.Length; k++) { var t = new int[parts[k].count]; for (int i = 0; i < t.Length; i++) t[i] = BitConverter.ToInt32(b, at + (parts[k].first + i) * 4); var rest = new List<int>(); for (int i = 0; i < t.Length; i += 3) { var to = parts[k].kind == "skin" && near[t[i]] && near[t[i + 1]] && near[t[i + 2]] ? hands : rest; to.Add(t[i]); to.Add(t[i + 1]); to.Add(t[i + 2]); } mesh.SetTriangles(rest, k, false); made[k] = Skin(parts[k]); }
+            mesh.SetTriangles(T, parts.Length, false); made[parts.Length] = Art.Cloth(new Color(0.275f, 0.300f, 0.205f)); mesh.SetTriangles(hands, parts.Length + 1, false);
+            var bare = made[parts.Length + 1] = Art.Thing(Picture("hand_tom", false), Picture("hand_bump", true), 1); bare.name = "hands"; bare.SetTexture("_MaskTex", Picture("hand_wet", true)); bare.SetFloat("_Vary", 0); bare.SetColor("_Tint", new Color(0.86f, 0.78f, 0.74f)); mesh.RecalculateBounds(); mesh.RecalculateTangents(); mesh.UploadMeshData(false); return new Model { Text = text, Mesh = mesh, Skins = made };
         }
 
         static Material Skin(Part part)

@@ -28,10 +28,10 @@ Cedar Hollow Lake, a made-up lake in the Cascade foothills, fished with a float.
 | `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape`, `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Menu`, `Sound`, `Person`, `MateView` and `Company` (the other anglers), `Tour` (plays by itself from a list of steps) |
 | `Assets/Resources/Shaders/` | Sky, ground, water, plants and things, fish, line. They share `Common.hlsl` |
 | `Assets/Resources/Art/` | Leaves painted by `Tools/art/plants.py`; reeds, water weed and lily pads, made with FLUX and cut out by `Tools/art/cutouts.py`; the mountains, the clouds, the far trees and shrubs, and the boards. Where they come from: `Tools/art/scenery-sources.md` |
-| `Assets/Resources/People/` | The four anglers and the player's own arms, with bones and clothes, made by `Tools/art/person.py` from MakeHuman's free bodies; `person.json` says who they are and what they wear |
+| `Assets/Resources/People/` | The four anglers and the player's own arms, with bones and clothes, made by `Tools/art/person.py` from MakeHuman's free bodies; `person.json` says who they are and what they wear. The player's own hands, which are always near the eye, have a finer skin (`hand_*`), painted by `Tools/art/hands.py` |
 | `Assets/Resources/Fish/` | The 11 fish: for each a tracing (`.json`), its colours, its outline and its scales, made by `Tools/art/fish.py`. Where the pictures come from: `Tools/art/fish-sources.md` |
 | `Assets/Editor/` | `Build` (settings and builds), `KitMaker` (turns the downloaded scenery into game assets) |
-| `Tools/art/` | `assets.json` lists the free models and textures (all CC0), `fetch.py` downloads them, `lighten.py` makes trees light enough to draw, `plants.py`, `cutouts.py`, `fish.py`, `mountains.py`, `clouds.py`, `trees.py` and `boards.py` make the pictures in `Assets/Resources` |
+| `Tools/art/` | `assets.json` lists the free models and textures (all CC0), `fetch.py` downloads them, `lighten.py` makes trees light enough to draw, `plants.py`, `cutouts.py`, `fish.py`, `hands.py`, `mountains.py`, `clouds.py`, `trees.py` and `boards.py` make the pictures in `Assets/Resources` |
 | `Tools/check/` | Simulated anglers, without Unity |
 | `Tools/local/` | Scripts for building and testing on a PC |
 

@@ -29,7 +29,7 @@ namespace Fishing.View
         {
             blankMesh = new Mesh { name = "blank" }; blankMesh.MarkDynamic(); blank = Landscape.Still("blank", blankMesh, Art.Plain(new Color(0.035f, 0.045f, 0.05f), 0.28f), null);
             grip = new GameObject("grip"); (crank, rotor) = Handle(grip.transform); var metal = Metal();
-            arms = new Person("arms"); arms.Layer(WaterView.HandLayer); arms.Bones.Loose = true; Shape s;
+            arms = new Person("arms"); arms.Layer(WaterView.HandLayer); arms.Bones.Loose = true; arms.Bones.Ready(); Shape s;
 
             line = new Mesh { name = "line" }; line.MarkDynamic(); lineSkin = Art.Line(new Color(0.80f, 0.84f, 0.80f, 1)); drawn = Landscape.Still("line", line, lineSkin, null, false);
             bobber = new GameObject("float").transform; hook = new GameObject("hook").transform;
@@ -110,7 +110,7 @@ namespace Fishing.View
             Raised = Mathf.MoveTowards(Raised, raise ? 1 : 0, dt * (raise ? Raised < 0.45f ? 4.5f : 1.8f : 1.6f)); if (threw) forward = 1; forward = Mathf.MoveTowards(forward, 0, dt * 1.5f); Back = Mathf.MoveTowards(Back, power > 0 ? 0.35f + 0.65f * power : 0, dt * (power > 0 ? 3 : 7));
             float low = trip.Doing == Doing.Fighting ? 34 : trip.Doing == Doing.Ready ? 38 : 20, angle = Mathf.Lerp(low, 74, Mathf.SmoothStep(0, 1, Raised)); angle = Mathf.Lerp(angle, 128, Mathf.SmoothStep(0, 1, Back)); angle = Mathf.Lerp(angle, 8, Mathf.Sin(forward * Mathf.PI) * 0.9f);
             var body = Quaternion.Euler(Mathf.Clamp(pitch, -50, 60) * 0.55f, yaw, 0); var level = Quaternion.Euler(Mathf.Clamp(pitch, -40, 55) * 0.35f, yaw, 0);
-            gripAt = who.Eye.transform.position + body * new Vector3(0.205f - 0.03f * Raised + 0.07f * Back, -0.285f + 0.05f * Raised + 0.20f * Back, 0.50f - 0.06f * Raised - 0.28f * Back);
+            gripAt = who.Eye.transform.position + body * new Vector3(0.20f - 0.03f * Raised + 0.05f * Back, -0.25f + 0.04f * Raised + 0.13f * Back, 0.60f - 0.08f * Raised - 0.22f * Back);
             var turn = level * Quaternion.Euler(-angle, -2.4f + 4 * Back, 0); Axis = turn * Vector3.forward; up = turn * Vector3.up; Tip = gripAt + Axis * trip.Rod.Kind.Length;
             // The body stands behind the eyes; only its arms are drawn.
             arms.Root.SetPositionAndRotation(who.Eye.transform.position - body * new Vector3(0, 1.66f, 0.02f), body); grip.transform.SetPositionAndRotation(gripAt, turn); if (!begun) { begun = true; BentTip = Tip; hang = Tip + Vector3.down * 0.9f; }
@@ -137,8 +137,10 @@ namespace Fishing.View
 
             // The reel turns, and the left hand with it.
             float slip = trip.Fight?.Slip ?? 0; turned += dt * wind * 640; crank.localRotation = Quaternion.Euler(turned, 0, 0); rotor.localRotation = Quaternion.Euler(0, 0, turned * 5.1f);
-            cranking = Mathf.MoveTowards(cranking, wind > 0 || trip.Doing == Doing.Fighting ? 1 : 0, dt * 4); float reach = Mathf.SmoothStep(0, 1, cranking); var knob = crank.TransformPoint(new Vector3(-0.043f, -0.05f, 0)); var away = grip.transform.TransformPoint(new Vector3(-0.24f, -0.42f, -0.22f));
-arms.Bones.Rest(); arms.Bones.Solve(); arms.Rod(gripAt, Axis, up); arms.Crank(Vector3.Lerp(away, knob, reach), Axis, up); arms.Show();
+            cranking = Mathf.MoveTowards(cranking, trip.Doing == Doing.Waiting || trip.Doing == Doing.Fighting ? 1 : 0, dt * 3); float reach = Mathf.SmoothStep(0, 1, cranking); var knob = crank.TransformPoint(new Vector3(-0.043f, -0.05f, 0));
+            // It hangs beside the body until there is something to wind, and for a cast it takes the end of the rod.
+            var root = arms.Root; var away = root.TransformPoint(new Vector3(-0.20f, 1.02f, 0.30f)); var b = arms.Bones; b.Rest(); b.Solve(); N3 At(Vector3 q) => arms.In(q); var ax = arms.Way(Axis); var top = arms.Way(up); arms.Rod(gripAt, Axis, up);
+            b.Grasp(0, Bones.Knob(At(Vector3.Lerp(away, knob, reach)), ax, top), Bones.Butt(At(gripAt - Axis * 0.345f), ax, top), Mathf.SmoothStep(0, 1, Mathf.Clamp01(Back * 3.5f)), new N3(-0.55f, -1, -0.2f)); arms.Show();
 
             Line(dt, trip, eye); lineSkin.renderQueue = 3100;
         }

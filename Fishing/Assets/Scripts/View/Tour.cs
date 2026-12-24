@@ -18,7 +18,7 @@ namespace Fishing.View
         /// <summary>The script itself keeps what it catches, so that no card stops it.</summary>
         public bool Plays => fishing > 0;
         /// <summary>A drag with the mouse is being tried, so the game must listen to it.</summary>
-        public bool Drags { get; private set; } Vector2 tug; int tugs; float walks;
+        public bool Drags { get; private set; } float raises; bool winds; float pulls; int clicks; string bite; Vector2 tug, point; int tugs; float walks, every, until; string film; int films, filmed;
 
         Tour(string file, string shots) { this.shots = shots; Directory.CreateDirectory(shots); foreach (var l in File.ReadAllLines(file)) { var t = l.Trim(); if (t.Length > 0 && t[0] != '#') steps.Add(t.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)); } }
 
@@ -34,7 +34,11 @@ namespace Fishing.View
             Keys = new Keys(); float real = Time.unscaledDeltaTime; if (Time.frameCount > 30) { frames++; sum += real; worst = Mathf.Max(worst, real); if (real > 0.15f) Debug.Log($"TOUR a slow frame, {1000 * real:0} ms, at step {at}, {left:0.0} s left"); }
             if (zoomed > 0) { zoomed -= real; Keys.Zoom = true; }
             if (shotIn > 0) { if (--shotIn == 0) { ScreenCapture.CaptureScreenshot(Path.Combine(shots, shotName + ".png")); left = 0.3f; } return 0.0001f; }
+            if (films > 0 && (until -= real) <= 0) { ScreenCapture.CaptureScreenshot(Path.Combine(shots, $"{film}_{filmed++:00}.png")); films--; until = every; }
             if (tugs > 0) { int k = 14 - tugs--; var m = UnityEngine.InputSystem.Mouse.current ?? UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Mouse>(); UnityEngine.InputSystem.InputSystem.QueueStateEvent(m, new UnityEngine.InputSystem.LowLevel.MouseState { position = new Vector2(Screen.width * 0.35f, Screen.height * 0.45f) + tug * Mathf.Clamp01(k / 12f), delta = k > 0 && k <= 12 ? tug / 12 : Vector2.zero, buttons = (ushort)(k < 13 ? 1 : 0) }); return dt; }
+            if (raises > 0) { raises -= real; Keys.Raise = true; Keys.Pull = winds; return dt; }
+            if (clicks > 0) { clicks--; Mouse(clicks > 3 && clicks < 7); return dt; }
+            if (pulls > 0) { pulls -= real; Keys.Pull = true; return dt; }
             if (walks > 0) { walks -= real; Keys.Move = new Vector2(0, 1); return dt; }
             if (left > 0) { left -= real; return dt; }
             if (fishing > 0) { fishing -= dt * speed; Fish(g, dt); if (fishing <= 0) { Debug.Log($"TOUR fished: caught {caught}, lost {lost}, keepnet {g.Save.Net.Count}, money {g.Save.Money:0.00}"); speed = 1; Time.timeScale = 1; } return dt; }
@@ -49,7 +53,11 @@ namespace Fishing.View
                 case "shore": { float a = F(s, 1); var d = Lake.ShorePoint(a); d *= 1 + F(s, 2, 1) / d.Length(); g.Walker.Put(d.X, d.Y, Mathf.Atan2(-d.X, -d.Y) * Mathf.Rad2Deg + F(s, 3), F(s, 4, 4)); break; }
                 case "cast": held = Mathf.Max(0.05f, F(s, 1, 0.8f) * 1.25f); Keys.Pull = true; break; case "open": g.Menu.Open((Page)Enum.Parse(typeof(Page), s[1]), (int)F(s, 2)); break; case "close": g.Menu.Close(); break;
                 case "fish": fishing = F(s, 1, 60); caught = lost = 0; break; case "depth": g.Save.Rig.Depth = F(s, 1, 1.2f); break; case "bait": g.Save.Rig.Bait = (int)(Bait)Enum.Parse(typeof(Bait), s[1]); g.Trip.Baited = true; break; case "money": g.Save.Money = F(s, 1); break;
-                case "folk": MateView.Shift = (int)F(s, 1); break; case "walk": walks = F(s, 1, 1); break; case "drag": tug = new Vector2(F(s, 1), F(s, 2)); tugs = 14; Drags = true; break; case "strike": Keys.Raise = Keys.RaiseDown = true; break; case "lamp": Keys.Lamp = true; break; case "zoom": left = F(s, 1, 1); zoomed = left + 1; break; case "look": g.Quality((int)F(s, 1)); break; case "stats": Debug.Log($"TOUR frames {frames}, mean {1000 * sum / Mathf.Max(1, frames):0.0} ms, worst {1000 * worst:0} ms"); Debug.Log("TOUR saves go to " + Application.persistentDataPath); frames = 0; sum = worst = 0; break;
+                case "folk": MateView.Shift = (int)F(s, 1); break; case "film": film = s[1]; films = (int)F(s, 2, 8); every = F(s, 3, 0.15f); until = 0; filmed = 0; break; case "raise": raises = F(s, 1, 1); winds = F(s, 2, 0) > 0; break; case "walk": walks = F(s, 1, 1); break; case "pull": pulls = F(s, 1, 1); break;
+                // The mouse goes to a place on the screen, in parts of it from the lower left, and may click there.
+                case "mouse": case "click": point = new Vector2(Screen.width * F(s, 1), Screen.height * F(s, 2)); clicks = s[0] == "click" ? 10 : 1; break;
+                case "state": { var t = g.Trip; var f = g.Walker.Feet; Debug.Log($"TOUR state: {t.Doing}, line out {t.LineOut:0.0}, float at {t.Float.X:0.0} {t.Float.Z:0.0} over {Lake.Depth(t.Float.X, t.Float.Z):0.00} m, feet at {f.x:0.0} {f.z:0.0}"); break; }
+                case "drag": tug = new Vector2(F(s, 1), F(s, 2)); tugs = 14; Drags = true; break; case "strike": Keys.Raise = Keys.RaiseDown = true; break; case "lamp": Keys.Lamp = true; break; case "map": Keys.Map = true; break; case "bite": bite = s[1]; break; case "zoom": left = F(s, 1, 1); zoomed = left + 1; break; case "look": g.Quality((int)F(s, 1)); break; case "stats": Debug.Log($"TOUR frames {frames}, mean {1000 * sum / Mathf.Max(1, frames):0.0} ms, worst {1000 * worst:0} ms"); Debug.Log("TOUR saves go to " + Application.persistentDataPath); frames = 0; sum = worst = 0; break;
                 case "hook": { g.Trip.Doing = Doing.Ready; var kind = Species.Find(s[1]); float kg = F(s, 2, kind.Usual); var e = g.Walker.Eye.transform.forward; var p = g.Walker.Feet + new Vector3(e.x, 0, e.z).normalized * F(s, 3, 9); g.Trip.Fight = new Fight(kind, kg, new System.Numerics.Vector3(p.x, -0.5f, p.z), F(s, 3, 9), g.Trip.Rod, g.Trip.Reel, g.Trip.Rig.Leader, g.Trip.Rig.Hook, new Rand(5)); g.Trip.Doing = Doing.Fighting; break; }
                 case "show": { var kind = Species.Find(s[1]); float kg = F(s, 2, kind.Usual); g.Trip.InHand = new Catch { Kind = kind.Id, Weight = kg, Length = kind.Length(kg), Hours = g.World.Hours, Depth = 1.2f }; g.Turned = F(s, 3, 0); g.Tipped = F(s, 4, 0); g.Away = F(s, 5, 0); Drags = false; g.Trip.Doing = Doing.Landed; g.Menu.Open(Page.Catch); break; } case "keep": g.Keep(F(s, 1, 1) > 0); break;
                 // Two games on one computer: one writes its code into a file, the other waits for the file and joins.
@@ -58,6 +66,8 @@ namespace Fishing.View
             }
             return dt;
         }
+
+        void Mouse(bool down) { var m = UnityEngine.InputSystem.Mouse.current ?? UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Mouse>(); UnityEngine.InputSystem.InputSystem.QueueStateEvent(m, new UnityEngine.InputSystem.LowLevel.MouseState { position = point, buttons = (ushort)(down ? 1 : 0) }); }
 
         /// <summary>A simple angler: casts, strikes when the float has been under for a moment, and plays the fish by the load.</summary>
         void Fish(Game g, float dt)
@@ -74,6 +84,7 @@ namespace Fishing.View
         /// <summary>Counts what got away, and writes down each bite, so that a log tells why a day was poor.</summary>
         public void Hear(in News n)
         {
+            if (n.What == What.Taken && bite != null) { shotName = bite; shotIn = 10; bite = null; }
             if (n.What == What.Broke || n.What == What.Lost) lost++; if (fishing > 0 && n.What != What.Touch && n.What != What.Splash && n.What != What.Settled) Debug.Log($"TOUR {n.What} {(n.Size > 0 ? n.Size.ToString("0.000", CultureInfo.InvariantCulture) + " kg " : "")}{n.Text}");
         }
 

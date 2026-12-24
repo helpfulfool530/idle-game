@@ -82,6 +82,67 @@ namespace Fishing.Core
             var turn = Look(Vector3.Normalize(along), into) * Quaternion.Conjugate(palm[s]); var a = arm[s]; var wrist = place + Vector3.Transform(Head[a.End] - middle[s] - outward[s] * thick, turn); Reach(a, wrist, turn, elbow, 0.3f, 0.75f);
         }
 
+        /// <summary>One hand closed around a bar: how the bar lies in the palm, and how each joint is bent for it.</summary>
+        sealed class Grip { public Quaternion Palm; public Vector3 Bar; public int[] Joints; public Quaternion[] Bends; }
+        /// <summary>The grips found so far, for all hands of the same build.</summary>
+        static readonly Dictionary<(Vector3, float, float, int), Grip> grips = new Dictionary<(Vector3, float, float, int), Grip>();
+
+        /// <summary>Finds the grips that fishing needs, before the game begins, because each takes longer than a frame has.</summary>
+        public void Ready() { var x = Vector3.UnitX; var y = Vector3.UnitY; var z = Vector3.UnitZ; foreach (var (s, b) in new[] { (1, Seat(x, z, y)), (0, Knob(x, z, y)), (0, Butt(x, z, y)) }) Close(s, b.Lean, b.Thick, b.Thumb); }
+
+        /// <summary>
+        /// Finds the grip for a bar that leans in the palm: 0 lies straight across it, and more lets the wrist come from behind, as when the bar goes on under the forearm.
+        /// Every finger closes joint by joint until it touches, and the thumb searches for its place: along the bar (1), or around it to meet the fingers (0).
+        /// </summary>
+        Grip Close(int s, float lean, float thick, int thumb)
+        {
+            var key = (Head[Of("finger3-3", s)], lean, thick, thumb); if (grips.TryGetValue(key, out var g)) return g; var o = outward[s]; var hand = Head[Of("wrist", s)]; var row = Vector3.Zero; for (int f = 2; f <= 5; f++) row += Head[Of("finger" + f + "-1", s)] / 4;
+            var across = Vector3.Normalize(Head[Of("finger2-1", s)] - Head[Of("finger5-1", s)]); across = Vector3.Normalize(across - o * Vector3.Dot(across, o)); var ahead = Vector3.Normalize(row - hand); ahead = Vector3.Normalize(ahead - o * Vector3.Dot(ahead, o) - across * Vector3.Dot(ahead, across)); float w = lean * MathF.PI / 180;
+            var way = across * MathF.Cos(w) + ahead * MathF.Sin(w); var bar = middle[s] + o * thick; g = new Grip { Palm = Look(way, o), Bar = bar, Joints = new int[15], Bends = new Quaternion[15] };
+            // How far a piece of a finger is from the middle of the bar.
+            float Near(Vector3 a, Vector3 b) { float least = 9; for (int i = 0; i <= 6; i++) { var p = Vector3.Lerp(a, b, i / 6f) - bar; least = MathF.Min(least, (p - way * Vector3.Dot(p, way)).Length()); } return least; }
+            for (int f = 2; f <= 5; f++)
+            {
+                var turn = Quaternion.Identity; var at = Head[Of("finger" + f + "-1", s)];
+                for (int j = 1; j <= 3; j++)
+                {
+                    int i = Of("finger" + f + "-" + j, s), k = f * 3 - 7 + j; var bone = Tail[i] - Head[i]; var hinge = Vector3.Normalize(Vector3.Cross(Vector3.Normalize(bone), o)); float most = j == 1 ? 82 : j == 2 ? 104 : 62, pad = thick + (j == 1 ? 0.0105f : j == 2 ? 0.0090f : 0.0080f) - (f == 5 ? 0.0012f : 0), found = most;
+                    for (float a = j == 1 ? -8 : 0; a <= most; a += 2) { var q = turn * Quaternion.CreateFromAxisAngle(hinge, a * MathF.PI / 180); if (Near(at + Vector3.Transform(bone, q) * 0.35f, at + Vector3.Transform(bone, q)) < pad) { found = a; break; } }
+                    g.Joints[k] = i; g.Bends[k] = Quaternion.CreateFromAxisAngle(hinge, found * MathF.PI / 180); turn *= g.Bends[k]; at += Vector3.Transform(bone, turn);
+                }
+            }
+            // The thumb: tries many positions and keeps the one that lies best.
+            int t1 = Of("finger1-1", s), t2 = Of("finger1-2", s), t3 = Of("finger1-3", s); var b1 = Tail[t1] - Head[t1]; var b2 = Tail[t2] - Head[t2]; var b3 = Tail[t3] - Head[t3]; var u = Vector3.Normalize(b1); var side = Vector3.Normalize(Vector3.Cross(u, o)); var flex = Vector3.Normalize(Vector3.Cross(Vector3.Normalize(b2), Vector3.Normalize(o * 0.75f - across * 0.65f))); float best = 1e9f; float touch = thick + 0.0095f;
+            Quaternion By(Vector3 axis, float degrees) => Quaternion.CreateFromAxisAngle(axis, degrees * MathF.PI / 180); float In(float n) => n < touch ? (touch - n) * (touch - n) * 9e5f : 0;
+            for (float a = -45; a <= 45; a += 7.5f) for (float b = -30; b <= 60; b += 7.5f)
+            {
+                var q1 = By(o, a) * By(side, b); var p1 = Head[t1] + Vector3.Transform(b1, q1); float cost1 = In(Near(Head[t1] * 0.4f + p1 * 0.6f, p1)) + (a * a + b * b) * 0.0011f; if (cost1 >= best) continue;
+                for (float c = -8; c <= 56; c += 8)
+                {
+                    var q2 = q1 * By(flex, c); var p2 = p1 + Vector3.Transform(b2, q2); float n2 = Near(p1, p2), cost2 = cost1 + In(n2) + MathF.Abs(n2 - touch) * 250 + c * c * 0.00066f; if (cost2 >= best) continue;
+                    for (float d = -12; d <= 60; d += 8)
+                    {
+                        var p3 = p2 + Vector3.Transform(b3, q2 * By(flex, d)); float n3 = Near(p2, p3), cost = cost2 + In(n3) + MathF.Abs(n3 - touch) * 900 + d * d * 0.00088f; var last = Vector3.Normalize(p3 - p2);
+                        cost += thumb == 1 ? (1 - Vector3.Dot(last, way)) * 26 + (1 - Vector3.Dot(Vector3.Normalize(p2 - p1), way)) * 9 : Vector3.Distance(p3, bar + ahead * (thick + 0.012f) + way * 0.012f) * 420; if (cost >= best) continue;
+                        best = cost; g.Joints[12] = t1; g.Joints[13] = t2; g.Joints[14] = t3; g.Bends[12] = q1; g.Bends[13] = By(flex, c); g.Bends[14] = By(flex, d);
+                    }
+                }
+            }
+            return grips[key] = g;
+        }
+
+        /// <summary>A bar to hold: a place on it, its way on the thumb's side, the way from the palm into it, its radius, how it leans in the palm, and the thumb's place.</summary>
+        public struct Bar { public Vector3 At, Along, Into; public float Thick, Lean; public int Thumb; }
+
+        /// <summary>Closes a hand around a bar, or, while it goes from one to another, around something in between.</summary>
+        public void Grasp(int s, in Bar a, in Bar b, float over, Vector3 elbow)
+        {
+            var g = Close(s, a.Lean, a.Thick, a.Thumb); var h = Close(s, b.Lean, b.Thick, b.Thumb); Quaternion Turned(in Bar q, Grip by) => Look(Vector3.Normalize(q.Along), q.Into) * Quaternion.Conjugate(by.Palm); var turn = Quaternion.Slerp(Turned(a, g), Turned(b, h), over);
+            var wrist = Vector3.Lerp(a.At + Vector3.Transform(Head[arm[s].End] - g.Bar, turn), b.At + Vector3.Transform(Head[arm[s].End] - h.Bar, turn), over); Reach(arm[s], wrist, turn, elbow, 0.3f, 0.75f);
+            for (int i = 0; i < 15; i++) bend[g.Joints[i]] = Quaternion.Slerp(g.Bends[i], h.Bends[i], over); Solve();
+        }
+        public void Grasp(int s, in Bar a, Vector3 elbow) => Grasp(s, a, a, 0, elbow);
+
         /// <summary>Puts a foot down: the ankle's place, the way the toes point, and how far they point down, in degrees.</summary>
         public void Step(int s, Vector3 ankle, float right, float down, Vector3 knee) => Reach(leg[s], ankle, Quaternion.CreateFromYawPitchRoll(right * MathF.PI / 180, down * MathF.PI / 180, 0), knee, 0, 0);
         public Vector3 Ankle(int s) => Head[leg[s].End];
@@ -111,16 +172,18 @@ namespace Fishing.Core
         }
 
         /// <summary>The right hand around the seat of the rod, the reel's foot between its fingers. The rod points along "axis", and the reel hangs on the other side of "up".</summary>
-        public void Rod(Vector3 seat, Vector3 axis, Vector3 up)
-        {
-            var right = Vector3.Normalize(Vector3.Cross(up, axis)); Hold(1, seat, axis, Vector3.Normalize(right * -0.80f - up * 0.45f), 0.0125f, right * 0.55f - Vector3.UnitY - Vector3.UnitZ * 0.35f); Fingers(1, 58, 74, 46, 3, 22, 34, 22);
-        }
+        public void Rod(Vector3 seat, Vector3 axis, Vector3 up) => Grasp(1, Seat(seat, axis, up), Right(axis, up) * 0.55f - Vector3.UnitY - Vector3.UnitZ * 0.2f);
 
         /// <summary>The left hand on the knob of the reel, which sticks out to the left of the rod.</summary>
-        public void Crank(Vector3 knob, Vector3 axis, Vector3 up)
-        {
-            var right = Vector3.Normalize(Vector3.Cross(up, axis)); Hold(0, knob, right, Vector3.Normalize(up * -0.6f - Vector3.UnitY * 0.5f), 0.009f, -right * 0.8f - Vector3.UnitY - Vector3.UnitZ * 0.2f); Fingers(0, 48, 72, 45, 4, 18, 36, 28);
-        }
+        public void Crank(Vector3 knob, Vector3 axis, Vector3 up) => Grasp(0, Knob(knob, axis, up), Right(axis, up) * -0.8f - Vector3.UnitY - Vector3.UnitZ * 0.2f);
+
+        static Vector3 Right(Vector3 axis, Vector3 up) => Vector3.Normalize(Vector3.Cross(up, axis));
+        /// <summary>The seat of the reel, for the right hand: the palm comes from the right and a little from above, and the thumb lies along the rod.</summary>
+        public static Bar Seat(Vector3 seat, Vector3 axis, Vector3 up) => new Bar { At = seat, Along = axis, Into = Vector3.Normalize(Right(axis, up) * -0.836f - up * 0.548f), Thick = 0.0125f, Lean = 32, Thumb = 1 };
+        /// <summary>The knob of the reel, for the left hand, whose palm looks down and ahead.</summary>
+        public static Bar Knob(Vector3 knob, Vector3 axis, Vector3 up) => new Bar { At = knob, Along = Right(axis, up), Into = new Vector3(0, -0.622f, 0.783f), Thick = 0.009f, Lean = 38, Thumb = 0 };
+        /// <summary>The end of the rod, which the left hand takes for a cast.</summary>
+        public static Bar Butt(Vector3 end, Vector3 axis, Vector3 up) => new Bar { At = end, Along = axis, Into = Vector3.Normalize(Right(axis, up) * 0.9f + up * 0.2f), Thick = 0.0155f, Lean = 30, Thumb = 0 };
 
         /// <summary>The left hand around the rod above the reel, as when it rests.</summary>
         public void Fore(Vector3 place, Vector3 axis, Vector3 up) { var right = Vector3.Normalize(Vector3.Cross(up, axis)); Hold(0, place, axis, Vector3.Normalize(right * 0.55f + up * 0.8f), 0.014f, -right * 0.7f - Vector3.UnitY); Fingers(0, 58, 72, 44, 3, 24, 30, 26); }
