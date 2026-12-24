@@ -376,7 +376,7 @@ namespace LiberSilvae
                 return;
             }
             string years = Scribe.Count(w.S.day / Wood.YearDays, "year"), made = Scribe.Number(w.S.made);
-            Say("The Great Storm", $"The wood has fallen. In {years} it made {made} sugar" + (ground == null ? ".\n" : $", and {have} of the {want} rings that could withstand the storm.\n") + left
+            Say("The Great Storm", $"The wood has fallen. In {years} it made {made} sugar" + (ground == null ? ".\n" : $" and grew {have} of the {want} rings it needed to stand.\n") + left
                 + (Codex.S.woods > 1 && earth > best ? "No wood before it has left so much." : "Write with it, and the next wood will grow greater."), "Open the book", null, "storm");
         }
 

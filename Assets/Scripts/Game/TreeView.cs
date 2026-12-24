@@ -211,6 +211,9 @@ namespace LiberSilvae
             if (tipped >= 2) { felled.enabled = false; Object.Destroy(felled.material); }
         }
 
+        /// <summary>Stands at its full height at once.</summary>
+        public void Settle() => height = wanted;
+
         /// <summary>A small leap, when something in it has grown.</summary>
         public void Leap() => pop = 1;
 

@@ -73,7 +73,7 @@ namespace LiberSilvae
                 Quill.Place(o.Mark.rectTransform, 12, 12 + Tall - 40, 184, 36);
                 o.Name.alignment = TextAnchor.MiddleCenter;
                 o.Words.alignment = TextAnchor.UpperCenter;
-                o.Name.fontSize = 21; o.Words.fontSize = 20;
+                o.Name.fontSize = 20; o.Name.horizontalOverflow = HorizontalWrapMode.Overflow; o.Words.fontSize = 20;
             }
             var plate = Quill.Picture(Leaf, "plate", 856, 606, 646, 204, 8);
             verdictBox = plate.gameObject;

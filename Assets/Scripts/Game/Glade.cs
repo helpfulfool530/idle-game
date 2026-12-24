@@ -57,7 +57,7 @@ namespace LiberSilvae
         readonly InkGraphic threads, water;
         readonly HashSet<string> held = new HashSet<string>();
         static readonly float[] Across = Enumerable.Range(0, 113).Select(i => W * i / 112).ToArray();
-        float drift, heat;
+        float drift, heat, sunLift;
 
         // On an upright page the picture is wider than its window, and moves along behind it.
         readonly Reel reel;
@@ -65,7 +65,13 @@ namespace LiberSilvae
         float aim = float.NaN;
         /// <summary>How much of the picture lies to the left of the window, in the picture's own units.</summary>
         float Left => reel ? W / 2 - picture.anchoredPosition.x / scale : 0;
-        float SunX => Left + seen - 150;
+        // On a wide page the picture is looked at from nearer by while the wood is small, and the view widens as it grows.
+        float zoom = 1;
+        /// <summary>How much smaller the writing and the sky are made, so that they stay as they are when the picture comes nearer.</summary>
+        float Small => 1 / zoom;
+        /// <summary>The first row of the picture that can be seen.</summary>
+        float Top => H - H * Small;
+        Vector2 SunAt => reel ? new Vector2(Left + seen - 150, 30) : new Vector2(W / 2 + (W / 2 - 150) * Small, -Top);
 
         static float Middle(int place) => Step * (place + 0.5f);
         static bool Back(int place) => place % 2 == 0;
@@ -446,6 +452,7 @@ namespace LiberSilvae
             var what = under ? w.UnderDeeds[place].Short : w.TreeDeeds[place].Short;
             string art = w.Can(Power.Lack) && p.Here && w.InLeaf(p) && !w.Waits(place, under) ? NeedArt(what) : null;
             badge.gameObject.SetActive(art != null);
+            badge.rectTransform.localScale = Vector3.one;
             if (art == null) return;
             look.sprite = Quill.Art(art);
             bool can = PartOf(what, out var part) && w.CanGrow(place, under, part);
@@ -501,6 +508,11 @@ namespace LiberSilvae
                 s.UnderName.text = p.under.Here ? "over " + p.under.Kind.Name.ToLowerInvariant() : "";
                 ShowNeed(w, s.Need, s.NeedLook, i, false);
                 ShowNeed(w, s.UnderNeed, s.UnderNeedLook, i, true);
+                Keep(s.Name.rectTransform, Middle(i), 8 + 13 * big);
+                Keep(s.UnderName.rectTransform, Middle(i), 8 + 36 * big);
+                Keep(s.Need.rectTransform, Middle(i) - 69 * Small, 31 + 26 * big, s.Need.rectTransform.localScale.x);
+                Keep(s.UnderNeed.rectTransform, Middle(i) + 69 * Small, 31 + 26 * big, s.UnderNeed.rectTransform.localScale.x);
+                s.Clear.transform.localScale = Vector3.one * Small;
             }
             PlaceFriends(w);
             threads.enabled = w.S.friends.Contains(Friend.Fungus);
@@ -544,8 +556,8 @@ namespace LiberSilvae
                     if (made <= 0) continue;
                     var view = u == 0 ? spots[i].Tree : spots[i].Under;
                     float x = u == 0 ? Middle(i) : UnderX(i), y = -FootY(i) + view.Height * (u == 0 ? 0.82f : 0.95f);
-                    Send("+" + made, new Vector2(x, y), new Vector2(x, y + 44), 1.15f, i * 0.025f);
-                    if (u == 0) Send(null, new Vector2(x, y), new Vector2(SunX, 30), 0.9f, 0.1f + i * 0.04f);
+                    Send("+" + made, new Vector2(x, y), new Vector2(x, y + 44 * Small), 1.15f, i * 0.025f);
+                    if (u == 0) Send(null, new Vector2(x, y), SunAt, 0.9f, 0.1f + i * 0.04f);
                 }
         }
 
@@ -559,6 +571,7 @@ namespace LiberSilvae
                 m.B = words != null ? Vector2.Lerp(from, to, 0.7f) : Vector2.Lerp(from, to, 0.4f) + new Vector2(0, 60);
                 m.T = 0; m.Span = span / Mathf.Max(1, book.Game.Pace); m.Wait = wait;
                 m.Rect.anchoredPosition = from;
+                m.Rect.localScale = Vector3.one * Small;
                 m.Look.gameObject.SetActive(true);
                 var c = m.Look.color; c.a = 0; m.Look.color = c;
                 return;
@@ -570,7 +583,11 @@ namespace LiberSilvae
         /// <summary>Brings a place into the window, with some of what stands beside it. At once, it goes to the middle.</summary>
         public void LookAt(int place, bool atOnce = false)
         {
-            if (!reel) return;
+            if (!reel)
+            {
+                if (atOnce) { Refresh(); foreach (var s in spots) s.Tree.Settle(); Near(Nearness()); Refresh(); }
+                return;
+            }
             if (atOnce)
             {
                 aim = float.NaN;
@@ -584,6 +601,42 @@ namespace LiberSilvae
             else return;
             aim = Mathf.Clamp(left, 0, W - seen);
             reel.StopMovement();
+        }
+
+        /// <summary>How near the picture can come and still show every tree to its top, and the wild ground beside the wood.</summary>
+        float Nearness()
+        {
+            var w = book.Codex.Wood;
+            if (w == null) return 1;
+            float tall = 40;
+            int far = 0;
+            for (int i = 0; i < spots.Length; i++)
+            {
+                if (spots[i].Tree.Here) tall = Mathf.Max(tall, spots[i].Tree.Height);
+                if (w.S.places[i].open) far = Mathf.Max(far, Mathf.Abs(i - Wood.Places / 2));
+            }
+            return Mathf.Clamp(Mathf.Min((H - 40) / (tall + Deep + 30), W / 2 / (Step * (far + 1.5f))), 1, 2);
+        }
+
+        /// <summary>Brings the picture nearer around the middle of its foot. The sky stays as large as it was.</summary>
+        void Near(float to)
+        {
+            zoom = to;
+            picture.localScale = new Vector3(zoom, zoom, 1);
+            picture.anchoredPosition = new Vector2(W / 2, -H + zoom * H / 2);
+            foreach (var layer in new[] { cloudLayer, rainLayer, snowLayer })
+            {
+                var rt = (RectTransform)layer.transform;
+                rt.localScale = new Vector3(Small, Small, 1);
+                rt.anchoredPosition = new Vector2(W / 2, -Top - H / 2 * Small);
+            }
+        }
+
+        /// <summary>Keeps writing at its own size, and as far above the foot of the picture as it was.</summary>
+        void Keep(RectTransform rt, float x, float above, float size = 1)
+        {
+            rt.localScale = Vector3.one * size * Small;
+            rt.anchoredPosition = new Vector2(x, -H + above * Small);
         }
 
         void Follow(float dt)
@@ -603,6 +656,7 @@ namespace LiberSilvae
             var w = book.Codex.Wood;
             if (w == null) return;
             Follow(dt);
+            if (!reel) Near(Mathf.Abs(Nearness() - zoom) < 0.002f ? zoom : Mathf.Lerp(zoom, Nearness(), Mathf.Min(1, dt * 0.9f)));
             bool still = book.Game.Still;
             if (!still) drift += dt;
             var sky = w.Now;
@@ -613,10 +667,11 @@ namespace LiberSilvae
             snowLayer.alpha += ((snowing ? 1 : 0) - snowLayer.alpha) * ease;
             heat += ((sky == Sky.Heat ? 1 : 0) - heat) * ease;
             glow.color = new Color(1, 1, 1, heat);
-            sun.localScale = Vector3.one * (1 + 0.2f * heat);
+            sun.localScale = Vector3.one * (1 + 0.2f * heat) * Small;
             sunRays.localRotation = Quaternion.Euler(0, 0, -drift * 8);
             float lift = new[] { 0, 14, 0, -26 }[(int)w.Season];
-            sun.anchoredPosition = new Vector2(SunX + 59, Mathf.Lerp(sun.anchoredPosition.y, -77 + lift, ease));
+            sunLift += (lift - sunLift) * ease;
+            sun.anchoredPosition = new Vector2(SunAt.x + 59 * Small, -Top + (sunLift - 77) * Small);
             dusk.color = new Color(0.08f, 0.1f, 0.24f, 0.10f * cloudLayer.alpha + (w.Season == Season.Winter ? 0.08f : 0));
 
             // One slow breath of light for each day.
