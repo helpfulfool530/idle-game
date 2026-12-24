@@ -232,11 +232,27 @@ static class Program
             for (int i = 0; i < 60; i++) { if (Duel(k, kg, rod, reel, line, leader, hook, brake, r, out float s, out string end)) { won++; secs += s; } why.TryGetValue(end, out int c); why[end] = c + 1; }
             Console.WriteLine($"      {k} of {kg} kg, brake {brake}: landed {won * 100 / 60}%, in {secs / Math.Max(1, won):0} s ({string.Join(", ", why.Select(x => x.Key + " " + x.Value))})");
         }
+        Hoist(r);
         Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed.");
         return bad;
     }
 
     /// <summary>One fight off the dock, by somebody who winds when the brake is quiet and never touches its setting.</summary>
+    /// <summary>Somebody who hoists every fish up to the rod's tip with the brake closed: how often something breaks beside the dock.</summary>
+    static void Hoist(Rand r)
+    {
+        int n = 0, broke = 0, stuck = 0;
+        foreach (var (kind, kg) in new[] { ("shiner", 0.01f), ("perch", 0.2f), ("bluegill", 0.3f), ("bullhead", 0.45f), ("bass", 0.9f), ("rainbow", 1.6f) })
+            for (int i = 0; i < 60; i++)
+            {
+                var save = Save.New(1); var rod = save.Rods[0]; var reel = save.Reels[0]; var feet = new Vector3(ByDock.X, Lake.DockHeight, ByDock.Y - 1); var at = new Vector3(ByDock.X, -0.3f, ByDock.Y + 1.5f); var axis = Vector3.Normalize(new Vector3(0, 3.2f, 1)); var tip = feet + new Vector3(0, 1.5f, 0) + axis * rod.Kind.Length;
+                var f = new Fight(Species.Find(kind), kg, at, Vector3.Distance(tip, at), rod, reel, save.Rig.Leader, save.Rig.Hook, r) { Strength = 0.35f }; bool landed = false; n++;
+                while (!landed && f.Over == Fight.End.None && f.Seconds < 20) { f.Step(1 / 60f, tip, axis, feet, 1, 1); landed = f.LineOut < rod.Kind.Length * 1.1f && f.Liftable || f.Nettable(feet) && f.LineOut < f.Least(tip) + 0.35f; }
+                if (f.Over == Fight.End.Broke || f.Over == Fight.End.ToreOut) broke++; else if (!landed) stuck++;
+            }
+        Check(broke == 0 && stuck < n / 20, $"of {n} fish hoisted up at the dock with the brake closed, {broke} broke something and {stuck} did not come in");
+    }
+
     static bool Duel(string kind, float kg, string rod, string reel, string line, string leader, string hook, float brake, Rand r, out float seconds, out string end)
     {
         var own = new OwnReel { Id = reel }; own.FillLine(Shop.Find(Shop.Lines, line));

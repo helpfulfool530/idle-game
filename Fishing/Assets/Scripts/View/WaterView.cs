@@ -10,7 +10,7 @@ namespace Fishing.View
         /// <summary>The surface is left out of its own mirror, and so are the angler's rod and hands.</summary>
         public const int WaterLayer = 4, HandLayer = 8;
 
-        readonly Camera eye, mirror; readonly Material water; readonly List<Vector4> rings = new List<Vector4>(); readonly Vector4[] sent = new Vector4[24]; RenderTexture picture;
+        readonly Camera eye, mirror; readonly Material water; readonly List<Vector4> rings = new List<Vector4>(); readonly Vector4[] sent = new Vector4[24], floats = new Vector4[4]; int floating; RenderTexture picture;
 
         public WaterView(Camera eye)
         {
@@ -28,8 +28,12 @@ namespace Fishing.View
             rings.Add(new Vector4(at.x, at.z, 0, strength));
         }
 
+        /// <summary>A float stands here in this frame. Its mirror picture must not come loose from it, however the water ripples.</summary>
+        public void Float(Vector3 at) { if (floating < floats.Length) floats[floating++] = new Vector4(at.x, at.z, 0, 0); }
+
         public void Show(float dt)
         {
+            water.SetVectorArray("_Floats", floats); water.SetInt("_FloatCount", floating); floating = 0;
             for (int i = rings.Count - 1; i >= 0; i--) { var r = rings[i]; r.z += dt; if (r.z > 5) rings.RemoveAt(i); else rings[i] = r; }
             for (int i = 0; i < rings.Count; i++) sent[i] = rings[i];
             water.SetVectorArray("_Rings", sent); water.SetInt("_RingCount", rings.Count);

@@ -18,7 +18,7 @@ namespace Fishing.View
         /// <summary>The script itself keeps what it catches, so that no card stops it.</summary>
         public bool Plays => fishing > 0;
         /// <summary>A drag with the mouse is being tried, so the game must listen to it.</summary>
-        public bool Drags { get; private set; } float raises; bool winds; float pulls; int clicks; string bite; Vector2 tug, point; int tugs; float walks, every, until; string film; int films, filmed;
+        public bool Drags { get; private set; } float raises; bool winds; float pulls; Camera peek; Vector3 peekAt; string peeked; int clicks; string bite; Vector2 tug, point; int tugs; float walks, every, until; string film; int films, filmed;
 
         Tour(string file, string shots) { this.shots = shots; Directory.CreateDirectory(shots); foreach (var l in File.ReadAllLines(file)) { var t = l.Trim(); if (t.Length > 0 && t[0] != '#') steps.Add(t.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)); } }
 
@@ -34,6 +34,7 @@ namespace Fishing.View
             Keys = new Keys(); float real = Time.unscaledDeltaTime; if (Time.frameCount > 30) { frames++; sum += real; worst = Mathf.Max(worst, real); if (real > 0.15f) Debug.Log($"TOUR a slow frame, {1000 * real:0} ms, at step {at}, {left:0.0} s left"); }
             if (zoomed > 0) { zoomed -= real; Keys.Zoom = true; }
             if (shotIn > 0) { if (--shotIn == 0) { ScreenCapture.CaptureScreenshot(Path.Combine(shots, shotName + ".png")); left = 0.3f; } return 0.0001f; }
+            if (peek != null) { var h = GameObject.Find("finger2-2." + peeked).transform.position; var e = g.Walker.Eye.transform; var level = Quaternion.Euler(0, e.eulerAngles.y, 0); peek.transform.position = h + level * peekAt; peek.transform.LookAt(h + level * new Vector3(0.0f, -0.02f, 0)); }
             if (films > 0 && (until -= real) <= 0) { ScreenCapture.CaptureScreenshot(Path.Combine(shots, $"{film}_{filmed++:00}.png")); films--; until = every; }
             if (tugs > 0) { int k = 14 - tugs--; var m = UnityEngine.InputSystem.Mouse.current ?? UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Mouse>(); UnityEngine.InputSystem.InputSystem.QueueStateEvent(m, new UnityEngine.InputSystem.LowLevel.MouseState { position = new Vector2(Screen.width * 0.35f, Screen.height * 0.45f) + tug * Mathf.Clamp01(k / 12f), delta = k > 0 && k <= 12 ? tug / 12 : Vector2.zero, buttons = (ushort)(k < 13 ? 1 : 0) }); return dt; }
             if (raises > 0) { raises -= real; Keys.Raise = true; Keys.Pull = winds; return dt; }
@@ -56,6 +57,8 @@ namespace Fishing.View
                 case "folk": MateView.Shift = (int)F(s, 1); break; case "film": film = s[1]; films = (int)F(s, 2, 8); every = F(s, 3, 0.15f); until = 0; filmed = 0; break; case "raise": raises = F(s, 1, 1); winds = F(s, 2, 0) > 0; break; case "walk": walks = F(s, 1, 1); break; case "pull": pulls = F(s, 1, 1); break;
                 // The mouse goes to a place on the screen, in parts of it from the lower left, and may click there.
                 case "mouse": case "click": point = new Vector2(Screen.width * F(s, 1), Screen.height * F(s, 2)); clicks = s[0] == "click" ? 10 : 1; break;
+                    // Looks at a hand from somewhere else: right, up and ahead of it, in metres, then the angle of view, and R for the right hand. Without numbers the player looks again.
+                    case "peek": if (peek != null) UnityEngine.Object.Destroy(peek.gameObject); peek = null; if (s.Length > 3) { peek = new GameObject("peek").AddComponent<Camera>(); peek.depth = 20; peek.nearClipPlane = 0.02f; peek.farClipPlane = 3000; peek.fieldOfView = F(s, 4, 30); peekAt = new Vector3(F(s, 1), F(s, 2), F(s, 3)); peeked = s.Length > 5 ? s[5] : "L"; } break;
                 case "state": { var t = g.Trip; var f = g.Walker.Feet; Debug.Log($"TOUR state: {t.Doing}, line out {t.LineOut:0.0}, float at {t.Float.X:0.0} {t.Float.Z:0.0} over {Lake.Depth(t.Float.X, t.Float.Z):0.00} m, feet at {f.x:0.0} {f.z:0.0}"); break; }
                 case "drag": tug = new Vector2(F(s, 1), F(s, 2)); tugs = 14; Drags = true; break; case "strike": Keys.Raise = Keys.RaiseDown = true; break; case "lamp": Keys.Lamp = true; break; case "map": Keys.Map = true; break; case "bite": bite = s[1]; break; case "zoom": left = F(s, 1, 1); zoomed = left + 1; break; case "look": g.Quality((int)F(s, 1)); break; case "stats": Debug.Log($"TOUR frames {frames}, mean {1000 * sum / Mathf.Max(1, frames):0.0} ms, worst {1000 * worst:0} ms"); Debug.Log("TOUR saves go to " + Application.persistentDataPath); frames = 0; sum = worst = 0; break;
                 case "hook": { g.Trip.Doing = Doing.Ready; var kind = Species.Find(s[1]); float kg = F(s, 2, kind.Usual); var e = g.Walker.Eye.transform.forward; var p = g.Walker.Feet + new Vector3(e.x, 0, e.z).normalized * F(s, 3, 9); g.Trip.Fight = new Fight(kind, kg, new System.Numerics.Vector3(p.x, -0.5f, p.z), F(s, 3, 9), g.Trip.Rod, g.Trip.Reel, g.Trip.Rig.Leader, g.Trip.Rig.Hook, new Rand(5)); g.Trip.Doing = Doing.Fighting; break; }

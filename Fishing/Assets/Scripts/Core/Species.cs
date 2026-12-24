@@ -87,7 +87,7 @@ namespace Fishing.Core
                 Fact = "Perch hunt by sight. They feed through the day and rest on the bottom at night." },
             new Species { Id = "crappie", Name = "Black crappie", Latin = "Pomoxis nigromaculatus", A = 0.011f, B = 3.1f,
                 Usual = 0.2f, Spread = 0.42f, Largest = 1.4f, Trophy = 0.55f, Temp = 21, TempWidth = 5, Light = -1.9f, LightWidth = 0.7f,
-                Shallow = 1.5f, Deep = 5, Layer = Layer.Middle, Plants = 0.6f, Mouth = 0.11f, Lips = 1.1f, Power = 6, Wind = 7, Wary = 0.2f,
+                Shallow = 1.5f, Deep = 5, Layer = Layer.Middle, Plants = 0.6f, Mouth = 0.11f, Lips = 1.6f, Power = 6, Wind = 7, Wary = 0.2f,
                 Style = Style.Lift, Shoals = 6, ShoalMin = 5, ShoalMax = 15, Price = 12, Likes = new[] { 0.6f, 0.4f, 0.7f, 0, 0, 0.7f, 0.2f },
                 Fact = "Anglers call crappie papermouths. The skin around the jaw is thin, and a hard pull tears the hook out." },
             new Species { Id = "peamouth", Name = "Peamouth", Latin = "Mylocheilus caurinus", Native = true, A = 0.008f, B = 3.04f,

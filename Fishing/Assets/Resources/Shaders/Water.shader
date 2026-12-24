@@ -19,6 +19,8 @@ Shader "Fishing/Water"
             TEXTURE2D(_Mirror); SAMPLER(sampler_Mirror);
             // Rings from floats, feet and fish: xy place, z seconds since, w strength.
             float4 _Rings[24]; int _RingCount;
+            // Where floats stand in the water.
+            float4 _Floats[4]; int _FloatCount;
 
             struct V { float4 clip : SV_POSITION; float3 pos : TEXCOORD0; float4 screen : TEXCOORD1; };
             V vert(float4 p : POSITION)
@@ -46,6 +48,18 @@ Shader "Fishing/Water"
                 return n;
             }
 
+            // Ripples move a mirror picture the less the nearer the mirrored thing is to the water. The picture knows nothing of that, so close to a float the shift is held to a part of the way to it.
+            float2 Held(float2 shift, float2 uv)
+            {
+                float2 wide = float2(_ScreenParams.x / _ScreenParams.y, 1);
+                for (int i = 0; i < _FloatCount; i++)
+                {
+                    float4 s = ComputeScreenPos(TransformWorldToHClip(float3(_Floats[i].x, 0, _Floats[i].y)));
+                    if (s.w > 0) shift *= min(1, 0.25 * length((uv - s.xy / s.w) * wide) / max(1e-5, length(shift * wide)));
+                }
+                return shift;
+            }
+
             half4 frag(V i) : SV_Target
             {
                 float3 toEye = _WorldSpaceCameraPos - i.pos; float dist = length(toEye); float3 view = toEye / dist;
@@ -55,7 +69,7 @@ Shader "Fishing/Water"
                 float2 uv = i.screen.xy / i.screen.w; float here = i.screen.w;
 
                 // What lies below, bent by the surface and dimmed by the water on the way.
-                float2 bent = uv + slope * 0.35 / max(1, here * 0.35);
+                float2 bent = uv + Held(slope * 0.35 / max(1, here * 0.35), uv);
                 float eye = LinearEyeDepth(SampleSceneDepth(bent), _ZBufferParams);
                 if (eye < here) { bent = uv; eye = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams); }
                 float path = max(0, eye - here) * dist / here;
@@ -68,7 +82,7 @@ Shader "Fishing/Water"
                 float3 up = float3(slope.x * 0.6, 1, slope.y * 0.6);
                 float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normalize(up), view)), 5);
                 // The mirror picture was taken left for right.
-                float2 m = float2(1 - uv.x, uv.y) + float2(-slope.x, slope.y) * (0.5 + 0.6 * far);
+                float2 shift = Held(slope * (0.5 + 0.6 * far), uv); float2 m = float2(1 - uv.x - shift.x, uv.y + shift.y);
                 float3 above = SAMPLE_TEXTURE2D(_Mirror, sampler_Mirror, saturate(m)).rgb;
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.pos), i.pos, half4(1, 1, 1, 1));

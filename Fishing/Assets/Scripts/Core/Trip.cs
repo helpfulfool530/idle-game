@@ -142,7 +142,7 @@ namespace Fishing.Core
         /// <summary>Real seconds since the hook came to rest without a touch.</summary>
         public float Quiet;
 
-        readonly Rand r; float tilt, dip, sunk, rush, scent; bool settled; Vector3 soft;
+        readonly Rand r; float tilt, dip, sunk, rush, scent, beside; bool settled; Vector3 soft;
 
         /// <summary>A fish has the bait in its mouth: the moment to strike.</summary>
         public bool Biting => Doing == Doing.Waiting && Visitors.Exists(v => v.Now == Visitor.Step.Holding);
@@ -211,7 +211,7 @@ namespace Fishing.Core
             if (t < 1) return;
             float bed = Lake.Depth(Float.X, Float.Z);
             if (bed < 0.15f || Lake.OnDock(Float.X, Float.Z)) { Say(What.OnLand, "That landed out of the water.", Float); BackIn(); return; }
-            Doing = Doing.Waiting; Float.Y = 0; Hook = Float; sunk = 0; settled = false; tilt = 1; Quiet = 0; rush = 0; scent = 6; LineOut += 0.4f;
+            Doing = Doing.Waiting; Float.Y = 0; Hook = Float; sunk = 0; settled = false; tilt = 1; Quiet = 0; rush = 0; scent = 6; LineOut += 0.3f;
             Say(What.Splash, null, Float, Rig.Float.Shot / 10);
             World.Do(new Deed { What = Deed.Kind.Scare, Shoal = -1, At = new Vector2(Float.X, Float.Z), A = 3 + Rig.Float.Shot * 0.35f, B = 0.15f + Rig.Float.Shot * 0.03f });
         }
@@ -240,6 +240,8 @@ namespace Fishing.Core
                 if (move / dt > 0.25f && settled) { settled = false; Leave(0.5f); }
                 if (h.Wind > 0 && sunk > 0.3f) sunk = Math.Max(0.3f, sunk - move * 0.6f);
             }
+            // The hand on the reel quietly takes up what a strike or the wind has left loose.
+            else if (LineOut - far > 0.3f) LineOut -= Math.Min(LineOut - far - 0.3f, 0.8f * dt);
             Float.Y = 0;
             // Wound in as far as it goes, the rig hangs from the tip again and is ready for the next cast.
             if (h.Wind > 0 && (Vector2.Distance(new Vector2(Float.X, Float.Z), new Vector2(h.Tip.X, h.Tip.Z)) < 1 || LineOut < Math.Abs(h.Tip.Y) + 0.5f)) { BackIn(); return; }
@@ -398,7 +400,9 @@ namespace Fishing.Core
             if (Fight.Mood == Mood.Jump && before != Mood.Jump) Say(What.Jump, null, Fight.At, Fight.Weight);
             if (Fight.Over != Fight.End.None) { Lose(); return; }
             bool close = Fight.LineOut < Rod.Kind.Length * 1.1f && Fight.Liftable;
-            if (close || h.Net && Fight.Nettable(h.Feet)) Land();
+            // Wound in as far as it goes, a tired fish is netted without another key.
+            beside = h.Wind > 0 && Fight.Nettable(h.Feet) && Fight.LineOut < Fight.Least(soft) + 0.35f ? beside + dt : 0;
+            if (close || beside > 0.5f || h.Net && Fight.Nettable(h.Feet)) Land();
             else if (h.Net) Say(What.Missed, Fight.Strength >= 0.4f ? "It is still too strong for the net." : "Bring it closer to the net.");
         }
 

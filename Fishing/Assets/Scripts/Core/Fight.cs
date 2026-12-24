@@ -32,7 +32,9 @@ namespace Fishing.Core
         public bool InPlants, Snagged, Airborne;
         /// <summary>Metres a second at which the brake is giving line.</summary>
         public float Slip;
-        public float Seconds, Slack;
+        public float Seconds;
+        /// <summary>Metres of line that hang loose between the tip and the fish, and for how many seconds they have.</summary>
+        public float Loose, Slack;
         /// <summary>The largest share of its limit that any part carries, and which part that is.</summary>
         public float Load; public Part Weakest;
         /// <summary>How each part stands, as a share of its limit.</summary>
@@ -47,7 +49,7 @@ namespace Fishing.Core
         {
             Kind = kind; Weight = weight; At = at; LineOut = lineOut; this.rod = rod; this.reel = reel; this.leader = leader; this.hook = hook; this.r = r;
             // A hook holds by the depth of its bend, up to what the skin of the mouth can bear.
-            grip = kind.Lips * (float)Math.Pow(weight, 0.45) * M.Clamp(0.45f + hook.Gape / Math.Max(4, kind.MouthMm(weight)) * 1.1f, 0.45f, 1.15f) * r.Range(0.75f, 1.2f);
+            grip = kind.Lips * (float)Math.Pow(weight, 0.45) * M.Clamp(0.45f + hook.Gape / Math.Max(4, kind.MouthMm(weight)) * 1.1f, 0.45f, 1.15f) * r.Range(1.05f, 1.6f);
         }
 
         /// <summary>Kilograms at which each part gives way today.</summary>
@@ -57,6 +59,9 @@ namespace Fishing.Core
         public bool Nettable(Vector3 angler) => Strength < 0.4f && At.Y > -1 && new Vector2(At.X - angler.X, At.Z - angler.Z).Length() < 4.2f;
         /// <summary>A small fish can simply be lifted out.</summary>
         public bool Liftable => Weight < 0.35f && Weight * 2.2f < Math.Min(leader.Strength, Math.Min(reel.LineLoad, grip));
+
+        /// <summary>The shortest that the line is wound: a fish too heavy to lift stays in the water under the tip, where the net reaches it.</summary>
+        public float Least(Vector3 tip) => Liftable ? 0.6f : Math.Max(0.6f, tip.Y + 0.3f);
 
         /// <param name="tip">Where the rod's tip is.</param>
         /// <param name="axis">The direction in which the rod points, from grip to tip.</param>
@@ -90,6 +95,8 @@ namespace Fishing.Core
 
             // The brake holds until its setting is passed. A worn one sticks and lets go in jerks.
             float hold = reel.MaxBrake * brake * G * (1 + reel.Brake * 0.35f * (float)Math.Sin(Seconds * 31));
+            // Close to the angler, a hand on the spool gives line long before anything breaks: nobody hoists a fish out by the leader.
+            if (LineOut < rod.Kind.Length * 1.6f && At.Y > -1.2f) hold = Math.Min(hold, 0.5f * G * Math.Min(Math.Min(leader.Strength * 0.92f, hook.Strength), Math.Min(Math.Min(rod.Load, reel.Load), Math.Min(reel.LineLoad, grip))));
             if (Pull > hold)
             {
                 float give = Math.Min((Pull - hold) / spring, 14 * dt);
@@ -100,7 +107,7 @@ namespace Fishing.Core
             else if (wind > 0)
             {
                 float carry = Math.Max(0, 1 - Pull / (reel.Load * G));
-                LineOut = Math.Max(0.6f, LineOut - reel.Speed * 2.1f * wind * carry * dt);
+                LineOut = Math.Max(Math.Min(LineOut, Least(tip)), LineOut - reel.Speed * 2.1f * wind * carry * dt);
                 reel.Gears = Math.Min(1, reel.Gears + dt * wind * (1 + 2 * reel.Grease) * (float)Math.Pow(Pull / G / reel.Kind.Brake, 2) / 5400);
                 WearByTurning(reel, wind * dt);
             }
@@ -121,8 +128,8 @@ namespace Fishing.Core
             if (Speed.Length() > 9) Speed *= 9 / Speed.Length();
             At += Speed * dt;
             if (At.Y < -bed + 0.06f) { At.Y = -bed + 0.06f; if (Speed.Y < 0) Speed.Y = 0; }
-            // Only a jump, or a line that can carry its weight, takes a fish out of the water.
-            if (At.Y > -0.05f && Mood != Mood.Jump && !Airborne && Pull * along.Y < Weight * G * 1.1f) { At.Y = -0.05f; if (Speed.Y > 0) Speed.Y = 0; }
+            // Only a jump, or a line that can carry its weight, takes a fish out of the water. Far from the angler it comes along the surface: a light fish would fly past the rod, and leave the line slack.
+            if (At.Y > -0.05f && Mood != Mood.Jump && !Airborne && (!Liftable || Pull * along.Y < Weight * G * 1.1f || LineOut > Math.Max(rod.Kind.Length * 1.2f, tip.Y + 0.8f))) { At.Y = -0.05f; if (Speed.Y > 0) Speed.Y = 0; }
             if (Lake.FromShore(At.X, At.Z) > -0.4f && !Airborne) { var inward = -Vector3.Normalize(new Vector3(At.X, 0, At.Z)); At += inward * 0.6f * dt; Speed += inward * 1.5f * dt; }
 
             // Swimming hard costs strength, and being dragged costs a little more.
@@ -139,9 +146,9 @@ namespace Fishing.Core
                         if (r.Chance(0.05f + 0.25f * LeaderLoad, dt)) { Over = End.Broke; BrokePart = Part.Leader; return; }
                     }
 
-            // A slack line lets a fish shake the hook out.
-            Slack = Pull < 0.15f ? Slack + dt : 0;
-            if (Slack > 0.5f && r.Chance((Mood == Mood.Shake || Mood == Mood.Jump ? 0.5f : 0.1f) * (0.4f + Strength), dt)) Over = End.ThrewHook;
+            // A line that hangs loose for more than a moment lets a fish shake the hook out. A small fish hardly pulls, but its line is not loose for that.
+            Loose = Math.Max(0, LineOut - (tip - At).Length()); Slack = Loose > 0.25f ? Slack + dt : Math.Max(0, Slack - 4 * dt);
+            if (Slack > 1.5f && r.Chance((Mood == Mood.Shake || Mood == Mood.Jump ? 0.25f : 0.07f) * (0.4f + Strength), dt)) Over = End.ThrewHook;
         }
 
         public static void WearByTurning(OwnReel reel, float turning)
@@ -171,7 +178,7 @@ namespace Fishing.Core
             rod.Guides = Math.Min(1, rod.Guides + dt * RodLoad / 60000);
             reel.LineWear = Math.Min(1, reel.LineWear + dt * ((float)Math.Pow(LineLoad, 3) * (1 + 2 * rod.Guides) + (weed > 0.4f ? 0.4f * LineLoad : 0)) / 5400);
             if (Load > 1 && r.Chance((Load - 1) * 25 + 0.6f, dt)) { Over = End.Broke; BrokePart = Weakest; }
-            else if (Pull / G > grip && r.Chance((Pull / G / grip - 1) * 6 + 0.1f, dt)) { Over = End.ToreOut; BrokePart = Part.Mouth; }
+            else if (Pull / G > grip && r.Chance((Pull / G / grip - 1) * 4 + 0.05f, dt)) { Over = End.ToreOut; BrokePart = Part.Mouth; }
         }
 
         void Think(float dt, Vector3 tip, Vector3 angler, float bed, float weed)

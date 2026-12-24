@@ -21,7 +21,7 @@ namespace Fishing.View
         readonly GameObject blank, grip, drawn; readonly Transform crank, rotor; readonly Person arms; readonly Mesh blankMesh, line; readonly Transform bobber, hook; readonly GameObject[] baits; readonly Material lineSkin;
         Vector3[] rest, restN, bent, bentN; readonly Vector3[] nodes = new Vector3[Nodes + 1]; readonly Vector3[] ways = new Vector3[Nodes + 1]; readonly List<float> rings = new List<float>();
         readonly List<Vector3> path = new List<Vector3>(), p = new List<Vector3>(); readonly List<Color> c = new List<Color>(); readonly List<int> t = new List<int>();
-        string madeRod, madeFloat; float length, yaw, pitch, turned, pull, cranking, forward; Vector3 hang, hangSpeed, up, gripAt, force; bool begun;
+        string madeRod, madeFloat; float length, yaw, pitch, turned, pull, cranking, forward, low = 38, sweep; bool fought; Vector3 hang, hangSpeed, up, gripAt, force; bool begun;
 
         static void Hand(GameObject g) { g.layer = WaterView.HandLayer; foreach (Transform x in g.transform) Hand(x.gameObject); }
 
@@ -48,7 +48,7 @@ namespace Fishing.View
             s = new Shape(); s.Tube(new[] { V(0, 0, -0.06f), V(0, 0, 0.085f) }, new[] { 0.0125f, 0.0125f }, 12); s.Tube(new[] { V(0, -0.012f, 0.012f), V(0, -0.045f, 0.018f), V(0, -0.075f, 0.03f) }, new[] { 0.008f, 0.007f, 0.011f }, 8); s.Tube(new[] { V(0, -0.085f, -0.022f), V(0, -0.085f, -0.012f), V(0, -0.085f, 0.030f), V(0, -0.085f, 0.038f) }, new[] { 0.012f, 0.023f, 0.026f, 0.02f }, 16, 1, 1, true); s.Tube(new[] { V(0, -0.012f, -0.035f), V(0, -0.012f, 0.06f) }, new[] { 0.005f, 0.005f }, 6); Landscape.Still("seat", s.Make("seat"), dark, g);
             var rotor = new GameObject("rotor"); rotor.transform.SetParent(g, false); rotor.transform.localPosition = V(0, -0.085f, 0.04f); s = new Shape(); s.Tube(new[] { V(0, 0, 0), V(0, 0, 0.018f) }, new[] { 0.027f, 0.029f }, 18, 1, 1, true); foreach (int q in new[] { -1, 1 }) s.Tube(new[] { V(q * 0.027f, 0, 0.01f), V(q * 0.033f, 0, 0.03f), V(q * 0.031f, 0, 0.052f) }, new[] { 0.005f, 0.005f, 0.004f }, 7); var arc = new List<Vector3>(); var thin = new List<float>(); for (int i = 0; i <= 10; i++) { float a = Mathf.PI * i / 10; arc.Add(V(Mathf.Cos(a) * 0.032f, Mathf.Sin(a) * 0.035f, 0.052f + 0.012f * Mathf.Sin(a))); thin.Add(0.0011f); } s.Tube(arc, thin, 5); Landscape.Still("rotor", s.Make("rotor"), metal, rotor.transform);
             s = new Shape(); s.Tube(new[] { V(0, -0.085f, 0.056f), V(0, -0.085f, 0.061f), V(0, -0.085f, 0.062f), V(0, -0.085f, 0.084f), V(0, -0.085f, 0.085f), V(0, -0.085f, 0.092f) }, new[] { 0.022f, 0.022f, 0.0185f, 0.0185f, 0.0215f, 0.018f }, 20, 1, 1, true); Landscape.Still("spool", s.Make("spool"), Art.Plain(new Color(0.34f, 0.36f, 0.35f), 0.45f), g);
-            var crank = new GameObject("crank"); crank.transform.SetParent(g, false); crank.transform.localPosition = V(-0.026f, -0.085f, 0.004f); s = new Shape(); s.Tube(new[] { V(0.01f, 0, 0), V(-0.026f, 0, 0) }, new[] { 0.004f, 0.004f }, 7); s.Tube(new[] { V(-0.024f, 0, 0), V(-0.027f, -0.05f, 0) }, new[] { 0.0045f, 0.0035f }, 7); s.Tube(new[] { V(-0.024f, -0.05f, 0), V(-0.030f, -0.05f, 0), V(-0.052f, -0.05f, 0), V(-0.056f, -0.05f, 0) }, new[] { 0.004f, 0.008f, 0.009f, 0.005f }, 10, 1, 1, true); Landscape.Still("crank", s.Make("crank"), metal, crank.transform);
+            var crank = new GameObject("crank"); crank.transform.SetParent(g, false); crank.transform.localPosition = V(-0.026f, -0.085f, 0.004f); s = new Shape(); s.Tube(new[] { V(0.01f, 0, 0), V(-0.018f, 0, 0), V(-0.0225f, -0.0015f, 0), V(-0.0245f, -0.006f, 0), V(-0.027f, -0.05f, 0) }, new[] { 0.004f, 0.004f, 0.0042f, 0.0042f, 0.0036f }, 12); s.Tube(new[] { V(-0.024f, -0.05f, 0), V(-0.029f, -0.05f, 0), V(-0.032f, -0.05f, 0), V(-0.044f, -0.05f, 0), V(-0.056f, -0.05f, 0), V(-0.060f, -0.05f, 0) }, new[] { 0.004f, 0.0075f, 0.0092f, 0.0092f, 0.0096f, 0.0065f }, 18, 1, 1, true); Landscape.Still("crank", s.Make("crank"), metal, crank.transform);
             return (crank.transform, rotor.transform);
         }
 
@@ -107,8 +107,10 @@ namespace Fishing.View
             if (trip.Rod.Id != madeRod) Build(trip.Rod.Kind); if (trip.Rig.FloatId != madeFloat) BuildFloat(trip.Rig.Float);
             if (!begun) { yaw = who.Yaw; pitch = who.Pitch; }
             yaw = Mathf.LerpAngle(yaw, who.Yaw, 1 - Mathf.Exp(-dt * 11)); pitch = Mathf.Lerp(pitch, who.Pitch, 1 - Mathf.Exp(-dt * 11));
-            Raised = Mathf.MoveTowards(Raised, raise ? 1 : 0, dt * (raise ? Raised < 0.45f ? 4.5f : 1.8f : 1.6f)); if (threw) forward = 1; forward = Mathf.MoveTowards(forward, 0, dt * 1.5f); Back = Mathf.MoveTowards(Back, power > 0 ? 0.35f + 0.65f * power : 0, dt * (power > 0 ? 3 : 7));
-            float low = trip.Doing == Doing.Fighting ? 34 : trip.Doing == Doing.Ready ? 38 : 20, angle = Mathf.Lerp(low, 74, Mathf.SmoothStep(0, 1, Raised)); angle = Mathf.Lerp(angle, 128, Mathf.SmoothStep(0, 1, Back)); angle = Mathf.Lerp(angle, 8, Mathf.Sin(forward * Mathf.PI) * 0.9f);
+            // A strike goes through to its end, however short the button is pressed. With a fish on, the rod comes down only as fast as the line comes in or the fish takes it, so that the line stays tight.
+            bool fights = trip.Doing == Doing.Fighting; if (fights && !fought) sweep = 0.35f; fought = fights; sweep -= dt; if (fights && sweep > 0) raise = true; float down = fights ? 1.6f * Mathf.Clamp01(1 - trip.Fight.Loose / 0.25f) : 1.6f;
+            Raised = Mathf.MoveTowards(Raised, raise ? 1 : 0, dt * (raise ? Raised < 0.45f ? 4.5f : 1.8f : down)); if (threw) forward = 1; forward = Mathf.MoveTowards(forward, 0, dt * 1.5f); Back = Mathf.MoveTowards(Back, power > 0 ? 0.35f + 0.65f * power : 0, dt * (power > 0 ? 3 : 7));
+            low = Mathf.MoveTowards(low, fights ? 34 : trip.Doing == Doing.Ready ? 38 : 20, dt * 40); float angle = Mathf.Lerp(low, 74, Mathf.SmoothStep(0, 1, Raised)); angle = Mathf.Lerp(angle, 128, Mathf.SmoothStep(0, 1, Back)); angle = Mathf.Lerp(angle, 8, Mathf.Sin(forward * Mathf.PI) * 0.9f);
             var body = Quaternion.Euler(Mathf.Clamp(pitch, -50, 60) * 0.55f, yaw, 0); var level = Quaternion.Euler(Mathf.Clamp(pitch, -40, 55) * 0.35f, yaw, 0);
             gripAt = who.Eye.transform.position + body * new Vector3(0.20f - 0.03f * Raised + 0.05f * Back, -0.25f + 0.04f * Raised + 0.13f * Back, 0.60f - 0.08f * Raised - 0.22f * Back);
             var turn = level * Quaternion.Euler(-angle, -2.4f + 4 * Back, 0); Axis = turn * Vector3.forward; up = turn * Vector3.up; Tip = gripAt + Axis * trip.Rod.Kind.Length;
@@ -165,7 +167,7 @@ namespace Fishing.View
             }
             else
             {
-                var f = U(trip.Fight.At); InWater = f.y < 0 && from.y > 0; Entry = InWater ? Vector3.Lerp(from, f, from.y / (from.y - f.y)) : f; float slack = Mathf.Max(0, trip.Fight.LineOut - Vector3.Distance(from, f)); Sag(from, InWater ? Entry : f, 0.004f + slack, 0.004f);
+                var f = U(trip.Fight.At); InWater = f.y < 0 && from.y > 0; Entry = InWater ? Vector3.Lerp(from, f, from.y / (from.y - f.y)) : f; Sag(from, InWater ? Entry : f, 0.004f + trip.Fight.Loose, 0.004f);
                 var b = U(trip.Float); bool over = b.y > 0; bobber.gameObject.SetActive(over); if (over) Float(b, Quaternion.FromToRotation(Vector3.up, (from - b).normalized), Mathf.Clamp(Vector3.Distance(b, eye.transform.position) / 6 * view, 1, 2.5f)); hook.gameObject.SetActive(false); hang = f; hangSpeed = Vector3.zero;
             }
             Ribbon(eye, trip.Reel.Line.Thick / 1000);
@@ -176,7 +178,14 @@ namespace Fishing.View
         /// <summary>Line that is longer than the way hangs through, and lies down on the water.</summary>
         void Sag(Vector3 a, Vector3 b, float slack, float floor)
         {
-            float span = Vector3.Distance(a, b), deep = Mathf.Min(span * 0.45f, Mathf.Sqrt(0.375f * span * slack)) + span * 0.004f; const int n = 28;
+            float span = Vector3.Distance(a, b), deep = Mathf.Min(span * 0.45f, Mathf.Sqrt(0.375f * span * slack)) + span * 0.004f; const int n = 28; float high = a.y - floor, flat = Mathf.Max(0.01f, new Vector2(b.x - a.x, b.z - a.z).magnitude);
+            // Too long to hang free, it comes down in a soft curve that lies on the water from "touch" on, and floats straight to its end from there.
+            if (b.y < floor + 0.02f && high > 0.2f && deep > high / 4)
+            {
+                float touch = Mathf.Clamp(2 * high * high / (3 * (slack + high * high / (2 * flat))), flat * 0.12f, flat);
+                for (int i = 1; i <= n; i++) { float q = Mathf.Pow(i / (float)n, 1.4f), up = Mathf.Max(0, 1 - q * flat / touch); var v = Vector3.Lerp(a, b, q); v.y = floor + high * up * up; path.Add(v); }
+                return;
+            }
             for (int i = 1; i <= n; i++) { float q = i / (float)n; var v = Vector3.Lerp(a, b, q) + Vector3.down * (4 * q * (1 - q) * deep); if (v.y < floor) v.y = floor; path.Add(v); }
         }
 

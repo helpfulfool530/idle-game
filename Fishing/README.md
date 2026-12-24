@@ -8,7 +8,8 @@ Cedar Hollow Lake, a made-up lake in the Cascade foothills, fished with a float.
 - **Tackle.** Rod, reel, main line, float, leader and hook each have a strength in kilograms. In a fight the load on the
   weakest one is shown, and that one breaks. Rods, reels and line wear: a worn blank cannot be mended, the rest can.
 - **The friction brake** gives line when the pull passes its setting. Closed, the leader breaks; open, the fish takes
-  all the line or the slack lets it shake the hook out.
+  all the line or the slack lets it shake the hook out. Within a few metres of the angler a
+  hand on the spool gives line in time, so nothing breaks while a fish is lifted out or brought to the net.
 - **Fish** are always somewhere. Each shoal looks for water of the depth, warmth, light and cover that its kind likes,
   changes place through the day, tires of being frightened and comes to groundbait. A bite depends on where the hook
   hangs, the bait, the size of the hook against the mouth, and how easily the leader is seen.

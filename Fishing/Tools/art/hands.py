@@ -63,9 +63,9 @@ for f in range(1, 6):
     if f > 1: red += np.exp(-((z + 1) / 7) ** 2 - (np.linalg.norm(q - (z / mm)[..., None] * w, axis=2) * mm / 11) ** 2) * body * 0.7
     # The nail.
     a, e = bone[f'finger{f}-3.R']; w = norm(e - a); back = -norm(inner - w * (inner @ w)); side = np.cross(w, back); here = mine == f * 10 + 3; q = place - a; z = along(q, w) * mm; x = along(q, side) * mm; up = along(q, back) * mm; end = np.percentile(z[here & on], 99.7); mid = np.median(x[here & on & (z > end - 9) & (z < end - 3)])
-    x = x - mid; half = np.percentile(np.abs(x[here & on & (z > end - 9) & (z < end - 4)]), 97); hw = half * 0.80; long = {1: 14.0, 2: 11.0, 3: 11.5, 4: 11.0, 5: 8.8}[f]; d = end - z; k = np.clip(np.abs(x) / hw, 0, 1.4)
+    x = x - mid; half = np.percentile(np.abs(x[here & on & (z > end - 9) & (z < end - 4)]), 97); hw = half * 0.74; long = {1: 14.0, 2: 11.0, 3: 11.5, 4: 11.0, 5: 8.8}[f]; d = end - z; k = np.clip(np.abs(x) / hw, 0, 1.4)
     edge = np.minimum(np.minimum(long - 2.0 * k ** 2 - d, (d - 0.5 - 1.7 * k ** 2)), (hw - np.abs(x)) * 0.9); top = here & (up > 0); plate = smooth(-0.05, 0.30, edge) * top
-    ring = np.exp(-((edge + 0.05) / 0.28) ** 2) * top * (d > 1.6); lip = np.exp(-((edge + 0.85) / 0.55) ** 2) * top * (d > 1.6); height = height * (1 - plate) + plate * (0.05 + 0.006 * np.cos(x * 2 * np.pi / 0.55)) - ring * 0.30 + lip * 0.16; shade *= 1 - 0.30 * ring; nail = np.maximum(nail, plate)
+    ring = np.exp(-((edge + 0.05) / 0.28) ** 2) * top * (d > 1.6); lip = np.exp(-((edge + 0.85) / 0.55) ** 2) * top * (d > 1.6); height = height * (1 - plate) + plate * (0.05 + 0.006 * np.cos(x * 2 * np.pi / 0.55)) - ring * 0.16 + lip * 0.12; shade *= 1 - 0.13 * ring; nail = np.maximum(nail, plate)
     pale += plate * smooth(3.0, 0.6, (long - d) + 1.1 * k ** 2 * 3) * 0.55; tip += plate * smooth(1.35, 0.85, d - 0.5 - 1.7 * k ** 2); red += here * smooth(9, 2, d) * (1 - plate) * 0.55; fine *= 1 - plate
 
 # The back of the hand: tendons to the four knuckles, and veins that wander.
@@ -81,7 +81,7 @@ vein *= back; height += 0.15 * vein
 
 # The net of the skin: small cells between fine lines, and longer folds.
 step = 0.85e-3 / np.median(dot[on]); gy, gx = np.mgrid[0:H + step:step, 0:W + step:step]; pts = np.stack([gx, gy], 2).reshape(-1, 2) + rng.uniform(-0.42, 0.42, (gx.size, 2)) * step; Y, X2 = np.mgrid[0:H, 0:W]; dd, _ = cKDTree(pts).query(np.stack([X2, Y], 2).reshape(-1, 2), k=2, workers=-1); net = np.clip((dd[:, 1] - dd[:, 0]) / step / 0.5, 0, 1).reshape(H, W)
-fine *= 0.35 + 0.65 * smooth(5, 75, along(place - hand, ahead) * mm); height += fine * (0.036 * net + 0.030 * wob2 + 0.034 * noise(0.9, 7))
+fine *= 0.35 + 0.65 * smooth(5, 75, along(place - hand, ahead) * mm); height += fine * (0.026 * net + 0.022 * wob2 + 0.022 * noise(0.9, 7))
 
 wrist = smooth(-0.012, 0.022, along(place - hand, ahead)); height *= wrist; wash = wrist[..., None]
 skin = Image.open(io.BytesIO(open(os.path.join(OUT, 'skin_tom.bytes'), 'rb').read())).convert('RGB'); S = skin.width; c = np.asarray(skin.resize((W, H), Image.BICUBIC, box=(u0 * S, (1 - v1) * S, u1 * S, (1 - v0) * S))).astype(np.float64) / 255; plain = c.copy(); c = c[ys, xs][pick]

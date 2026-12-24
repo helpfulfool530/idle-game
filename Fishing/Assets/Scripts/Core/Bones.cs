@@ -82,6 +82,14 @@ namespace Fishing.Core
             var turn = Look(Vector3.Normalize(along), into) * Quaternion.Conjugate(palm[s]); var a = arm[s]; var wrist = place + Vector3.Transform(Head[a.End] - middle[s] - outward[s] * thick, turn); Reach(a, wrist, turn, elbow, 0.3f, 0.75f);
         }
 
+        /// <summary>Moves some angles in smaller and smaller steps for as long as that makes the hold better.</summary>
+        static float[] Settle(float[] at, Func<float[], float> cost)
+        {
+            float best = cost(at);
+            for (float step = 8; step > 0.3f;) { bool better = false; for (int i = 0; i < at.Length; i++) foreach (float by in new[] { step, -step }) { at[i] += by; float c = cost(at); if (c < best - 1e-5f) { best = c; better = true; } else at[i] -= by; } if (!better) step /= 2; }
+            return at;
+        }
+
         /// <summary>One hand closed around a bar: how the bar lies in the palm, and how each joint is bent for it.</summary>
         sealed class Grip { public Quaternion Palm; public Vector3 Bar; public int[] Joints; public Quaternion[] Bends; }
         /// <summary>The grips found so far, for all hands of the same build.</summary>
@@ -115,8 +123,6 @@ namespace Fishing.Core
             g.Palm = Look(way, into); g.Bar = bar; float[] Easy(int f) => f == 2 ? new[] { 0f, 46, 68, 30 } : f == 3 ? new[] { 0f, 58, 78, 38 } : f == 4 ? new[] { 0f, 66, 84, 42 } : new[] { 0f, 70, 86, 44 };
             // How far a piece of a finger is from the middle of the bar.
             float Near(Vector3 a, Vector3 b) { float least = 9; for (int i = 0; i <= 6; i++) { var p = Vector3.Lerp(a, b, i / 6f) - bar; least = MathF.Min(least, (p - way * Math.Clamp(Vector3.Dot(p, way), -half, half)).Length()); } return least; }
-            // Moves the angles in smaller and smaller steps for as long as that makes the hold better.
-            float[] Settle(float[] at, Func<float[], float> cost) { float best = cost(at); for (float step = 8; step > 0.3f;) { bool better = false; for (int i = 0; i < at.Length; i++) foreach (float by in new[] { step, -step }) { at[i] += by; float c = cost(at); if (c < best - 1e-5f) { best = c; better = true; } else at[i] -= by; } if (!better) step /= 2; } return at; }
             for (int f = 2; f <= 5; f++)
             {
                 if (tips)
@@ -189,6 +195,54 @@ namespace Fishing.Core
             var flex = Vector3.Normalize(Vector3.Cross(w, Vector3.Normalize(o * 0.6f + Vector3.Cross(o, w) * hand))); Bend(Of("finger1-2", s), flex, thumb * 0.6f); Bend(Of("finger1-3", s), flex, thumb); Solve();
         }
 
+        /// <summary>How a hand lies on something of any shape: how far the palm keeps away from it, and how the fingers are bent.</summary>
+        static readonly (float, float)[] Palm = { (0.35f, 0.0240f), (0.5f, 0.0225f), (0.65f, 0.0200f), (0.8f, 0.0220f), (0.92f, 0.0235f), (1.04f, 0.0235f) };
+        sealed class Lay { public float Off; public readonly int[] Joints = new int[15]; public readonly Quaternion[] Bends = new Quaternion[15]; }
+        readonly Dictionary<(int, float, float, bool), Lay> lays = new Dictionary<(int, float, float, bool), Lay>();
+
+        /// <summary>
+        /// Holds something whose skin is known only by its distance from a place, negative inside. The palm is set down on it, and then every finger moves from its
+        /// ease (as in <see cref="Fingers"/>) until it lies on the skin and nothing of it is inside. "Press" says how much the thumb wants to touch. What was found is kept under the key.
+        /// </summary>
+        void Lie((int, float, float, bool) key, int s, Vector3 place, Vector3 along, Vector3 into, float thick, Vector3 elbow, float[] ease, float press, Func<Vector3, float> skin)
+        {
+            if (!lays.TryGetValue(key, out var l))
+            {
+                if (lays.Count > 60) lays.Clear(); lays[key] = l = new Lay(); int wrist = Of("wrist", s); var o = outward[s];
+                for (int k = 0; k < 12; k++)
+                {
+                    Hold(s, place, along, into, thick + l.Off, elbow); float deep = 0; void Skin(Vector3 rest, float r) => deep = MathF.Max(deep, r - skin(At[wrist] + Vector3.Transform(rest - Head[wrist], Turn[wrist])));
+                    // The palm's flesh over the bones, from the wrist up to the roots of the fingers and between them.
+                    for (int f = 2; f <= 5; f++) for (int web = 0; web < (f < 5 ? 2 : 1); web++) { var root = Head[Of("finger" + f + "-1", s)]; if (web == 1) root = (root + Head[Of("finger" + (f + 1) + "-1", s)]) / 2; foreach (var (up, flesh) in Palm) Skin(Vector3.Lerp(Head[wrist], root, up) + o * flesh, 0); }
+                    Skin(Head[Of("finger1-1", s)] + o * 0.004f, 0.0165f); if (deep < 0.0003f) break; l.Off += deep;
+                }
+                for (int f = 1; f <= 5; f++)
+                {
+                    int i1 = Of("finger" + f + "-1", s), i2 = Of("finger" + f + "-2", s), i3 = Of("finger" + f + "-3", s), n = f * 3 - 3; var from = At[i1]; var turn = Turn[Parent[i1]]; var b1 = Tail[i1] - Head[i1]; var b2 = Tail[i2] - Head[i2]; var b3 = Tail[i3] - Head[i3]; var w1 = Vector3.Normalize(b1);
+                    Quaternion By(Vector3 axis, float degrees) => Quaternion.CreateFromAxisAngle(axis, degrees * MathF.PI / 180); Vector3 Hinge(Vector3 b, Vector3 to) => Vector3.Normalize(Vector3.Cross(Vector3.Normalize(b), to)); l.Joints[n] = i1; l.Joints[n + 1] = i2; l.Joints[n + 2] = i3;
+                    var up = Vector3.Normalize(Head[Of("finger3-1", s)] - Head[wrist]); float hand = Vector3.Dot(Vector3.Cross(up, w1), o) > 0 ? -1 : 1; var side = Hinge(b1, o); var flex = Hinge(b1, Vector3.Normalize(o * 0.6f + Vector3.Cross(o, w1) * hand)); bool thumb = f == 1;
+                    // The bones of the fingers run near their backs: the flesh is a row of balls beside the bone, "front" thick toward the palm's side and 4 mm at the back. The thumb is round about its bone.
+                    float size = f == 5 ? 0.75f : f == 4 ? 0.93f : 1; Vector3 Front(Vector3 b) { b = Vector3.Normalize(b); return Vector3.Normalize(o - b * Vector3.Dot(o, b)); } var o1 = Front(b1); var o2 = Front(b2); var o3 = Front(b3);
+                    var rest = thumb ? new[] { ease[4], ease[5], ease[6] * 0.6f, ease[6] } : new[] { 0, ease[0] + ease[3] * (f - 2), ease[1] + ease[3] * (f - 2), ease[2] + ease[3] * (f - 2) };
+                    float Cost(float[] q)
+                    {
+                        l.Bends[n] = thumb ? By(o, hand * q[0]) * By(side, q[1]) : By(o, q[0]) * By(side, q[1]); l.Bends[n + 1] = By(thumb ? flex : Hinge(b2, o), q[2]); l.Bends[n + 2] = By(thumb ? flex : Hinge(b3, o), q[3]);
+                        var q1 = turn * l.Bends[n]; var q2 = q1 * l.Bends[n + 1]; var p1 = from + Vector3.Transform(b1, q1); var p2 = p1 + Vector3.Transform(b2, q2); var p3 = p2 + Vector3.Transform(b3, q2 * l.Bends[n + 2]); float cost = 0;
+                        var q3 = q2 * l.Bends[n + 2]; (Vector3 at, float r) Ball(Vector3 a, Vector3 b, Vector3 bone, Quaternion q, float t, float front) { var at = Vector3.Lerp(a, b, t); if (thumb) return (at, front); front *= size; return (at + Vector3.Transform(bone, q) * (front - 0.004f) / 2, (front + 0.004f) / 2); }
+                        void Along(Vector3 a, Vector3 b, Vector3 bone, Quaternion q, float first, float last, float f0, float f1) { for (float t = first; t <= last; t += 0.25f) { var (at, r) = Ball(a, b, bone, q, t, f0 + (f1 - f0) * t); float deep = r - skin(at); if (deep > 0) cost += deep * 4000; } }
+                        if (thumb) { Along(from, p1, o1, q1, 0.25f, 1, 0.0165f, 0.0125f); Along(p1, p2, o2, q2, 0, 1, 0.0140f, 0.0128f); Along(p2, p3, o3, q3, 0, 0.8f, 0.0128f, 0.0112f); }
+                        else { Along(from, p1, o1, q1, 0.25f, 1, 0.0180f, 0.0160f); Along(p1, p2, o2, q2, 0, 1, 0.0158f, 0.0125f); Along(p2, p3, o3, q3, 0, 1, 0.0125f, 0.0050f); }
+                        var pad = Ball(p2, p3, o3, q3, 0.5f, thumb ? 0.0120f : 0.0100f);
+                        cost += MathF.Max(0, skin(pad.at) - pad.r) * (thumb ? press : 150); for (int i = 0; i < 4; i++) cost += (q[i] - rest[i]) * (q[i] - rest[i]) * (thumb ? 0.003f : i == 0 ? 0.04f : 0.004f);
+                        if (thumb) { if (MathF.Abs(q[0]) > 45) cost += (MathF.Abs(q[0]) - 45) * 2; if (q[1] < -35) cost += (-35 - q[1]) * 2; if (q[1] > 50) cost += (q[1] - 50) * 2; } else if (q[1] < -22) cost += (-22 - q[1]) * 2; if (q[2] < -4) cost += (-4 - q[2]) * 2; if (q[3] < -8) cost += (-8 - q[3]) * 2; return cost;
+                    }
+                    // From its ease and from two others, because from one side a finger can be caught on the wrong side of a thin body.
+                    float[] best = null; float least = 1e9f; foreach (var by in thumb ? new[] { (0f, 0f), (-30f, -25f), (30f, -25f), (0f, 30f) } : new[] { (0f, 0f), (0f, -25f), (0f, 25f) }) { var q = Settle(new[] { rest[0] + by.Item1, rest[1] + by.Item2, thumb ? rest[2] : MathF.Max(0, rest[2] + by.Item2), rest[3] }, Cost); float c = Cost(q); if (c < least) { least = c; best = q; } } Cost(best);
+                }
+            }
+            Hold(s, place, along, into, thick + l.Off, elbow); for (int i = 0; i < 15; i++) bend[l.Joints[i]] = l.Bends[i]; Solve();
+        }
+
         // What an angler does with these bones.
 
         /// <summary>Stands or walks: how far along the step is, how much it walks (0 to 1), how far the knees give, how the back leans, how far the head looks down.</summary>
@@ -229,16 +283,24 @@ namespace Fishing.Core
         public void Carry(Vector3 middle, Vector3 ahead, Vector3 back, float metres, Func<float, (float ahead, float axis, float deep, float wide)> girth, bool shown = false)
         {
             back = Vector3.Normalize(back - ahead * Vector3.Dot(back, ahead)); var near = Vector3.Normalize(Vector3.Cross(ahead, back)); if (near.Z > 0) near = -near; bool small = metres < Small; var g = girth(small ? 0.46f : 0.62f);
+            // The fish's skin: an ellipse at each place along it.
+            const int cuts = 24; var cut = new (float ahead, float axis, float deep, float wide)[cuts + 1]; for (int i = 0; i <= cuts; i++) cut[i] = girth(i / (float)cuts); float first = cut[0].ahead, whole = cut[cuts].ahead - first;
+            float Skin(Vector3 p)
+            {
+                p = (p - middle) / metres; float a = Vector3.Dot(p, ahead), q = Math.Clamp((a - first) / whole, 0, 1) * cuts; int i = Math.Min((int)q, cuts - 1); q -= i; var c = cut[i]; var d = cut[i + 1]; float beyond = MathF.Max(MathF.Max(first - a, a - first - whole), 0);
+                float deep = MathF.Max(0.004f, c.deep + (d.deep - c.deep) * q), wide = MathF.Max(0.003f, c.wide + (d.wide - c.wide) * q), y = Vector3.Dot(p, back) - c.axis - (d.axis - c.axis) * q, x = Vector3.Dot(p, near); float k = MathF.Sqrt(x * x / (wide * wide) + y * y / (deep * deep)), k2 = MathF.Sqrt(x * x / (wide * wide * wide * wide) + y * y / (deep * deep * deep * deep)); float off = k2 < 1e-4f ? -MathF.Min(deep, wide) : k * (k - 1) / k2;
+                return (beyond > 0 ? MathF.Sqrt(beyond * beyond + MathF.Max(0, off) * MathF.Max(0, off)) : off) * metres;
+            }
             if (small)
             {
                 // It lies in the open palm and on the fingers, its side toward the eyes, and nothing is before it. The other hand hangs. For others to see ("shown"), the palm tips away from the body and the fingers lie flat, so that they do not hide it.
                 var under = shown ? back * 0.85f - near * 0.53f : back * 0.80f + near * 0.60f; float up = Vector3.Dot(under, back), side = Vector3.Dot(under, near), half = MathF.Sqrt(up * up * g.deep * g.deep + side * side * g.wide * g.wide) * metres; float thin = Math.Clamp((0.23f - metres) / 0.08f, 0, 1); var fingers = shown ? back * -0.53f - near * 0.85f : back * 0.60f - near * 0.80f;
-                Hold(0, middle + ahead * (g.ahead * metres) + back * (g.axis * metres) - fingers * (shown ? 0.040f : 0.030f * thin), ahead, under, half * 0.96f, new Vector3(-0.35f, -1, 0.1f)); if (shown) Fingers(0, 4, 8, 6, 2, -24, 6, 8); else Fingers(0, 16 + 8 * thin, 24 + 8 * thin, 16, 3, 2 - 30 * thin, 26 - 20 * thin, 8);
+                Lie((0, metres, g.deep, shown), 0, middle + ahead * (g.ahead * metres) + back * (g.axis * metres) - fingers * (shown ? 0.040f : 0.030f * thin), ahead, under, half * 0.96f, new Vector3(-0.35f, -1, 0.1f), shown ? new[] { 4f, 8, 6, 2, -24, 6, 8 } : new[] { 16 + 8 * thin, 24 + 8 * thin, 16, 3, 2 - 30 * thin, 26 - 20 * thin, 8 }, shown ? 0 : 120 * (1 - thin), Skin);
                 Hang(); return;
             }
             // The palm tips toward the eyes, so that the thumb comes up on the near side.
-            var into = Vector3.Normalize(back * 0.90f - near * 0.42f); var belly = middle + ahead * (g.ahead * metres) + back * ((g.axis - g.deep) * metres); Hold(0, belly + near * (g.wide * metres * 0.35f), ahead, into, 0.002f, new Vector3(-0.5f, -1, -0.1f)); float open = Math.Clamp(g.wide * metres / 0.05f, 0, 1); Fingers(0, 34 - 14 * open, 44 - 14 * open, 26, 2, 8, 42, 14);
-            g = girth(0.06f); float thick = (g.deep + g.wide) * 0.5f * metres; var tail = middle + ahead * (g.ahead * metres) + back * (g.axis * metres); Hold(1, tail, -ahead, Vector3.Normalize(back * 0.75f - near * 0.66f), thick, new Vector3(0.6f, -1, -0.1f)); float shut = Math.Clamp(1 - (thick - 0.012f) / 0.035f, 0, 1); Fingers(1, 30 + 28 * shut, 42 + 30 * shut, 28 + 18 * shut, 3, 14, 38, 16 + 8 * shut);
+            var into = Vector3.Normalize(back * 0.90f - near * 0.42f); var belly = middle + ahead * (g.ahead * metres) + back * ((g.axis - g.deep) * metres); float open = Math.Clamp(g.wide * metres / 0.05f, 0, 1); Lie((0, metres, g.deep, near.Z < 0), 0, belly + near * (g.wide * metres * 0.35f), ahead, into, 0.002f, new Vector3(-0.5f, -1, -0.1f), new[] { 34 - 14 * open, 44 - 14 * open, 26, 2, 8, 42, 14 }, 250, Skin);
+            g = girth(0.06f); float thick = (g.deep + g.wide) * 0.5f * metres; var tail = middle + ahead * (g.ahead * metres) + back * (g.axis * metres); float shut = Math.Clamp(1 - (thick - 0.012f) / 0.035f, 0, 1); Lie((1, metres, g.deep, near.Z < 0), 1, tail, -ahead, Vector3.Normalize(back * 0.75f - near * 0.66f), thick, new Vector3(0.6f, -1, -0.1f), new[] { 30 + 28 * shut, 42 + 30 * shut, 28 + 18 * shut, 3, 14, 38, 16 + 8 * shut }, 250, Skin);
         }
 
         /// <summary>The right arm hangs beside the body.</summary>
