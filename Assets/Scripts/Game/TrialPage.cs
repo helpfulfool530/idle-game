@@ -72,8 +72,8 @@ namespace LiberSilvae
             {
                 var o = offers[i] = BindOffer(i, 856 + i * 219, 236, W, H);
                 Quill.Place(o.Picture.rectTransform, 12, 12, 184, Tall);
-                Quill.Place(o.Name.rectTransform, 6, 242, W - 12, 34);
-                Quill.Place(o.Words.rectTransform, 14, 278, W - 28, 66);
+                Quill.Place(o.Name.rectTransform, 6, 238, W - 12, 32);
+                Quill.Place(o.Words.rectTransform, 14, 270, W - 28, 72);
                 Quill.Place(o.Mark.rectTransform, 12, 12 + Tall - 40, 184, 36);
                 o.Name.alignment = TextAnchor.MiddleCenter;
                 o.Words.alignment = TextAnchor.UpperCenter;

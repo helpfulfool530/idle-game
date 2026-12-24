@@ -128,7 +128,7 @@ namespace LiberSilvae
                 {
                     Water("Rain on the hills, and the stream runs full.", "The stream rose, and all that had stood ready went to work."),
                     MoreRoots("Dig a longer channel to the same stream.", "The longer channel led to the same dry bed, and it had to be kept up as well."),
-                    MoreLeaves("Hang more sails upon the mill.", "More leaves shared the same trickle, and each of them had to be fed."),
+                    MoreLeaves("Set more millstones in the mill.", "More leaves shared the same trickle, and each of them had to be fed."),
                 },
                 Opens = "Now a small sign beneath each tree shows what it lacks most.",
                 Art = "scarcest", Title = "The Scarcest Thing Rules",

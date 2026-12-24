@@ -359,7 +359,7 @@ namespace LiberSilvae
                 if (!found) continue;
                 c.Have.text = string.Format(does[i], have[i]);
                 bool lacks = reads && (d.Short == Short.Leaves && i == 0 || d.Short == Short.Branches && i == 1 || d.Short == Short.Roots && i == 2 || d.Short == Short.Trunk && i == 3);
-                c.Short.text = lacks ? "what it lacks most" : i == 3 && p.laid > 0 && !Sheet.Tall ? p.laid + " paid by cutting" : "";
+                c.Short.text = lacks ? "what it lacks most" : i == 3 && p.laid > 0 ? p.laid + " paid by cutting" : "";
                 if (Sheet.Tall) PartTall(c, i, cuts);
                 else ((RectTransform)c.Grow.transform).sizeDelta = new Vector2(cuts ? 110 : 184, 40);
                 if (!Sheet.Tall) ((RectTransform)c.Grow.transform).anchoredPosition = new Vector2(10 + (cuts ? 55 : 92), -122);
