@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace LiberSilvae
 {
     /// <summary>What sets one kind of tree apart from another. Each is something the real tree is known for.</summary>
-    public enum Nature { Evergreen, Litter, Nitrogen, Hospitable, RainLover, DeepShade, ShadeWorker, EarlyLeaf, Berries }
+    public enum Nature { Evergreen, Litter, Nitrogen, Hospitable, RainLover, DeepShade, ShadeWorker, EarlyLeaf, Berries, Hardy }
 
     /// <summary>The four parts of a plant that sugar can grow.</summary>
     public enum Part { Leaves, Branches, Roots, Trunk }
@@ -60,6 +60,9 @@ namespace LiberSilvae
             new Kind { Id = "yew", Name = "Yew", Latin = "Taxus", Nature = Nature.ShadeWorker, Evergreen = true, Lets = 2, Height = -3,
                 First = new[] { 2, 2, 2 }, Adds = new[] { 0, 0, 0 }, Price = 10,
                 Words = "Burns little. In the shade of another tree, one ray does the work of two." },
+            new Kind { Id = "juniper", Name = "Juniper", Latin = "Juniperus", Nature = Nature.Hardy, Evergreen = true, Lets = 8, Height = -2,
+                First = new[] { 2, 4, 3 }, Adds = new[] { 0, 0, 0 }, Price = 10,
+                Words = "Slow and hardy. Each drink does the work of two, no water leaves through its skin, and it finds a little in soil that is dry to all others." },
         };
 
         public static int Find(string id)

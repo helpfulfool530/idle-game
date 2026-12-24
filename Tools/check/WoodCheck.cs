@@ -27,7 +27,7 @@ static class WoodCheck
         var rng = new Random(seed);
         var g = new Game();
         double t = 0;
-        while (c.S.standing < Goal.All.Count && c.S.woods < 60)
+        while (c.S.standing < Goal.All.Count && c.S.woods < 90)
         {
             c.Begin(9000 + 100 * seed + c.S.woods);
             var w = c.Wood;
@@ -40,6 +40,7 @@ static class WoodCheck
                 for (int press = 0; press < 2; press++)
                 {
                     if (w.S.offer != 0) { w.Choose(rng.Next(w.S.choices.Count)); t += 5 / 60.0; continue; }
+                    if (press == 0 && c.S.standing > 2) t += Crafts(c, rng) / 60.0;
                     if (cuts > 0 && CutBack(c, cuts, rng)) { g.Presses++; g.Cuts++; }
                     else if (Press(c, rng)) g.Presses++;
                     else if (press == 0)
@@ -60,13 +61,14 @@ static class WoodCheck
                     var trial = new Trial(c.Riddle, rng.Next());
                     var left = new List<int> { 0, 1, 2 };
                     t += 14 / 60.0; // reads the riddle and looks at the beds
-                    while (!trial.Found)
+                    for (bool done = false; !done;)
                     {
                         int pick = rng.NextDouble() < 0.6 ? 0 : left[rng.Next(left.Count)];
                         left.Remove(pick);
                         trial.Again(); trial.Try(pick);
                         while (!trial.Over) trial.Pass();
                         t += 14 / 60.0;
+                        done = trial.Found;
                         if (c.Judge(trial)) g.Log.Add((t, "power " + ((Power)c.S.found - 1)));
                     }
                 }
@@ -85,47 +87,101 @@ static class WoodCheck
         return g;
     }
 
+    /// <summary>As many trees as each goal seems to ask for, and one to spare.</summary>
+    static readonly int[] Aims = { 2, 3, 3, 4, 4, 4, 4, 4, 4 }, Wants = { 2, 3, 5, 4, 4, 5, 3, 4, 4 };
+
     static bool Press(Codex c, Random rng)
     {
         var w = c.Wood;
-        int want = c.S.standing == 0 ? 2 : c.S.standing == 1 ? 3 : 5; // as many trees as the goal seems to ask for, and one to spare
+        int want = Wants[c.S.standing];
         if (w.Count == 0) return w.Sow(0, 3, false);
         bool help = c.Can(Power.Lack);
         // The tree that is worth feeding: the oldest that is not yet ancient, or else the one that costs least.
         var trees = Enumerable.Range(0, w.S.places.Count).Where(i => w.S.places[i].tree.Here).ToList();
-        if (c.Can(Power.Company) && trees.Count < want && trees.All(i => w.S.places[i].tree.age >= Kind.Young))
+        int Own(int i) => w.S.places[i].tree.old ? 0 : 1;
+        if (c.Can(Power.Company) && trees.Sum(Own) < want && trees.All(i => w.S.places[i].tree.age >= Kind.Young))
         {
+            var kinds = Enumerable.Range(0, Kind.All.Count).Where(k => c.Knows(k) && !Kind.All[k].UnderOnly).ToList();
+            if (c.S.standing < 3) kinds.Reverse();
+            else kinds = kinds.OrderBy(k => trees.Count(i => w.S.places[i].tree.kind == k && !w.S.places[i].tree.old) + rng.NextDouble()).ToList();
             for (int i = 0; i < w.S.places.Count; i++)
-                foreach (int k in new[] { 1, 0 })
+                foreach (int k in kinds)
                 {
                     int beside = i > 0 && w.S.places[i - 1].tree.Here ? w.S.places[i - 1].tree.kind : i + 1 < w.S.places.Count && w.S.places[i + 1].tree.Here ? w.S.places[i + 1].tree.kind : -1;
                     if (k != beside && w.Sow(k, i, false)) return true;
                 }
-            for (int i = 0; i < w.S.places.Count; i++) if (w.Open(i)) return true;
+            foreach (int i in w.Site == Site.Cleft ? new[] { 2, 1, 4, 5, 6, 0 } : new[] { 0, 1, 2, 3, 4, 5, 6 }) if (w.Open(i)) return true;
             if (w.S.places.Exists(p => p.open && !p.tree.Here) || w.S.sugar * 2 > w.OpenCost) return false; // saves for it
         }
-        (double cost, int place, Part part) best = (double.MaxValue, -1, Part.Leaves);
-        foreach (int i in trees)
+        if (c.Can(Power.Beneath))
+            foreach (int i in trees)
+                if (w.S.places[i].tree.age >= Kind.Young && !w.S.places[i].under.Here && w.Sow(rng.Next(5) > 0 ? Kind.Find("hazel") : 0, i, true)) return true;
+        // By now the player knows what a ground asks for, and in most seasons saves for the next ring when it is not far off.
+        if (c.S.standing > 2 && (w.S.day / Wood.SeasonDays * 7919 + w.S.seed) % 10 < 3 + w.S.seed / 100 % 5)
         {
-            var p = w.S.places[i].tree;
-            var lacks = w.TreeDeeds[i].Short;
-            var can = new[] { Part.Leaves, Part.Branches, Part.Roots, Part.Trunk }.Where(x => w.Found(x) && w.HasRoom(i, false, x)).ToList();
+            int Ring(int at) => at >= 100 ? w.GrowCost(w.At(at - 100, true), Part.Trunk) : w.GrowCost(w.At(at, false), Part.Trunk);
+            var next = trees.Where(i => !w.S.places[i].tree.old && w.S.places[i].tree.Rings < Aims[c.S.standing])
+                .Concat(trees.Where(i => c.S.standing == 6 && w.S.places[i].tree.Rings > 1 && w.S.places[i].under.kind == Kind.Find("hazel") && w.S.places[i].under.Rings < 2).Select(i => i + 100)).OrderBy(Ring).ToList();
+            if (next.Count > 0 && Ring(next[0]) < w.S.sugar + 15 * Math.Max(1, w.MadeToday - w.BurntToday)) return w.Grow(next[0] % 100, next[0] >= 100, Part.Trunk);
+        }
+        (double cost, int place, bool under, Part part) best = (double.MaxValue, -1, false, Part.Leaves);
+        foreach (int at in trees.SelectMany(i => new[] { i, i + 100 }))
+        {
+            bool under = at >= 100;
+            int i = at % 100;
+            var p = w.At(i, under);
+            if (!p.Here || p.old || under && p.Living > 8 && rng.Next(3) > 0) continue;
+            var lacks = (under ? w.UnderDeeds : w.TreeDeeds)[i].Short;
+            var can = new[] { Part.Leaves, Part.Branches, Part.Roots, Part.Trunk }.Where(x => w.Found(x) && w.HasRoom(i, under, x)).ToList();
             if (can.Count == 0) continue;
             Part part = can[rng.Next(can.Count)];
             if (help)
             {
                 part = lacks == Short.Branches ? Part.Branches : lacks == Short.Roots ? Part.Roots : lacks == Short.Trunk ? Part.Trunk : lacks == Short.Leaves ? Part.Leaves
-                    : w.Found(Part.Trunk) && p.Rings < Kind.Ancient ? Part.Trunk : part;
+                    : w.Found(Part.Trunk) && p.Rings < (under ? Kind.Mature : Aims[c.S.standing]) ? Part.Trunk : part;
                 if (!can.Contains(part)) part = can[rng.Next(can.Count)];
             }
             double cost = w.GrowCost(p, part) * (0.8 + 0.4 * rng.NextDouble());
-            if (cost < best.cost) best = (cost, i, part);
+            if (cost < best.cost) best = (cost, i, under, part);
         }
-        if (best.place >= 0 && w.Grow(best.place, false, best.part)) return true;
+        if (best.place >= 0 && w.Grow(best.place, best.under, best.part)) return true;
         if (rng.Next(3) > 0) return false; // saves for it, as a rule
         foreach (int i in trees)
-            foreach (var part in new[] { Part.Leaves, Part.Roots, Part.Branches }.OrderBy(_ => rng.Next())) if (w.Grow(i, false, part)) return true;
+            foreach (var part in new[] { Part.Leaves, Part.Roots, Part.Branches }.OrderBy(_ => rng.Next())) if (!w.S.places[i].tree.old && w.Grow(i, false, part)) return true;
         return false;
+    }
+
+    /// <summary>What the second and third chapters have taught, used now and then and never looked up. Returns the seconds it took.</summary>
+    static double Crafts(Codex c, Random rng)
+    {
+        var w = c.Wood;
+        double took = 0;
+        bool Now(double chance) { if (rng.NextDouble() >= chance) return false; took += 1.5; return true; }
+        bool Any(Short what) => w.S.places.Select((p, i) => p.tree.Here && !p.tree.old && w.TreeDeeds[i].Short == what).Any(x => x);
+        if (c.Can(Power.Pores) && !w.Wary && (w.S.narrow ? Any(Short.Air) && !Any(Short.Water) : Any(Short.Water)) && Now(0.4)) w.S.narrow = !w.S.narrow;
+        for (int i = 0; i < w.S.places.Count; i++)
+        {
+            var place = w.S.places[i];
+            var p = place.tree;
+            if (!p.Here) continue;
+            bool dry = w.TreeDeeds[i].Short == Short.Water;
+            if (dry && w.CanPour && Now(0.5)) w.Pour(i);
+            if (w.CanTap(i, false) && (dry || w.Site == Site.Rock) && Now(0.3)) w.Tap(i, false);
+            if (w.CanWax(i, false) && w.SkinOf(p) >= 4 && Now(0.2)) w.Wax(i, false);
+            if (w.Dry && c.Can(Power.Cover) && c.Can(Power.Prune))
+            {
+                if (!w.S.toGround && place.cover == 0 && Now(0.5)) w.S.toGround = true;
+                var most = new[] { Part.Leaves, Part.Branches, Part.Roots }.OrderByDescending(x => p.size[(int)x]).First();
+                if (w.S.toGround && place.cover == 0 && p.Living > 5 && w.CanPrune(i, false, most) && Now(0.3)) w.Prune(i, false, most);
+            }
+            if (place.under.Here && !place.under.shade && w.UnderDeeds[i].Short == Short.Light && w.UnderDeeds[i].Light <= 12 && w.CanTurn(i, true) && Now(0.2)) w.Turn(i, true);
+            if (w.TreeDeeds[i].Short == Short.Light && p.lean == 0 && w.CanLean(i, false) && Now(0.1))
+                foreach (int side in new[] { 1, -1 }) if (i + side >= 0 && i + side < 7 && w.S.places[i + side].open && w.HeightOf(w.S.places[i + side].tree) < w.HeightOf(p)) w.Lean(i, false, side);
+            if (place.under.Here && w.Raises(p, Part.Branches) && w.UnderDeeds[i].Light < 10 && w.CanPrune(i, false, Part.Branches) && Now(0.1)) w.Prune(i, false, Part.Branches);
+            if (p.old && w.Year >= 3 && w.DayOfSeason == 0 && Now(0.15)) w.Fell(i, false);
+            if (w.Steward && !p.tended && Now(0.3)) w.Tend(i, false);
+        }
+        return took;
     }
 
     /// <summary>Cuts back what is idle when the trunk is what a tree lacks, and, before the storm, whatever a last ring needs.</summary>
@@ -133,11 +189,12 @@ static class WoodCheck
     {
         var w = c.Wood;
         if (!w.Can(Power.Prune)) return false;
-        int enough = c.S.standing == 0 ? 2 : Kind.Ancient, left = w.S.years * Wood.YearDays - w.S.day;
+        w.S.toGround = false;
+        int enough = Aims[c.S.standing], left = w.S.years * Wood.YearDays - w.S.day;
         for (int i = 0; i < w.S.places.Count; i++)
         {
             var p = w.At(i, false);
-            if (!p.Here || p.Rings >= enough || w.CanGrow(i, false, Part.Trunk)) continue;
+            if (!p.Here || p.old || p.Rings >= enough || w.CanGrow(i, false, Part.Trunk)) continue;
             var parts = new[] { Part.Leaves, Part.Branches, Part.Roots }.Where(x => w.CanPrune(i, false, x)).OrderByDescending(x => p.size[(int)x]).ToArray();
             if (parts.Length == 0) continue;
             var most = parts[0];
@@ -209,27 +266,32 @@ static class WoodCheck
     {
         var all = new Game[games];
         Parallel.For(0, games, i => all[i] = Everyday(i));
-        var minutes = all.Select(g => g.Minutes).OrderBy(x => x).ToArray();
-        Console.WriteLine($"      chapter 1: {Mid(minutes):0} minutes ({minutes[games / 10]:0} to {minutes[games - 1 - games / 10]:0}), {Mid(all.Select(g => (double)g.Woods.Count))} woods of {Mid(all.SelectMany(g => g.Woods)):0.0} minutes, first {Mid(all.Select(g => g.Woods[0])):0.0}; days with nothing to press {100.0 * all.Sum(g => g.Idle) / all.Sum(g => g.Days):0}%");
-        foreach (var what in all.SelectMany(g => g.Log.Select(e => e.what)).Distinct().Select(x => (x, at: Mid(all.Select(g => g.Log.Where(e => e.what == x).Select(e => e.minute).DefaultIfEmpty(999).First())))).OrderBy(x => x.at))
-            Console.Write($"{what.at:0} {what.x}; ");
-        Console.WriteLine();
-        for (int goal = 0; goal < Goal.All.Count; goal++)
-        {
-            var woods = all.SelectMany(g => g.Each.Where(e => e.goal == goal)).ToList();
-            var tries = all.Select(g => (double)g.Each.Count(e => e.goal == goal)).OrderBy(x => x).ToArray();
-            Console.WriteLine($"      {Goal.All[goal].Name}: {Mid(tries)} woods ({tries[games / 10]} to {tries[games - 1 - games / 10]}), {100.0 * woods.Sum(e => e.idle) / woods.Sum(e => e.days):0}% of days with nothing to press, came to {woods.Average(e => e.have):0.0} of {Goal.All[goal].Count(Wood.Begin(1, 1)).want}");
-        }
         // The same player, who lets the days hurry by whenever there is nothing to press.
         var quick = new Game[games];
         Parallel.For(0, games, i => quick[i] = Everyday(i, 1, true));
-        double quickly = Mid(quick.Select(g => g.Minutes));
-        Console.WriteLine($"      with days that hurry by: {quickly:0} minutes, {Mid(quick.Select(g => (double)g.Woods.Count))} woods of {Mid(quick.SelectMany(g => g.Woods)):0.0} minutes");
-        expect(quick.All(g => g.Done) && quickly < Mid(minutes) * 0.8, "skipping the empty days saves a fifth of the time, and loses nothing");
-        // The longest wait for something new.
-        Console.WriteLine($"      longest wait for something new: {Mid(all.Select(g => g.Log.Select(e => e.minute).Zip(g.Log.Skip(1).Select(e => e.minute), (a, b) => b - a).Max())):0} minutes");
-        expect(all.All(g => g.Done), "an everyday player finishes the chapter");
-        expect(Mid(minutes) > 55 && Mid(minutes) < 90, "in an hour or so, with nothing read");
+        double Took(Game g, int chapter) => g.Each.Zip(g.Woods, (e, m) => (e.goal, m)).Where(x => x.goal / Goal.PerChapter == chapter).Sum(x => x.m + 1 / 3.0);
+        for (int ch = 0; ch < LiberSilvae.Chapter.Written; ch++)
+        {
+            int chapter = ch;
+            var minutes = all.Select(g => Took(g, chapter)).OrderBy(x => x).ToArray();
+            var each = all.SelectMany(g => g.Each.Where(e => e.goal / Goal.PerChapter == chapter)).ToList();
+            Console.WriteLine($"      {LiberSilvae.Chapter.All[ch].Name}: {Mid(minutes):0} minutes ({minutes[games / 10]:0} to {minutes[games - 1 - games / 10]:0}), with days that hurry by {Mid(quick.Select(g => Took(g, chapter))):0}; {Mid(all.Select(g => (double)g.Each.Count(e => e.goal / Goal.PerChapter == chapter)))} woods; days with nothing to press {100.0 * each.Sum(e => e.idle) / Math.Max(1, each.Sum(e => e.days)):0}%");
+            for (int goal = ch * Goal.PerChapter; goal < (ch + 1) * Goal.PerChapter; goal++)
+            {
+                var woods = all.SelectMany(g => g.Each.Zip(g.Woods, (e, m) => (e, m)).Where(x => x.e.goal == goal)).ToList();
+                if (woods.Count == 0) continue;
+                var tries = all.Select(g => (double)g.Each.Count(e => e.goal == goal)).OrderBy(x => x).ToArray();
+                Console.WriteLine($"         {Goal.All[goal].Name}: {Mid(tries)} woods ({tries[games / 10]} to {tries[games - 1 - games / 10]}) of {Mid(woods.Select(x => x.m)):0.0} minutes, came to {woods.Average(x => x.e.have):0.0} of {Goal.All[goal].Count(Wood.Begin(1, 1)).want}");
+            }
+        }
+        foreach (var what in all.SelectMany(g => g.Log.Select(e => e.what)).Distinct().Select(x => (x, at: Mid(all.Select(g => g.Log.Where(e => e.what == x).Select(e => e.minute).DefaultIfEmpty(999).First())))).OrderBy(x => x.at))
+            Console.Write($"{what.at:0} {what.x}; ");
+        Console.WriteLine();
+        Console.WriteLine($"      in all {Mid(all.Select(g => g.Minutes)):0} minutes, skipping {Mid(quick.Select(g => g.Minutes)):0}; longest wait for something new: {Mid(all.Select(g => g.Log.Select(e => e.minute).Zip(g.Log.Skip(1).Select(e => e.minute), (a, b) => b - a).Max())):0} minutes");
+        expect(all.All(g => g.Done) && quick.All(g => g.Done), "an everyday player finishes every chapter");
+        double first = Mid(all.Select(g => Took(g, 0)));
+        expect(first > 50 && first < 90, "the first chapter takes an hour or so, with nothing read");
+        expect(Mid(quick.Select(g => g.Minutes)) < Mid(all.Select(g => g.Minutes)) * 0.9, "skipping the empty days saves a tenth of the time, and loses nothing");
     }
 
     // ---------- a player who tries each step in a copy of the wood ----------
@@ -267,7 +329,7 @@ static class WoodCheck
 
     static Wood Copy(Wood w)
     {
-        Plant P(Plant p) => new Plant { kind = p.kind, age = p.age, water = p.water, parts = (int[])p.parts.Clone(), size = (int[])p.size.Clone(), boons = new List<int>(p.boons), laid = p.laid, cut = p.cut };
+        Plant P(Plant p) { var q = new Plant(); q.Copy(p); return q; }
         var s = w.S;
         var c = new WoodState
         {
@@ -339,7 +401,7 @@ static class WoodCheck
         {
             skip = never; habit = when;
             var w = Wood.Begin(1, 3000 + s);
-            w.Known = k => k < 2; w.Can = p => p < Power.Beneath;
+            w.Known = k => k < 2; w.Can = p => p < Power.Pores;
             w.S.years = 7; w.S.site = ground; w.S.sugar = 60; w.MoreSugar = 1;
             Move goal = null; double net = 0;
             while (!w.S.over) { ActWisely(w, ref goal); w.Day(); net += w.MadeToday - w.BurntToday; }

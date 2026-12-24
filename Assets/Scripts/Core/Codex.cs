@@ -13,8 +13,9 @@ namespace LiberSilvae
         public readonly int[] Prices;
         Leaf(string id, string name, string words, int needs, params int[] prices) { Id = id; Name = name; Words = words; Needs = needs; Prices = prices; }
 
-        public const int Seedbag = 0, Dew = 1, Green = 2, Peace = 3, Saw = 4, Glade = 5, Survivor = 6, Cards = 7;
-        public const int BagHolds = 25, DewGives = 2;
+        public const int Seedbag = 0, Dew = 1, Green = 2, Peace = 3, Saw = 4, Glade = 5, Survivor = 6, Cards = 7,
+            Barrel = 8, Wary = 9, Almanac = 10, Redraw = 11, Steward = 12, Hurdle = 13, Cart = 14, Memory = 15;
+        public const int BagHolds = 25, DewGives = 2, HurdleDays = 20;
 
         public static readonly IReadOnlyList<Leaf> All = new[]
         {
@@ -26,47 +27,14 @@ namespace LiberSilvae
             new Leaf("glade", "A Wider Glade", "Each wood begins with one more place cleared.", 2, 26),
             new Leaf("survivor", "The One That Stood", "The greatest tree lives on, young again, in the next wood.", 2, 30),
             new Leaf("cards", "A Fourth Card", "Choose from four gifts, not three.", 2, 36),
-        };
-    }
-
-    /// <summary>A piece of ground, and the wood that must grow there before it can stand for good.</summary>
-    public sealed class Goal
-    {
-        public string Name, Land, Words;
-        public Site Site;
-        /// <summary>How far the wood has come, and how far it must, in rings of wood. An ancient tree has three.</summary>
-        public Func<Wood, (int have, int want)> Count;
-
-        static int Rings(Plant p) => p.Here ? Math.Min(p.Rings, Kind.Ancient) : 0;
-
-        /// <summary>The rings of the greatest trees, so many of them.</summary>
-        static int Greatest(Wood w, int trees)
-        {
-            var rings = new List<int>();
-            foreach (var p in w.S.places) rings.Add(Rings(p.tree));
-            rings.Sort();
-            int sum = 0;
-            for (int i = 0; i < trees && i < rings.Count; i++) sum += rings[rings.Count - 1 - i];
-            return sum;
-        }
-
-        /// <summary>The rings of the greatest two neighbours that are of different kinds, or of the greatest tree alone.</summary>
-        static int Pair(Wood w)
-        {
-            int best = Greatest(w, 1);
-            for (int i = 0; i + 1 < w.S.places.Count; i++)
-            {
-                Plant a = w.S.places[i].tree, b = w.S.places[i + 1].tree;
-                if (a.Here && b.Here && a.kind != b.kind) best = Math.Max(best, Rings(a) + Rings(b));
-            }
-            return best;
-        }
-
-        public static readonly IReadOnlyList<Goal> All = new[]
-        {
-            new Goal { Name = "The Old Field", Site = Site.Glade, Land = "Good soil and an open sky.", Words = "one mature pine", Count = w => (Greatest(w, 1), 2) },
-            new Goal { Name = "The Stony Bank", Site = Site.Stony, Land = "Thin soil that holds half the water.", Words = "an ancient pine beside an ancient birch", Count = w => (Pair(w), 6) },
-            new Goal { Name = "The Windy Corner", Site = Site.Windy, Land = "Each autumn a gale breaks the greatest tree.", Words = "four ancient trees", Count = w => (Greatest(w, 4), 12) },
+            new Leaf("barrel", "The Rain Barrel", $"Once in each season, pour {Wood.BarrelHolds} water on a place of thy choice.", 3, 30),
+            new Leaf("wary", "Wary Leaves", "Each tree sets its own pores by the day, as the soil allows.", 4, 44),
+            new Leaf("almanac", "A Thicker Almanac", "It lies open at three portents, not two.", 4, 50),
+            new Leaf("redraw", "A Second Thought", "Once in each wood, send back a hand of gifts and draw anew.", 5, 60, 100),
+            new Leaf("steward", "The Steward", "He grows what a tree lacks most, if thou givest it into his care.", 6, 90),
+            new Leaf("hurdle", "The First Litter", $"The ground of a new wood is covered for its first {HurdleDays} days.", 5, 55),
+            new Leaf("cart", "The Woodman's Cart", $"A felled tree brings {Wood.CartPays} sugar for each of its rings.", 4, 40),
+            new Leaf("memory", "A Long Memory", "The tree that lives on in the next wood keeps all its gifts.", 6, 80),
         };
     }
 
@@ -83,6 +51,7 @@ namespace LiberSilvae
         public int wrong;
         public bool finished;
         public int survivor = -1;
+        public List<int> survivorGifts = new List<int>();
         public int[] leaves = Array.Empty<int>();
         public bool growing;
         public WoodState wood = new WoodState();
@@ -90,6 +59,8 @@ namespace LiberSilvae
         public int pace = 1;
         /// <summary>Whether the player has let the days hurry by at least once, and whether the sound is off.</summary>
         public bool skipped, mute;
+        /// <summary>How many chapters have been opened, how often this ground has been tried, and the way taken where a riddle had two answers, counted from one.</summary>
+        public int told, tries, siege, race;
     }
 
     /// <summary>What passes from one wood to the next: black earth, what has been found out, the woods that stand, and lasting help.</summary>
@@ -112,8 +83,20 @@ namespace LiberSilvae
         int Times(int leaf) => S.leaves[leaf];
 
         public bool Can(Power power) => (int)power < S.found;
-        /// <summary>Pine is there from the first day, and birch once the player knows what company is worth.</summary>
-        public bool Knows(int kind) => kind == Kind.Find("pine") || kind == Kind.Find("birch") && Can(Power.Company);
+        /// <summary>Pine is there from the first day, and every other kind comes with a riddle that it helped to answer.</summary>
+        public bool Knows(int kind)
+        {
+            switch (Kind.All[kind].Id)
+            {
+                case "pine": return true;
+                case "birch": return Can(Power.Company);
+                case "juniper": return Can(Power.Juniper);
+                case "rowan": return Can(Power.Nurse);
+                case "hazel": return Can(Power.Beneath);
+                case "beech": return Can(Power.Beech);
+                default: return false;
+            }
+        }
 
         void Take(Wood w)
         {
@@ -123,11 +106,21 @@ namespace LiberSilvae
             w.MoreDew = Leaf.DewGives * Times(Leaf.Dew);
             w.Choices = 3 + Times(Leaf.Cards);
             w.CheapClearing = Times(Leaf.Saw) > 0;
+            w.Barrel = Times(Leaf.Barrel) > 0;
+            w.Wary = Times(Leaf.Wary) > 0;
+            w.Steward = Times(Leaf.Steward) > 0;
+            w.Cart = Times(Leaf.Cart) > 0;
+            w.Portents = 2 + Times(Leaf.Almanac);
+            w.Redraws = Times(Leaf.Redraw);
+            w.Siege = S.siege - 1;
+            w.Race = S.race - 1;
             Wood = w;
         }
 
         /// <summary>What must grow on the ground that is being sown now, or null when every wood of the chapter stands.</summary>
-        public Goal Goal => S.standing < Goal.All.Count ? Goal.All[S.standing] : null;
+        public Goal Goal => S.standing < Goal.All.Count && (Wood == null || Wood.Site == Goal.All[S.standing].Site) ? Goal.All[S.standing] : null;
+        /// <summary>The chapter that is being played, counted from none. After the last one it stays there.</summary>
+        public int Chapter => Math.Min(S.standing / Goal.PerChapter, LiberSilvae.Chapter.Written - 1);
         public (int have, int want) Progress => Goal != null && Wood != null ? Goal.Count(Wood) : (0, 1);
         public bool WillStand => Wood != null && Goal != null && Progress.have >= Progress.want;
 
@@ -137,12 +130,18 @@ namespace LiberSilvae
             var w = Wood.Begin(1 + Times(Leaf.Glade), seed);
             S.wood = w.S;
             S.growing = true;
-            w.S.years = Math.Min(FirstYears + S.woods, MostYears) + Times(Leaf.Peace);
-            w.S.site = (int)(Goal?.Site ?? Site.Glade);
+            var ground = Goal;
+            w.S.years = (ground != null && ground.Years > 0 ? ground.Years : Math.Min(FirstYears + S.woods, MostYears)) + Times(Leaf.Peace);
+            w.S.site = (int)(ground?.Site ?? Site.Glade);
+            w.Settle();
             w.S.sugar += Leaf.BagHolds * Times(Leaf.Seedbag);
-            if (Can(Power.Soil)) foreach (var p in w.S.places) p.rich = RichFrom;
+            int fallen = ground == null || S.standing < Goal.PerChapter ? 0 : Math.Min(S.tries, MostFallen);
+            w.S.sugar += FallenGives * fallen;
+            if (Can(Power.Soil)) foreach (var p in w.S.places) p.rich = Math.Min(Wood.Richest, RichFrom + fallen);
+            if (Times(Leaf.Hurdle) > 0) foreach (var p in w.S.places) p.cover = Leaf.HurdleDays;
             Take(w);
-            if (Times(Leaf.Survivor) > 0 && S.survivor >= 0) w.Plant(S.survivor);
+            if (Times(Leaf.Survivor) > 0 && S.survivor >= 0) w.Plant(S.survivor, Times(Leaf.Memory) > 0 ? S.survivorGifts : null);
+            if (S.tries > 0) w.OfferPortents();
         }
 
         /// <summary>The first wood is short, the second a year longer, and all after them have five years.</summary>
@@ -150,6 +149,9 @@ namespace LiberSilvae
 
         /// <summary>How rich the soil of a new wood is, once the player knows what fallen wood is good for.</summary>
         public const int RichFrom = 3;
+
+        /// <summary>From the second chapter on, a wood that fell feeds the next one on the same ground: a richer part of soil and some sugar, for so many woods at most.</summary>
+        public const int FallenGives = 60, MostFallen = 9;
 
         /// <summary>Black earth that the woods which stand send after every storm.</summary>
         public const int StandingGives = 4;
@@ -163,8 +165,11 @@ namespace LiberSilvae
             S.earthEver += earth;
             S.woods++;
             S.bestEarth = Math.Max(S.bestEarth, earth);
-            S.survivor = Wood.Greatest();
-            if (WillStand) S.standing++;
+            var greatest = Wood.Greatest();
+            S.survivor = greatest?.kind ?? -1;
+            S.survivorGifts = new List<int>(greatest?.boons ?? new List<int>());
+            S.tries++;
+            if (WillStand) { S.standing++; S.tries = 0; }
             S.growing = false;
             Wood = null;
             return earth;
@@ -182,13 +187,16 @@ namespace LiberSilvae
             return S.riddle = true;
         }
 
-        /// <summary>A trial has ended. When it found the answer, the power is open.</summary>
+        /// <summary>A trial has ended. When it found the answer, the power is open. Where two answers are right, this is called for the one that the player takes.</summary>
         public bool Judge(Trial trial)
         {
             if (Riddle == null || trial.Of != Riddle || !trial.Over) return false;
             if (!trial.Found) { S.wrong++; return false; }
+            if (trial.Of.Power == Power.Juniper) S.siege = trial.Tried + 1;
+            if (trial.Of.Power == Power.Beech) S.race = trial.Tried + 1;
             S.found++;
             S.riddle = false;
+            if (S.growing) { Wood.Siege = S.siege - 1; Wood.Race = S.race - 1; }
             if (S.growing) Wood.S.vain = false;
             return true;
         }
@@ -196,7 +204,7 @@ namespace LiberSilvae
         // ---------- writing in the book ----------
 
         public int LeafCost(int leaf) => S.leaves[leaf] < Leaf.All[leaf].Prices.Length ? Leaf.All[leaf].Prices[S.leaves[leaf]] : -1;
-        public bool LeafOpen(int leaf) => S.standing >= Leaf.All[leaf].Needs;
+        public bool LeafOpen(int leaf) => S.standing >= Leaf.All[leaf].Needs && (leaf != Leaf.Memory || Times(Leaf.Survivor) > 0);
 
         public bool WriteLeaf(int leaf)
         {

@@ -3,11 +3,17 @@ using System.Collections.Generic;
 
 namespace LiberSilvae
 {
-    /// <summary>Something the player can do only once they have found out why it matters. The last two belong to later chapters.</summary>
-    public enum Power { Roots, Lack, Branches, Rings, Prune, Company, Soil, Beneath, Friends }
+    /// <summary>Something the player can do only once they have found out why it matters, in the order in which it is found. The last belongs to a later chapter.</summary>
+    public enum Power
+    {
+        Roots, Lack, Branches, Rings, Prune, Company, Soil,
+        Pores, Cover, Deep, Juniper, Wax, Nurse,
+        Beneath, Shade, Lean, Gap, Raise, Beech,
+        Friends
+    }
 
     /// <summary>What can be seen of a bed in the trial garden before anything is tried.</summary>
-    public enum Sign { Light, Leaves, Branches, Trunk, Roots, Soil, Burnt, Rich, Kind }
+    public enum Sign { Light, Leaves, Branches, Trunk, Roots, Soil, Burnt, Rich, Kind, Thirst, Dries, Deep, Skin, Floor, Beside }
 
     /// <summary>One line of what the bed shows. {0} stands for what is counted there.</summary>
     public sealed class Clue
@@ -21,6 +27,8 @@ namespace LiberSilvae
     {
         /// <summary>The painted card, without its card_.</summary>
         public string Art;
+        /// <summary>Where a riddle has two right answers: what the player gains by taking this one.</summary>
+        public string Way;
         public string Name, Words;
         /// <summary>What it does to the bed, and what is seen when the days have passed.</summary>
         public Action<Wood> Do;
@@ -33,7 +41,7 @@ namespace LiberSilvae
     /// The pages are written plainly, not in the book's old manner, because they are meant to teach. The scene before them is told in pictures of
     /// its own, but everything in it stands for one thing in the tree, and its numbers are those of the bed.
     /// </summary>
-    public sealed class Discovery
+    public sealed partial class Discovery
     {
         public Power Power;
         /// <summary>What the wood does that is strange, in a line.</summary>
@@ -53,6 +61,13 @@ namespace LiberSilvae
         public string Hint;
         /// <summary>What can be tried, the answer first. They are laid out in an order of their own each time.</summary>
         public Remedy[] Remedies;
+        /// <summary>How many of the remedies are right. Where two are, both help, each at a price of its own, and the player takes one of them.</summary>
+        public int Right = 1;
+        /// <summary>What is weighed in the garden, when it is not the sugar of the whole bed.</summary>
+        public Func<Wood, int> Weighs = w => w.MadeToday - w.BurntToday;
+        /// <summary>What is weighed, in words, and the plant that the beds are about: beneath the first tree, or the first tree itself.</summary>
+        public string Of = "Each bed";
+        public bool Small;
         /// <summary>What the player can do from now on.</summary>
         public string Opens;
         /// <summary>The page in the book. Its picture is lesson_ and this.</summary>
@@ -86,7 +101,7 @@ namespace LiberSilvae
         static Remedy MoreRoots(string words, string seen) => new Remedy { Art = "deep_roots", Name = "Longer Roots", Words = words, Do = w => Add(w, Part.Roots, Tree(w).size[2]), Seen = seen };
         static Remedy Water(string words, string seen) => new Remedy { Art = "try_water", Name = "More Water", Words = words, Do = w => { foreach (var p in w.S.places) p.water = Wood.BaseHold; }, Seen = seen };
 
-        public static readonly IReadOnlyList<Discovery> All = new[]
+        static Discovery[] Seed() => new[]
         {
             new Discovery
             {
@@ -252,6 +267,20 @@ namespace LiberSilvae
         };
     }
 
+    public sealed partial class Discovery
+    {
+        /// <summary>Every riddle, in the order in which the chapters set them.</summary>
+        public static IReadOnlyList<Discovery> All => all ?? (all = Join(Seed(), Hill(), Valley()));
+        static Discovery[] all;
+
+        static Discovery[] Join(params Discovery[][] chapters)
+        {
+            var all = new List<Discovery>();
+            foreach (var c in chapters) all.AddRange(c);
+            return all.ToArray();
+        }
+    }
+
     /// <summary>Two beds alike in the trial garden. One thing is changed in the first, and nothing in the second.</summary>
     public sealed class Trial
     {
@@ -268,7 +297,7 @@ namespace LiberSilvae
         public int Tried { get; private set; } = -1;
         public int Day { get; private set; }
         public bool Over => Tried >= 0 && Day >= Days;
-        public bool Found => Over && Tried == 0;
+        public bool Found => Over && Tried < Of.Right;
 
         public Trial(Discovery of, int seed)
         {
@@ -296,13 +325,15 @@ namespace LiberSilvae
             Changed = Bed(); Left = Bed();
             ChangedSugar = LeftSugar = Day = 0;
             Tried = -1;
-            var w = Bed();
-            w.Day();
-            Yesterday = w.TreeDeeds[0];
+            before = Bed();
+            before.Day();
         }
 
-        /// <summary>What the first tree of each bed did on the day before anything was tried.</summary>
-        public Deed Yesterday { get; private set; }
+        Wood before;
+        /// <summary>What the plant that each bed is about did on the day before anything was tried.</summary>
+        public Deed Yesterday => DeedOf(before);
+        public Deed DeedOf(Wood bed) => Of.Small && bed.S.places[0].under.Here ? bed.UnderDeeds[0] : bed.TreeDeeds[0];
+        public Plant PlantOf(Wood bed) => Of.Small && bed.S.places[0].under.Here ? bed.S.places[0].under : bed.S.places[0].tree;
 
         /// <summary>What a clue counts in the bed that is left alone.</summary>
         public int Count(Sign sign) => Count(sign, Left);
@@ -310,16 +341,23 @@ namespace LiberSilvae
         public int Count(Sign sign, Wood bed)
         {
             var p = bed.S.places[0];
+            var q = PlantOf(bed);
             switch (sign)
             {
-                case Sign.Light: return Yesterday.Light;
-                case Sign.Leaves: return bed.LeavesOf(p.tree);
-                case Sign.Branches: return bed.BranchesOf(p.tree);
-                case Sign.Trunk: return bed.PipeOf(p.tree);
-                case Sign.Roots: return bed.RootsOf(p.tree);
-                case Sign.Soil: return p.water > 0 ? p.water : Yesterday.Drank; // dry soil has only what comes each day
-                case Sign.Burnt: return bed.BurnOf(p.tree);
+                case Sign.Light: return Yesterday.Light > 0 ? Yesterday.Light : before.Sun[0] - before.Overhung[0];
+                case Sign.Floor: return Of.Small ? Yesterday.Light : before.Ground[0];
+                case Sign.Leaves: return bed.LeavesOf(q);
+                case Sign.Branches: return bed.BranchesOf(q);
+                case Sign.Trunk: return bed.PipeOf(q);
+                case Sign.Roots: return bed.RootsOf(q);
+                case Sign.Soil: return p.water > 0 ? p.water : bed.Dry ? bed.Dew : Yesterday.Drank; // dry soil has only what comes each day
+                case Sign.Burnt: return bed.BurnOf(q);
                 case Sign.Rich: return p.rich;
+                case Sign.Thirst: return 2;
+                case Sign.Dries: return p.cover > 0 ? 0 : before.Dried;
+                case Sign.Deep: return bed.S.deep;
+                case Sign.Skin: return bed.SkinOf(q);
+                case Sign.Beside: return before.Ground[1];
                 default: return 0;
             }
         }
@@ -336,8 +374,8 @@ namespace LiberSilvae
             if (Tried < 0 || Over) return;
             Changed.Day();
             Left.Day();
-            ChangedSugar += Changed.MadeToday - Changed.BurntToday;
-            LeftSugar += Left.MadeToday - Left.BurntToday;
+            ChangedSugar += Of.Weighs(Changed);
+            LeftSugar += Of.Weighs(Left);
             Day++;
         }
     }

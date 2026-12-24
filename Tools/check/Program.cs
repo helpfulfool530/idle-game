@@ -43,7 +43,7 @@ static class Program
                 while (!t.Over) t.Pass();
                 got[r] = t.ChangedSugar; left = t.LeftSugar;
             }
-            Expect(got[0] >= left + 6 && got[1] <= left && got[2] <= left, $"{d.Power}: left alone {left}, " + string.Join(", ", d.Remedies.Select((x, i) => x.Name.ToLowerInvariant() + " " + got[i])));
+            Expect(Enumerable.Range(0, 3).All(r => r < d.Right ? got[r] >= left + 6 : got[r] <= left), $"{d.Power}: left alone {left}, " + string.Join(", ", d.Remedies.Select((x, i) => x.Name.ToLowerInvariant() + " " + got[i])));
             Clues(d);
         }
     }
@@ -55,13 +55,15 @@ static class Program
         var signs = d.Clues.Select(c => c.Sign).ToArray();
         // The story and the question speak of the same numbers as the bed.
         string[] words = { "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen" };
-        string In(int n) => n < 20 ? words[n] : n == 27 ? "twenty-seven" : n.ToString();
-        var told = d.Power == Power.Prune ? new[] { Sign.Light, Sign.Leaves, Sign.Burnt } : signs.Contains(Sign.Kind) || signs.Contains(Sign.Rich) ? new Sign[0]
+        string In(int n) => n < 20 ? words[n] : new Dictionary<int, string> { [20] = "twenty", [27] = "twenty-seven", [30] = "thirty", [120] = "a hundred and twenty" }.TryGetValue(n, out var w) ? w : n.ToString();
+        var told = d.Power == Power.Prune ? new[] { Sign.Light, Sign.Leaves, Sign.Burnt } : signs.Contains(Sign.Kind) || signs.Contains(Sign.Rich) || d.Power == Power.Nurse || d.Power == Power.Beneath ? new Sign[0]
+            : signs.Contains(Sign.Dries) ? new[] { Sign.Dries } : signs.Contains(Sign.Deep) ? new[] { Sign.Soil, Sign.Leaves, Sign.Deep } : signs.Contains(Sign.Skin) ? new[] { Sign.Skin, Sign.Leaves }
             : new[] { Sign.Leaves, signs.OrderBy(s => t.Count(s)).First() };
         Expect(told.All(s => (d.Story + d.Ask).ToLowerInvariant().Contains(In(t.Count(s)))), $"{d.Scene}: its story counts as the bed does");
         string seen = $"{d.Power}, its clues: " + string.Join(", ", signs.Select(s => s + " " + t.Count(s)));
         Wood With(int remedy) { var x = new Trial(d, 0); x.Try(remedy); return x.Changed; }
-        if (signs.Contains(Sign.Kind))
+        if (d.Power > Power.Soil) Console.WriteLine("      " + seen);
+        else if (signs.Contains(Sign.Kind))
             Expect(Enumerable.Range(0, 3).All(r => (With(r).S.places[1].tree.Here && With(r).S.places[1].tree.kind != With(r).S.places[0].tree.kind) == (r == 0)), seen + ". Only the answer brings another kind");
         else if (signs.Contains(Sign.Burnt))
             Expect(t.Count(Sign.Leaves) > t.Count(Sign.Light) && Enumerable.Range(0, 3).All(r => (t.Count(Sign.Burnt, With(r)) < t.Count(Sign.Burnt)) == (r == 0)), seen + ". Only the answer burns less");
@@ -107,8 +109,8 @@ static class Program
         Expect(w.S.vain, "the wood remembers a growth that brought no more sugar");
 
         // Rings.
-        c.S.found = Discovery.All.Count;
-        Expect(c.Knows(birch) && !c.Can(Power.Beneath) && !c.Can(Power.Friends), "with every riddle of the chapter answered the birch has come, and nothing of later chapters");
+        c.S.found = (int)Power.Pores;
+        Expect(c.Knows(birch) && !c.Can(Power.Pores) && !c.Can(Power.Friends), "with every riddle of the first chapter answered the birch has come, and nothing of later chapters");
         var tree = w.At(3, false);
         w.S.sugar = 5000;
         int pipe = w.PipeOf(tree);
@@ -199,7 +201,7 @@ static class Program
         Wood Autumns(Site site)
         {
             var x = Wood.Begin(1, 5);
-            x.S.site = (int)site; x.S.years = 5; x.Can = p => p < Power.Beneath;
+            x.S.site = (int)site; x.S.years = 5; x.Can = p => p < Power.Pores;
             x.S.places[3].tree.Set(pine);
             var t = x.At(3, false);
             t.age = 2; t.parts = new[] { 5, 5, 5, 2 }; t.size = new[] { 18, 22, 18, 0 };
@@ -223,10 +225,11 @@ static class Program
         Expect(c.Wood.Site == Site.Stony && c.Wood.S.years == Codex.FirstYears + 1 && !c.WriteLeaf(Leaf.Dew), "the second wood lies on the stony bank, and nothing can be written while it grows");
         Pass(c.Wood, 1000);
         Expect(!c.WillStand && c.Fall() == Codex.StandingGives && c.S.standing == 1, "a wood without what is asked falls, and the ones that stand still send black earth");
-        c.S.standing = 3;
+        c.S.standing = Goal.All.Count;
         for (int l = 0; l < Leaf.All.Count; l++) while (c.WriteLeaf(l)) c.S.earth = 500;
         Expect(Leaf.All.Select((l, i) => c.S.leaves[i] == l.Prices.Length).All(x => x), "every kind of help can be written, as often as it has prices");
         c.S.survivor = pine;
+        c.S.tries = 0;
         c.Begin(3);
         Expect(c.Wood.S.places.TrueForAll(p => p.rich == Codex.RichFrom), "once the last riddle is answered, a new wood begins on richer soil");
         Expect(c.Goal == null && !c.WillStand && c.Wood.OpenPlaces == 2 && c.Wood.At(3, false).age == Kind.Young && c.Wood.S.offer == 0 && c.Wood.S.sugar > 80, "when all stand the player can go on, with all of that help");
