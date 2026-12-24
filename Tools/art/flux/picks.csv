@@ -357,8 +357,6 @@ card_try_water_v1,picked,44444,candidates16/card_try_water_v1_s44444.png,
 card_try_water_v1,fallback,11,candidates16/card_try_water_v1_s11.png,
 card_try_ring_v1,picked,222,candidates16/card_try_ring_v1_s222.png,
 card_try_ring_v1,fallback,11,candidates16/card_try_ring_v1_s11.png,
-card_try_prune_v1,picked,55555,candidates16/card_try_prune_v1_s55555.png,
-card_try_prune_v1,fallback,11,candidates16/card_try_prune_v1_s11.png,
 card_try_birch_v1,picked,222,candidates16/card_try_birch_v1_s222.png,44444 has a mark like a signature on the hill
 card_try_birch_v1,fallback,44444,candidates16/card_try_birch_v1_s44444.png,
 card_try_pine_v1,picked,222,candidates16/card_try_pine_v1_s222.png,
@@ -375,3 +373,36 @@ wood_bank_v1,picked,11,candidates16/wood_bank_v1_s11.png,
 wood_bank_v1,fallback,40251557,candidates16/wood_bank_v1_s40251557.png,
 wood_corner_v1,picked,40251557,candidates16/wood_corner_v1_s40251557.png,exactly four trees
 wood_corner_v1,fallback,44444,candidates16/wood_corner_v1_s44444.png,
+card_try_prune_v1,fallback,55555,candidates16/card_try_prune_v1_s55555.png,
+card_try_prune_v1,fallback,11,candidates16/card_try_prune_v1_s11.png,
+card_try_prune_v2,picked,44444,candidates16/card_try_prune_v2_s44444.png,the hook is seen even at 40 pixels; version 1 was lost at that size
+card_try_prune_v2,fallback,3333,candidates16/card_try_prune_v2_s3333.png,
+scene_water_v2,picked,3333,candidates16/scene_water_v2_s3333.png,"idle bakers at the empty table, one bearer on a long stair; version 1 had bearers like children"
+scene_water_v2,fallback,666666,candidates16/scene_water_v2_s666666.png,
+scene_water_after_v2,fallback,44444,candidates16/scene_water_after_v2_s44444.png,"every baker holds a loaf and the table is full, but only one bearer climbs the stair; version 3 is painted from this one"
+scene_water_after_v3,picked,44444,candidates16/scene_water_after_v3_s44444.png,"as version 2, and now four bearers climb the stair in a row"
+scene_water_after_v3,fallback,222,candidates16/scene_water_after_v3_s222.png,
+scene_scarcest_v1,picked,40251557,candidates16/scene_scarcest_v1_s40251557.png,"dry mill stream, idle miller"
+scene_scarcest_v1,fallback,11,candidates16/scene_scarcest_v1_s11.png,
+scene_scarcest_after_v1,picked,222,candidates16/scene_scarcest_after_v1_s222.png,"the fullest stream, and the miller busy with the sacks"
+scene_scarcest_after_v1,fallback,666666,candidates16/scene_scarcest_after_v1_s666666.png,
+scene_shade_v2,picked,40251557,candidates16/scene_shade_v2_s40251557.png,crowded scribes and too few windows; version 1 lost a monk in the edit
+scene_shade_v2,fallback,11,candidates16/scene_shade_v2_s11.png,
+scene_shade_after_v1,picked,11,candidates16/scene_shade_after_v1_s11.png,a window for every scribe; 44444 and 55555 painted a king's crown
+scene_shade_after_v1,fallback,666666,candidates16/scene_shade_after_v1_s666666.png,
+scene_wood_v2,picked,11,candidates16/scene_wood_v2_s11.png,"narrow tower, bearers waiting at the well, yellowing leaves"
+scene_wood_v2,fallback,44444,candidates16/scene_wood_v2_s44444.png,
+scene_wood_after_v2,picked,666666,candidates16/scene_wood_after_v2_s666666.png,wide stair with two files of bearers and a fresh green crown; 11 did not change
+scene_wood_after_v2,fallback,44444,candidates16/scene_wood_after_v2_s44444.png,
+scene_night_v1,picked,55555,candidates16/scene_night_v1_s55555.png,too many guests and too little bread
+scene_night_v1,fallback,222,candidates16/scene_night_v1_s222.png,
+scene_night_after_v2,picked,3333,candidates16/scene_night_after_v2_s3333.png,"four merry guests with full plates, cook with two full sacks; 55555 did not change"
+scene_night_after_v2,fallback,11,candidates16/scene_night_after_v2_s11.png,
+scene_storeys_v2,picked,11,candidates16/scene_storeys_v2_s11.png,"two merchants with the same wares, turned from each other"
+scene_storeys_v2,fallback,55555,candidates16/scene_storeys_v2_s55555.png,
+scene_storeys_after_v2,picked,3333,candidates16/scene_storeys_after_v2_s3333.png,"both smile, cones on one stall and birch leaves on the other, a birch behind"
+scene_storeys_after_v2,fallback,222,candidates16/scene_storeys_after_v2_s222.png,
+scene_deadwood_v1,picked,55555,candidates16/scene_deadwood_v1_s55555.png,"bare soil, empty chest, the dead wood carted off"
+scene_deadwood_v1,fallback,3333,candidates16/scene_deadwood_v1_s3333.png,
+scene_deadwood_after_v2,picked,666666,candidates16/scene_deadwood_after_v2_s666666.png,"the chest is heaped full, black soil, a log with mushrooms and beetles"
+scene_deadwood_after_v2,fallback,3333,candidates16/scene_deadwood_after_v2_s3333.png,

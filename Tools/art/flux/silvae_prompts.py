@@ -378,34 +378,45 @@ add("book", "stands_v1", "SUBJECT: the morning after a great storm. A few tall s
 # The seven riddles of chapter 1, each told as a scene in which a tree is a house, a mill or a tower. First the trouble. The same picture with the
 # trouble mended is made from the picked one by an edit (MENDED), so that place and people stay as they were.
 SCENES = {
-    "water": ("a giant green pine tree cut open like a doll's house, seen from the front. In its wide green crown is a bright kitchen, where a row of grown bakers in white "
-              "aprons and caps stands behind one long table. Two of them hold round golden loaves, and the others hold out empty hands and look down sadly. Inside the trunk one narrow "
-              "stair leads down to a cellar among the thick roots, which is full of clear blue water. One single water bearer with one small pail climbs the stair.",
-              "Now every baker holds up a round golden loaf and smiles, the table is covered with golden loaves, and many water bearers with full pails climb the stair."),
+    "water": ("a giant green pine tree cut open like a doll's house, seen from the front. In its wide green crown is a bright medieval kitchen with a stone hearth, where a row of grown bearded bakers in "
+              "white aprons and caps stands behind one long bare table. Two bakers on the left hold up one round golden loaf each. The other bakers on the right hold out empty open hands and look sad. "
+              "Inside the trunk one narrow stair leads down to a cellar among the thick roots, which is full of clear blue water. One single grown water bearer in a brown tunic climbs the stair with a small wooden pail.",
+              "Now every baker holds up one round golden loaf and smiles, and golden loaves cover the table. Nobody stands in front of the table. On the stair inside the trunk five grown bearded water bearers "
+              "in brown tunics climb close behind one another, each with a full wooden pail."),
     "scarcest": ("a tall timber watermill built against the trunk of a giant green pine tree. Its great wooden wheel stands still. The stream bed below the wheel is dry cracked mud with one "
                  "thin trickle of blue water. The miller, a grown man in a brown tunic, sits idle on full grain sacks with his chin in his hand. Hot white sun.",
                  "Now a full rushing blue stream fills the bed and turns the great wheel with white splashes, and the miller stands and carries a sack of flour with a smile."),
     "shade": ("a giant green pine tree cut open like a doll's house, seen from the front. In its narrow crown is one crowded writing room with two bright arched windows. Two grown monks "
-              "sit by the windows in warm light and write. Behind them many other monks sit packed close together in deep dark blue shade and hold still pens over blank sheets.",
+              "sit right beside the bright windows in warm golden light and write. All the rest of the room is dark. There many other grown monks in brown habits sit packed close together in deep blue shade, "
+              "with idle hands and bowed heads.",
               "Now the crown is twice as wide, with a long hall and a row of many bright arched windows, and every monk sits at a window of his own in warm light and writes."),
     "wood": ("a tall round stone tower that carries the wide green leafy crown of a tree as its roof. The tower is cut open from top to foot and shows one very narrow winding stair inside. "
-             "At its foot many grown water bearers with full blue pails wait in a crowd around a well. Only one of them climbs the stair. The green leaves at the top hang limp and yellow.",
-             "Now the tower is twice as thick, with a second wide stair around the first, many water bearers climb both stairs with full pails, and the leaves at the top are fresh deep green."),
+             "At its foot many grown bearded men in long brown tunics, belts and boots wait in a crowd around a well, each with a full wooden pail of water. Only one of them climbs the stair. "
+             "The leaves at the top hang limp, dry and yellow.",
+             "The tower is rebuilt: it is now twice as wide, and its open front shows two broad stone stairs side by side from the foot to the top. On both stairs a long row of grown bearded bearers "
+             "climbs up to the crown with full pails. Only two men are left at the well. The hanging yellow leaves are gone, and the whole crown is fresh bright green."),
     "night": ("a long dinner table stands under a giant green tree in dark pouring rain beneath black clouds. Very many grown guests in green and brown clothes sit crowded along the table with empty "
               "plates and reach for one small loaf. A worried cook turns an empty sack upside down beside them.",
-              "Now only four guests sit at the table, each with a full plate, the cook smiles beside two full sacks, and the tree trunk behind them is much thicker."),
-    "storeys": ("two market stalls stand side by side in a green meadow. Two grown brothers who look exactly alike, both in the same dark green coat and hat, stand behind them. "
+              "Now most guests are gone. Only four grown guests sit at the table, each with a plate heaped with bread, and they smile. The cook stands upright beside two big full grain sacks and smiles. "
+              "The tree trunk behind them is twice as thick."),
+    "storeys": ("two market stalls stand side by side in a green meadow. Two grown twin brothers with the same thick grey beards, both in the same dark green coat and hat, stand behind them. "
                 "Both stalls are heaped with the very same brown pine cones. Both brothers frown at each other with folded arms. One tall dark green pine grows behind each stall.",
-                "Now the right stall is kept by a grown woman in a white dress with a light green shawl and is heaped with small fresh green birch leaves and pale wooden cups. A white birch "
-                "grows behind her stall. Both merchants smile and shake hands."),
+                "Only the right half changes. The right stall is now kept by a grown woman with brown braided hair, a white dress and a light green shawl, without a hat. Her stall is heaped only with small "
+                "bright green birch leaves and pale wooden cups, without any cones. Behind her stands a tall white birch with light green leaves in place of the pine. The bearded merchant on the left "
+                "rests both hands on his cones, and both look at each other and smile."),
     "deadwood": ("a thin pale tree with few leaves stands on bare grey swept earth. Beside it a grown monk in a brown habit kneels before a big open wooden money chest, which is completely empty. "
                  "A broom leans on the tree, and a neat pile of raked twigs is loaded on a cart that drives away.",
-                 "Now an old mossy fallen trunk with brown mushrooms and shining beetles lies across the ground, the earth is black and rich, the tree is full of green leaves, and the chest is filled to "
-                 "the brim with dark earth and gold coins."),
+                 "The monk still kneels beside the chest and now smiles. The chest is filled to the brim with dark earth and a few gold coins. The whole ground is dark, black, rich soil with small green "
+                 "plants. In front lies an old mossy fallen trunk with brown mushrooms and two shining beetles. The tree is now full of many fresh bright green leaves. The broom and the cart are gone."),
 }
-MENDED = {f"scene_{name}_after_v1": (f"scene_{name}_v1", after + " Keep the place, the view, the painting style and the colours of the picture.") for name, (_, after) in SCENES.items()}
+VERSION = {"water": 2, "shade": 2, "wood": 2, "storeys": 2}  # the first pictures had young faces, bare chests or no idle hands
+AGAIN = {"water": 2, "wood": 2, "night": 2, "storeys": 2, "deadwood": 2}  # the same for the second pictures
+MENDED = {f"scene_{name}_after_v{AGAIN.get(name, 1)}": (f"scene_{name}_v{VERSION.get(name, 1)}", "The same painted scene as in the reference image, some time later. " + after + " The place, the view, the painting style and the colours stay the same as in the reference image. No text, no lettering.") for name, (_, after) in SCENES.items()}
+# One more step, painted from the picked second picture, because only one bearer climbed the stair in it.
+MENDED["scene_water_after_v3"] = ("scene_water_after_v2", "The same picture as the reference image. Only the stair inside the trunk changes: five grown bearded water bearers in brown tunics and white caps now climb the stair close behind one another in a row, from the blue water at the bottom up to the kitchen, "
+    "each with a full wooden pail. The kitchen, the bakers, the golden loaves, the green crown, the trunk and the roots stay exactly the same as in the reference image. No text, no lettering.")
 for name, (before, _) in SCENES.items():
-    add("scenes", f"scene_{name}_v1", f"SUBJECT: {before}")
+    add("scenes", f"scene_{name}_v{VERSION.get(name, 1)}", f"SUBJECT: {before}")
 
 for name, subject in {
     "field": "one ancient tall pine stands alone in the middle of a wide green summer meadow under a blue sky.",
