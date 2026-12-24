@@ -11,7 +11,9 @@ unity=$HOME/UnityEditors/$version/Editor/Unity
 mkdir -p "$work/Assets" "$work/ProjectSettings" "$work/Packages"
 # Generated and downloaded files live only in the working copy, or are linked into it.
 rsync -a --delete --exclude /External --exclude /Generated --exclude /Settings "$game/Assets/" "$work/Assets/"
-[ -d "$game/Assets/External" ] && { mkdir -p "$work/Assets/External"; rsync -a --delete --exclude '*.meta' "$game/Assets/External/" "$work/Assets/External/"; }
+# The heavy trees stay behind: Tools/art/lighten.py has made light ones of them, in External/light.
+heavy=(); for f in "$game"/Assets/External/*/*.gltf; do [ -f "$f" ] && heavy+=(--exclude "/$(basename "$(dirname "$f")")/"); done
+[ -d "$game/Assets/External" ] && { mkdir -p "$work/Assets/External"; rsync -a --delete --delete-excluded --filter 'P *.meta' "${heavy[@]}" --exclude '*.meta' "$game/Assets/External/" "$work/Assets/External/"; }
 rsync -a "$game/Packages/manifest.json" "$work/Packages/"; rsync -a "$game/ProjectSettings/ProjectVersion.txt" "$work/ProjectSettings/"
 run() { # The Hub's Flatpak sandbox is where the Unity licence lives, so the editor runs inside it.
   nice -n 10 flatpak run --command="$unity" com.unity.UnityHub -batchmode $3 -quit -projectPath "$work" -buildTarget Linux64 -executeMethod "$1" -logFile "$here/$2.log" \

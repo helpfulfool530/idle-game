@@ -186,7 +186,7 @@ namespace Fishing.View
         {
             Sheet(1380, 900, Lake.Name, "North is up"); Shut(); const float w = 1290, h = 740; float k = w / 330; if (map == null) map = MakeMap(660, 380, 0.5f);
             var o = new GameObject("map"); var m = Ui.Place(o, box, low, 0, 36, w, h); o.AddComponent<RawImage>().texture = map; Vector2 At(float x, float z) => new Vector2(x * k, z * k);
-            void Name(string s, float x, float z, float size = 21) { var p = At(x, z); Ui.Shadowed(Ui.Label(m, mid, p.x, p.y, 260, 30, s, (int)size, Ui.Paper, TextAnchor.MiddleCenter, Ui.Slant)); }
+            void Name(string s, float x, float z, float size = 21) { var p = At(x, z); p.y = Mathf.Clamp(p.y, -h / 2 + 22, h / 2 - 22); Ui.Shadowed(Ui.Label(m, mid, p.x, p.y, 260, 30, s, (int)size, Ui.Paper, TextAnchor.MiddleCenter, Ui.Slant)); }
             var bay = Lake.ShorePoint(3.14f); var cliff = Lake.ShorePoint(1.45f); var creek = Lake.ShorePoint(0.1f); Name("Lily Bay", bay.X * 0.78f, bay.Y); Name("The Cliffs", cliff.X, cliff.Y * 1.16f); Name("Creek mouth", creek.X * 1.17f, creek.Y); Name("Dock", Lake.DockStart.X + 13, Lake.DockStart.Y + 9); Name("Hut", g.Land.Hut.x + 10, g.Land.Hut.z);
             foreach (var c in S.Net.Where(c => c.Class >= 2)) { var p = At(c.X, c.Z); Ui.Panel(m, mid, p.x, p.y, 9, 9, Ui.Gold); }
             var me = At(g.Walker.Feet.x, g.Walker.Feet.z); var mark = Ui.Panel(m, mid, me.x, me.y, 15, 15, Ui.Float); var tip = Ui.Panel(mark.transform, new Vector2(0.5f, 0), 0, 7, 4, 20, Ui.Float, false); tip.rectTransform.pivot = new Vector2(0.5f, 0); mark.rectTransform.localRotation = Quaternion.Euler(0, 0, -g.Walker.Yaw);

@@ -39,7 +39,7 @@ namespace Fishing.View
 
             // The right hand holds the seat, with the reel's foot between its fingers; the left one turns the handle.
             var h = new Shape(); var cuff = new Shape(); var tips = new Shape(); Fist(h, tips, cuff, 0.0125f, 1, V(0.07f, -0.20f, -0.36f)); Landscape.Still("glove", h.Make("glove"), glove, g); Landscape.Still("fingers", tips.Make("fingers"), skin, g); Landscape.Still("sleeve", cuff.Make("sleeve"), sleeve, g);
-            left = new GameObject("left hand"); h = new Shape(); cuff = new Shape(); tips = new Shape(); Fist(h, tips, cuff, 0.009f, -1, V(-0.10f, -0.24f, -0.30f)); Landscape.Still("glove", h.Make("glove"), glove, left.transform); Landscape.Still("fingers", tips.Make("fingers"), skin, left.transform); Landscape.Still("sleeve", cuff.Make("sleeve"), sleeve, left.transform);
+            left = new GameObject("left hand"); h = new Shape(); cuff = new Shape(); tips = new Shape(); Fist(h, tips, cuff, 0.009f, -1, V(-0.04f, 0.25f, -0.28f)); Landscape.Still("glove", h.Make("glove"), glove, left.transform); Landscape.Still("fingers", tips.Make("fingers"), skin, left.transform); Landscape.Still("sleeve", cuff.Make("sleeve"), sleeve, left.transform);
 
             line = new Mesh { name = "line" }; line.MarkDynamic(); lineSkin = Art.Line(new Color(0.80f, 0.84f, 0.80f, 1)); var l = Landscape.Still("line", line, lineSkin, null, false);
             bobber = new GameObject("float").transform; hook = new GameObject("hook").transform;
@@ -141,7 +141,7 @@ namespace Fishing.View
             // The reel turns, and the left hand with it.
             float slip = trip.Fight?.Slip ?? 0; turned += dt * wind * 640; crank.transform.localRotation = Quaternion.Euler(turned, 0, 0); rotor.transform.localRotation = Quaternion.Euler(0, 0, turned * 5.1f);
             cranking = Mathf.MoveTowards(cranking, wind > 0 || trip.Doing == Doing.Fighting ? 1 : 0, dt * 4); float reach = Mathf.SmoothStep(0, 1, cranking); var knob = crank.transform.TransformPoint(new Vector3(-0.043f, -0.05f, 0)); var away = grip.transform.TransformPoint(new Vector3(-0.24f, -0.42f, -0.22f));
-            left.transform.SetPositionAndRotation(Vector3.Lerp(away, knob, reach), grip.transform.rotation * Quaternion.Euler(0, -90, 0) * Quaternion.Euler(0, 0, 35)); left.SetActive(cranking > 0.02f);
+            left.transform.SetPositionAndRotation(Vector3.Lerp(away, knob, reach), grip.transform.rotation * Quaternion.Euler(0, 90, 0) * Quaternion.Euler(0, 0, 200)); left.SetActive(cranking > 0.02f);
 
             Line(dt, trip, eye); lineSkin.renderQueue = 3100;
         }

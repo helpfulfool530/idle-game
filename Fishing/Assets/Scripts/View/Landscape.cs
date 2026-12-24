@@ -148,7 +148,7 @@ namespace Fishing.View
                 float px = x + r.Range(-0.4f, 0.4f), pz = z + r.Range(-0.4f, 0.4f), a = r.Next(), b = r.Next(), off = Lake.FromShore(px, pz);
                 if (off < 0.35f || off > Lake.Walk + 14 || Mathf.Abs(px - Hut.x) < 3.4f && Mathf.Abs(pz - Hut.z) < 3.4f || Lake.OnDock(px, pz, 0.3f)) continue;
                 float damp = M.Fractal(px * 0.06f + 9, pz * 0.06f + 70, 3), open = Clearing(px, pz), cliff = Lake.Cliff(px, pz), edge = M.Smooth(6, 1, off);
-                if (a < 0.06f + 0.55f * Mathf.Max(open * 1.2f, edge * 0.8f) * (1 - 0.8f * cliff)) Put(b < 0.72f || dry.Count == 0 ? grass : dry, px, pz, r.Range(1.0f, 1.9f), 8, 0, 0.02f, false, 9, 40);
+                if (a < 0.06f + 0.55f * Mathf.Max(open * 1.2f, edge * 0.8f) * (1 - 0.8f * cliff)) Put(b < 0.72f || dry.Count == 0 ? grass : dry, px, pz, r.Range(1.0f, 1.9f), 8, 0, 0.02f, true, 9, 40);
                 else if (a > 0.90f && damp > 0.5f && open < 0.2f) Put(ferns, px, pz, r.Range(1.0f, 1.9f), 10, 14, 0.03f, true, 16, 55);
                 else if (a > 0.885f && a < 0.9f && open < 0.3f) Put(shrubs, px, pz, r.Range(2.2f, 4), 14, 14, 0.03f, true, 18, 60);
                 else if (a > 0.88f && a < 0.885f) Put(seedlings, px, pz, r.Range(0.7f, 1.6f), 16, 16, 0.02f, false, 14, 70);
@@ -166,13 +166,14 @@ namespace Fishing.View
                 else if (n > 0.86f && n < 0.93f && off > 0.8f && off < 8 && cliff < 0.4f) Put(bushes, px, pz, r.Range(0.9f, 1.6f), 24, 40, 0.05f, false, 18, 50, 160);
             }
             if (outcrops.Count > 0)
-                for (int i = 0; i < 9; i++) { float a = 0.95f + i * 0.125f, k = r.Range(1.05f, 1.13f); var q = Lake.ShorePoint(a) * k; Put(outcrops, q.X, q.Y, r.Range(0.8f, 1.3f), 60, 120, 0.9f, false, 40, 120, 500); Block(new Vector3(q.X, 0, q.Y), 2); }
+                for (int i = 0; i < 9; i++) { float a = 0.95f + i * 0.125f, s = r.Range(0.8f, 1.2f); var q = Lake.ShorePoint(a); q *= 1 + r.Range(4.5f, 8) * s / q.Length(); Put(outcrops, q.X, q.Y, s, 60, 120, 0.7f, false, 40, 120, 500); Block(new Vector3(q.X, 0, q.Y), 3.2f * s); }
         }
 
         void InTheWater()
         {
             var r = new Rand(91);
-            var reed = new Crowd(Grow.Crossed("reed", "reed", "reed", 0.9f, 1.9f, 3, 0.35f, 0.07f, 0.004f, 0), 14, 30, 160); var sedge = new Crowd(Grow.Crossed("sedge", "reed", "sedge", 0.8f, 0.9f, 3, 0.35f, 0.18f, 0.005f, 0), 14, 0, 90);
+            var reeds = Grow.Crossed("reed", "reed", "reed", 0.9f, 1.9f, 3, 0.35f, 0.07f, 0.004f, 0); reeds.Materials[0].SetColor("_Tint", new Color(0.66f, 0.58f, 0.70f)); var reed = new Crowd(reeds, 14, 30, 160);
+            var sedges = Some("sedge", () => new[] { Grow.Crossed("sedge", "reed", "sedge", 0.8f, 0.9f, 3, 0.35f, 0.18f, 0.005f, 0) }).Select(p => new Crowd(p, 14, 0, 10, 90)).ToArray();
             var weed = new Crowd(Grow.Crossed("weed", "weed", "weed", 0.55f, 1, 2, 0.35f, 0.12f, 0.01f, 30), 10, 0, 32); var lily = new Crowd(Grow.LilyPad(), 20, 0, 150);
             for (float x = -130; x < 130; x += 0.55f) for (float z = -95; z < 95; z += 0.55f)
             {
@@ -180,11 +181,11 @@ namespace Fishing.View
                 float y = Lake.Ground(px, pz), bay = Lake.Bay(px, pz); var q = Quaternion.Euler(0, turn, 0);
                 float stand = M.Smooth(0.5f, 0.62f, M.Fractal(px * 0.07f + 15, pz * 0.07f + 25, 3) + 0.14f * bay) * (1 - Lake.Cliff(px, pz)) * (1 - Mathf.Clamp01(Clearing(px, pz) * 3));
                 if (y > -0.7f && y < 0.12f && a < stand * 0.5f) reed.Add(new Vector3(px, y - 0.05f, pz), q, new Vector3(1, r.Range(0.8f, 1.25f), 1));
-                else if (y > -0.2f && y < 0.35f && a < 0.12f + stand * 0.4f) sedge.Add(new Vector3(px, y - 0.03f, pz), q, Vector3.one * r.Range(0.7f, 1.2f));
+                else if (y > -0.2f && y < 0.35f && a < 0.12f + stand * 0.4f) sedges[(int)(turn * 7) % sedges.Length].Add(new Vector3(px, y - 0.03f, pz), q, Vector3.one * r.Range(0.7f, 1.2f));
                 else if (y < -0.35f && a < Lake.Weed(px, pz) * 0.55f) weed.Add(new Vector3(px, y - 0.03f, pz), q, new Vector3(1, Mathf.Min(-y * 0.85f, r.Range(0.5f, 1.5f)), 1));
                 else if (y < -0.3f && a > 0.62f && Lake.Lilies(px, pz) > 0.5f) lily.Add(new Vector3(px, 0.012f + 0.004f * a, pz), q, Vector3.one * r.Range(0.18f, 0.34f));
             }
-            crowds.Add(reed); crowds.Add(sedge); crowds.Add(weed); crowds.Add(lily);
+            crowds.Add(reed); crowds.AddRange(sedges); crowds.Add(weed); crowds.Add(lily);
             // Drowned trees reach from the bank side toward the open water.
             var bark = Art.Thing(Art.Kit.Bark, Art.Kit.BarkNormal, 0.9f); bark.SetColor("_Tint", Art.Kit.Bark != null ? new Color(0.62f, 0.58f, 0.52f) : new Color(0.2f, 0.16f, 0.12f));
             foreach (var s in Lake.Snags)

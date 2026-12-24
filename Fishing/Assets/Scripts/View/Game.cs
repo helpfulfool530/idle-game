@@ -21,7 +21,7 @@ namespace Fishing.View
 
         void Awake()
         {
-            Application.targetFrameRate = -1; QualitySettings.vSyncCount = 1; Tour = Tour.FromCommandLine(); file = Path.Combine(Tour != null ? Tour.Folder : Application.persistentDataPath, Tour != null ? "tour.json" : "save.json"); if (Tour != null && File.Exists(file)) File.Delete(file);
+            Application.targetFrameRate = -1; Tour = Tour.FromCommandLine(); QualitySettings.vSyncCount = Tour != null ? 0 : 1; file = Path.Combine(Tour != null ? Tour.Folder : Application.persistentDataPath, Tour != null ? "tour.json" : "save.json"); if (Tour != null && File.Exists(file)) File.Delete(file);
             AudioListener.volume = Tour != null ? 0 : PlayerPrefs.GetFloat("volume", 0.8f); Keys.Sensitivity = PlayerPrefs.GetFloat("mouse", 1); Units.Metric = PlayerPrefs.GetInt("metric", 0) == 1;
             Save = Load() ?? Save.New(Tour != null ? 7 : Environment.TickCount & 0xFFFF); Save.DayBegins(Core.Sky.Day(Save.Hours));
             World = new World(Save.Seed, Save.Hours); Trip = new Trip(World, Environment.TickCount & 0xFFF); Tied();
@@ -124,7 +124,7 @@ namespace Fishing.View
         {
             while (Trip.News.Count > 0)
             {
-                var n = Trip.News.Dequeue(); var at = RodView.U(n.At);
+                var n = Trip.News.Dequeue(); var at = RodView.U(n.At); Tour?.Hear(n);
                 switch (n.What)
                 {
                     case What.Splash: Water.Ring(at, 0.7f); Spray(at, 10, 0.9f); Sound.Splash(at, 0.12f + n.Size * 0.25f); break;

@@ -21,7 +21,7 @@ namespace Fishing.EditorTools
         public static void Prepare()
         {
             Directory.CreateDirectory("Assets/Generated"); Directory.CreateDirectory("Assets/Settings"); AssetDatabase.Refresh();
-            PlayerSettings.colorSpace = ColorSpace.Linear; PlayerSettings.companyName = "Cedar Hollow"; PlayerSettings.productName = "Cedar Hollow Fishing"; PlayerSettings.runInBackground = true; PlayerSettings.defaultIsNativeResolution = true; PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.resizableWindow = true; PlayerSettings.gpuSkinning = false;
+            PlayerSettings.colorSpace = ColorSpace.Linear; PlayerSettings.companyName = "Cedar Hollow"; PlayerSettings.productName = "Cedar Hollow Fishing"; PlayerSettings.runInBackground = true; PlayerSettings.defaultIsNativeResolution = true; PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.resizableWindow = true; PlayerSettings.gpuSkinning = false; PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneLinux64, false); PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneLinux64, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLCore });
             Set("ProjectSettings/ProjectSettings.asset", "activeInputHandler", 1); Set("ProjectSettings/GraphicsSettings.asset", "m_InstancingStripping", 2); Set("ProjectSettings/GraphicsSettings.asset", "m_FogStripping", 1);
 
             var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/Settings/Renderer.asset");

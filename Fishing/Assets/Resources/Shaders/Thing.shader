@@ -16,6 +16,7 @@ Shader "Fishing/Thing"
         _Vary ("Difference in colour from one to the next", Range(0,1)) = 0.15
         _Fade ("Metres at which it has shrunk away, 0 for never", Float) = 0
         _Round ("Normals of a round crown", Range(0,1)) = 0
+        _Fuller ("Fuller leaves with distance, 0 where the small pictures keep their cover", Range(0,1)) = 0.22
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
     SubShader
@@ -29,7 +30,7 @@ Shader "Fishing/Thing"
         TEXTURE2D(_MaskTex); SAMPLER(sampler_MaskTex);
         CBUFFER_START(UnityPerMaterial)
             float4 _MainTex_ST, _Tint;
-            float _Bump, _Rough, _Cut, _Thin, _Sway, _Flutter, _Vary, _Fade, _Round;
+            float _Bump, _Rough, _Cut, _Thin, _Sway, _Flutter, _Vary, _Fade, _Round, _Fuller;
         CBUFFER_END
         struct A { float4 pos : POSITION; float3 n : NORMAL; float4 t : TANGENT; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
         struct V { float4 clip : SV_POSITION; float2 uv : TEXCOORD0; float3 pos : TEXCOORD1; float3 n : TEXCOORD2; float4 t : TEXCOORD3; float vary : TEXCOORD4; };
@@ -47,7 +48,7 @@ Shader "Fishing/Thing"
         float Alpha(float2 uv)
         {
             float a = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv).a;
-            float2 d = fwidth(uv * 1024); return a * (1 + saturate(log2(max(max(d.x, d.y), 1)) * 0.22));
+            float2 d = fwidth(uv * 1024); return a * (1 + saturate(log2(max(max(d.x, d.y), 1)) * _Fuller));
         }
         ENDHLSL
 
@@ -71,14 +72,13 @@ Shader "Fishing/Thing"
                 o.vary = frac(sin(dot(floor(foot.xz * 10), float2(12.9898, 78.233))) * 43758.5453) - 0.5;
                 return o;
             }
-            half4 frag(V i, bool front : SV_IsFrontFace) : SV_Target
+            half4 frag(V i) : SV_Target
             {
                 float4 c = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv) * _Tint; float a = 1;
                 if (_Cut > 0) { a = saturate((Alpha(i.uv) - _Cut) / max(fwidth(c.a), 0.0001) + 0.5); clip(a - 0.02); }
                 c.rgb *= 1 + _Vary * i.vary * float3(1.5, 1, 0.6);
                 float3 n = normalize(i.n), view = normalize(_WorldSpaceCameraPos - i.pos);
                 if (_Bump > 0) { float3 t = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _Bump); n = BumpFrom(t, n, float4(normalize(i.t.xyz + 1e-5), i.t.w)); }
-                if (!front && _Round < 0.5) n = -n;
                 float3 mask = SAMPLE_TEXTURE2D(_MaskTex, sampler_MaskTex, i.uv).rgb;
                 float wet = _Air.w * saturate(n.y + 0.4);
                 float3 col = LitBy(i.pos, n, view, c.rgb * (1 - 0.3 * wet), _Rough * mask.g * (1 - 0.5 * wet), mask.r, _Thin);
