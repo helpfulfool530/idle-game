@@ -26,11 +26,6 @@ namespace LiberSilvae
         /// <summary>Of two trees with trunks alike, the taller kind stands over the other.</summary>
         public int Height;
         public bool Evergreen, UnderOnly;
-        /// <summary>Black earth to write it into the book.</summary>
-        public int Page;
-        /// <summary>The day of the first wood when it comes by itself, and what is said of it. Zero for kinds that are bought.</summary>
-        public int Arrives;
-        public string Arrival;
         /// <summary>Sugar that an alder of this age gives to everything next door.</summary>
         public static int AlderGives(int age) => age < Young ? 0 : 1 + 2 * age;
         /// <summary>At home in shade, where a plant must live on little.</summary>
@@ -39,33 +34,31 @@ namespace LiberSilvae
         public static readonly IReadOnlyList<Kind> All = new[]
         {
             new Kind { Id = "pine", Name = "Pine", Latin = "Pinus", Nature = Nature.Evergreen, Evergreen = true, Lets = 6, Height = 3,
-                First = new[] { 3, 4, 4 }, Adds = new[] { 0, 0, 0 }, Price = 7, Page = 0,
+                First = new[] { 3, 7, 3 }, Adds = new[] { 0, 0, 0 }, Price = 7,
                 Words = "Keeps its needles, so it works in every season, even winter." },
             new Kind { Id = "birch", Name = "Birch", Latin = "Betula", Nature = Nature.Litter, Lets = 10, Height = 1,
-                First = new[] { 3, 3, 3 }, Adds = new[] { 0, 0, 0 }, Price = 6, Arrives = 5,
-                Arrival = "Birch seeds have blown in. Clear a place beside the pine and sow birch there.",
+                First = new[] { 3, 7, 3 }, Adds = new[] { 0, 0, 0 }, Price = 6,
                 Words = "Quick and cheap. Lets much light through, and each autumn its leaves make the soil richer here and next door." },
             new Kind { Id = "hazel", Name = "Hazel", Latin = "Corylus", Nature = Nature.EarlyLeaf, UnderOnly = true, Height = -9,
-                First = new[] { 2, 3, 2 }, Adds = new[] { 0, 0, 0 }, Price = 6, Arrives = 50,
-                Arrival = "A jay has hidden hazelnuts in the wood. Hazel can be sown beneath any tree.",
+                First = new[] { 2, 3, 2 }, Adds = new[] { 0, 0, 0 }, Price = 6,
                 Words = "Lives beneath other trees and burns little. Opens its leaves in early spring, before they close the roof." },
             new Kind { Id = "alder", Name = "Alder", Latin = "Alnus", Nature = Nature.Nitrogen, Lets = 6, Height = 0,
-                First = new[] { 2, 3, 4 }, Adds = new[] { 0, 0, 1 }, Price = 9, Page = 12,
+                First = new[] { 2, 3, 4 }, Adds = new[] { 0, 0, 1 }, Price = 9,
                 Words = $"Its roots feed the soil. Everything next door makes {AlderGives(Young)} more sugar when it is young, and {AlderGives(Ancient)} when it is ancient." },
             new Kind { Id = "oak", Name = "Oak", Latin = "Quercus", Nature = Nature.Hospitable, Lets = 4, Height = 2,
-                First = new[] { 2, 3, 3 }, Adds = new[] { 1, 1, 1 }, Price = 13, Page = 20,
+                First = new[] { 2, 3, 3 }, Adds = new[] { 1, 1, 1 }, Price = 13,
                 Words = "Slow and great. Once mature, it makes 1 more sugar for every friend in the wood, and once ancient, 2." },
             new Kind { Id = "rowan", Name = "Rowan", Latin = "Sorbus", Nature = Nature.Berries, Lets = 10, Height = -1,
-                First = new[] { 2, 3, 3 }, Adds = new[] { 0, 0, 0 }, Price = 7, Page = 30,
+                First = new[] { 2, 3, 3 }, Adds = new[] { 0, 0, 0 }, Price = 7,
                 Words = "Once mature, birds eat its berries, and each autumn they plant a sapling in an empty place." },
             new Kind { Id = "willow", Name = "Willow", Latin = "Salix", Nature = Nature.RainLover, Lets = 6, Height = 0,
-                First = new[] { 3, 3, 5 }, Adds = new[] { 1, 0, 2 }, Price = 10, Page = 40,
+                First = new[] { 3, 3, 5 }, Adds = new[] { 1, 0, 2 }, Price = 10,
                 Words = "Drinks deep. Cloud and rain do not dim it." },
             new Kind { Id = "beech", Name = "Beech", Latin = "Fagus", Nature = Nature.DeepShade, Lets = 0, Height = 4,
-                First = new[] { 2, 4, 3 }, Adds = new[] { 1, 2, 0 }, Price = 13, Page = 52,
+                First = new[] { 2, 4, 3 }, Adds = new[] { 1, 2, 0 }, Price = 13,
                 Words = "Lets no ray slip by, and reaches further over its neighbours than any other. Little grows below it." },
             new Kind { Id = "yew", Name = "Yew", Latin = "Taxus", Nature = Nature.ShadeWorker, Evergreen = true, Lets = 2, Height = -3,
-                First = new[] { 2, 2, 2 }, Adds = new[] { 0, 0, 0 }, Price = 10, Page = 66,
+                First = new[] { 2, 2, 2 }, Adds = new[] { 0, 0, 0 }, Price = 10,
                 Words = "Burns little. In the shade of another tree, one ray does the work of two." },
         };
 

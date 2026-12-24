@@ -7,24 +7,66 @@ namespace LiberSilvae
     public sealed class Leaf
     {
         public readonly string Id, Name, Words;
+        /// <summary>How many woods must stand before it can be written.</summary>
+        public readonly int Needs;
         /// <summary>Black earth for each time it can be written.</summary>
         public readonly int[] Prices;
-        Leaf(string id, string name, string words, params int[] prices) { Id = id; Name = name; Words = words; Prices = prices; }
+        Leaf(string id, string name, string words, int needs, params int[] prices) { Id = id; Name = name; Words = words; Needs = needs; Prices = prices; }
 
-        public const int Seedbag = 0, Humus = 1, Green = 2, Dew = 3, Glade = 4, Cards = 5, Guest = 6, Survivor = 7, Saw = 8;
-        public const int BagHolds = 40, HumusSteps = 2, DewGives = 2;
+        public const int Seedbag = 0, Dew = 1, Green = 2, Peace = 3, Saw = 4, Glade = 5, Survivor = 6, Cards = 7;
+        public const int BagHolds = 25, DewGives = 2;
 
         public static readonly IReadOnlyList<Leaf> All = new[]
         {
-            new Leaf("seedbag", "A Fuller Seed Bag", $"Each wood begins with {BagHolds} more sugar.", 5, 12, 26, 50),
-            new Leaf("humus", "Black Soil", $"Each wood begins with soil {HumusSteps} steps richer.", 8, 20, 44),
-            new Leaf("green", "Greener Leaves", "Every plant at work makes 1 more sugar a day.", 10, 24, 48, 80),
-            new Leaf("dew", "Morning Dew", $"Every place gathers {DewGives} more water a day.", 8, 18, 36),
-            new Leaf("glade", "A Wider Glade", "Each wood begins with one more place cleared.", 16, 48),
-            new Leaf("cards", "A Fourth Card", "Choose from four cards, not three.", 40),
-            new Leaf("guest", "An Old Friend", "Each wood begins with a friend of your choice from three.", 22),
-            new Leaf("survivor", "The One That Stood", "The greatest tree survives the storm, and stands young again in the next wood.", 34),
-            new Leaf("saw", "The Forester's Axe", "Clearing a place costs half the sugar.", 30),
+            new Leaf("seedbag", "A Fuller Seed Bag", $"Each wood begins with {BagHolds} more sugar.", 0, 4, 9, 18),
+            new Leaf("dew", "Morning Dew", $"Every place gathers {DewGives} more water a day.", 0, 6, 14),
+            new Leaf("green", "Greener Leaves", "Every plant at work makes 1 more sugar a day.", 0, 8, 18, 34),
+            new Leaf("peace", "A Longer Peace", "The great storm comes a year later.", 1, 10, 22, 40),
+            new Leaf("saw", "The Forester's Axe", "Clearing a place costs half the sugar.", 1, 18),
+            new Leaf("glade", "A Wider Glade", "Each wood begins with one more place cleared.", 2, 26),
+            new Leaf("survivor", "The One That Stood", "The greatest tree survives the storm, and stands young again in the next wood.", 2, 30),
+            new Leaf("cards", "A Fourth Card", "Choose from four gifts, not three.", 2, 36),
+        };
+    }
+
+    /// <summary>A piece of ground, and the wood that must grow there before it can stand for good.</summary>
+    public sealed class Goal
+    {
+        public string Name, Land, Words;
+        public Site Site;
+        /// <summary>How far the wood has come, and how far it must, in rings of wood. An ancient tree has three.</summary>
+        public Func<Wood, (int have, int want)> Count;
+
+        static int Rings(Plant p) => p.Here ? Math.Min(p.Rings, Kind.Ancient) : 0;
+
+        /// <summary>The rings of the greatest trees, so many of them.</summary>
+        static int Greatest(Wood w, int trees)
+        {
+            var rings = new List<int>();
+            foreach (var p in w.S.places) rings.Add(Rings(p.tree));
+            rings.Sort();
+            int sum = 0;
+            for (int i = 0; i < trees && i < rings.Count; i++) sum += rings[rings.Count - 1 - i];
+            return sum;
+        }
+
+        /// <summary>The rings of the greatest two neighbours that are of different kinds, or of the greatest tree alone.</summary>
+        static int Pair(Wood w)
+        {
+            int best = Greatest(w, 1);
+            for (int i = 0; i + 1 < w.S.places.Count; i++)
+            {
+                Plant a = w.S.places[i].tree, b = w.S.places[i + 1].tree;
+                if (a.Here && b.Here && a.kind != b.kind) best = Math.Max(best, Rings(a) + Rings(b));
+            }
+            return best;
+        }
+
+        public static readonly IReadOnlyList<Goal> All = new[]
+        {
+            new Goal { Name = "The Old Field", Site = Site.Glade, Land = "Good soil and an open sky.", Words = "one ancient pine", Count = w => (Greatest(w, 1), 3) },
+            new Goal { Name = "The Stony Bank", Site = Site.Stony, Land = "Thin soil that holds half the water.", Words = "an ancient pine and an ancient birch, side by side", Count = w => (Pair(w), 6) },
+            new Goal { Name = "The Windy Corner", Site = Site.Windy, Land = "Each autumn a gale breaks the greatest tree.", Words = "four ancient trees", Count = w => (Greatest(w, 4), 12) },
         };
     }
 
@@ -32,20 +74,23 @@ namespace LiberSilvae
     [Serializable]
     public class CodexState
     {
-        public int version = 3;
-        public int earth, earthEver, woods, bestEarth, bestMarks;
+        public int version = 4;
+        public int earth, earthEver, woods, bestEarth;
+        /// <summary>How many riddles are answered, and how many woods stand for good.</summary>
+        public int found, standing;
+        /// <summary>Whether the next riddle has shown itself, and how many trials went wrong in all.</summary>
+        public bool riddle;
+        public int wrong;
         public bool finished;
         public int survivor = -1;
-        public bool[] kinds = Array.Empty<bool>();
         public int[] leaves = Array.Empty<int>();
-        public bool[] lessons = Array.Empty<bool>(), read = Array.Empty<bool>();
         public bool growing;
         public WoodState wood = new WoodState();
         public double played;
         public int pace = 1;
     }
 
-    /// <summary>What passes from one wood to the next: black earth, the kinds in the book, and lasting help.</summary>
+    /// <summary>What passes from one wood to the next: black earth, what has been found out, the woods that stand, and lasting help.</summary>
     public sealed class Codex
     {
         public readonly CodexState S;
@@ -55,27 +100,23 @@ namespace LiberSilvae
         public Codex(CodexState state = null)
         {
             S = state ?? new CodexState();
-            S.kinds = Fit(S.kinds, Kind.All.Count);
-            S.leaves = Fit(S.leaves, Leaf.All.Count);
-            S.lessons = Fit(S.lessons, Lesson.All.Count);
-            S.read = Fit(S.read, Lesson.All.Count);
-            S.kinds[0] = true;
+            var fit = new int[Leaf.All.Count];
+            if (S.leaves != null) Array.Copy(S.leaves, fit, Math.Min(S.leaves.Length, fit.Length));
+            S.leaves = fit;
             if (S.growing && (S.wood == null || S.wood.places.Count != Wood.Places)) S.growing = false;
             if (S.growing) Take(new Wood(S.wood));
         }
 
-        static T[] Fit<T>(T[] a, int n)
-        {
-            var b = new T[n];
-            if (a != null) Array.Copy(a, b, Math.Min(a.Length, n));
-            return b;
-        }
-
         int Times(int leaf) => S.leaves[leaf];
+
+        public bool Can(Power power) => (int)power < S.found;
+        /// <summary>Pine is there from the first day, and birch once the player knows what company is worth.</summary>
+        public bool Knows(int kind) => kind == Kind.Find("pine") || kind == Kind.Find("birch") && Can(Power.Company);
 
         void Take(Wood w)
         {
-            w.Known = k => S.kinds[k];
+            w.Known = Knows;
+            w.Can = Can;
             w.MoreSugar = Times(Leaf.Green);
             w.MoreDew = Leaf.DewGives * Times(Leaf.Dew);
             w.Choices = 3 + Times(Leaf.Cards);
@@ -83,95 +124,81 @@ namespace LiberSilvae
             Wood = w;
         }
 
+        /// <summary>What must grow on the ground that is being sown now, or null when every wood of the chapter stands.</summary>
+        public Goal Goal => S.standing < Goal.All.Count ? Goal.All[S.standing] : null;
+        public (int have, int want) Progress => Goal != null && Wood != null ? Goal.Count(Wood) : (0, 1);
+        public bool WillStand => Wood != null && Goal != null && Progress.have >= Progress.want;
+
         public void Begin(int seed)
         {
             if (S.growing) return;
             var w = Wood.Begin(1 + Times(Leaf.Glade), seed);
             S.wood = w.S;
             S.growing = true;
+            w.S.years = Math.Min(FirstYears + S.woods, MostYears) + Times(Leaf.Peace);
+            w.S.site = (int)(Goal?.Site ?? Site.Glade);
             w.S.sugar += Leaf.BagHolds * Times(Leaf.Seedbag);
-            foreach (var p in w.S.places) p.rich = Leaf.HumusSteps * Times(Leaf.Humus);
             Take(w);
             if (Times(Leaf.Survivor) > 0 && S.survivor >= 0) w.Plant(S.survivor);
-            if (Times(Leaf.Guest) > 0) w.OfferFriend();
         }
 
-        /// <summary>The great storm: the wood falls, and what grew in it turns to black earth.</summary>
+        /// <summary>The first wood is short, the second a year longer, and all after them have five years.</summary>
+        public const int FirstYears = 3, MostYears = 5;
+
+        /// <summary>Black earth that the woods which stand send after every storm.</summary>
+        public const int StandingGives = 4;
+
+        /// <summary>The great storm: the wood falls and turns to black earth, or it stands for good. Returns the black earth.</summary>
         public int Fall()
         {
             if (!S.growing) return 0;
-            int earth = Wood.BlackEarth, marks = Wood.MarksMet;
+            int earth = Wood.BlackEarth + StandingGives * S.standing;
             S.earth += earth;
             S.earthEver += earth;
             S.woods++;
             S.bestEarth = Math.Max(S.bestEarth, earth);
-            S.bestMarks = Math.Max(S.bestMarks, marks);
             S.survivor = Wood.Greatest();
+            if (WillStand) S.standing++;
             S.growing = false;
             Wood = null;
             return earth;
         }
 
-        /// <summary>A kind that comes to the wood by itself today, on the wind or with a bird. Returns it, or -1.</summary>
-        public int Arrive()
+        // ---------- riddles ----------
+
+        /// <summary>The riddle that waits for an answer, or null.</summary>
+        public Discovery Riddle => S.riddle && S.found < Discovery.All.Count ? Discovery.All[S.found] : null;
+
+        /// <summary>Looks whether the wood has shown the next riddle today. Returns true when it has just come up.</summary>
+        public bool Meet()
         {
-            if (!S.growing) return -1;
-            for (int k = 0; k < Kind.All.Count; k++)
-                if (!S.kinds[k] && Kind.All[k].Arrives > 0 && Wood.S.day >= Kind.All[k].Arrives) { S.kinds[k] = true; return k; }
-            return -1;
+            if (!S.growing || S.riddle || S.found >= Discovery.All.Count || !Discovery.All[S.found].Met(this)) return false;
+            return S.riddle = true;
         }
 
-        // ---------- lessons ----------
-
-        /// <summary>Lessons keep this many days apart, so there is time for each.</summary>
-        public const int LessonGap = 15;
-
-        /// <summary>Opens the first lesson the wood has earned, if it is time for one. Returns it, or -1.</summary>
-        public int Meet()
+        /// <summary>A trial has ended. When it found the answer, the power is open.</summary>
+        public bool Judge(Trial trial)
         {
-            if (!S.growing || Wood.S.day < Wood.S.lessonDay + LessonGap) return -1;
-            for (int i = 0; i < S.lessons.Length; i++)
-            {
-                if (S.lessons[i] || !Lesson.All[i].Met(Wood)) continue;
-                Wood.S.lessonDay = Wood.S.day;
-                S.lessons[i] = true;
-                return i;
-            }
-            return -1;
-        }
-
-        /// <summary>Reading a lesson for the first time earns black earth.</summary>
-        public bool Read(int lesson)
-        {
-            if (!S.lessons[lesson] || S.read[lesson]) return false;
-            S.earth += Lesson.Reward;
-            S.earthEver += Lesson.Reward;
-            return S.read[lesson] = true;
+            if (Riddle == null || trial.Of != Riddle || !trial.Over) return false;
+            if (!trial.Found) { S.wrong++; return false; }
+            S.found++;
+            S.riddle = false;
+            if (S.growing) Wood.S.vain = false;
+            return true;
         }
 
         // ---------- writing in the book ----------
 
-        bool Pay(int cost)
-        {
-            if (S.earth < cost) return false;
-            S.earth -= cost;
-            return true;
-        }
-
         public int LeafCost(int leaf) => S.leaves[leaf] < Leaf.All[leaf].Prices.Length ? Leaf.All[leaf].Prices[S.leaves[leaf]] : -1;
+        public bool LeafOpen(int leaf) => S.standing >= Leaf.All[leaf].Needs;
 
         public bool WriteLeaf(int leaf)
         {
             int cost = LeafCost(leaf);
-            if (S.growing || cost < 0 || !Pay(cost)) return false;
+            if (S.growing || cost < 0 || !LeafOpen(leaf) || S.earth < cost) return false;
+            S.earth -= cost;
             S.leaves[leaf]++;
             return true;
-        }
-
-        public bool WriteKind(int kind)
-        {
-            if (S.growing || S.kinds[kind] || Kind.All[kind].Arrives > 0 || !Pay(Kind.All[kind].Page)) return false;
-            return S.kinds[kind] = true;
         }
     }
 }

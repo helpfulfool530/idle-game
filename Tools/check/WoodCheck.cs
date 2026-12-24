@@ -1,267 +1,191 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using LiberSilvae;
 
-/// <summary>Plays whole woods with simulated players, to see how long things take and whether choices matter.</summary>
+/// <summary>Plays the chapter with simulated players, to see how long things take and whether choices matter.</summary>
 static class WoodCheck
 {
-    /// <summary>What a wood starts with: the kinds that are known, and the lasting help bought so far.</summary>
-    sealed class Start
+    // ---------- an everyday player, through the whole chapter ----------
+
+    sealed class Game
     {
-        public string Name, Kinds;
-        public int Places = 1, Sugar = 12, Rich, MoreSugar, Dew, Choices = 3;
+        public List<(double minute, string what)> Log = new List<(double, string)>();
+        public List<double> Woods = new List<double>();
+        public double Minutes;
+        public int Presses, Days, Idle;
+        /// <summary>For each wood: the goal it grew for, days with nothing to press, days in all, and how far it came.</summary>
+        public List<(int goal, int idle, int days, int have)> Each = new List<(int, int, int, int)>();
+        public bool Done;
     }
 
-    static readonly Start[] Starts =
-    {
-        new Start { Name = "first wood", Kinds = "pine" },
-        new Start { Name = "second", Kinds = "pine birch", Sugar = 32, Rich = 1 },
-        new Start { Name = "third", Kinds = "pine birch hazel alder", Sugar = 32, Rich = 1, MoreSugar = 1 },
-        new Start { Name = "fourth", Kinds = "pine birch hazel alder oak", Sugar = 62, Rich = 1, MoreSugar = 1, Dew = 2 },
-        new Start { Name = "sixth", Kinds = "pine birch hazel alder oak rowan willow", Places = 2, Sugar = 112, Rich = 2, MoreSugar = 2, Dew = 4, Choices = 4 },
-        new Start { Name = "everything", Kinds = "pine birch hazel alder oak rowan willow beech yew", Places = 2, Sugar = 112, Rich = 3, MoreSugar = 3, Dew = 6, Choices = 4 },
-    };
-
-    public static void Run(string[] args)
-    {
-        if (args.Length > 2) { Wood.Dearer = double.Parse(args[1]); Wood.Base = double.Parse(args[2]); }
-        System.Threading.Tasks.Parallel.ForEach(Starts, start =>
-        {
-            string s = $"\n{start.Name}: {start.Kinds}";
-            foreach (bool wise in new[] { true, false }) s += $"\n  {(wise ? "looks ahead" : "at random  ")}  {Average(start, wise, wise ? 4 : 40)}";
-            lock (Starts) Console.WriteLine(s);
-        });
-    }
-
-    /// <summary>A whole game: wood after wood, spending black earth between them, until old growth is reached.</summary>
-    public static void Whole(Action<bool, string> expect)
+    /// <summary>Someone who presses twice a day at most, follows the sign beneath the tree once it is found, sometimes misjudges a trial, and never looks ahead.</summary>
+    static Game Everyday(int seed)
     {
         var c = new Codex();
-        var line = new List<string>();
-        double days = 0; int all = 0;
-        while (!c.S.finished && c.S.woods < 15)
+        var rng = new Random(seed);
+        var g = new Game();
+        double t = 0;
+        while (c.S.standing < Goal.All.Count && c.S.woods < 60)
         {
-            c.Begin(500 + c.S.woods);
+            c.Begin(9000 + 100 * seed + c.S.woods);
             var w = c.Wood;
-            Move goal = null;
-            int[] made = new int[w.S.years], steps = new int[w.S.years]; int did = 0, taught = 0;
-            while (!w.S.over && !(c.S.finished = w.OldGrowth))
-            {
-                int y = w.Year, now = y >= 6 && Known(c) >= 8 ? Finish(w, ref goal) : ActWisely(w, ref goal);
-                did += now;
-                steps[y] += now;
-                w.Day();
-                made[y] += w.MadeToday - w.BurntToday;
-                c.Arrive();
-                int met = c.Meet();
-                if (met >= 0 && c.Read(met)) taught++;
-            }
-            all += did; days += w.S.day;
-            string kinds = Known(c) + " kinds";
-            string lacks = string.Join(", ", w.Marks().Where(m => m.have < m.want).Select(m => m.have + " " + m.words));
-            int marks = w.MarksMet, places = w.OpenPlaces, earth = c.Fall();
-            Spend(c);
-            Console.WriteLine($"      wood {c.S.woods}: {kinds}, {places} places, {did} steps, {taught} lessons, {marks} marks{(lacks == "" ? "" : " (only " + lacks + ")")}, {earth} black earth, sugar a day by year {string.Join(" ", made.Select(m => m / 20))}, steps by year {string.Join(" ", steps)}");
-        }
-        double minutes = days * 2.5 / 60;
-        Console.WriteLine($"      {c.S.woods} woods, about {minutes:0} minutes of days and {all} steps");
-        expect(c.S.finished, "a careful player reaches old growth");
-        expect(c.S.woods >= 4 && c.S.woods <= 9, "in four to nine woods");
-        expect(c.S.lessons.All(x => x), "and meets every lesson");
-    }
-
-    /// <summary>Someone who presses twice a day at most, helps the cheapest plant with what it lacks, and never looks ahead.</summary>
-    public static void Everyday()
-    {
-        var c = new Codex();
-        var rng = new Random(3);
-        while (!c.S.finished && c.S.woods < 9)
-        {
-            c.Begin(900 + c.S.woods);
-            var w = c.Wood;
-            int[] made = new int[w.S.years], steps = new int[w.S.years], idle = new int[w.S.years];
-            int cards = 0, lessons = 0, most = 0;
-            while (!w.S.over && !(c.S.finished = w.OldGrowth))
-            {
-                int y = w.Year;
-                for (int press = 0; press < 2; press++)
-                {
-                    if (w.S.offer != 0) { w.Choose(rng.Next(w.S.choices.Count)); cards++; continue; }
-                    var can = Moves(w).Where(m => m.Cost <= w.S.sugar).ToList();
-                    most = Math.Max(most, can.Count(m => m.Words != "sow"));
-                    if (can.Count == 0) idle[y]++;
-                    else if (Press(w, can, rng)) steps[y]++;
-                }
-                w.Day();
-                made[y] += w.MadeToday - w.BurntToday;
-                c.Arrive();
-                int met = c.Meet();
-                if (met >= 0 && c.Read(met)) lessons++;
-            }
-            double minutes = (w.S.day * 2.4 + cards * 5 + lessons * 20) / 60;
-            string kinds = Known(c) + " kinds", old = string.Join(" ", w.Marks().Select(m => m.have + "/" + m.want));
-            int places = w.OpenPlaces, earth = c.Fall();
-            Spend(c);
-            Console.WriteLine($"      everyday wood {c.S.woods}: {minutes:0.0} minutes, {kinds}, {places} places, {cards} cards, {lessons} lessons, marks {old}, {earth} earth; sugar {string.Join(" ", made.Select(m => m / 20))}; steps {string.Join(" ", steps)}; waiting % {string.Join(" ", idle.Select(i => i * 100 / 40))}");
-        }
-    }
-
-    static bool Press(Wood w, List<Move> can, Random rng)
-    {
-        for (int i = 0; i < w.S.places.Count; i++) if (w.Open(i)) return true;
-        if (w.Year >= 5 && w.S.places.Count(p => p.logs > 0) < 2) // the book asks for fallen wood
-            for (int i = 0; i < w.S.places.Count; i++)
-                if (w.S.places[i].logs == 0 && w.S.places[i].tree.age == Kind.Mature && w.S.places[i].under.Here && w.Fell(i, false)) return true;
-        var kinds = Enumerable.Range(0, Kind.All.Count).Where(k => w.Known(k)).OrderBy(_ => rng.Next()).ToList();
-        for (int i = 0; i < w.S.places.Count; i++)
-            for (int u = 0; u < 2; u++)
-                foreach (int k in kinds)
-                {
-                    int below = w.S.places[i].tree.kind, left = i > 0 ? w.S.places[i - 1].tree.kind : -1;
-                    if ((k != below && k != left || kinds.Count == 1 && u == 0) && w.Sow(k, i, u == 1)) return true;
-                }
-        (int cost, int place, bool under, Part part) best = (int.MaxValue, 0, false, Part.Leaves);
-        for (int i = 0; i < w.S.places.Count; i++)
-            for (int u = 0; u < 2; u++)
-            {
-                var p = w.At(i, u == 1);
-                if (!p.Here) continue;
-                var lacks = (u == 1 ? w.UnderDeeds : w.TreeDeeds)[i].Short;
-                var part = lacks == Short.Branches ? Part.Branches : lacks == Short.Roots ? Part.Roots : lacks == Short.Water || lacks == Short.Light ? Part.Trunk : lacks == Short.Leaves ? Part.Leaves : (Part)rng.Next(3);
-                if (w.CanGrow(i, u == 1, part) && w.GrowCost(p, part) < best.cost) best = (w.GrowCost(p, part), i, u == 1, part);
-            }
-        return best.cost < int.MaxValue && w.Grow(best.place, best.under, best.part);
-    }
-
-    static int Known(Codex c) => c.S.kinds.Count(k => k);
-
-    static void Spend(Codex c)
-    {
-        for (;;)
-        {
-            var can = new List<(int cost, Func<bool> buy)>();
-            for (int k = 0; k < Kind.All.Count; k++) { int kk = k; if (!c.S.kinds[k] && Kind.All[k].Arrives == 0) can.Add((Kind.All[k].Page, () => c.WriteKind(kk))); }
-            for (int l = 0; l < Leaf.All.Count; l++) { int ll = l; if (c.LeafCost(l) >= 0) can.Add((c.LeafCost(l), () => c.WriteLeaf(ll))); }
-            if (can.Count == 0) return;
-            var next = can.OrderBy(x => x.cost).First();
-            if (next.cost > c.S.earth) return;
-            next.buy();
-        }
-    }
-
-    /// <summary>In the last years, sees to the marks of old growth: more kinds, trees beneath trees, and fallen wood.</summary>
-    static int Finish(Wood w, ref Move goal)
-    {
-        if (w.S.offer != 0) w.Choose(BestCard(w));
-        var here = new HashSet<int>();
-        foreach (var p in w.S.places) foreach (var q in new[] { p.tree, p.under }) if (q.Here) here.Add(q.kind);
-        if (w.S.places.Count(p => p.logs > 0) < 2)
-        {
-            int at = -1;
-            for (int i = 0; i < w.S.places.Count; i++)
-                if (w.S.places[i].tree.Here && w.S.places[i].logs == 0 && (at < 0 || w.S.places[i].tree.Growths < w.S.places[at].tree.Growths)) at = i;
-            if (at >= 0) { w.Fell(at, false); goal = null; }
-        }
-        if (here.Count < 8) // make room for another kind beneath a tree whose own kind stands elsewhere too
-            for (int i = 0; i < w.S.places.Count; i++)
-                if (w.S.places[i].under.Here && !Enumerable.Range(0, w.S.places.Count).Any(j => !w.S.places[j].tree.Here && w.S.places[j].open) && w.S.sugar > 300
-                    && w.S.places.Sum(p => (p.tree.kind == w.S.places[i].under.kind ? 1 : 0) + (p.under.kind == w.S.places[i].under.kind ? 1 : 0)) > 1
-                    && Enumerable.Range(0, Kind.All.Count).Any(k => w.Known(k) && !here.Contains(k)))
-                { w.Fell(i, true); goal = null; break; }
-        for (int i = 0; i < w.S.places.Count; i++)
-            for (int u = 0; u < 2; u++)
-                for (int k = 0; k < Kind.All.Count; k++)
-                    if (!here.Contains(k) && w.CanSow(k, i, u == 1)) { w.Sow(k, i, u == 1); goal = null; return 1; }
-        return ActWisely(w, ref goal);
-    }
-
-    static Wood Begin(Start start, int seed)
-    {
-        var w = Wood.Begin(start.Places, seed);
-        var known = new HashSet<int>(start.Kinds.Split(' ').Select(Kind.Find));
-        w.Known = known.Contains;
-        w.S.sugar = start.Sugar;
-        w.MoreSugar = start.MoreSugar; w.MoreDew = start.Dew; w.Choices = start.Choices;
-        foreach (var p in w.S.places) p.rich = start.Rich;
-        return w;
-    }
-
-    static string Average(Start start, bool wise, int runs)
-    {
-        var made = new double[12];
-        double open = 0, earth = 0, sown = 0, grown = 0, old = 0; int wait = 0;
-        var ages = new double[4]; var waits = new List<int>();
-        for (int r = 0; r < runs; r++)
-        {
-            var w = Begin(start, 1000 + r);
-            var rng = new Random(r);
-            int gap = 0;
-            Move goal = null;
+            double from = t;
+            int idle = g.Idle;
             while (!w.S.over)
             {
-                int did = wise ? ActWisely(w, ref goal) : ActAtRandom(w, rng);
-                grown += did;
-                if (did > 0) { waits.Add(gap); gap = 0; } else gap++;
-                wait = Math.Max(wait, gap);
-                int y = w.Year;
+                for (int press = 0; press < 2; press++)
+                {
+                    if (w.S.offer != 0) { w.Choose(rng.Next(w.S.choices.Count)); t += 5 / 60.0; continue; }
+                    if (Press(c, rng)) g.Presses++;
+                    else if (press == 0) g.Idle++;
+                }
                 w.Day();
-                made[y] += (w.MadeToday - w.BurntToday) / 20.0;
+                g.Days++;
+                t += 2.4 / 60;
+                c.Meet();
+                if (c.Riddle != null && w.S.offer == 0)
+                {
+                    var trial = new Trial(c.Riddle, rng.Next());
+                    var left = new List<int> { 0, 1, 2 };
+                    t += 14 / 60.0; // reads the riddle and looks at the beds
+                    while (!trial.Found)
+                    {
+                        int pick = rng.NextDouble() < 0.6 ? 0 : left[rng.Next(left.Count)];
+                        left.Remove(pick);
+                        trial.Again(); trial.Try(pick);
+                        while (!trial.Over) trial.Pass();
+                        t += 14 / 60.0;
+                        if (c.Judge(trial)) g.Log.Add((t, "power " + ((Power)c.S.found - 1)));
+                    }
+                }
             }
-            open += w.OpenPlaces; earth += w.BlackEarth; old += w.OldGrowth ? 1 : 0;
-            foreach (var p in w.S.places) foreach (var q in new[] { p.tree, p.under }) if (q.Here) { ages[q.age]++; sown++; }
+            g.Woods.Add(t - from);
+            int stood = c.S.standing;
+            string name = c.Goal.Name;
+            g.Each.Add((stood, g.Idle - idle, w.S.day, c.Progress.have));
+            c.Fall();
+            if (c.S.standing > stood) g.Log.Add((t, "stands " + name));
+            t += 20 / 60.0;
+            foreach (int l in Spend(c, rng)) g.Log.Add((t, "help " + Leaf.All[l].Name));
         }
-        waits.Sort();
-        return $"places {open / runs:0.0}  earth {earth / runs,5:0.0}  steps {grown / runs,4:0}  days between: half within {waits[waits.Count / 2]}, longest {wait,3}  ages {string.Join("/", ages.Select(a => (a / runs).ToString("0.0")))}"
-               + $"  old growth {100 * old / runs:0}%  net a day by year: {string.Join(" ", made.Select(m => (m / runs).ToString("0")))}";
+        g.Minutes = t;
+        g.Done = c.S.standing == Goal.All.Count;
+        return g;
     }
 
-    sealed class Move { public double Worth; public int Cost; public Func<Wood, bool> Go; public string Words; }
+    static bool Press(Codex c, Random rng)
+    {
+        var w = c.Wood;
+        int want = c.S.standing == 0 ? 2 : c.S.standing == 1 ? 3 : 5; // as many trees as the goal seems to ask for, and one to spare
+        if (w.Count == 0) return w.Sow(0, 3, false);
+        bool help = c.Can(Power.Lack);
+        // The tree that is worth feeding: the oldest that is not yet ancient, or else the one that costs least.
+        var trees = Enumerable.Range(0, w.S.places.Count).Where(i => w.S.places[i].tree.Here).ToList();
+        if (c.Can(Power.Company) && trees.Count < want && trees.All(i => w.S.places[i].tree.age >= Kind.Young))
+        {
+            for (int i = 0; i < w.S.places.Count; i++)
+                foreach (int k in new[] { 1, 0 })
+                {
+                    int beside = i > 0 && w.S.places[i - 1].tree.Here ? w.S.places[i - 1].tree.kind : i + 1 < w.S.places.Count && w.S.places[i + 1].tree.Here ? w.S.places[i + 1].tree.kind : -1;
+                    if (k != beside && w.Sow(k, i, false)) return true;
+                }
+            for (int i = 0; i < w.S.places.Count; i++) if (w.Open(i)) return true;
+            if (w.S.places.Exists(p => p.open && !p.tree.Here) || w.S.sugar * 2 > w.OpenCost) return false; // saves for it
+        }
+        (double cost, int place, Part part) best = (double.MaxValue, -1, Part.Leaves);
+        foreach (int i in trees)
+        {
+            var p = w.S.places[i].tree;
+            var lacks = w.TreeDeeds[i].Short;
+            var can = new[] { Part.Leaves, Part.Branches, Part.Roots, Part.Trunk }.Where(x => w.Found(x) && w.HasRoom(i, false, x)).ToList();
+            if (can.Count == 0) continue;
+            Part part = can[rng.Next(can.Count)];
+            if (help)
+            {
+                part = lacks == Short.Branches ? Part.Branches : lacks == Short.Roots ? Part.Roots : lacks == Short.Trunk ? Part.Trunk : lacks == Short.Leaves ? Part.Leaves
+                    : w.Found(Part.Trunk) && p.Rings < Kind.Ancient ? Part.Trunk : part;
+                if (!can.Contains(part)) part = can[rng.Next(can.Count)];
+            }
+            double cost = w.GrowCost(p, part) * (0.8 + 0.4 * rng.NextDouble());
+            if (cost < best.cost) best = (cost, i, part);
+        }
+        if (best.place >= 0 && w.Grow(best.place, false, best.part)) return true;
+        if (rng.Next(3) > 0) return false; // saves for it, as a rule
+        foreach (int i in trees)
+            foreach (var part in new[] { Part.Leaves, Part.Roots, Part.Branches }.OrderBy(_ => rng.Next())) if (w.Grow(i, false, part)) return true;
+        return false;
+    }
+
+    static List<int> Spend(Codex c, Random rng)
+    {
+        var wrote = new List<int>();
+        for (;;)
+        {
+            var can = Enumerable.Range(0, Leaf.All.Count).Where(l => c.LeafOpen(l) && c.LeafCost(l) >= 0 && c.LeafCost(l) <= c.S.earth).ToList();
+            if (can.Count == 0) return wrote;
+            int l = can[rng.Next(can.Count)];
+            c.WriteLeaf(l);
+            wrote.Add(l);
+        }
+    }
+
+    static double Mid(IEnumerable<double> x) { var a = x.OrderBy(y => y).ToArray(); return a.Length == 0 ? -1 : a[a.Length / 2]; }
+
+    public static void Chapter(int games, Action<bool, string> expect)
+    {
+        var all = new Game[games];
+        Parallel.For(0, games, i => all[i] = Everyday(i));
+        var minutes = all.Select(g => g.Minutes).OrderBy(x => x).ToArray();
+        Console.WriteLine($"      chapter 1: {Mid(minutes):0} minutes ({minutes[games / 10]:0} to {minutes[games - 1 - games / 10]:0}), {Mid(all.Select(g => (double)g.Woods.Count))} woods of {Mid(all.SelectMany(g => g.Woods)):0.0} minutes, first {Mid(all.Select(g => g.Woods[0])):0.0}; days with nothing to press {100.0 * all.Sum(g => g.Idle) / all.Sum(g => g.Days):0}%");
+        foreach (var what in all.SelectMany(g => g.Log.Select(e => e.what)).Distinct().Select(x => (x, at: Mid(all.Select(g => g.Log.Where(e => e.what == x).Select(e => e.minute).DefaultIfEmpty(999).First())))).OrderBy(x => x.at))
+            Console.Write($"{what.at:0} {what.x}; ");
+        Console.WriteLine();
+        for (int goal = 0; goal < Goal.All.Count; goal++)
+        {
+            var woods = all.SelectMany(g => g.Each.Where(e => e.goal == goal)).ToList();
+            var tries = all.Select(g => (double)g.Each.Count(e => e.goal == goal)).OrderBy(x => x).ToArray();
+            Console.WriteLine($"      {Goal.All[goal].Name}: {Mid(tries)} woods ({tries[games / 10]} to {tries[games - 1 - games / 10]}), {100.0 * woods.Sum(e => e.idle) / woods.Sum(e => e.days):0}% of days with nothing to press, came to {woods.Average(e => e.have):0.0} of {Goal.All[goal].Count(Wood.Begin(1, 1)).want}");
+        }
+        // The longest wait for something new.
+        Console.WriteLine($"      longest wait for something new: {Mid(all.Select(g => g.Log.Select(e => e.minute).Zip(g.Log.Skip(1).Select(e => e.minute), (a, b) => b - a).Max())):0} minutes");
+        expect(all.All(g => g.Done), "an everyday player finishes the chapter");
+        expect(Mid(minutes) > 55 && Mid(minutes) < 90, "in an hour or so, with nothing read");
+    }
+
+    // ---------- a player who tries each step in a copy of the wood ----------
+
+    sealed class Move { public double Worth; public int Cost, Place, What = -1; public Func<Wood, bool> Go; public Action<Wood> Even; public bool Opens; }
+
+    /// <summary>For measuring: a part that is never grown, and when rings are bought (1 only when nothing else can grow, 2 always first).</summary>
+    [ThreadStatic] static int skip, habit;
 
     static IEnumerable<Move> Moves(Wood w)
     {
         for (int i = 0; i < w.S.places.Count; i++)
         {
             int at = i;
-            if (w.AtEdge(i)) yield return new Move { Cost = w.OpenCost, Go = x => x.Open(at), Words = "open" };
-        }
-        for (int i = 0; i < w.S.places.Count; i++)
-            for (int u = 0; u < 2; u++)
+            if (w.AtEdge(i)) yield return new Move { Cost = w.OpenCost, Place = i, Go = x => x.Open(at), Opens = true };
+            var p = w.At(i, false);
+            if (p.Here)
             {
-                int place = i; bool under = u == 1; var p = w.At(i, under);
-                if (p.Here)
+                bool ring = w.HasRoom(i, false, Part.Trunk);
+                for (int g = 0; g < 4; g++)
                 {
-                    if (p.Growths < Wood.MostGrowths && !w.Waits(i, under))
-                        for (int g = 0; g < 4; g++)
-                        {
-                            var part = (Part)g;
-                            yield return new Move { Cost = w.GrowCost(p, part), Go = x => x.Grow(place, under, part), Words = "grow" };
-                        }
-                    continue;
+                    var part = (Part)g;
+                    if (g == skip - 1 || !w.HasRoom(i, false, part)) continue;
+                    if (habit == 1 && g == 3 && p.size.Take(3).Min() < w.PipeOf(p) || habit == 2 && g < 3 && ring && p.Living >= 2 * p.Rings + 2) continue;
+                    yield return new Move { Cost = w.GrowCost(p, part), Place = i, What = g, Go = x => x.Grow(at, false, part) };
                 }
-                for (int k = 0; k < Kind.All.Count; k++)
-                {
-                    int kind = k;
-                    if (!w.S.places[i].open || !w.Known(k) || (under ? !w.S.places[i].tree.Here : Kind.All[k].UnderOnly)) continue;
-                    yield return new Move { Cost = w.SowCost(k), Go = x => x.Sow(kind, place, under), Words = "sow" };
-                }
+                // Growing leaves, branches and roots alike, the least of them first.
+                var least = new[] { 0, 1, 2 }.Where(g => g != skip - 1).OrderBy(g => p.size[g]).ToArray();
+                if (w.HasRoom(i, false, Part.Leaves) && !(habit == 2 && ring && p.Living >= 2 * p.Rings + 2)) yield return new Move { Cost = w.GrowCost(p, Part.Leaves), Place = i, What = 4, Go = x => x.Grow(at, false, (Part)least[0]), Even = x => { foreach (int g in least.Skip(1)) x.Grow(at, false, (Part)g); } };
             }
-    }
-
-    static int ActAtRandom(Wood w, Random rng)
-    {
-        int did = 0;
-        for (;;)
-        {
-            if (w.S.offer != 0) { w.Choose(rng.Next(w.S.choices.Count)); continue; }
-            var can = Moves(w).Where(m => m.Cost <= w.S.sugar).ToList();
-            if (can.Count == 0) return did;
-            can[rng.Next(can.Count)].Go(w);
-            did++;
+            else if (w.S.places[i].open)
+                for (int k = 0; k < Kind.All.Count; k++) { int kind = k; if (w.Known(k) && !Kind.All[k].UnderOnly) yield return new Move { Cost = w.SowCost(k), Place = i, Go = x => x.Sow(kind, at, false) }; }
         }
     }
-
-    // ---------- a player who tries each step in a copy of the wood ----------
 
     static Wood Copy(Wood w)
     {
@@ -271,12 +195,11 @@ static class WoodCheck
         {
             places = s.places.Select(p => new Place { tree = P(p.tree), under = P(p.under), open = p.open, water = p.water, rich = p.rich, logs = p.logs }).ToList(),
             friends = new List<int>(s.friends), choices = new List<int>(s.choices), day = s.day, years = s.years + 5, sugar = s.sugar, seed = s.seed, made = s.made, rolls = s.rolls,
-            freeSapling = s.freeSapling, offer = s.offer, offerPlace = s.offerPlace, offerUnder = s.offerUnder, gale = s.gale,
+            freeSapling = s.freeSapling, offer = s.offer, offerPlace = s.offerPlace, offerUnder = s.offerUnder, gale = s.gale, site = s.site,
         };
-        return new Wood(c) { Known = w.Known, MoreSugar = w.MoreSugar, MoreDew = w.MoreDew, Choices = w.Choices };
+        return new Wood(c) { Known = w.Known, Can = w.Can, MoreSugar = w.MoreSugar, MoreDew = w.MoreDew, Choices = w.Choices };
     }
 
-    /// <summary>Net sugar over the coming year if nothing more is done.</summary>
     static int YearAhead(Wood w)
     {
         int net = 0;
@@ -297,42 +220,65 @@ static class WoodCheck
         return best;
     }
 
-    static int ActWisely(Wood w, ref Move goal)
+    static void ActWisely(Wood w, ref Move goal)
     {
-        int did = 0;
+        if (w.Count == 0) w.Sow(0, 3, false);
         for (;;)
         {
             if (w.S.offer != 0) { w.Choose(BestCard(w)); goal = null; continue; }
-            if (goal == null || w.DayOfSeason == 0 && did == 0)
+            if (goal == null || w.DayOfSeason == 0)
             {
                 int now = YearAhead(Copy(w));
-                double left = Math.Max(1, (w.S.years * Wood.YearDays - w.S.day) / (double)Wood.YearDays);
                 goal = null;
                 foreach (var m in Moves(w))
                 {
                     var t = Copy(w);
                     t.S.sugar += 100000;
+                    int purse = t.S.sugar;
                     m.Go(t);
-                    int cost = m.Cost;
-                    if (m.Words == "open")
-                    {
-                        int i = Enumerable.Range(0, t.S.places.Count).First(x => t.S.places[x].open && !w.S.places[x].open), before = t.S.sugar;
-                        t.Sow(0, i, false);
-                        foreach (var part in new[] { Part.Leaves, Part.Branches, Part.Roots, Part.Leaves }) { if (t.S.offer != 0) t.Choose(0); t.Grow(i, false, part); }
-                        cost += before - t.S.sugar;
-                    }
                     if (t.S.offer != 0) t.Choose(BestCard(t));
-                    m.Worth = (YearAhead(t) - now + 0.5) / Math.Max(1, cost);
+                    m.Even?.Invoke(t);
+                    // Bare ground is worth the tree that will stand on it, and a ring what it makes room for.
+                    if (m.Opens) { t.Sow(t.Known(1) ? 1 : 0, m.Place, false); foreach (var part in new[] { Part.Leaves, Part.Roots, Part.Leaves }) t.Grow(m.Place, false, part); }
+                    if (m.What == 3) foreach (var part in new[] { Part.Leaves, Part.Branches, Part.Roots }) if ((int)part != skip - 1) t.Grow(m.Place, false, part);
+                    int cost = purse - t.S.sugar;
+                    // Days until it can be paid for, and then until it has paid for itself: the fewer the better.
+                    double gain = (YearAhead(t) - now) / (double)Wood.YearDays;
+                    m.Worth = gain <= 0 ? -1e9 + gain - cost : -(Math.Max(0, m.Cost - w.S.sugar) / Math.Max(1, now / (double)Wood.YearDays) + cost / gain);
                     if (goal == null || m.Worth > goal.Worth) goal = m;
                 }
-                if (goal != null && goal.Worth * left < 0.7) goal = null; // would not pay itself back
-                if (goal == null) // near the end, sugar is best turned to age, which leaves black earth
-                    goal = Moves(w).Where(m => m.Words == "grow").OrderBy(m => m.Cost).FirstOrDefault();
             }
-            if (goal == null || goal.Cost > w.S.sugar) return did;
-            if (!goal.Go(w)) { goal = null; return did; }
+            if (goal == null || goal.Cost > w.S.sugar) return;
+            goal.Go(w);
             goal = null;
-            did++;
+        }
+    }
+
+    static (double net, double earth)[] Play(int seeds, int never, int when, int ground)
+    {
+        var all = new (double, double)[seeds];
+        Parallel.For(0, seeds, s =>
+        {
+            skip = never; habit = when;
+            var w = Wood.Begin(1, 3000 + s);
+            w.Known = k => k < 2; w.Can = p => p < Power.Beneath;
+            w.S.years = 7; w.S.site = ground; w.S.sugar = 60; w.MoreSugar = 1;
+            Move goal = null; double net = 0;
+            while (!w.S.over) { ActWisely(w, ref goal); w.Day(); net += w.MadeToday - w.BurntToday; }
+            all[s] = (net, w.BlackEarth);
+            skip = habit = 0;
+        });
+        return all;
+    }
+
+    /// <summary>What it costs to do without each part, and whether it matters when the rings are bought.</summary>
+    public static void Worth(int seeds)
+    {
+        for (int ground = 0; ground < 3; ground++)
+        {
+            var b = Play(seeds, 0, 0, ground);
+            string Loss((double net, double earth)[] r) { var q = r.Select((x, i) => 100 - 100 * x.net / b[i].net).OrderBy(x => x).ToArray(); return $"{q.Average():0}% ({q[seeds / 10]:0}..{q[seeds - 1 - seeds / 10]:0})"; }
+            Console.WriteLine($"{(Site)ground}: sugar {b.Average(x => x.net):0}, earth {b.Average(x => x.earth):0}. Lost without leaves {Loss(Play(seeds, 1, 0, ground))}, branches {Loss(Play(seeds, 2, 0, ground))}, roots {Loss(Play(seeds, 3, 0, ground))}, trunk {Loss(Play(seeds, 4, 0, ground))}; rings late {Loss(Play(seeds, 0, 1, ground))}, rings first {Loss(Play(seeds, 0, 2, ground))}");
         }
     }
 }
