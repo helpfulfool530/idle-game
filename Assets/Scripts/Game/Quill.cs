@@ -153,8 +153,9 @@ namespace LiberSilvae
             if (t.text == words && t.fontSize <= size) return;
             t.text = words;
             t.fontSize = size;
-            float room = t.rectTransform.rect.width, wide = t.preferredWidth;
-            if (room > 0 && wide > room) t.fontSize = Mathf.Max(10, Mathf.FloorToInt(size * room / wide));
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            float room = t.rectTransform.rect.width - 2;
+            while (room > 0 && t.fontSize > 10 && t.preferredWidth > room) t.fontSize--;
         }
 
         /// <summary>An unseen patch that can be pressed.</summary>
