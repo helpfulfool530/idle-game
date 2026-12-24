@@ -167,7 +167,7 @@ namespace LiberSilvae
                 Met = c => c.Wood.BurntToday >= 5,
                 Bed = w => { w.S.day = 2 * Wood.SeasonDays; Plant(w, 0, "pine", 3, 27, 27, 27, 80); },
                 Clues = new[] { See(Sign.Light, "Only {0} rays come through the rain."), See(Sign.Leaves, "There are {0}, more than there are rays."), See(Sign.Burnt, "It burns {0} of its sugar each day to feed all its parts."), Below, Damp },
-                Hint = "Leaves that catch nothing still have to be fed.",
+                Hint = "Idle leaves still have to be fed.",
                 Remedies = new[]
                 {
                     new Remedy { Art = "try_prune", Name = "Cut It Back", Words = "A third of the crown and roots is taken off.", Do = w => { for (int i = 0; i < 3; i++) Tree(w).size[i] -= 9; }, Seen = "It caught as much as before, and burnt far less to stay alive." },
@@ -189,8 +189,8 @@ namespace LiberSilvae
                 Hint = "What would want other things than a pine does?",
                 Remedies = new[]
                 {
-                    new Remedy { Art = "try_birch", Name = "A Birch", Words = "Another kind of tree.", Do = w => Plant(w, 1, "birch", 1, 12, 12, 12, 80), Seen = "Two kinds use the light, the water and the soil in two ways, and both grew better for it." },
-                    new Remedy { Art = "try_pine", Name = "A Greater Pine", Words = "The same kind, with more leaves.", Do = w => { Tree(w, 1).size[0] += 6; }, Seen = "It wanted just what the first pine wanted, and burnt more." },
+                    new Remedy { Art = "try_birch", Name = "A Birch", Words = "Another kind of tree.", Do = w => Plant(w, 1, "birch", 1, 12, 12, 12, 80), Seen = "Two kinds use light, water and soil in two ways, and both grew better." },
+                    new Remedy { Art = "try_pine", Name = "A Greater Pine", Words = "The same kind, with more leaves.", Do = w => { Tree(w, 1).size[0] += 6; }, Seen = "It wanted just what the first pine wanted, and found no more of it." },
                     new Remedy { Art = "try_empty", Name = "Nothing at All", Words = "Bare ground, and more room.", Do = w => Tree(w, 1).Clear(), Seen = "The light that fell on the bare ground fed no one." },
                 },
                 Opens = "Now thou canst clear the ground beside a tree. Birch seeds have blown in on the wind.",
