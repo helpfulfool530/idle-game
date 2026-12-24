@@ -13,11 +13,11 @@ Add `?speed=20` to the address (up to 200) to run the days faster. That uses its
 This is chapter 1 of a longer game, and takes a little over an hour, or longer for whoever reads along.
 
 - **Everything is counted in whole numbers.** Each day the sun sends the same rays down on every place. A leaf with a ray and a drink of water makes one sugar.
-- **Riddles open the game.** When the wood runs into something, such as leaves that bring no more sugar, a riddle appears. In the trial garden two beds are alike. You change one thing in the first, six days pass, and the sugar each bed keeps shows whether it helped. A wrong try costs nothing.
+- **Riddles open the game.** When the wood runs into something, such as leaves that bring no more sugar, a riddle appears. In the trial garden two beds are alike. You change one thing in the first, six days pass, and the sugar each bed keeps shows whether it helped. A wrong try costs nothing. Each riddle is told as a scene in which everything stands for a part of the tree, such as bakers (leaves) who wait for water bearers (roots), and all that is needed to work out the answer is counted out beside the bed.
 - **Seven powers in this chapter**, each behind its riddle: roots, a sign for what a tree lacks most, branches, trunk rings, cutting back, company (a second place and birch seeds) and richer soil from fallen wood.
 - **Four parts grow with sugar.** Leaves catch rays, branches reach them, roots draw water, and the trunk carries the water up. The scarcest one holds the tree back.
 - **The trunk grows by rings**, five at most. Each ring carries more water, and the first four bring a new age or a gift, chosen from three cards.
-- **Cutting back** a part returns half its sugar and lowers what the tree burns each day.
+- **Cutting back** takes two growths off a part, once a season for each tree. The tree burns less, and what is cut off pays for a part of its next ring. So idle leaves, or the whole crown when the storm is near, can become a ring.
 - **Three grounds**, one after another: the old field, the stony bank (soil that holds half the water) and the windy corner (a gale breaks the greatest tree each autumn). Each asks for a number of rings: 2, 6 and 12. A wood that has them stands through the storm for good, and from then on sends black earth after every storm.
 - **Other woods fall**, after three years at first and five later. The black earth they leave writes lasting help into the book. Some pages stay sealed until one or two woods stand.
 - **Discoveries** holds the whole story behind each answered riddle, for whoever wants to read it. Time waits meanwhile.
@@ -39,7 +39,7 @@ The rules for seven more kinds of tree, growing beneath trees, and friends of th
 | Paintings: trees, glade, animals, cards, lessons | `Tools/art/flux` (see below) |
 | Parchment, frames, buttons, the leaf diagram | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
 
-`dotnet run --project Tools/check` tests the rules, tries every remedy in every trial, and plays the whole chapter with a simulated everyday player who never looks ahead. It shows how long each ground takes, when each new thing comes and how much of the time is waiting. Add `chapter 200` for more games, or `worth 12` to see how much sugar a careful player loses by never growing one of the four parts. None of it needs Unity.
+`dotnet run --project Tools/check` tests the rules, tries every remedy in every trial, and plays the whole chapter with a simulated everyday player who never looks ahead. It shows how long each ground takes, when each new thing comes and how much of the time is waiting. Add `chapter 200` for more games, `cut 200` to compare players who cut back with one who never does, or `worth 12` to see how much sugar a careful player loses by never growing one of the four parts. None of it needs Unity.
 
 ## Open locally (Bazzite / Unity Hub Flatpak)
 
@@ -56,7 +56,7 @@ The rules for seven more kinds of tree, growing beneath trees, and friends of th
 
 ## Paintings
 
-The paintings are generated with FLUX.3 klein in ComfyUI on a PC with a graphics card, then picked by eye. `Tools/art/flux/silvae_prompts.py` holds every prompt and writes the lists that `batch.py` renders. `picks.csv` says which render was chosen, and `export.py --game` trims them, cuts trees and animals off their plain ground and saves them as `<name>.bytes` for `Assets/Resources/Art`. The bare winter trees (`winter_` rows in `picks.csv`) were made by letting FLUX edit the picked summer tree, so both stand exactly in the same place. The model's license lets anyone earning under 5 million dollars a year use the pictures, once somebody has looked them over.
+The paintings are generated with FLUX.3 klein in ComfyUI on a PC with a graphics card, then picked by eye. `Tools/art/flux/silvae_prompts.py` holds every prompt and writes the lists that `batch.py` renders. `picks.csv` says which render was chosen, and `export.py --game` trims them, cuts trees and animals off their plain ground and saves them as `<name>.bytes` for `Assets/Resources/Art`. The bare winter trees (`winter_` rows in `picks.csv`) were made by letting FLUX edit the picked summer tree, so both stand exactly in the same place. The second picture of each riddle's scene (`scene_…_after`) is an edit of the first, listed in `edits_scenes.csv`. The model's license lets anyone earning under 5 million dollars a year use the pictures, once somebody has looked them over.
 
 ## CI secrets
 

@@ -133,6 +133,7 @@ namespace LiberSilvae
             c.Riddle = Quill.Write(t, Quill.Italic, 19, Quill.FadedInk, TextAnchor.MiddleCenter, 14, 10, 176, 130, Hidden);
             c.Grow = Quill.Button(t, 10, 102, 184, 40, 20, () => Grow(i));
             c.Cut = Quill.Button(t, 122, 102, 74, 40, 17, () => Cut(i));
+            c.Cut.gameObject.AddComponent<Hover>().Over = over => { cutting = over ? i : cutting == i ? -1 : cutting; Refresh(); };
             return c;
         }
 
@@ -140,8 +141,10 @@ namespace LiberSilvae
 
         void Cut(int part)
         {
+            var p = Wood.At(Book.Chosen, Book.ChosenUnder);
             if (!Wood.Prune(Book.Chosen, Book.ChosenUnder, (Part)part)) return;
             Glade.Grew(Book.Chosen, Book.ChosenUnder);
+            Tell("What was cut off feeds the trunk, and the next ring now costs " + Wood.GrowCost(p, Part.Trunk) + ". The wounds heal until " + NextSeason(Wood) + ".");
             Changed();
         }
 
@@ -179,7 +182,9 @@ namespace LiberSilvae
             return c;
         }
 
-        int hovered = -1, picked = -1;
+        int hovered = -1, picked = -1, cutting = -1;
+
+        static string NextSeason(Wood w) => ((Season)(((int)w.Season + 1) % 4)).ToString().ToLowerInvariant();
 
         void Changed()
         {
@@ -199,7 +204,7 @@ namespace LiberSilvae
 
         public void Chose()
         {
-            sureToFell = hovered = picked = -1;
+            sureToFell = hovered = picked = cutting = -1;
             Glade.LookAt(Book.Chosen);
         }
 
@@ -213,7 +218,7 @@ namespace LiberSilvae
             Heading(w);
             Strip(w);
             string tell = News(w) ?? (Codex.Riddle != null ? Codex.Riddle.Riddle + " " + Red("Press here to try out what helps.")
-                : Codex.WillStand ? "This wood is strong enough to stand for good. " + Red("Press here to let the storm come") + ", or grow on." : Guide(w));
+                : Codex.WillStand ? "This wood is strong enough to stand for good. " + Red("Press here to let the storm come") + ", or grow on." : Guide(w) ?? LastCut(w));
             notice.SetActive(tell != null && w.S.offer == 0);
             if (tell != null)
             {
@@ -223,6 +228,17 @@ namespace LiberSilvae
                 Quill.Place((RectTransform)notice.transform, 415, 128, 770, tall);
                 Quill.Place(noticeWords.rectTransform, 16, 0, 738, tall - 1);
             }
+        }
+
+        /// <summary>In the last days before the storm, what stands in the crown can still become a ring.</summary>
+        string LastCut(Wood w)
+        {
+            if (!w.Can(Power.Prune) || w.S.years * Wood.YearDays - w.S.day > 2 * Wood.SeasonDays) return null;
+            for (int i = 0; i < w.S.places.Count; i++)
+                for (int part = 0; part < 3; part++)
+                    if (w.At(i, false).Here && w.At(i, false).Rings < Kind.Ancient && w.CanPrune(i, false, (Part)part))
+                        return "The storm is near, and new leaves have no time left to earn. Cut a tree back, and it may still gain a ring.";
+            return null;
         }
 
         string news;
@@ -343,12 +359,12 @@ namespace LiberSilvae
                 if (!found) continue;
                 c.Have.text = string.Format(does[i], have[i]);
                 bool lacks = reads && (d.Short == Short.Leaves && i == 0 || d.Short == Short.Branches && i == 1 || d.Short == Short.Roots && i == 2 || d.Short == Short.Trunk && i == 3);
-                c.Short.text = lacks ? "what it lacks most" : "";
+                c.Short.text = lacks ? "what it lacks most" : i == 3 && p.laid > 0 && !Sheet.Tall ? p.laid + " paid by cutting" : "";
                 if (Sheet.Tall) PartTall(c, i, cuts);
                 else ((RectTransform)c.Grow.transform).sizeDelta = new Vector2(cuts ? 110 : 184, 40);
                 if (!Sheet.Tall) ((RectTransform)c.Grow.transform).anchoredPosition = new Vector2(10 + (cuts ? 55 : 92), -122);
                 c.Grow.Set(!room ? waits ? "no room" : "full grown" : (i == 3 ? "ring" : "+" + w.GainOf(p, part)) + (Sheet.Tall ? "\nfor " : "  for ") + w.GrowCost(p, part), w.CanGrow(at, under, part));
-                if (cuts) c.Cut.Set(p.parts[i] > 0 ? (Sheet.Tall ? "cut, +" : "cut +") + w.PruneGain(p, part) : "cut", w.CanPrune(at, under, part));
+                if (cuts) c.Cut.Set(p.parts[i] > 0 && w.Heals(p) ? "heals" : w.CanPrune(at, under, part) ? (Sheet.Tall ? "cut, ring \u2013" : "cut \u2013") + w.PruneGain(p, part) : "cut", w.CanPrune(at, under, part));
             }
             Account(w, p, d, at);
         }
@@ -368,6 +384,19 @@ namespace LiberSilvae
             var s = new StringBuilder();
             foreach (int b in p.boons) s.Append(s.Length > 0 ? ", " : "").Append(Boon.All[b].Name);
             boons.text = s.Length > 0 ? s.ToString() : p.Kind.Words;
+            if (cutting >= 0) TellCut(w, p, (Part)cutting);
+        }
+
+        /// <summary>What a cut would do, while the pointer rests on its button.</summary>
+        void TellCut(Wood w, Plant p, Part part)
+        {
+            boons.text = "";
+            if (w.Heals(p)) { account.text = Red("Cut it back") + "\nIt was cut in this season already. It can be cut again in " + NextSeason(w) + "."; return; }
+            if (p.Rings >= Wood.MostRings) { account.text = Red("Cut it back") + "\nIts trunk is as thick as it can be, and has no use for more."; return; }
+            if (p.parts[(int)part] == 0) { account.text = Red("Cut it back") + "\nThere is nothing here to cut yet."; return; }
+            int off = w.PruneLoss(p, part), pays = w.PruneGain(p, part), ring = w.GrowCost(p, Part.Trunk);
+            account.text = Red("Cut it back") + "\n" + (part == Part.Leaves ? "It will catch " + off + " rays less." : part == Part.Branches ? "It will reach " + off + " rays less." : "It will draw " + off + " water less.")
+                + " What is cut off feeds the trunk: the next ring will cost " + Red((ring - pays).ToString()) + " instead of " + ring + ".";
         }
 
         void Sowing(Wood w, bool under)

@@ -30,13 +30,18 @@ namespace LiberSilvae
     /// <summary>
     /// A riddle that the wood itself sets, a trial that answers it, and the power the answer opens. The riddle comes when the player
     /// has run into the thing, so nothing has to be read beforehand, and the page in the book is there for whoever wants the whole story.
-    /// The pages are written plainly, not in the book's old manner, because they are meant to teach.
+    /// The pages are written plainly, not in the book's old manner, because they are meant to teach. The scene before them is told in pictures of
+    /// its own, but everything in it stands for one thing in the tree, and its numbers are those of the bed.
     /// </summary>
     public sealed class Discovery
     {
         public Power Power;
-        /// <summary>What the wood does that is strange, in a line, and what is asked in the trial garden.</summary>
-        public string Riddle, Ask;
+        /// <summary>What the wood does that is strange, in a line.</summary>
+        public string Riddle;
+        /// <summary>The riddle told as a small scene from the life of the time: its title, why the tree suffers, and the question. Its picture is scene_ and the name of the page's picture.</summary>
+        public string Scene, Story, Ask;
+        /// <summary>The same scene once the answer is found, and why it helped. Its picture ends in _after.</summary>
+        public string Healed, Reason;
         /// <summary>Whether the wood has shown it today.</summary>
         public Func<Codex, bool> Met;
         /// <summary>Two beds alike, and the sky over them.</summary>
@@ -77,9 +82,9 @@ namespace LiberSilvae
         const string Shortest = "The shortest row holds back the rest.";
         static void Add(Wood w, Part part, int more) => Tree(w).size[(int)part] += more;
 
-        static Remedy MoreLeaves(string seen) => new Remedy { Art = "many_leaves", Name = "More Leaves", Words = "Half as many leaves again.", Do = w => Add(w, Part.Leaves, Tree(w).size[0] / 2), Seen = seen };
-        static Remedy MoreRoots(string seen) => new Remedy { Art = "deep_roots", Name = "Longer Roots", Words = "Roots that draw twice as much.", Do = w => Add(w, Part.Roots, Tree(w).size[2]), Seen = seen };
-        static Remedy Water(string seen) => new Remedy { Art = "try_water", Name = "More Water", Words = "A full can, poured on the soil.", Do = w => { foreach (var p in w.S.places) p.water = Wood.BaseHold; }, Seen = seen };
+        static Remedy MoreLeaves(string words, string seen) => new Remedy { Art = "many_leaves", Name = "More Leaves", Words = words, Do = w => Add(w, Part.Leaves, Tree(w).size[0] / 2), Seen = seen };
+        static Remedy MoreRoots(string words, string seen) => new Remedy { Art = "deep_roots", Name = "Longer Roots", Words = words, Do = w => Add(w, Part.Roots, Tree(w).size[2]), Seen = seen };
+        static Remedy Water(string words, string seen) => new Remedy { Art = "try_water", Name = "More Water", Words = words, Do = w => { foreach (var p in w.S.places) p.water = Wood.BaseHold; }, Seen = seen };
 
         public static readonly IReadOnlyList<Discovery> All = new[]
         {
@@ -87,16 +92,20 @@ namespace LiberSilvae
             {
                 Power = Power.Roots, Sky = Sky.Clear,
                 Riddle = "More leaves have grown, and the seedling makes no more sugar.",
-                Ask = "Two seedlings stand in full sun on damp soil. Their leaves are pale and dry. What will help?",
+                Scene = "The Thirsty Bakers",
+                Story = "Every leaf is a baker. From one ray of sun and one cup of water it bakes one sugar.\n\nNew bakers have come to this kitchen, and the cellar below is full of water. But the roots, which carry every cup up the stair, are few and short. So three bakers work, and three stand idle with dry hands.",
+                Ask = "Six bakers stand in the crown and the cellar is full, yet only three cups come up each day. What will set the others to work?",
+                Healed = "Every Oven Lit",
+                Reason = "Now there are bearers enough, and each baker has a cup of water for each ray of sun. A crown can only be as busy as its roots let it be.",
                 Met = c => Any(c, Short.Roots),
                 Bed = w => Plant(w, 0, "pine", 0, 6, 9, 3, 60),
                 Clues = new[] { Sun, Crown, Below, Damp },
                 Hint = Shortest,
                 Remedies = new[]
                 {
-                    MoreRoots("There was water enough in the soil, and too few roots to draw it."),
-                    Water("The soil was damp already. The roots could not take up any more of it."),
-                    MoreLeaves("The new leaves went as thirsty as the old ones."),
+                    MoreRoots("More bearers on the stair. Twice the water comes up.", "The new roots brought every baker a cup, and every oven was lit."),
+                    Water("Fill the cellar to the brim.", "The cellar ran over, and still only three cups came up the stair."),
+                    MoreLeaves("Call three more bakers into the kitchen.", "There were nine bakers now, and still only three cups of water."),
                 },
                 Opens = "Now thou canst grow roots.",
                 Art = "water", Title = "Where the Water Goes",
@@ -106,16 +115,20 @@ namespace LiberSilvae
             {
                 Power = Power.Lack, Sky = Sky.Clear,
                 Riddle = "Something has grown again, and again it brought no more sugar.",
-                Ask = "Two young pines with fine leaves and long roots, after days without rain. What will help?",
+                Scene = "The Silent Mill",
+                Story = "Here is a mill with nothing broken. The leaves stand ready to catch the light, and long roots reach down to the stream.\n\nBut no rain has fallen for many days, and the stream has shrunk to a trickle. The mill could grind fourteen sacks a day, and it grinds nine. No mill runs faster than the thing it has least of.",
+                Ask = "Fourteen leaves and fourteen roots stand ready, but the stream is nearly dry. What will turn the mill again?",
+                Healed = "The Wheel Turns",
+                Reason = "Nothing was wrong with the mill. It lacked one thing, and with that one thing all the rest could work. Another day it will lack something else.",
                 Met = c => c.Wood.S.vain,
                 Bed = w => Plant(w, 0, "pine", 1, 14, 16, 14, 0),
                 Clues = new[] { Sun, Crown, Below, See(Sign.Soil, "The soil is dry. Only {0} water comes each day.") },
                 Hint = Shortest,
                 Remedies = new[]
                 {
-                    Water("Water was the one thing missing, and with it all the rest could work."),
-                    MoreRoots("Longer roots found no more water, for there was none to find."),
-                    MoreLeaves("More leaves only shared the same few drops."),
+                    Water("Rain on the hills, and the stream runs full.", "The stream rose, and all that had stood ready went to work."),
+                    MoreRoots("Dig a longer channel to the same stream.", "The longer channel led to the same dry bed, and it had to be kept up as well."),
+                    MoreLeaves("Hang more sails upon the mill.", "More leaves shared the same trickle, and each of them had to be fed."),
                 },
                 Opens = "Now a small sign beneath each tree shows what it lacks most.",
                 Art = "scarcest", Title = "The Scarcest Thing Rules",
@@ -125,16 +138,20 @@ namespace LiberSilvae
             {
                 Power = Power.Branches, Sky = Sky.Clear,
                 Riddle = "The leaves crowd each other, and the lowest hang in the dark.",
-                Ask = "Two young pines, thick with leaves. The sun is bright and the soil is wet. What will help?",
+                Scene = "The Dark Writing Room",
+                Story = "Fifteen scribes write in this crown, and each needs a place by the window, for nobody can write in the dark.\n\nBut the branches hold only seven places in the sun. The other eight sit behind their brothers' backs. They see no light and write nothing, and still they must be fed.",
+                Ask = "Fifteen scribes share seven places by the window, and eight sit in the dark. How can all of them have light?",
+                Healed = "A Window for Each",
+                Reason = "The same fifteen leaves now make more than twice the sugar, because none of them sits in another's shade. That is what branches are for.",
                 Met = c => Any(c, Short.Branches),
                 Bed = w => Plant(w, 0, "pine", 1, 15, 7, 15, 80),
                 Clues = new[] { Sun, See(Sign.Leaves, "There are {0}, crowded close together."), See(Sign.Branches, "They hold only {0} leaves out in the sun."), Below, Damp },
                 Hint = Shortest,
                 Remedies = new[]
                 {
-                    new Remedy { Art = "wide_branches", Name = "Wider Branches", Words = "The same leaves, spread apart.", Do = w => Add(w, Part.Branches, 8), Seen = "The leaves were enough. Spread apart, every one of them saw the sun." },
-                    MoreLeaves("The new leaves only made the shade beneath them darker."),
-                    Water("The tree had all the water it could use."),
+                    new Remedy { Art = "wide_branches", Name = "Wider Branches", Words = "Build a longer hall, with a window for every scribe.", Do = w => Add(w, Part.Branches, 8), Seen = "Along the new boughs every leaf had a window of its own." },
+                    MoreLeaves("Call seven more scribes into the room.", "The new leaves sat down in the dark, behind all the others."),
+                    Water("Bring the scribes more to drink.", "Nobody was thirsty. It was light they wanted."),
                 },
                 Opens = "Now thou canst grow branches.",
                 Art = "shade", Title = "Leaves in Each Other's Way",
@@ -144,16 +161,20 @@ namespace LiberSilvae
             {
                 Power = Power.Rings, Sky = Sky.Clear,
                 Riddle = "The soil is wet and the roots are long, yet the topmost leaves wilt.",
-                Ask = "Two tall pines with thin trunks. Light, water and roots are all there. What will help?",
+                Scene = "The Narrow Stair",
+                Story = "A trunk is a tower, and water climbs it by a stair of living wood. Eighteen bearers stand at the foot with full pails, and eighteen leaves wait in the high chamber.\n\nBut the stair is narrow, and only nine pails a day can pass. The rest stay below, and at the top the leaves wilt in full sun.",
+                Ask = "Eighteen pails wait at the foot of the tower and eighteen leaves thirst at its top. The stair lets only nine go up. What will help?",
+                Healed = "A Second Stair",
+                Reason = "Each ring is one more stair around the old ones. The more leaves a tree carries, the more rings it needs beneath them, and the stronger it stands in a storm.",
                 Met = c => Any(c, Short.Trunk),
                 Bed = w => { Plant(w, 0, "pine", 0, 18, 18, 18, 80); Tree(w).age = Kind.Young; },
                 Clues = new[] { Sun, Crown, See(Sign.Trunk, "It can carry {0} water up."), Below, Damp },
                 Hint = Shortest,
                 Remedies = new[]
                 {
-                    new Remedy { Art = "try_ring", Name = "A Thicker Trunk", Words = "One more ring of living wood.", Do = w => { Tree(w).parts[3]++; Tree(w).age++; }, Seen = "Water climbs through the living wood. A thicker trunk carries more of it." },
-                    MoreRoots("The roots drew plenty. It could not get up to the leaves."),
-                    Water("Water stood at the foot of the tree, and the top stayed dry."),
+                    new Remedy { Art = "try_ring", Name = "A Thicker Trunk", Words = "Build another stair around the first.", Do = w => { Tree(w).parts[3]++; Tree(w).age++; }, Seen = "The new ring opened a second stair, and water reached the top again." },
+                    MoreRoots("Send more bearers to the foot of the tower.", "The crowd at the foot grew, and the stair was as narrow as before."),
+                    Water("Fill the well at the foot of the tower.", "The well ran over, and the stair was as narrow as before."),
                 },
                 Opens = "Now the trunk can grow, ring by ring. Each ring carries more water, makes the tree older, and brings a gift.",
                 Art = "wood", Title = "The Pipes in the Wood",
@@ -163,18 +184,22 @@ namespace LiberSilvae
             {
                 Power = Power.Prune, Sky = Sky.Rain,
                 Riddle = "Every morning some of the sugar is gone, though no one has touched it.",
-                Ask = "Two great pines under dark skies. They catch little, and they burn much. What will help?",
+                Scene = "The Hungry House",
+                Story = "Every part of a tree sits at its table and eats each day, whether it has worked or not. In bright weather the house can afford it.\n\nNow rain hides the sun, and nineteen rays come for twenty-seven leaves. Eight find no work, nor do the boughs and roots that serve them. Yet all of them eat, and every morning nine sugar are gone from the pantry.",
+                Ask = "Nineteen rays come for twenty-seven leaves, and the house eats nine sugar a day. What will help in these dark days?",
+                Healed = "Fewer at the Table",
+                Reason = "What the idle boughs would have eaten can go into the trunk instead. Many trees drop their own shaded boughs for the same reason.",
                 Met = c => c.Wood.BurntToday >= 5,
                 Bed = w => { w.S.day = 2 * Wood.SeasonDays; Plant(w, 0, "pine", 3, 27, 27, 27, 80); },
                 Clues = new[] { See(Sign.Light, "Only {0} rays come through the rain."), See(Sign.Leaves, "There are {0}, more than there are rays."), See(Sign.Burnt, "It burns {0} of its sugar each day to feed all its parts."), Below, Damp },
                 Hint = "Idle leaves still have to be fed.",
                 Remedies = new[]
                 {
-                    new Remedy { Art = "try_prune", Name = "Cut It Back", Words = "A third of the crown and roots is taken off.", Do = w => { for (int i = 0; i < 3; i++) Tree(w).size[i] -= 9; }, Seen = "It caught as much as before, and burnt far less to stay alive." },
-                    MoreLeaves("There was no more light to catch, and the new leaves had to be fed."),
-                    Water("Water makes no sugar in the dark."),
+                    new Remedy { Art = "try_prune", Name = "Cut It Back", Words = "Send the idle third away from the table.", Do = w => { for (int i = 0; i < 3; i++) Tree(w).size[i] -= 9; }, Seen = "The tree caught almost as much light, and far fewer sat down to eat." },
+                    MoreLeaves("Send more leaves out to look for light.", "There was no more light to find, and the new leaves ate as well."),
+                    Water("Carry up more water for the house.", "Nobody was thirsty. Water bakes no sugar in the dark."),
                 },
-                Opens = "Now thou canst cut back leaves, branches or roots. The tree burns less, and half the sugar comes back.",
+                Opens = "Now thou canst cut a tree back, once in every season. It burns less, and what is cut off pays for a part of its next ring.",
                 Art = "night", Title = "The Cost of Living",
                 Text = "Light makes sugar, but living burns it. By day and by night every living cell uses sugar to stay alive, which is called respiration. In forests, plants use up about half of the sugar they make this way.\n\nA branch in deep shade can cost more than it brings in. Many trees let such branches die and fall. Foresters call it self-pruning.",
             },
@@ -182,16 +207,20 @@ namespace LiberSilvae
             {
                 Power = Power.Company, Sky = Sky.Clear,
                 Riddle = "The pine catches all the light on its place, and can make no more.",
-                Ask = "Two pines stand side by side in each bed. What could stand beside the first pine instead of the second?",
+                Scene = "Two of One Trade",
+                Story = "Two pines have set up their stalls side by side, and they are brothers of one trade. Both open at the same hour, call for the same light, and draw from the same depth of one well.\n\nNeither does badly. But what one leaves over, the other has no use for either, and it goes to waste.",
+                Ask = "Two brothers of one trade stand side by side, and neither can use what the other leaves over. Who should stand beside the first pine?",
+                Healed = "Good Neighbours",
+                Reason = "Pine and birch use light, water and soil in different ways, and at different times of the year. Side by side they draw more from one piece of ground than two of a kind.",
                 Met = c => c.S.standing > 0 && (Any(c, Short.Light) || c.Wood.S.day >= Wood.SeasonDays && c.Wood.Count > 0),
                 Bed = w => { Plant(w, 0, "pine", 1, 12, 12, 12, 80); Plant(w, 1, "pine", 1, 12, 12, 12, 80); },
                 Clues = new[] { See(Sign.Leaves, "Each tree catches {0} rays, and there is light to spare."), See(Sign.Kind, "Both are pines. They want the same things at the same time."), See(Sign.Roots, "Each tree can draw {0} water."), See(Sign.Soil, "There is enough for both.") },
                 Hint = "What would want other things than a pine does?",
                 Remedies = new[]
                 {
-                    new Remedy { Art = "try_birch", Name = "A Birch", Words = "Another kind of tree.", Do = w => Plant(w, 1, "birch", 1, 12, 12, 12, 80), Seen = "Two kinds use light, water and soil in two ways, and both grew better." },
-                    new Remedy { Art = "try_pine", Name = "A Greater Pine", Words = "The same kind, with more leaves.", Do = w => { Tree(w, 1).size[0] += 6; }, Seen = "It wanted just what the first pine wanted, and found no more of it." },
-                    new Remedy { Art = "try_empty", Name = "Nothing at All", Words = "Bare ground, and more room.", Do = w => Tree(w, 1).Clear(), Seen = "The light that fell on the bare ground fed no one." },
+                    new Remedy { Art = "try_birch", Name = "A Birch", Words = "A neighbour of another trade, who keeps other hours.", Do = w => Plant(w, 1, "birch", 1, 12, 12, 12, 80), Seen = "Each could use what the other left over, and both grew better." },
+                    new Remedy { Art = "try_pine", Name = "A Greater Pine", Words = "A bigger brother of the same trade.", Do = w => { Tree(w, 1).size[0] += 6; }, Seen = "It wanted just what the first pine wanted, and found no more of it." },
+                    new Remedy { Art = "try_empty", Name = "Nothing at All", Words = "Close the second stall, and leave the ground bare.", Do = w => Tree(w, 1).Clear(), Seen = "The light that fell on the bare ground fed no one." },
                 },
                 Opens = "Now thou canst clear the ground beside a tree. Birch seeds have blown in on the wind.",
                 Art = "storeys", Title = "Not All Alike",
@@ -201,16 +230,20 @@ namespace LiberSilvae
             {
                 Power = Power.Soil, Sky = Sky.Clear,
                 Riddle = "Where the gale threw down a limb, the soil has turned darker, and the tree above it does better.",
-                Ask = "Two pines have light and water enough, but the soil beneath them is thin and pale. What will help?",
+                Scene = "The Unpaid Debt",
+                Story = "A tree borrows from the soil all its life, a little for every leaf and a little for every ring. When leaves and wood fall and rot, the loan is paid back, and the next roots can borrow again.\n\nBut this floor has been swept clean for years. Nothing was left to rot, nothing was paid back, and the soil has little left to lend.",
+                Ask = "For years every fallen twig was carried away, and nothing was paid back to the soil. How can the debt be paid?",
+                Healed = "Paid in Full",
+                Reason = "What a tree once took from the soil goes back when its wood falls apart. A fallen trunk is no waste. It is the next tree's bread.",
                 Met = c => c.S.standing > 1 && c.Wood.S.places.Exists(p => p.logs > 0),
                 Bed = w => Plant(w, 0, "pine", 2, 18, 18, 18, 80),
                 Clues = new[] { Sun, Crown, See(Sign.Rich, "None of its 8 parts is dark and rich. Nothing lies here to rot."), Below, Damp },
                 Hint = Shortest,
                 Remedies = new[]
                 {
-                    new Remedy { Art = "beetles", Name = "Old Wood", Words = "A fallen trunk, left to rot.", Do = w => { w.S.places[0].logs = 2; w.S.places[0].rich = 4; }, Seen = "It fell apart, and all that it once took from the soil went back to the roots around it." },
-                    new Remedy { Art = "try_empty", Name = "A Clean Floor", Words = "Every twig and leaf raked away.", Do = w => { }, Seen = "It looked neat. What was carried away can feed no one." },
-                    Water("The soil was wet already. It was not water that it lacked."),
+                    new Remedy { Art = "beetles", Name = "Old Wood", Words = "Let a fallen trunk lie. Beetles will pay it back.", Do = w => { w.S.places[0].logs = 2; w.S.places[0].rich = 4; }, Seen = "The old trunk fell apart, crumb by crumb, and the roots could borrow again." },
+                    new Remedy { Art = "try_empty", Name = "A Clean Floor", Words = "Sweep it once more, down to the bare earth.", Do = w => { }, Seen = "It looked neat, and there was still nothing to pay with." },
+                    Water("Pour a full can on the thin soil.", "There was water enough already. The debt was not a debt of water."),
                 },
                 Opens = "From now on every new wood begins on richer soil, and gales and felled trees make it richer still.",
                 Art = "deadwood", Title = "Life in Dead Wood",

@@ -193,16 +193,18 @@ namespace LiberSilvae
             if (Sheet.Tall) { SayTall(O, sprite); return; }
             bool wide = has && sprite.rect.width > sprite.rect.height;
             float artW = wide ? 640 : 446, artH = has ? artW * sprite.rect.height / sprite.rect.width : 0;
-            float leafH = wide ? 400 : 500;
-            Quill.Place(overlayLeaf, O + (has && !wide ? 654 : 420), O + (wide ? 62 + artH + 16 : 200), 760, leafH);
+            // Beside a tall picture the leaf is as tall as its words, but not smaller than it looks well.
+            Quill.Place(overlayText.rectTransform, 60, 0, 640, 10);
+            float text = wide ? 230 : Mathf.Max(260, overlayText.preferredHeight), leafH = wide ? 400 : 240 + text;
+            Quill.Place(overlayLeaf, O + (has && !wide ? 654 : 420), O + (wide ? 62 + artH + 16 : 450 - leafH / 2), 760, leafH);
             if (has)
             {
                 Quill.Place(overlayFrame, O + (wide ? 800 - artW / 2 - 10 : 176), O + (wide ? 46 : 200 + 250 - artH / 2 - 10), artW + 20, artH + 20);
                 Quill.Place(overlayArt.rectTransform, 10, 10, artW, artH);
             }
             Quill.Place(overlayTitle.rectTransform, 40, wide ? 22 : 34, 680, wide ? 54 : 100);
-            Quill.Place(overlayText.rectTransform, 60, wide ? 78 : 130, 640, wide ? 230 : 260);
-            Quill.Place((RectTransform)overlayButton.transform, 230, wide ? 316 : 404, 300, 60);
+            Quill.Place(overlayText.rectTransform, 60, wide ? 78 : 130, 640, text);
+            Quill.Place((RectTransform)overlayButton.transform, 230, wide ? 316 : 144 + text, 300, 60);
         }
 
         /// <summary>On an upright page the picture is always above, and the leaf is as tall as its words.</summary>
@@ -260,6 +262,14 @@ namespace LiberSilvae
             }
             page.Opened();
             Refresh();
+        }
+
+        /// <summary>The scene of the riddle once more, now that all is well in it.</summary>
+        public void ShowHealed()
+        {
+            var d = Trial.Of;
+            string art = "scene_" + d.Art + "_after";
+            Say(d.Healed, d.Reason + "\n\n<color=#9C2620>" + d.Opens + "</color>", "Take it to the wood", () => LeaveGarden(false), Quill.Has(art) ? art : "lesson_" + d.Art);
         }
 
         /// <summary>A riddle has been answered: back to the wood with the new power, or to its page in the book.</summary>
@@ -351,7 +361,9 @@ namespace LiberSilvae
             if (Codex.Meet())
             {
                 Game.Save();
-                Say("A Riddle", Codex.Riddle.Riddle + "\n\nIn the trial garden thou canst find out why.", "To the trial garden", () => Turn(Ribbon.Garden), "riddle");
+                var d = Codex.Riddle;
+                string art = "scene_" + d.Art;
+                Say(d.Scene, d.Story, "To the trial garden", () => Turn(Ribbon.Garden), Quill.Has(art) ? art : "riddle");
             }
             Refresh();
         }

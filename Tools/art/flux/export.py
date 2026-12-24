@@ -337,6 +337,8 @@ def game_files(home, name, file, bare):
         im = picture(load(file), (480, 590), edge=0.028, width=480)
     elif kind == "lesson" or kind == "riddle":
         im = picture(load(file), (612, 668), edge=0.028)
+    elif kind == "scene":
+        im = picture(load(file), (800, 876), edge=0.028, width=800)
     elif kind == "wood":
         im = picture(load(file), (640, 400), edge=0.028, width=640)
     else:
@@ -368,7 +370,7 @@ def main():
     home = os.path.expanduser(folders[0] if folders else "~/AI/workflows/liber_silvae")
     total = count = 0
     if "--game" in sys.argv:
-        new = re.compile("(tree|winter(?!_v)|thing|card|glade|earth)_|lesson_(storeys|gap|nitrogen|threads|deadwood)_|storm|black_earth|riddle|stands|wood_")
+        new = re.compile("(tree|winter(?!_v)|thing|card|glade|earth)_|lesson_(storeys|gap|nitrogen|threads|deadwood)_|storm|black_earth|riddle|stands|wood_|scene_")
         rows = [r for r in csv.DictReader(open(os.path.join(home, "picks.csv"), encoding="utf-8")) if r["status"].strip() == "picked" and new.match(r["name"])]
         only = [a[7:] for a in sys.argv if a.startswith("--only=")]
         return game(home, {re.sub(r"_v\d+$", "", r["name"]): r["file"] for r in rows if not only or re.match(only[0], r["name"])})

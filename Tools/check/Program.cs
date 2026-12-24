@@ -18,6 +18,7 @@ static class Program
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "worth") { WoodCheck.Worth(args.Length > 1 ? int.Parse(args[1]) : 12); return 0; }
+        if (args.Length > 0 && args[0] == "cut") { WoodCheck.Cutting(args.Length > 1 ? int.Parse(args[1]) : 200); return 0; }
         if (args.Length > 0 && args[0] == "chapter") { WoodCheck.Chapter(args.Length > 1 ? int.Parse(args[1]) : 60, Expect); return 0; }
         Rules();
         Trials();
@@ -51,6 +52,12 @@ static class Program
     {
         var t = new Trial(d, 0);
         var signs = d.Clues.Select(c => c.Sign).ToArray();
+        // The story and the question speak of the same numbers as the bed.
+        string[] words = { "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen" };
+        string In(int n) => n < 20 ? words[n] : n == 27 ? "twenty-seven" : n.ToString();
+        var told = d.Power == Power.Prune ? new[] { Sign.Light, Sign.Leaves, Sign.Burnt } : signs.Contains(Sign.Kind) || signs.Contains(Sign.Rich) ? new Sign[0]
+            : new[] { Sign.Leaves, signs.OrderBy(s => t.Count(s)).First() };
+        Expect(told.All(s => (d.Story + d.Ask).ToLowerInvariant().Contains(In(t.Count(s)))), $"{d.Scene}: its story counts as the bed does");
         string seen = $"{d.Power}, its clues: " + string.Join(", ", signs.Select(s => s + " " + t.Count(s)));
         Wood With(int remedy) { var x = new Trial(d, 0); x.Try(remedy); return x.Changed; }
         if (signs.Contains(Sign.Kind))
@@ -123,14 +130,22 @@ static class Program
         Expect(thin.TreeDeeds[3].Drank == 9 && thin.TreeDeeds[3].Short == Short.Trunk, "a thin trunk carries only so much water, however long the roots");
 
         // Cutting back.
-        w.S.sugar = 0;
-        int had = w.LeavesOf(tree), burnt = w.BurnOf(tree), parts = tree.parts[0], next = w.GrowCost(tree, Part.Leaves);
-        Expect(w.Prune(3, false, Part.Leaves) && w.LeavesOf(tree) < had && w.S.sugar > 0 && w.S.sugar < w.GrowCost(tree, Part.Leaves) && w.GrowCost(tree, Part.Leaves) < next && !w.CanPrune(3, false, Part.Trunk), "cutting back gives a part of the sugar, and makes the next growth cheaper");
-        while (w.Prune(3, false, Part.Leaves)) { }
-        Expect(tree.parts[0] == 0 && tree.size[0] == tree.Kind.First[0], "a tree can be cut back to what it was as a sapling, and no further");
-        bool gained = false;
-        for (int i = 0; i < 6; i++) { w.S.sugar = 5000; w.Grow(3, false, Part.Roots); w.Prune(3, false, Part.Roots); gained |= w.S.sugar >= 5000; }
-        Expect(!gained, "nothing is won by growing and cutting back");
+        var cut = Wood.Begin(1, 1);
+        cut.S.sugar = 0;
+        cut.S.years = 99;
+        cut.At(3, false).Set(pine);
+        var crown = cut.At(3, false);
+        crown.age = 1; crown.parts = new[] { 5, 3, 4, 1 }; crown.size = new[] { 26, 18, 20, 0 };
+        int next = cut.GrowCost(crown, Part.Leaves), ring = cut.GrowCost(crown, Part.Trunk), pays = cut.PruneGain(crown, Part.Leaves);
+        Expect(pays > next / 2 && cut.Prune(3, false, Part.Leaves) && cut.S.sugar == 0 && crown.size[0] < 20 && crown.parts[0] == 5 - Wood.CutTakes && cut.GrowCost(crown, Part.Leaves) < next && cut.GrowCost(crown, Part.Trunk) == ring - pays,
+            $"what is cut off pays for the next ring ({ring} becomes {ring - pays}), and makes the next growth cheaper");
+        Expect(!cut.CanPrune(3, false, Part.Roots) && !cut.CanPrune(3, false, Part.Trunk), "a tree is cut once in a season, and never in the trunk");
+        Pass(cut, Wood.SeasonDays);
+        Expect(cut.CanPrune(3, false, Part.Roots), "in the next season it can be cut again");
+        for (int i = 0; i < 12; i++) { cut.Prune(3, false, (Part)(i % 3)); Pass(cut, Wood.SeasonDays); }
+        Expect(cut.GrowCost(crown, Part.Trunk) >= 1 && Enumerable.Range(0, 3).All(i => crown.parts[i] >= 0 && crown.size[i] >= crown.Kind.First[i]), "a cut never pays for more than one ring, nor takes more than has grown");
+        cut.S.sugar = 5000;
+        Expect(cut.Grow(3, false, Part.Trunk) && crown.laid == 0 && cut.GrowCost(crown, Part.Trunk) > ring, "the ring uses up what was laid in for it");
 
         // Clearing.
         w.S.sugar = w.OpenCost;

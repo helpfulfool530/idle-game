@@ -9,7 +9,8 @@ namespace LiberSilvae
 
         void BindTall()
         {
-            Quill.Write(Leaf, Quill.Uncial, 36, Quill.Rubric, TextAnchor.MiddleLeft, 24, 12, 420, 50, "The Trial Garden");
+            heading = Quill.Write(Leaf, Quill.Uncial, 32, Quill.Rubric, TextAnchor.MiddleLeft, 24, 12, 430, 50);
+            heading.horizontalOverflow = HorizontalWrapMode.Overflow;
             days = Quill.Write(Leaf, Quill.Italic, 25, Quill.Ink, TextAnchor.MiddleRight, 420, 14, 216, 46);
             sky = Quill.Picture(Leaf, "weather_clear", 646, 12, 50, 50);
             ask = Quill.Write(Leaf, Quill.Roman, 28, Quill.Ink, TextAnchor.MiddleLeft, 26, 66, 668, 108);
@@ -24,12 +25,12 @@ namespace LiberSilvae
                 float tall = OfferH - 20, across = tall * 480 / 590;
                 Quill.Place(o.Picture.rectTransform, 12, 10, across, tall);
                 Quill.Place(o.Name.rectTransform, across + 30, 12, 360, 40);
-                Quill.Place(o.Words.rectTransform, across + 30, 54, 550, 44);
+                Quill.Place(o.Words.rectTransform, across + 30, 52, 556, 52);
                 Quill.Place(o.Mark.rectTransform, 440, 12, 222, 40);
                 o.Mark.color = Quill.Rubric;
                 Object.Destroy(o.Mark.GetComponent<UnityEngine.UI.Outline>());
                 o.Mark.alignment = TextAnchor.MiddleRight;
-                o.Name.fontSize = 30; o.Words.fontSize = 26; o.Mark.fontSize = 25;
+                o.Name.fontSize = 30; o.Words.fontSize = 24; o.Mark.fontSize = 25;
             }
             var plate = Quill.Picture(Leaf, "plate", 20, y, 680, below - 8, 8);
             verdictBox = plate.gameObject;

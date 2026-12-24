@@ -19,6 +19,10 @@ namespace LiberSilvae
         /// <summary>How often each part has grown (leaves, branches, roots, trunk), and how great the first three have become. The trunk grows by rings.</summary>
         public int[] parts = new int[4], size = new int[4];
         public List<int> boons = new List<int>();
+        /// <summary>Sugar that cut boughs have put into the trunk, towards its next ring.</summary>
+        public int laid;
+        /// <summary>The season in which it was last cut back, counted from one, or 0. A cut has to heal until the next.</summary>
+        public int cut;
 
         public bool Here => kind >= 0;
         public Kind Kind => Kind.All[kind];
@@ -27,9 +31,9 @@ namespace LiberSilvae
         /// <summary>Growths of the parts that work: leaves, branches and roots.</summary>
         public int Living => parts[0] + parts[1] + parts[2];
         public int Rings => parts[(int)Part.Trunk];
-        public void Clear() { kind = -1; age = water = 0; parts = new int[4]; size = new int[4]; boons.Clear(); }
+        public void Clear() { kind = -1; age = water = laid = cut = 0; parts = new int[4]; size = new int[4]; boons.Clear(); }
         public void Set(int k) { Clear(); kind = k; for (int i = 0; i < 3; i++) size[i] = Kind.First[i]; }
-        public void Take(Plant p) { kind = p.kind; age = p.age; water = p.water; parts = (int[])p.parts.Clone(); size = (int[])p.size.Clone(); boons = new List<int>(p.boons); p.Clear(); }
+        public void Take(Plant p) { kind = p.kind; age = p.age; water = p.water; laid = p.laid; cut = p.cut; parts = (int[])p.parts.Clone(); size = (int[])p.size.Clone(); boons = new List<int>(p.boons); p.Clear(); }
     }
 
     /// <summary>One place in the wood: a tree, whatever grows beneath it, and the soil they share.</summary>
@@ -408,7 +412,7 @@ namespace LiberSilvae
         void Break(Plant p)
         {
             foreach (var part in new[] { Part.Branches, Part.Leaves })
-                if (p.parts[(int)part] > 0) { p.size[(int)part] -= PruneLoss(p, part); p.parts[(int)part]--; }
+                if (p.parts[(int)part] > 0) { p.size[(int)part] -= Loss(p, part, 1); p.parts[(int)part]--; }
         }
 
         void Enrich(int i) => S.places[i].rich = Math.Min(Richest, S.places[i].rich + 1);
@@ -524,10 +528,10 @@ namespace LiberSilvae
         {
             double cost = Base * p.Kind.Price * (part == Part.Trunk ? Ring * Math.Pow(Dearer, RingStep * p.Rings) : Math.Pow(Dearer, p.Living));
             if (p.age == Kind.Sapling && Friendly(Friend.Owl)) cost /= 2;
-            return Math.Max(1, (int)Math.Round(cost));
+            return Math.Max(1, (int)Math.Round(cost) - (part == Part.Trunk ? p.laid : 0));
         }
         /// <summary>How much dearer each growth is than the last, the common measure of all prices, what the first ring costs beside a growth, and how many growths' worth dearer each ring is.</summary>
-        public const double Dearer = 1.2, Base = 0.8, Ring = 7, RingStep = 4.5;
+        public const double Dearer = 1.2, Base = 0.9, Ring = 7, RingStep = 4.5;
 
         /// <summary>Under another tree there is room to wait, but not to grow up, unless the plant belongs there.</summary>
         public bool Waits(int place, bool under)
@@ -559,6 +563,7 @@ namespace LiberSilvae
             if (part != Part.Trunk) p.size[(int)part] += GainOf(p, part);
             p.parts[(int)part]++;
             if (part != Part.Trunk) return true;
+            p.laid = 0;
             p.age = Math.Min(p.Rings, Kind.Ancient);
             // Beneath a tree, only what grows up there has a boon to give. A standing tree gives one at each of its first four rings.
             if (under ? p.age < Kind.Mature || p.Rings > Kind.Ancient : p.Rings > LastGift) return true;
@@ -585,25 +590,39 @@ namespace LiberSilvae
             }
         }
 
-        /// <summary>What cutting back one growth of a part gives again: half of what that growth would cost now.</summary>
-        public int PruneGain(Plant p, Part part) => Math.Max(1, (int)(Base * p.Kind.Price * Math.Pow(Dearer, p.Living - 1) / 2));
+        /// <summary>How much less the next ring costs once a part is cut back.</summary>
+        public int PruneGain(Plant p, Part part)
+        {
+            double worth = 0;
+            for (int k = 1; k <= PruneSize(p, part); k++) worth += Base * p.Kind.Price * Math.Pow(Dearer, p.Living - k);
+            return Math.Min(GrowCost(p, Part.Trunk) - 1, (int)Math.Round(worth * CutGives));
+        }
+        /// <summary>A cut takes off this many growths of a part at once, if it has them, and this much of what they would cost now goes into the trunk.</summary>
+        public const int CutTakes = 2;
+        const double CutGives = 0.6;
+        public int PruneSize(Plant p, Part part) => Math.Min(CutTakes, p.parts[(int)part]);
+        int SeasonCount => S.day / SeasonDays + 1;
+        /// <summary>Whether it was cut back in this season already. A tree has to heal before it can be cut again.</summary>
+        public bool Heals(Plant p) => p.cut == SeasonCount;
         public bool CanPrune(int place, bool under, Part part)
         {
             var p = At(place, under);
-            return !S.over && S.offer == 0 && part != Part.Trunk && Can(Power.Prune) && p.Here && p.parts[(int)part] > 0;
+            return !S.over && S.offer == 0 && part != Part.Trunk && Can(Power.Prune) && p.Here && p.parts[(int)part] > 0 && HasRoom(place, under, Part.Trunk) && !Heals(p) && PruneGain(p, part) > 0;
         }
 
         /// <summary>What one part loses when it is cut back once.</summary>
-        public int PruneLoss(Plant p, Part part) => p.parts[(int)part] == 0 ? 0 : (p.size[(int)part] - p.Kind.First[(int)part]) / p.parts[(int)part];
+        public int PruneLoss(Plant p, Part part) => Loss(p, part, PruneSize(p, part));
+        static int Loss(Plant p, Part part, int growths) => p.parts[(int)part] == 0 ? 0 : (p.size[(int)part] - p.Kind.First[(int)part]) * growths / p.parts[(int)part];
 
-        /// <summary>Cuts back one growth. The tree burns less, and its next growth costs less.</summary>
+        /// <summary>Cuts back one growth. The tree burns less, its next growth costs less, and what it put into the growth goes into the trunk.</summary>
         public bool Prune(int place, bool under, Part part)
         {
             if (!CanPrune(place, under, part)) return false;
             var p = At(place, under);
-            S.sugar += PruneGain(p, part);
+            p.laid += PruneGain(p, part);
             p.size[(int)part] -= PruneLoss(p, part);
-            p.parts[(int)part]--;
+            p.parts[(int)part] -= PruneSize(p, part);
+            p.cut = SeasonCount;
             return true;
         }
 

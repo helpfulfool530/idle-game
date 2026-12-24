@@ -375,6 +375,38 @@ add("book", "riddle_v1", "SUBJECT: a grown monk in a plain brown habit kneels in
     "chin, puzzled and curious. An open blank book lies beside him on the grass. Bright morning.", seeds=10)
 add("book", "stands_v1", "SUBJECT: the morning after a great storm. A few tall strong green pines and white birches stand upright and whole on a hill in golden sunlight, dark blue storm "
     f"clouds roll away to the right, and one rainbow stands over the wood. {EMPTY}", (1344, 768), 10)
+# The seven riddles of chapter 1, each told as a scene in which a tree is a house, a mill or a tower. First the trouble. The same picture with the
+# trouble mended is made from the picked one by an edit (MENDED), so that place and people stay as they were.
+SCENES = {
+    "water": ("a giant green pine tree cut open like a doll's house, seen from the front. In its wide green crown is a bright kitchen, where a row of grown bakers in white "
+              "aprons and caps stands behind one long table. Two of them hold round golden loaves, and the others hold out empty hands and look down sadly. Inside the trunk one narrow "
+              "stair leads down to a cellar among the thick roots, which is full of clear blue water. One single water bearer with one small pail climbs the stair.",
+              "Now every baker holds up a round golden loaf and smiles, the table is covered with golden loaves, and many water bearers with full pails climb the stair."),
+    "scarcest": ("a tall timber watermill built against the trunk of a giant green pine tree. Its great wooden wheel stands still. The stream bed below the wheel is dry cracked mud with one "
+                 "thin trickle of blue water. The miller, a grown man in a brown tunic, sits idle on full grain sacks with his chin in his hand. Hot white sun.",
+                 "Now a full rushing blue stream fills the bed and turns the great wheel with white splashes, and the miller stands and carries a sack of flour with a smile."),
+    "shade": ("a giant green pine tree cut open like a doll's house, seen from the front. In its narrow crown is one crowded writing room with two bright arched windows. Two grown monks "
+              "sit by the windows in warm light and write. Behind them many other monks sit packed close together in deep dark blue shade and hold still pens over blank sheets.",
+              "Now the crown is twice as wide, with a long hall and a row of many bright arched windows, and every monk sits at a window of his own in warm light and writes."),
+    "wood": ("a tall round stone tower that carries the wide green leafy crown of a tree as its roof. The tower is cut open from top to foot and shows one very narrow winding stair inside. "
+             "At its foot many grown water bearers with full blue pails wait in a crowd around a well. Only one of them climbs the stair. The green leaves at the top hang limp and yellow.",
+             "Now the tower is twice as thick, with a second wide stair around the first, many water bearers climb both stairs with full pails, and the leaves at the top are fresh deep green."),
+    "night": ("a long dinner table stands under a giant green tree in dark pouring rain beneath black clouds. Very many grown guests in green and brown clothes sit crowded along the table with empty "
+              "plates and reach for one small loaf. A worried cook turns an empty sack upside down beside them.",
+              "Now only four guests sit at the table, each with a full plate, the cook smiles beside two full sacks, and the tree trunk behind them is much thicker."),
+    "storeys": ("two market stalls stand side by side in a green meadow. Two grown brothers who look exactly alike, both in the same dark green coat and hat, stand behind them. "
+                "Both stalls are heaped with the very same brown pine cones. Both brothers frown at each other with folded arms. One tall dark green pine grows behind each stall.",
+                "Now the right stall is kept by a grown woman in a white dress with a light green shawl and is heaped with small fresh green birch leaves and pale wooden cups. A white birch "
+                "grows behind her stall. Both merchants smile and shake hands."),
+    "deadwood": ("a thin pale tree with few leaves stands on bare grey swept earth. Beside it a grown monk in a brown habit kneels before a big open wooden money chest, which is completely empty. "
+                 "A broom leans on the tree, and a neat pile of raked twigs is loaded on a cart that drives away.",
+                 "Now an old mossy fallen trunk with brown mushrooms and shining beetles lies across the ground, the earth is black and rich, the tree is full of green leaves, and the chest is filled to "
+                 "the brim with dark earth and gold coins."),
+}
+MENDED = {f"scene_{name}_after_v1": (f"scene_{name}_v1", after + " Keep the place, the view, the painting style and the colours of the picture.") for name, (_, after) in SCENES.items()}
+for name, (before, _) in SCENES.items():
+    add("scenes", f"scene_{name}_v1", f"SUBJECT: {before}")
+
 for name, subject in {
     "field": "one ancient tall pine stands alone in the middle of a wide green summer meadow under a blue sky.",
     "bank": "one ancient pine and one ancient white birch stand side by side on a pale stony hillside among grey rocks under a red evening sky.",
@@ -433,6 +465,10 @@ def main():
 
     for g in sorted({x["group"] for x in ASSETS}):
         write(f"assets_{g}.csv", [x for x in ASSETS if x["group"] == g])
+    with open(os.path.join(out, "edits_scenes.csv"), "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["name", "from", "prompt"])
+        w.writerows((name, source, words) for name, (source, words) in MENDED.items())
     chosen = [x for x in ASSETS if not only or x["name"] in only]
     write("assets_next.csv", chosen)
     lock.update({x["name"]: digest(x) for x in ASSETS})

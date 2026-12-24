@@ -64,7 +64,7 @@ namespace LiberSilvae
             for (int i = 0; i < 2; i++) beds[i] = BindBed(104 + i * 324, 106, 312, 470, 23, 34);
             BindClues(436, 106, 304, 590, 21);
 
-            heading = Quill.Write(Leaf, Quill.Italic, 25, Quill.Rubric, TextAnchor.MiddleLeft, 856, 46, 646, 66);
+            heading = Quill.Write(Leaf, Quill.Uncial, 32, Quill.Rubric, TextAnchor.MiddleLeft, 856, 50, 646, 56);
             ask = Quill.Write(Leaf, Quill.Roman, 25, Quill.Ink, TextAnchor.UpperLeft, 856, 120, 646, 104);
             ask.lineSpacing = 1;
             const float W = 208, H = 356, Tall = 184 * 590 / 480f;
@@ -178,7 +178,7 @@ namespace LiberSilvae
         {
             if (Trial == null) { Book.Turn(Book.Ribbon.Wood); return; }
             if (!Trial.Over) return;
-            if (Trial.Found) { Book.LeaveGarden(false); return; }
+            if (Trial.Found) { Book.ShowHealed(); return; }
             Trial.Again();
             Refresh();
         }
@@ -197,7 +197,7 @@ namespace LiberSilvae
             if (Trial == null) return;
             var d = Trial.Of;
             bool tried = Trial.Tried >= 0, over = Trial.Over;
-            if (heading) heading.text = d.Riddle;
+            heading.text = d.Scene;
             ask.text = d.Ask;
             days.text = !tried ? Scribe.Count(LiberSilvae.Trial.Days, "day") + " will pass" : over ? "After " + Trial.Day + " days" : "Day " + (Trial.Day + 1) + " of " + LiberSilvae.Trial.Days;
             sky.sprite = Quill.Art(d.Sky == Sky.Rain ? "weather_rain" : "weather_clear");
@@ -240,8 +240,8 @@ namespace LiberSilvae
             }
             string kept = Trial.ChangedSugar == Trial.LeftSugar ? "Both beds kept " + Trial.LeftSugar + " sugar. "
                 : "It kept " + Red(Trial.ChangedSugar + " sugar") + ", and the bed left alone " + Trial.LeftSugar + ". ";
-            verdict.text = kept + d.Remedies[Trial.Tried].Seen + (Trial.Found ? "\n" + Red(d.Opens) : "");
-            on.Label.text = Trial.Found ? "Take it to the wood" : "Try something else";
+            verdict.text = kept + d.Remedies[Trial.Tried].Seen;
+            on.Label.text = Trial.Found ? "See why it helped" : "Try something else";
             aside.Label.text = Trial.Found ? "Read of it in the book" : "Back to the wood";
         }
 

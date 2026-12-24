@@ -14,14 +14,14 @@ static class WoodCheck
         public List<(double minute, string what)> Log = new List<(double, string)>();
         public List<double> Woods = new List<double>();
         public double Minutes;
-        public int Presses, Days, Idle;
+        public int Presses, Days, Idle, Cuts;
         /// <summary>For each wood: the goal it grew for, days with nothing to press, days in all, and how far it came.</summary>
         public List<(int goal, int idle, int days, int have)> Each = new List<(int, int, int, int)>();
         public bool Done;
     }
 
     /// <summary>Someone who presses twice a day at most, follows the sign beneath the tree once it is found, sometimes misjudges a trial, and never looks ahead.</summary>
-    static Game Everyday(int seed)
+    static Game Everyday(int seed, int cuts = 1)
     {
         var c = new Codex();
         var rng = new Random(seed);
@@ -38,7 +38,8 @@ static class WoodCheck
                 for (int press = 0; press < 2; press++)
                 {
                     if (w.S.offer != 0) { w.Choose(rng.Next(w.S.choices.Count)); t += 5 / 60.0; continue; }
-                    if (Press(c, rng)) g.Presses++;
+                    if (cuts > 0 && CutBack(c, cuts, rng)) { g.Presses++; g.Cuts++; }
+                    else if (Press(c, rng)) g.Presses++;
                     else if (press == 0) g.Idle++;
                 }
                 w.Day();
@@ -118,6 +119,40 @@ static class WoodCheck
         return false;
     }
 
+    /// <summary>Cuts back what is idle when the trunk is what a tree lacks, and, before the storm, whatever a last ring needs.</summary>
+    static bool CutBack(Codex c, int cuts, Random rng)
+    {
+        var w = c.Wood;
+        if (!w.Can(Power.Prune)) return false;
+        int enough = c.S.standing == 0 ? 2 : Kind.Ancient, left = w.S.years * Wood.YearDays - w.S.day;
+        for (int i = 0; i < w.S.places.Count; i++)
+        {
+            var p = w.At(i, false);
+            if (!p.Here || p.Rings >= enough || w.CanGrow(i, false, Part.Trunk)) continue;
+            var parts = new[] { Part.Leaves, Part.Branches, Part.Roots }.Where(x => w.CanPrune(i, false, x)).OrderByDescending(x => p.size[(int)x]).ToArray();
+            if (parts.Length == 0) continue;
+            var most = parts[0];
+            int least = Math.Min(p.size[0], Math.Min(p.size[1], Math.Min(p.size[2], w.PipeOf(p))));
+            if ((cuts & 1) != 0 && w.TreeDeeds[i].Short == Short.Trunk && p.size[(int)most] - w.PruneLoss(p, most) >= least) return w.Prune(i, false, most);
+            if ((cuts & 2) != 0 && left <= 2 * Wood.SeasonDays) return w.Prune(i, false, most);
+            if ((cuts & 4) != 0 && w.Season == Season.Winter) return w.Prune(i, false, most);
+        }
+        return false;
+    }
+
+    /// <summary>What someone who cuts back at the right time gains over someone who never does.</summary>
+    public static void Cutting(int games)
+    {
+        foreach (int cuts in new[] { 0, 1, 2, 4, 7 })
+        {
+            var all = new Game[games];
+            int how = cuts;
+            Parallel.For(0, games, i => all[i] = Everyday(i, how));
+            string By(int goal) => $"{all.Average(g => (double)g.Each.Count(e => e.goal == goal)):0.0}";
+            Console.WriteLine($"      {new[] { "never cuts", "cuts what is idle", "cuts before the storm", "", "cuts every winter", "", "", "does all three" }[cuts]}: {Mid(all.Select(g => g.Minutes)):0} minutes, {all.Average(g => g.Woods.Count):0.0} woods ({By(0)}, {By(1)}, {By(2)}), {all.Average(g => g.Cuts / (double)g.Woods.Count):0.0} cuts in each");
+        }
+    }
+
     static List<int> Spend(Codex c, Random rng)
     {
         var wrote = new List<int>();
@@ -189,7 +224,7 @@ static class WoodCheck
 
     static Wood Copy(Wood w)
     {
-        Plant P(Plant p) => new Plant { kind = p.kind, age = p.age, water = p.water, parts = (int[])p.parts.Clone(), size = (int[])p.size.Clone(), boons = new List<int>(p.boons) };
+        Plant P(Plant p) => new Plant { kind = p.kind, age = p.age, water = p.water, parts = (int[])p.parts.Clone(), size = (int[])p.size.Clone(), boons = new List<int>(p.boons), laid = p.laid, cut = p.cut };
         var s = w.S;
         var c = new WoodState
         {
