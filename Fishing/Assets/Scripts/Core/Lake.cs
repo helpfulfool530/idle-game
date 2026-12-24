@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+namespace Fishing.Core
+{
+    public enum Bottom { Silt, Sand, Gravel, Rock }
+
+    /// <summary>
+    /// The shape of the first water, a forested lake about 230 by 150 metres. Everything is worked out from the position,
+    /// so that the picture, the fish and the tests all see the same lake. Metres; x is east, z is north, and the water's
+    /// surface is at height 0.
+    /// </summary>
+    public static class Lake
+    {
+        public const string Name = "Cedar Hollow Lake";
+        /// <summary>Side of the square of land that is drawn, with the lake in the middle.</summary>
+        public const float Land = 512;
+        /// <summary>How far from the water one can walk.</summary>
+        public const float Walk = 45;
+
+        /// <summary>The dock on the south shore: where it leaves the land, its direction and its length.</summary>
+        public const float DockLength = 15, DockWidth = 2.2f, DockHeight = 0.55f;
+        public static readonly Vector2 DockDir = new Vector2(0.12f, 0.9928f);
+        public static readonly Vector2 DockStart = ShorePoint(-1.35f) - DockDir * 2.5f;
+
+        /// <summary>Drowned trees. Fish hide beside them, and a hooked one will try to reach them.</summary>
+        public static readonly Vector3[] Snags = MakeSnags();
+
+        public static float ShoreRadius(float angle) =>
+            92 + 22 * (float)Math.Cos(2 * angle) + 8 * (float)Math.Sin(3 * angle + 0.6f) + 4.5f * (float)Math.Sin(5 * angle + 1.9f) + 1.6f * (float)Math.Sin(13 * angle);
+
+        public static Vector2 ShorePoint(float angle) =>
+            new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * ShoreRadius(angle);
+
+        static float Toward(float angle, float at, float width)
+        {
+            float d = (float)Math.IEEERemainder(angle - at, 2 * Math.PI);
+            return (float)Math.Exp(-0.5 * d * d / (width * width));
+        }
+
+        /// <summary>How much a place belongs to the shallow bay in the west, from 0 to 1.</summary>
+        public static float Bay(float x, float z) => Toward((float)Math.Atan2(z, x), 3.14f, 0.55f);
+        /// <summary>How much a place belongs to the rocky north shore, from 0 to 1.</summary>
+        public static float Cliff(float x, float z) => Toward((float)Math.Atan2(z, x), 1.45f, 0.45f);
+        /// <summary>How much a place belongs to the mouth of the creek in the east, from 0 to 1.</summary>
+        public static float Creek(float x, float z) => Toward((float)Math.Atan2(z, x), 0.1f, 0.22f);
+
+        /// <summary>Metres to the water's edge: above 0 on land, below 0 in the lake.</summary>
+        public static float FromShore(float x, float z) => (float)Math.Sqrt(x * x + z * z) - ShoreRadius((float)Math.Atan2(z, x));
+
+        /// <summary>Height of the ground or the lake bed.</summary>
+        public static float Ground(float x, float z)
+        {
+            float off = FromShore(x, z), bay = Bay(x, z), cliff = Cliff(x, z), creek = Creek(x, z);
+            if (off < 0)
+            {
+                float middle = M.Smooth(0.25f, 0.85f, -off / ShoreRadius((float)Math.Atan2(z, x)));
+                float slope = 0.13f - 0.085f * bay + 0.32f * cliff - 0.03f * creek;
+                float deepest = 6.5f - 4.7f * bay + 2.5f * cliff - 2.5f * creek;
+                slope += (0.3f - slope) * middle; deepest += (10.5f - deepest) * middle;
+                float depth = deepest * (1 - (float)Math.Exp(off * slope / deepest));
+                // Holes and humps, which matter to somebody who sets a depth in centimetres.
+                depth += (M.Fractal(x * 0.09f, z * 0.09f, 3) - 0.5f) * 1.3f * M.Smooth(2, 14, -off) * M.Smooth(0.2f, 2.5f, depth);
+                return -Math.Max(0.02f, depth);
+            }
+            float bank = 0.35f * (1 - (float)Math.Exp(-off / 1.2f)) + off * (0.035f + 0.1f * cliff);
+            float hills = M.Smooth(12, 170, off) * (10 + 46 * M.Fractal(x * 0.011f + 5, z * 0.011f + 9, 4));
+            float bumps = (M.Fractal(x * 0.12f, z * 0.12f, 3) - 0.5f) * 0.9f * M.Smooth(1, 9, off);
+            float rocks = cliff * 2.2f * M.Smooth(1, 7, off) * M.Noise(x * 0.23f, z * 0.23f);
+            // The creek has cut a small valley.
+            float cut = creek * M.Smooth(3, 30, off) * 0.8f;
+            return Math.Max(0.02f, bank + bumps + rocks + hills * (1 - 0.6f * cut));
+        }
+
+        public static float Depth(float x, float z) => Math.Max(0, -Ground(x, z));
+        public static float Depth(Vector2 p) => Depth(p.X, p.Y);
+
+        /// <summary>Water plants, from 0 (bare) to 1 (a thick bed). They need light, so they stop at about 3.5 metres.</summary>
+        public static float Weed(float x, float z)
+        {
+            float d = Depth(x, z);
+            if (d < 0.25f || d > 4) return 0;
+            float grows = M.Smooth(0.25f, 0.8f, d) * (1 - M.Smooth(2.4f, 3.8f, d));
+            float patch = M.Smooth(0.46f, 0.68f, M.Fractal(x * 0.075f + 40, z * 0.075f + 80, 3) + 0.22f * Bay(x, z));
+            return grows * patch * (1 - 0.85f * Cliff(x, z)) * (1 - 0.7f * Creek(x, z));
+        }
+
+        /// <summary>Lily pads float over the shallow plants of the bay.</summary>
+        public static float Lilies(float x, float z)
+        {
+            float d = Depth(x, z);
+            return d < 0.3f || d > 1.7f ? 0 : M.Smooth(0.35f, 0.8f, Bay(x, z)) * M.Smooth(0.5f, 0.62f, M.Fractal(x * 0.1f + 3, z * 0.1f + 7, 2));
+        }
+
+        public static Bottom BottomAt(float x, float z)
+        {
+            if (Cliff(x, z) > 0.45f) return Bottom.Rock;
+            if (Creek(x, z) > 0.35f) return Bottom.Gravel;
+            return Bay(x, z) > 0.4f || Depth(x, z) > 5 ? Bottom.Silt : Bottom.Sand;
+        }
+
+        /// <summary>Where the planks of the dock are, for walking and for casting.</summary>
+        public static bool OnDock(float x, float z, float margin = 0)
+        {
+            var p = new Vector2(x, z) - DockStart;
+            float along = Vector2.Dot(p, DockDir), across = Math.Abs(p.X * DockDir.Y - p.Y * DockDir.X);
+            return along > -margin && along < DockLength + margin && across < DockWidth / 2 + margin;
+        }
+
+        static Vector3[] MakeSnags()
+        {
+            var r = new Rand(77); var list = new List<Vector3>();
+            while (list.Count < 14)
+            {
+                float a = r.Range(0, 6.283f), off = r.Range(4, 26);
+                var p = ShorePoint(a) * (1 - off / ShoreRadius(a));
+                float d = Depth(p);
+                if (d > 1 && d < 5.5f) list.Add(new Vector3(p.X, -d, p.Y));
+            }
+            return list.ToArray();
+        }
+    }
+}
