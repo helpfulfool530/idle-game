@@ -6,9 +6,11 @@ using LiberSeminum;
 /// <summary>
 /// Plays first woods and whole books with the steward, reports how long they take, and checks the rules.
 ///     dotnet run -c Release --project Packs/Tools/check [games] [-v]
+///     dotnet run -c Release --project Packs/Tools/check rules             only the rules, in a second or two
 ///     dotnet run -c Release --project Packs/Tools/check bosses [games]    how every boss fight goes
 ///     dotnet run -c Release --project Packs/Tools/check long [books]      how long all nine woods take, for three kinds of player
 ///     dotnet run -c Release --project Packs/Tools/check tune [games] [rounds]    finds boss numbers for the fights we want
+///     dotnet run -c Release --project Packs/Tools/check beasts [books] [rounds] [write]    how the beasts of each wood fare, and what life makes them alike
 ///     dotnet run -c Release --project Packs/Tools/check cards [games] [birch oak ...]    what each card is worth
 /// </summary>
 static class Program
@@ -16,6 +18,8 @@ static class Program
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "long") return Long.Run(args);
+        if (args.Length > 0 && args[0] == "rules") return AllRules();
+        if (args.Length > 0 && args[0] == "beasts") return Beasts.Run(args);
         if (args.Length > 0 && args[0] is "bosses" or "tune" or "cards") return Bosses.Run(args);
         int games = args.Length > 0 && int.TryParse(args[0], out int n) ? n : 40;
         bool verbose = args.Contains("-v");
@@ -52,10 +56,17 @@ static class Program
         Must("a first year is not lost for everyone", byYear[0].Count(a => a.Won) >= games / 10);
         foreach (var (what, so) in Bosses.Fair(30)) Must(what, so);
         foreach (var (what, so) in Long.Fair(12)) Must(what, so);
+        foreach (var (what, so) in Beasts.Fair(12)) Must(what, so);
+        return AllRules();
+    }
+
+    static int AllRules()
+    {
         Rules();
         Lands();
         Guests();
         Told();
+        Tricks();
         Valley();
         Console.WriteLine(failed == 0 ? "everything holds" : "something does not hold");
         return failed;
@@ -229,8 +240,8 @@ static class Program
         c.S.seen[Id("rain")] = true; f.S.dry[1] = 50;
         Must("nothing is promised once every card of a packet is found", !f.Promised(1));
 
-        Must("every creature has two cards that are good against it, and one great beast closes each season", BeastKind.All.All(b => b.Answers.Length >= 2 && b.Answers.All(id => Card.Find(id) >= 0)) && Enumerable.Range(0, 4).All(s => BeastKind.Closing(s) != null));
-        c = new Chronicle(); c.Begin(5); f = c.Field; var snail = BeastKind.Closing(0);
+        Must("every creature has two cards that are good against it, and one great beast closes each season", BeastKind.All.All(b => b.Answers.Length >= 2 && b.Answers.All(id => Card.Find(id) >= 0)) && Enumerable.Range(0, 4).All(s => BeastKind.Closing(0, 0, s) != null));
+        c = new Chronicle(); c.Begin(5); f = c.Field; var snail = BeastKind.Closing(0, 0, 0);
         string none = f.Against(snail); c.S.seen[Id("pine")] = c.S.seen[Id("oak")] = true; string pine = f.Against(snail); c.S.packets[2] = true; string both = f.Against(snail);
         Must("only cards that are known and can be found are named", none == "" && pine == "Good against it: Pine." && both == "Good against it: Oak and Pine.");
 
@@ -241,9 +252,80 @@ static class Program
         Must("and that a great beast was left to rage: " + f.WhyLost(), f.S.over && f.WhyLost().Contains("from the right, where no tree stopped it.") && f.WhyLost().Contains("rage"));
         Must("a year that was won says nothing of it", new Func<bool>(() => { f.S.won = true; return f.WhyLost() == ""; })());
 
-        for (int s = 0; s < 4; s++) Must("nobody who lost their first year meets a stronger " + BeastKind.Closing(s).Name, Field.BossLife[1, s] <= Field.BossLife[0, s] && Field.LifeTimes[1, s] <= Field.LifeTimes[0, s]);
+        for (int s = 0; s < 4; s++) Must("nobody who lost their first year meets a stronger " + BeastKind.Closing(0, 0, s).Name, Field.BossLife[1, s] <= Field.BossLife[0, s] && Field.LifeTimes[1, s] <= Field.LifeTimes[0, s]);
         var bare = new ChronicleState { inYear = true, year = new YearState { dry = null, gone = null } };
         Must("a year saved before any of this goes on", new Chronicle(bare).Field.S.dry.Length == Packet.All.Length && bare.year.gone.Length == 6);
+    }
+
+    /// <summary>Which great beast closes which season where, and that each does what its words say.</summary>
+    static void Tricks()
+    {
+        var own = BeastKind.All.Where(b => b.Wood != null).ToList();
+        Must("every wood but the first and the last has two great beasts of its own", Enumerable.Range(1, 7).All(w => BeastKind.Closing(w, (int)Wood.All[w].Rule, 1).Wood == Wood.All[w].Id && BeastKind.Closing(w, (int)Wood.All[w].Rule, 3).Wood == Wood.All[w].Id));
+        Must("the Clearing keeps the four of old, and spring and autumn are alike everywhere", Enumerable.Range(0, 4).All(s => BeastKind.Closing(0, 0, s).Wood == null) && Enumerable.Range(1, 7).All(w => BeastKind.Closing(w, 0, 0).Id == "greatsnail" && BeastKind.Closing(w, 0, 2).Id == "hareking"));
+        int both = (int)(Rule.Stony | Rule.Deer);
+        Must("the Old Heart borrows two from the woods it takes after, and ends with its own", BeastKind.Closing(Wood.Heart, both, 1).Id == "cockatrice" && BeastKind.Closing(Wood.Heart, both, 2).Id == "unicorn" && BeastKind.Closing(Wood.Heart, both, 3).Id == "sevenheads");
+        Must("a winter beast in autumn is no stronger than autumn asks", BeastKind.All[BeastKind.Find("wyrm")].LifeIn(2) == 150 && BeastKind.All[BeastKind.Find("wyrm")].BiteIn(2) == 20);
+        Must("each has a trick of its own, and the crowds stand first in the list", own.Select(b => b.Trick).Distinct().Count() == own.Count && Enumerable.Range(0, BeastKind.All.Length).All(i => BeastKind.All[i].Boss == i >= BeastKind.Common));
+
+        // A great beast in the middle of the right half, with trees before, above and below it.
+        (Field f, Beast b) Face(string kind, params (int p, string card, int stage)[] trees)
+        {
+            var g = In(Rule.None, BeastKind.All[BeastKind.Find(kind)].From);
+            foreach (var (p, card, stage) in trees) Put(g, p, card, stage);
+            var beast = Meet(g, kind, 5.4, 1, 1e7); beast.special = 0; g.S.bossOut = true;
+            return (g, beast);
+        }
+
+        var (f, b) = Face("pike", (13, "rowan", 3)); f.Tick(0.05); double hp = b.hp; Run(f, 2); bool safe = b.hp == hp; Run(f, 4);
+        Must("nothing strikes the Great Pike while it is under water", safe && b.hp < hp);
+        f = In(Rule.Wet, 1); f.S.wood = 1; f.S.seasonTime = 1e3; f.Tick(0.05);
+        Must("it comes by the front row", f.S.beasts.Count == 1 && f.S.beasts[0].Kind.Id == "pike" && f.S.beasts[0].y == 2 && f.Closing.Id == "pike");
+
+        (f, b) = Face("beaver", (12, "birch", 3)); hp = f.MaxHealth(12); f.Tick(0.01);
+        Must("the Beaver Abbot gnaws half through a tree", f.S.plots[12].hp <= hp * 0.55 && f.S.plots[12].hp > hp * 0.4);
+        (f, b) = Face("beaver"); b.x = 3.4; hp = f.S.plots[Field.First].hp; f.Tick(0.01);
+        Must("but never through the First Pine", f.S.plots[Field.First].hp > hp * 0.6);
+
+        (f, b) = Face("cockatrice", (11, "birch", 3), (18, "rowan", 3)); f.Tick(0.05);
+        Must("the Cockatrice turns the strongest tree to stone, for a while", f.S.plots[18].asleep > 5 && f.S.plots[11].asleep <= 0);
+        b.special = 1e9; Run(f, 8); Must("and it wakes again", f.S.plots[18].asleep <= 0);
+
+        double Harm(string kind, double away) { var (g, beast) = Face(kind, (0, "rowan", 3)); beast.special = 1e9; beast.away = away; Run(g, 2.5); return 1e7 - beast.hp; }
+        Must("a kneeling Stone Giant takes a quarter of the harm", Harm("giant", 3) > 0 && Math.Abs(Harm("giant", 3) * 4 - Harm("giant", 0)) < 1);
+
+        (f, b) = Face("salamander", (5, "oak", 3), (19, "oak", 3), (0, "oak", 3)); f.Tick(0.01);
+        Must("the Salamander burns above and below it, and not far away", f.S.plots[5].hp < f.MaxHealth(5) && f.S.plots[19].hp < f.MaxHealth(19) && f.S.plots[0].hp == f.MaxHealth(0));
+
+        (f, b) = Face("phoenix", (4, "oak", 3)); b.hp = 1; Run(f, 4); bool rose = f.S.beasts.Contains(b) && b.turns == 1 && b.hp > b.max * 0.3; b.hp = 1; Run(f, 4);
+        Must("the Phoenix rises once, and only once", rose && !f.S.beasts.Contains(b) && f.S.won);
+
+        (f, b) = Face("toadking", (12, "oak", 3)); f.Tick(0.05);
+        Must("the Toad King hops over a tree", b.x < 5 && b.x > 4);
+
+        double Dark(int p) { var (g, beast) = Face("nightmare", (p, "rowan", 3)); g.S.plots[Field.First].asleep = 99; Run(g, 1.5); return 1e7 - beast.hp; }
+        Must("in the dark of the Night Mare only what is near can strike", Dark(0) == 0 && Dark(12) > 0);
+
+        (f, b) = Face("siren", (0, "birch", 2)); f.S.plots[0].helper = Id("tit"); f.S.plots[Field.First].asleep = 99; f.Tick(0.01); hp = b.hp; Run(f, 4); bool still = b.hp == hp; Run(f, 3);
+        Must("animals forget their work while the Siren sings, and then remember it", still && b.hp < hp);
+
+        (f, b) = Face("griffin", (0, "oak", 3), (1, "oak", 3), (7, "oak", 3), (20, "oak", 3)); f.Tick(0.01);
+        Must("the gale of the Storm Griffin hurts the trees that stand alone", f.S.plots[0].hp == f.MaxHealth(0) && f.S.plots[20].hp <= f.MaxHealth(20) * 0.76);
+
+        double Bite(double away) { var (g, beast) = Face("boar", (12, "oak", 3)); beast.special = 1e9; beast.away = away; g.Tick(0.05); return g.MaxHealth(12) - g.S.plots[12].hp; }
+        Must("the King's Boar strikes hard at the end of a charge", Bite(2.5) > 20 * Bite(0));
+
+        (f, b) = Face("unicorn"); b.hp = 5e6; Run(f, 5); hp = b.hp; f.S.bossTime = 90; Run(f, 5);
+        Must("the White Unicorn heals until it rages", hp > 5e6 && b.hp <= hp);
+
+        (f, b) = Face("ibex"); f.Tick(0.01); Must("the Great Ibex leaps to another row", b.y != 1);
+
+        (f, b) = Face("winterking", (0, "birch", 3), (6, "yew", 3)); f.Tick(0.05); bool froze = f.S.plots[0].asleep > 60 && f.S.plots[6].asleep <= 0; f.S.season = 2; b.hp = 1; b.still = 9; f.S.plots[Field.First].stage = 3; b.x = 4; Run(f, 9);
+        Must("the Winter King freezes bare trees and no evergreens, until he is gone", froze && !f.S.beasts.Contains(b) && f.S.plots[0].asleep <= 0);
+
+        (f, b) = Face("sevenheads", (12, "oak", 3), (0, "birch", 3)); f.S.plots[Field.First].hp = 1e9;
+        var did = new HashSet<FxKind>(); for (int i = 0; i < 40 * 20; i++) { f.S.nextWave = 1e9; f.S.plots[12].hp = 1e6; f.S.plots[Field.First].hp = 1e9; f.Tick(0.05); foreach (var x in f.Happened) did.Add(x.Kind); f.Happened.Clear(); }
+        Must("the Seven-Headed Beast does seven things", new[] { FxKind.Gnaw, FxKind.Stone, FxKind.Burn, FxKind.Song, FxKind.Gale, FxKind.Horn, FxKind.Freeze }.All(did.Contains));
     }
 
     /// <summary>From wood to wood: what is asked, what stays, and what is taken along.</summary>

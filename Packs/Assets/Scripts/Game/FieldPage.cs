@@ -24,7 +24,7 @@ namespace LiberSeminum
             public float Pop, Shake, Height = 44, Clear = 1, Swell;
         }
 
-        sealed class BeastView { public RectTransform Rt; public Image Img; public Gauge Life; public float Hurt, LastHp, Step, Size; public Vector2 At; public bool Seen; }
+        sealed class BeastView { public RectTransform Rt; public Image Img; public Gauge Life; public float Hurt, LastHp, Step, Size, Low, Dark; public Vector2 At; public bool Seen; }
         sealed class HandCard { public CardView View; public Vector2 At; public float Wait; public bool Up; }
 
         Field F => Folio.Game.Field;
@@ -432,7 +432,7 @@ namespace LiberSeminum
         {
             float breathing = 1 + 0.012f * Mathf.Sin((float)(S.breath / Field.Breath) * Mathf.PI * 2);
             var card = held ? HeldOf(held) : chosen ? HeldOf(chosen) : null;
-            bool weather = F.Weather;
+            bool weather = F.Weather, stony = S.bossOut && F.Closing.Trick == Trick.Stone;
             // A tree that stands before the one being looked at lets it show through.
             int look = Look, behind = look >= 0 && !staying ? look + Field.Cols : -1;
             bool snow = S.season == 3;
@@ -471,7 +471,7 @@ namespace LiberSeminum
                 bool caught = weather && !F.Sheltered(p);
                 float lean = v.Shake * 4 * Mathf.Sin(Time.unscaledTime * 40) + (weather && S.season == 2 ? 5 * Mathf.Sin(Time.unscaledTime * 5 + p) * (caught ? 1.6f : 0.6f) : 0);
                 rt.localRotation = Quaternion.Euler(0, 0, lean);
-                v.Art.color = t.asleep > 0 || caught && S.season != 2 ? new Color(0.66f, 0.76f, 1f) : staying && !bright ? new Color(0.4f, 0.36f, 0.33f, 0.55f) : Color.white;
+                v.Art.color = t.asleep > 0 && stony ? new Color(0.6f, 0.6f, 0.58f) : t.asleep > 60 ? new Color(0.5f, 0.68f, 1f) : t.asleep > 0 || caught && S.season != 2 ? new Color(0.66f, 0.76f, 1f) : staying && !bright ? new Color(0.4f, 0.36f, 0.33f, 0.55f) : Color.white;
                 bool before = p == behind || behind >= 0 && t.stage > 1 && (p == behind - 1 && Field.Col(look) > 0 || p == behind + 1 && Field.Col(look) < Field.Cols - 1);
                 v.Clear = Mathf.MoveTowards(v.Clear, !before ? 1 : p == behind ? 0.35f : 0.7f, dt * 4);
                 if (v.Clear < 1) { var see = v.Art.color; see.a *= v.Clear; v.Art.color = see; }
@@ -523,6 +523,8 @@ namespace LiberSeminum
         {
             { "caterpillar", 46 }, { "snail", 58 }, { "hare", 66 }, { "beetle", 44 }, { "stag", 124 }, { "wolf", 98 },
             { "greatsnail", 190 }, { "drake", 220 }, { "hareking", 200 }, { "wyrm", 240 },
+            { "pike", 210 }, { "beaver", 200 }, { "cockatrice", 200 }, { "giant", 250 }, { "salamander", 220 }, { "phoenix", 230 }, { "toadking", 190 }, { "nightmare", 230 },
+            { "siren", 200 }, { "griffin", 230 }, { "boar", 200 }, { "unicorn", 230 }, { "ibex", 200 }, { "winterking", 240 }, { "sevenheads", 280 },
         };
 
         void PlaceBeasts(float dt, float moved)
@@ -550,7 +552,7 @@ namespace LiberSeminum
                     v.Rt.sizeDelta = new Vector2(v.Size, v.Size);
                     v.At = At(b.x, b.y);
                     v.LastHp = (float)b.hp;
-                    v.Hurt = 0;
+                    v.Hurt = v.Low = v.Dark = 0;
                     v.Rt.gameObject.SetActive(true);
                 }
                 v.Seen = true;
@@ -568,8 +570,11 @@ namespace LiberSeminum
                 v.LastHp = (float)b.hp;
                 v.Hurt = Mathf.Max(0, v.Hurt - dt * 6);
                 float s = Size(b.y) * (1 + 0.1f * v.Hurt);
-                v.Rt.localScale = new Vector3(b.side < 0 ? s : -s, s, 1);
-                v.Img.color = b.slow > 0 ? new Color(1, 0.86f, 0.55f) : Color.Lerp(Color.white, new Color(1, 0.45f, 0.4f), v.Hurt);
+                bool low = b.away > 0 && kind.Trick == Trick.Kneel, under = b.away > 0 && kind.Trick == Trick.Dive;
+                v.Low = Mathf.MoveTowards(v.Low, low ? 0.32f : 0, dt * 2);
+                v.Rt.localScale = new Vector3(b.side < 0 ? s : -s, s * (1 - v.Low), 1);
+                v.Img.color = under ? new Color(0.45f, 0.7f, 1, 0.35f) : low ? new Color(0.72f, 0.72f, 0.72f) : b.slow > 0 ? new Color(1, 0.86f, 0.55f) : Color.Lerp(Color.white, new Color(1, 0.45f, 0.4f), v.Hurt);
+                if (kind.Trick == Trick.Dark && (v.Dark -= moved) <= 0) { v.Dark = 0.35f; near.Puff("glow", to - new Vector2(0, 80), 1.6f, 380, 620, new Color(0.03f, 0.03f, 0.12f, 0.5f)); }
                 bool show = b.hp < b.max && !kind.Boss;
                 v.Life.Root.SetActive(show);
                 if (show) v.Life.Show(b.hp / b.max);
@@ -830,8 +835,40 @@ namespace LiberSeminum
                     case FxKind.Scorch:
                         for (int i = 1; i <= 3; i++) near.Puff("glow", at + new Vector2(fx.Amount * i * 130, -40), 0.5f + 0.15f * i, 60, 210, new Color(1, 0.45f, 0.1f, 0.95f));
                         break;
-                    case FxKind.Horn: Folio.Lute.Horn(); near.Say("He sounds his horn", at - new Vector2(0, 190), Quill.Cream, 22, 1.6f); break;
+                    case FxKind.Horn: Folio.Lute.Horn(); near.Say(fx.Amount == 0 ? "He sounds his horn" : "It howls for the wolves", at - new Vector2(0, 190), Quill.Cream, 22, 1.6f); break;
                     case FxKind.Cold: near.Puff("glow", at - new Vector2(0, 40), 1, 100, 680, new Color(0.7f, 0.88f, 1, 0.8f)); break;
+                    case FxKind.Dive:
+                        for (int i = 0; i < 7; i++) near.Toss("drop_gold", at - new Vector2(0, 30), new Vector2(UnityEngine.Random.Range(-190, 190), UnityEngine.Random.Range(-330, -160)), 0.9f, 20, 0, new Color(0.45f, 0.75f, 1));
+                        Did("It dives", at, new Color(0.4f, 0.7f, 1, 0.8f), 360);
+                        break;
+                    case FxKind.Gnaw:
+                        v.Shake = 1;
+                        near.Puff("scratch", at - new Vector2(0, 30), 0.5f, 60, 130, new Color(0.95f, 0.8f, 0.55f));
+                        for (int i = 0; i < 6; i++) near.Toss("leaf_fall", at - new Vector2(0, 20), new Vector2(UnityEngine.Random.Range(-160, 160), UnityEngine.Random.Range(-240, -90)), 0.8f, 16, 2, new Color(0.85f, 0.62f, 0.35f));
+                        near.Say("Gnawed half through", at - new Vector2(0, 70), new Color(1, 0.75f, 0.5f), 20, 1.4f);
+                        Folio.Lute.Thud();
+                        break;
+                    case FxKind.Stone: near.Puff("glow", crown, 0.9f, 60, 240, new Color(0.85f, 0.85f, 0.8f, 0.9f)); near.Say("Turned to stone", above, Quill.Cream, 20, 1.6f); Folio.Lute.Pluck(0); break;
+                    case FxKind.Kneel: Did("Only a rock", at, new Color(0.7f, 0.7f, 0.66f, 0.7f), 420); Folio.Lute.Thud(); break;
+                    case FxKind.Burn: near.Puff("glow", at - new Vector2(0, 40), 0.9f, 120, 620, new Color(1, 0.42f, 0.08f, 0.9f)); break;
+                    case FxKind.Rise:
+                        for (int i = 0; i < 3; i++) near.Puff("glow", at - new Vector2(0, 60 + 40 * i), 1.1f + 0.4f * i, 80, 420, new Color(1, 0.6f, 0.15f, 0.9f));
+                        Banner("Out of the Ashes", BeastKind.All[fx.Card].Name + " burns, and rises once more.");
+                        Folio.Lute.Horn();
+                        break;
+                    case FxKind.Hop: Did("Hop!", at, new Color(0.75f, 0.9f, 0.4f, 0.5f), 260); Folio.Lute.Thud(); break;
+                    case FxKind.Song:
+                        Did("She sings", at, new Color(0.6f, 0.95f, 0.9f, 0.7f), 700);
+                        for (int i = 0; i < 4; i++) Folio.Lute.Pluck(8 + i * 2, 0.16f);
+                        break;
+                    case FxKind.Gale:
+                        near.Puff("glow", at - new Vector2(0, 60), 0.9f, 200, 1300, new Color(0.85f, 0.95f, 1, 0.55f));
+                        for (int i = 0; i < 8; i++) near.Toss("leaf_fall", at - new Vector2(0, 60), new Vector2(UnityEngine.Random.Range(-520, 520), UnityEngine.Random.Range(-260, 0)), 1.1f, 20, 2, new Color(0.75f, 0.8f, 0.6f));
+                        break;
+                    case FxKind.Charge: Did("It charges", at, new Color(1, 0.7f, 0.4f, 0.5f), 260); Folio.Lute.Horn(); break;
+                    case FxKind.Heal: near.Puff("glow", at - new Vector2(0, 90), 0.9f, 60, 260, new Color(0.75f, 1, 0.8f, 0.7f)); break;
+                    case FxKind.Climb: Did("It leaps", at, new Color(0.9f, 0.95f, 1, 0.5f), 240); break;
+                    case FxKind.Freeze: near.Puff("glow", crown, 0.9f, 60, 230, new Color(0.65f, 0.85f, 1, 0.9f)); near.Say("Frozen", above, new Color(0.8f, 0.92f, 1), 20, 1.4f); break;
                     case FxKind.Packet: over.Fly("packet_" + fx.Card, OnPage(at), DeskAt, 0.8f, 64, 90, 1); Folio.Lute.Pluck(9); break;
                     case FxKind.Season:
                         landBefore.sprite = land.sprite;
@@ -898,10 +935,17 @@ namespace LiberSeminum
             }
         }
 
+        /// <summary>What a great beast is doing, in words over its head and a glow around it.</summary>
+        void Did(string words, Vector2 at, Color glow, float wide)
+        {
+            near.Puff("glow", at - new Vector2(0, 50), 0.8f, 80, wide, glow);
+            near.Say(words, at - new Vector2(0, 190), Quill.Cream, 22, 1.6f);
+        }
+
         /// <summary>Tells at the start of a season which great beast will close it, while there is still time to plant against it.</summary>
         void ForetellBeast()
         {
-            var b = BeastKind.Closing(S.season);
+            var b = F.Closing;
             later.Enqueue(("At the End of " + Field.SeasonNames[S.season] + ", " + b.Name, (b.Note + " " + F.Against(b)).Trim()));
         }
 
@@ -991,7 +1035,7 @@ namespace LiberSeminum
             }
             aboutTitle.text = Wood.All[S.wood].Name;
             string land = S.nature == 0 ? "Trees of different kinds side by side share their roots, and have more leaves for it." : LandWords() + (S.wood == Wood.Heart ? NatureWords() : " " + Wood.All[S.wood].Advice);
-            var last = BeastKind.Closing(S.season);
+            var last = F.Closing;
             land += "\n" + Quill.Red((S.bossOut ? "Here now: " : "At the end of " + Field.SeasonNames[S.season].ToLowerInvariant() + ": ") + Lower(last.Name) + ".") + " " + F.Against(last);
             int asked = Wish.Find(S.wish);
             if (asked >= 0) land += "\n" + Quill.Greened("The wish: " + Wish.All[asked].Text);

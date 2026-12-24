@@ -22,6 +22,8 @@ namespace LiberSeminum
         public int id, kind, side;   // side: -1 came from the left margin, 1 from the right
         public int row;              // where it came out of the margin
         public double x, y, hp, max, slow, special, still;
+        public double away;          // seconds left of a dive, a rest on its knees, or a charge
+        public int turns;            // how often it has done its trick
         public bool leapt;
         public BeastKind Kind => BeastKind.All[kind];
     }
@@ -49,6 +51,7 @@ namespace LiberSeminum
         public bool last;            // the year that closes the wood: the old trees stand, and the great beasts come crowned
         public double calm;          // the season's time until which the wind sleeps
         public double overtime;      // seconds that great beasts have been let stand, over the year
+        public double hush;          // seconds for which the animals in the trees listen to the Siren
 
         // What the abbot wished for, and what is counted for it.
         public string wish = "";
@@ -62,7 +65,7 @@ namespace LiberSeminum
         public int[] gone = new int[Field.Rows * 2];     // trees eaten this season, by row, on the left of the First Pine and on the right
     }
 
-    public enum FxKind { Sugar, Shot, Burst, Row, Bite, Felled, Planted, Grew, Ring, Mended, Lost, Leaves, Boss, Season, Scorch, Horn, Cold, Packet, Weather, Sown, Fire, Honey, Drive, Calm, Wish, Note }
+    public enum FxKind { Sugar, Shot, Burst, Row, Bite, Felled, Planted, Grew, Ring, Mended, Lost, Leaves, Boss, Season, Scorch, Horn, Cold, Packet, Weather, Sown, Fire, Honey, Drive, Calm, Wish, Note, Dive, Gnaw, Stone, Kneel, Burn, Rise, Hop, Song, Gale, Charge, Heal, Climb, Freeze }
 
     /// <summary>Something that happened, for the page to show.</summary>
     public struct Fx { public FxKind Kind; public double X, Y, X2, Y2; public int Amount, Card; }
@@ -550,6 +553,7 @@ namespace LiberSeminum
 
         void GrowAndStrike(double dt)
         {
+            if (S.hush > 0) S.hush -= dt;
             for (int p = 0; p < Plots; p++)
             {
                 var t = S.plots[p];
@@ -567,7 +571,7 @@ namespace LiberSeminum
                 if ((t.strike -= dt) <= 0 && (c.Strike == Strike.Drop || c.Strike == Strike.Burst || c.Strike == Strike.Far) && Hit(p, t.card, c, Power(p)))
                     t.strike = c.Every;
                 if (c.Sows > 0 && t.stage >= 2 && t.strike <= 0) { Sow(p, 1, t.card); t.strike = c.Sows; }
-                if (t.helper < 0) continue;
+                if (t.helper < 0 || S.hush > 0) continue;
                 var h = Card.All[t.helper];
                 if ((t.helperStrike -= dt) <= 0 && Hit(p, t.helper, h, HelperPower(p)))
                     t.helperStrike = h.Every / (G.QuickHelpers ? 2 : 1) / (Berries(p) ? 2 : 1);
@@ -575,6 +579,11 @@ namespace LiberSeminum
         }
 
         static double Way(Beast b) => Math.Abs(b.x - 3) + Math.Abs(b.y - 1);
+
+        /// <summary>Under water, where nothing can strike it.</summary>
+        static bool Under(Beast b) => b.away > 0 && b.Kind.Trick == Trick.Dive;
+        /// <summary>How far a tree sees in the dark that the Night Mare brings.</summary>
+        public const double Sight = 2.3;
 
         bool Hit(int p, int card, Card c, int power)
         {
@@ -595,7 +604,7 @@ namespace LiberSeminum
                     return true;
                 case Strike.Row:
                 case Strike.Drive:
-                    foreach (var b in S.beasts) if (Math.Abs(b.y - y) < 0.5 && b.x > -0.9 && b.x < Cols - 0.1) { best = b; break; }
+                    foreach (var b in S.beasts) if (Math.Abs(b.y - y) < 0.5 && b.x > -0.9 && b.x < Cols - 0.1 && !Under(b)) { best = b; break; }
                     if (best == null) return false;
                     Happened.Add(new Fx { Kind = FxKind.Row, X = x, Y = y, Card = card, Amount = power });
                     for (int i = S.beasts.Count - 1; i >= 0; i--) if (Math.Abs(S.beasts[i].y - y) < 0.5 && S.beasts[i].x > -0.9 && S.beasts[i].x < Cols - 0.1)
@@ -609,9 +618,10 @@ namespace LiberSeminum
             }
             foreach (var b in S.beasts)
             {
-                if (b.x < -0.8 || b.x > Cols - 0.2) continue;
+                if (b.x < -0.8 || b.x > Cols - 0.2 || Under(b)) continue;
                 bool far = c.Strike == Strike.Far || c.Strike == Strike.Strongest;
                 double dx = b.x - x, dy = b.y - y;
+                if (b.Kind.Trick == Trick.Dark && dx * dx + dy * dy > Sight * Sight) continue;
                 if (c.Strike == Strike.Spear ? Math.Abs(dy) >= 0.5 : !far && dx * dx + dy * dy > c.Reach * c.Reach) continue;
                 if (best == null || (c.Strike == Strike.Strongest ? b.hp > best.hp : Way(b) < Way(best))) best = b;
             }
@@ -687,10 +697,17 @@ namespace LiberSeminum
 
         void Take(Beast b, double by)
         {
-            if (b.hp <= 0) return;
+            if (b.hp <= 0 || Under(b)) return;
+            if (b.away > 0 && b.Kind.Trick == Trick.Kneel) by /= 4;
             // A raging beast forgets to guard itself, so no fight drags on.
             b.hp -= by * (b.Kind.Boss ? (1 + Rage) / 2 : 1);
             if (b.hp > 0) return;
+            if (b.Kind.Trick == Trick.Rise && b.turns == 0)
+            {
+                b.turns = 1; b.hp = b.max * 0.4; b.still = 2.5;
+                At(FxKind.Rise, b);
+                return;
+            }
             S.beasts.Remove(b);
             S.felled++;
             if (striker >= 0) Did?.Invoke(striker);
@@ -718,7 +735,8 @@ namespace LiberSeminum
             S.bossOut = false;
             S.bossTime = 0;
             S.waves = 0;
-            S.calm = 0;
+            S.calm = S.hush = 0;
+            foreach (var t in S.plots) if (t.asleep > 60) t.asleep = 0; // frozen until he was gone
             Array.Clear(S.gone, 0, S.gone.Length);
             S.nextWave = 6;
             Say(FxKind.Season, 3, 1, S.season);
@@ -792,8 +810,9 @@ namespace LiberSeminum
             if (!S.bossOut && S.seasonTime >= Length(S.season))
             {
                 S.bossOut = true;
-                for (int i = 0; i < BeastKind.All.Length; i++)
-                    if (BeastKind.All[i].Boss && BeastKind.All[i].From == S.season) { Add(i, Roll(2) == 0 ? -1 : 1, 1); Say(FxKind.Boss, 3, 1, i); }
+                int great = Array.IndexOf(BeastKind.All, Closing);
+                Add(great, Roll(2) == 0 ? -1 : 1, Closing.Trick == Trick.Dive ? Rows - 1 : 1);
+                Say(FxKind.Boss, 3, 1, great);
                 return;
             }
             if ((S.nextWave -= dt) > 0) return;
@@ -801,23 +820,33 @@ namespace LiberSeminum
             S.waves++;
             int budget = 2 + S.waves / 2 + S.season * 5 + (Math.Min(S.chapter, 6) - 1) * 2;
             int side = Roll(2) == 0 ? -1 : 1;
-            for (int tries = 0; budget > 0 && tries < 40 && S.beasts.Count < 60; tries++)
+            for (int tries = 0; budget > 0 && tries < 24 && S.beasts.Count < 60; tries++)
             {
-                int k = Roll(BeastKind.All.Length);
+                int k = Roll(BeastKind.Common);
                 var kind = BeastKind.All[k];
                 bool stag = kind.Id == "stag" && Is(Rule.Deer);
                 int cost = stag ? 7 : kind.Cost;
-                if (kind.Boss || S.season < kind.From && !stag || S.season >= kind.Until || cost > budget) continue;
+                if (S.season < kind.From && !stag || S.season >= kind.Until || cost > budget) continue;
                 if (S.season > 0 && Roll(3) == 0) side = -side;
                 int row = Roll(Rows);
                 for (int i = 0; i < kind.Flock && budget >= cost; i++) { Add(k, side, row); budget -= cost; }
             }
         }
 
+        /// <summary>The great beast that is on the page, or that will close this season.</summary>
+        public BeastKind Closing
+        {
+            get
+            {
+                if (S.bossOut) foreach (var b in S.beasts) if (b.Kind.Boss) return b.Kind;
+                return BeastKind.Closing(S.wood < 0 ? 0 : S.wood, S.nature, S.season);
+            }
+        }
+
         void Add(int kind, int side, int row)
         {
             bool boss = BeastKind.All[kind].Boss;
-            double life = Math.Ceiling(BeastKind.All[kind].Life * (boss ? BossLife[Page, S.season] * DeepBoss[Deep] * (S.last ? Crowned : 1) * (Newcomer ? FirstOfAll[S.season] : 1) : Hardness));
+            double life = Math.Ceiling((boss ? BeastKind.All[kind].LifeIn(S.season) : BeastKind.All[kind].Life) * (boss ? BossLife[Page, S.season] * DeepBoss[Deep] * (S.last ? Crowned : 1) * (Newcomer ? FirstOfAll[S.season] : 1) : Hardness));
             S.beasts.Add(new Beast { id = S.nextId++, kind = kind, side = side, row = row, y = row, x = (side < 0 ? -1.2 : Cols + 0.2) + side * Roll(100) * 0.006, hp = life, max = life, special = 5 });
             Came?.Invoke(kind);
         }
@@ -831,6 +860,11 @@ namespace LiberSeminum
                 var k = b.Kind;
                 if (b.slow > 0) b.slow -= dt;
                 if (b.still > 0) { b.still -= dt; continue; }
+                if (b.away > 0)
+                {
+                    b.away -= dt;
+                    if (k.Trick != Trick.Charge) continue; // under water or on his knees
+                }
                 if (k.Boss && (b.special -= dt) <= 0) Special(b);
                 int p = InTheWay(b);
                 if (p >= 0)
@@ -843,10 +877,12 @@ namespace LiberSeminum
                         // Bitten trees answer once a second, whoever is biting.
                         if ((t.strike -= dt) <= 0) { t.strike = 1; striker = t.card; WoundBiters(p); if (!S.beasts.Contains(b)) continue; }
                     }
-                    if (Hurt(p, k.Bite * (k.Boss ? BossBiteHardness : BiteHardness) * dt, b) && S.over) return;
+                    double bites = dt;
+                    if (b.away > 0) { b.away = 0; bites = 4; Tell(FxKind.Bite, p, 0, S.plots[p].card); } // the end of a charge
+                    if (Hurt(p, k.BiteIn(S.season) * (k.Boss ? BossBiteHardness : BiteHardness) * bites, b) && S.over) return;
                     continue;
                 }
-                double step = k.Speed * dt * (b.slow > 0 ? 0.5 : 1);
+                double step = k.Speed * dt * (b.slow > 0 ? 0.5 : 1) * (b.away > 0 ? 5 : 1);
                 if (Math.Abs(b.x - 3) <= step && Math.Abs(b.y - 1) > 0.01) { b.x = 3; b.y += Math.Sign(1 - b.y) * step; }
                 else b.x -= b.side * step;
             }
@@ -942,26 +978,123 @@ namespace LiberSeminum
 
         void Special(Beast b)
         {
-            switch (b.Kind.Id)
+            switch (b.Kind.Trick)
             {
-                case "drake":
+                case Trick.Scorch:
                     b.special = 6;
                     Happened.Add(new Fx { Kind = FxKind.Scorch, X = b.x, Y = b.y, Amount = -b.side });
                     for (int c = 0; c < Cols; c++) if ((c - b.x) * -b.side > 0 && (c - b.x) * -b.side < 3) Hurt((int)Math.Round(b.y) * Cols + c, 10 * BossBiteHardness, b);
                     break;
-                case "hareking":
+                case Trick.Horn:
                     b.special = 7;
-                    Happened.Add(new Fx { Kind = FxKind.Horn, X = b.x, Y = b.y });
+                    At(FxKind.Horn, b);
                     for (int r = 0; r < Rows; r++) Add(BeastKind.Find("hare"), b.side, r);
                     break;
-                case "wyrm":
+                case Trick.Cold:
                     b.special = 6;
-                    Happened.Add(new Fx { Kind = FxKind.Cold, X = b.x, Y = b.y });
-                    for (int p = 0; p < Plots; p++) if (!S.plots[p].Empty && Math.Abs(Col(p) - b.x) < 2 && Math.Abs(Row(p) - b.y) < 1.2) S.plots[p].asleep = 2.5;
+                    At(FxKind.Cold, b);
+                    for (int p = 0; p < Plots; p++) if (Near(b, p, 2)) S.plots[p].asleep = Math.Max(2.5, S.plots[p].asleep);
+                    break;
+                case Trick.Dive: b.special = 7; b.away = 2.5; At(FxKind.Dive, b); break;
+                case Trick.Kneel: b.special = 9; b.away = 3; At(FxKind.Kneel, b); break;
+                case Trick.Charge: b.special = 8; b.away = 2.5; At(FxKind.Charge, b); break;
+                case Trick.Gnaw: b.special = Gnaw(b) ? 6 : 0.5; break;
+                case Trick.Stone: b.special = Stare(b) ? 5 : 1; break;
+                case Trick.Burn: b.special = 5; Burn(b); break;
+                case Trick.Hop:
+                    int over = InTheWay(b);
+                    if (over < 0 || over == First) { b.special = 0.5; break; }
+                    b.special = 6;
+                    At(FxKind.Hop, b);
+                    Leap(b, over);
+                    break;
+                case Trick.Song: b.special = 9; Sing(b); break;
+                case Trick.Gale: b.special = 6; Flap(b); break;
+                case Trick.Heal:
+                    b.special = 1;
+                    if (Rage > 1 || b.hp >= b.max) break;
+                    b.hp = Math.Min(b.max, b.hp + b.max * 0.01);
+                    if (b.turns++ % 4 == 0) At(FxKind.Heal, b);
+                    break;
+                case Trick.Climb:
+                    b.special = 5;
+                    if (Math.Abs(b.x - 3) < 0.7) break;
+                    At(FxKind.Climb, b);
+                    b.y = ((int)Math.Round(b.y) + 1 + Roll(2)) % Rows;
+                    break;
+                case Trick.Freeze: b.special = 5; Freeze(1000); break;
+                case Trick.Heads: // one head after another, in the order of the woods
+                    b.special = 4;
+                    switch (b.turns++ % 7)
+                    {
+                        case 0: Gnaw(b); break;
+                        case 1: Stare(b); break;
+                        case 2: Burn(b); break;
+                        case 3: Sing(b); break;
+                        case 4: Flap(b); break;
+                        case 5: Happened.Add(new Fx { Kind = FxKind.Horn, X = b.x, Y = b.y, Amount = 1 }); for (int r = 0; r < Rows; r += 2) Add(BeastKind.Find("wolf"), b.side, r); break;
+                        default: Freeze(8); break;
+                    }
                     break;
                 default: b.special = 1e9; break;
             }
         }
+
+        bool Near(Beast b, int p, double far) => !S.plots[p].Empty && Math.Abs(Col(p) - b.x) < far && Math.Abs(Row(p) - b.y) < 1.2;
+
+        /// <summary>Takes half the life of the tree before it, but for the First Pine.</summary>
+        bool Gnaw(Beast b)
+        {
+            int p = InTheWay(b);
+            if (p < 0 || p == First) return false;
+            Tell(FxKind.Gnaw, p, 0, S.plots[p].card);
+            Hurt(p, MaxHealth(p) / 2.0, b);
+            return true;
+        }
+
+        /// <summary>Turns the strongest tree that it can see to stone for a while.</summary>
+        bool Stare(Beast b)
+        {
+            int best = -1, most = 0;
+            for (int p = 0; p < Plots; p++)
+            {
+                if (S.plots[p].Empty || S.plots[p].asleep > 0 || Math.Abs(Col(p) - b.x) > 3.5) continue;
+                int strong = Power(p) + (S.plots[p].helper >= 0 ? HelperPower(p) : 0);
+                if (strong > most) { most = strong; best = p; }
+            }
+            if (best < 0) return false;
+            S.plots[best].asleep = 7;
+            Tell(FxKind.Stone, best, 0, S.plots[best].card);
+            return true;
+        }
+
+        void Burn(Beast b)
+        {
+            At(FxKind.Burn, b);
+            for (int p = 0; p < Plots; p++) if (Near(b, p, 1.6)) Hurt(p, 6 * BossBiteHardness * b.Kind.BiteIn(S.season) / 12, b);
+        }
+
+        void Sing(Beast b) { S.hush = 4.5; At(FxKind.Song, b); }
+
+        /// <summary>Beats its wings: whatever has not two trees beside it is hurt.</summary>
+        void Flap(Beast b)
+        {
+            At(FxKind.Gale, b);
+            for (int p = 0; p < Plots; p++) if (!S.plots[p].Empty && !Sheltered(p)) Hurt(p, MaxHealth(p) / 4.0, b);
+        }
+
+        /// <summary>One more tree without needles or green leaves goes still.</summary>
+        void Freeze(double seconds)
+        {
+            var bare = new List<int>();
+            for (int p = 0; p < Plots; p++) if (!S.plots[p].Empty && S.plots[p].asleep <= 0 && !Card.All[S.plots[p].card].Evergreen) bare.Add(p);
+            if (bare.Count == 0) return;
+            int one = bare[Roll(bare.Count)];
+            S.plots[one].asleep = seconds;
+            Tell(FxKind.Freeze, one, 0, S.plots[one].card);
+        }
+
+        void At(FxKind kind, Beast b) => Happened.Add(new Fx { Kind = kind, X = b.x, Y = b.y, Card = b.kind });
 
         // ---------- chance, and telling ----------
 

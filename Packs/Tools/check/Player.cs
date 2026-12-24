@@ -4,7 +4,7 @@ using System.Linq;
 using LiberSeminum;
 
 /// <summary>One boss fight: who, how long it took, how low the First Pine was brought, and how many trees were lost.</summary>
-sealed class Fight { public int Page, Year, Season, TreesLost; public double Seconds, PineLow = 1, ByPen; public bool Won; }
+sealed class Fight { public int Page, Year, Season, TreesLost; public double Seconds, PineLow = 1, ByPen; public bool Won; public LiberSeminum.BeastKind Kind; }
 
 sealed class YearPlayed { public double Minutes; public bool Won; public int Season, Rings, Opened, Carved, Page; public List<Fight> Fights = new(); public int[] Quiet = { -1, -1, -1, -1 }; public bool FellQuietly, Last, Wished; public int Wood, Deep; public string Wish; public double Spare, Cards; }
 
@@ -44,7 +44,7 @@ static class Player
                 fight.PineLow = Math.Min(fight.PineLow, Math.Max(0, f.S.plots[Field.First].hp / f.MaxHealth(Field.First)));
                 if (f.S.season != fight.Season || f.S.over) { fight.Won = f.S.season != fight.Season || f.S.won; year.Fights.Add(fight); fight = null; }
             }
-            else if (f.S.bossOut) fight = new Fight { Page = f.Page, Year = c.S.years + 1, Season = f.S.season };
+            else if (f.S.bossOut) fight = new Fight { Page = f.Page, Year = c.S.years + 1, Season = f.S.season, Kind = f.Closing };
             f.Happened.Clear();
             int top = Packet.All.Length - 1; while (!f.Open(top)) top--;
             if (f.S.sugar > 2 * f.Price(top)) year.Spare += 0.1;

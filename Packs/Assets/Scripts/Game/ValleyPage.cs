@@ -12,8 +12,8 @@ namespace LiberSeminum
     public sealed class ValleyPage : Leaf
     {
         const int Trees = 9;
-        /// <summary>What stands for each wood until it has trees of its own.</summary>
-        static readonly string[] Signs = { "tree_birch_2", "tree_willow_2", "tree_pine_2", "tree_birch_2_autumn", "tree_yew_2", "tree_pine_3", "beast_stag", "beast_wolf", "tree_oak_3" };
+        /// <summary>What stands for each wood until it has trees of its own: one of its great beasts.</summary>
+        static readonly string[] Signs = { "greatsnail", "beaver", "cockatrice", "phoenix", "toadking", "griffin", "unicorn", "winterking", "sevenheads" };
         // Where its old trees stand around the middle of a wood, back to front.
         static readonly Vector2[] Places =
         {
@@ -53,7 +53,7 @@ namespace LiberSeminum
                     m.Old[t] = Quill.Picture(m.Rt, "shadow", 80 + Places[t].x - 31, 72 + Places[t].y - 48, 62, 62);
                 }
                 m.Plate = Quill.Picture(m.Rt, "knot", 42, 6, 76, 76);
-                m.Sign = Quill.Picture(m.Plate.transform, Signs[i], 13, 11, 50, 50);
+                m.Sign = Quill.Picture(m.Plate.transform, "boss_" + Signs[i], 11, 9, 54, 54);
                 m.Label = Quill.Picture(m.Rt, "plate", 8, 82, 144, 30, 6);
                 m.Name = Quill.Write(m.Label.transform, Quill.Roman, 18, Quill.Ink, TextAnchor.MiddleCenter, 3, 0, 138, 28, wood.Name);
                 m.Name.resizeTextForBestFit = true;
@@ -196,6 +196,7 @@ namespace LiberSeminum
             else
             {
                 tell += "<i>" + wood.Advice + "</i>\n\nIt asks for " + Quill.Red(wood.Old + " old trees") + " and one last year.";
+                tell += " " + Beasts(wood);
                 if (wood.Finds != "") tell += " Its gift is a new card for the packets: " + Quill.Red(Card.All[Card.Find(wood.Finds)].Name) + ".";
                 if (chosen != s.wood && !Chronicle.MayGo(chosen)) tell += "\n\n" + Quill.Faded(chosen == Wood.Heart ? "The way opens when all other woods are grown." : s.mayKeep ? "First choose what to take along." : s.wood >= 0 ? "Finish " + The(Chronicle.Wood.Name) + " first." : "The way there is not open yet.");
             }
@@ -205,6 +206,15 @@ namespace LiberSeminum
             bool goes = Chronicle.MayGo(chosen);
             go.Set(chosen == s.wood ? "You are here" : goes ? grown != null ? "Grow it once more" : "Go and grow this wood" : grown != null ? "It stands for ever" : "Not open yet", goes);
             back.Set(s.wood < 0 && !s.mayKeep ? "The Herbal" : "Back to the trunk", true);
+        }
+
+        /// <summary>The great beasts that come nowhere else.</summary>
+        static string Beasts(Wood wood)
+        {
+            var own = BeastKind.Of(wood.Id);
+            if (wood.Id == Wood.All[Wood.Heart].Id) return "Great beasts from two other woods come here, and at the end of winter " + Quill.Red(The(own[0].Name)) + ".";
+            if (own.Count != 2) return "";
+            return "In summer comes " + Quill.Red(The(own[0].Name)) + ", in winter " + Quill.Red(The(own[1].Name)) + ".";
         }
 
         public static string The(string name) => name.StartsWith("The ") ? "t" + name.Substring(1) : name;

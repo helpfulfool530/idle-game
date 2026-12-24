@@ -47,8 +47,9 @@ namespace LiberSeminum
             for (int i = 0; i < creatures.Length; i++)
             {
                 int k = i;
-                Quill.Picture(Root, "plate", 48 + i % 5 * 174, 642 + i / 5 * 112, 168, 106, 6, true).gameObject.AddComponent<Button>().onClick.AddListener(() => { beast = k; Folio.Lute.Pluck(1); Refresh(); });
-                creatures[i] = Quill.Picture(Root, (BeastKind.All[i].Boss ? "boss_" : "beast_") + BeastKind.All[i].Id, 60 + i % 5 * 174, 646 + i / 5 * 112, 144, 98);
+                float x = 48 + i % 9 * 97, y = 642 + i / 9 * 75;
+                Quill.Picture(Root, "plate", x, y, 93, 71, 6, true).gameObject.AddComponent<Button>().onClick.AddListener(() => { beast = k; Folio.Lute.Pluck(1); Refresh(); });
+                creatures[i] = Quill.Picture(Root, (BeastKind.All[i].Boss ? "boss_" : "beast_") + BeastKind.All[i].Id, x + 6, y + 3, 81, 65);
             }
 
             const float X = 960, W = 592;
@@ -83,7 +84,7 @@ namespace LiberSeminum
             count = Quill.Write(shelf.transform, Quill.Italic, 27, Quill.Ink, TextAnchor.MiddleRight, 330, 16, 370, 54);
             const float Across = 139, Down = 190;
             float w = CardView.W * Large, h = CardView.H * Large, roles = (cards.Length + 4) / 5 * Down + 10, margins = roles + Card.RoleNames.Length * 46 + 14;
-            var on = Quill.Scroll(shelf.transform, 12, 78, 692, foot - 10 - 78, margins + 56 + 2 * 122);
+            var on = Quill.Scroll(shelf.transform, 12, 78, 692, foot - 10 - 78, margins + 56 + (creatures.Length + 4) / 5 * 122);
             for (int i = 0; i < cards.Length; i++)
             {
                 int k = i;
@@ -211,7 +212,7 @@ namespace LiberSeminum
             bool met = Chronicle.S.met[beast];
             art.color = met ? Color.white : Unknown;
             title.text = met ? b.Name : "Not yet met";
-            latin.text = b.Boss ? "It comes at the end of " + Field.SeasonNames[b.From].ToLowerInvariant() : "From " + Field.SeasonNames[b.From].ToLowerInvariant() + (b.Until < 4 ? " until " + Field.SeasonNames[b.Until].ToLowerInvariant() : " to the end of the year");
+            latin.text = b.Boss ? (b.Wood == null ? "It comes" : Wood.All[Wood.Find(b.Wood)].Name + ",") + " at the end of " + Field.SeasonNames[b.From].ToLowerInvariant() : "From " + Field.SeasonNames[b.From].ToLowerInvariant() + (b.Until < 4 ? " until " + Field.SeasonNames[b.Until].ToLowerInvariant() : " to the end of the year");
             does.text = met ? b.Note : "";
             gloss.text = met && b.Armour > 0 ? "Every blow against it does " + b.Armour + " less, though never less than 1. Many small blows are wasted on it." : "";
             table.text = "";
