@@ -24,7 +24,7 @@ namespace LiberSilvae
                 shelves[i] = Quill.Box(Leaf, Shelves[i], 0, 0, Sheet.W, Sheet.H).gameObject;
             }
 
-            const float GroundH = 232, HelpH = 112;
+            const float GroundH = 264, HelpH = 112;
             const float MapH = 384, From = MapH + 62;
             var on = Quill.Scroll(shelves[0].transform, 20, top, 676, tall, From + grounds.Length * (GroundH + 12) + 150);
             map.Bind(on, 0, 0, 672, MapH);

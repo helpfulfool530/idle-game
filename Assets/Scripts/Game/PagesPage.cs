@@ -90,11 +90,15 @@ namespace LiberSilvae
             g.Picture.preserveAspect = true;
             float left = art + 28, room = w - left - 14;
             g.Name = Quill.Write(plate, Quill.Uncial, name - 6, Quill.Rubric, TextAnchor.MiddleLeft, left, 8, room, name + 6);
-            g.Words = Quill.Write(plate, Quill.Roman, words - 2, Quill.Ink, TextAnchor.UpperLeft, left, name + 13, room, h - name - 90);
+            g.Words = Quill.Write(plate, Quill.Roman, words - 2, Quill.Ink, TextAnchor.UpperLeft, left, name + 13, room, h - name - 88);
             g.Words.lineSpacing = 1;
             g.State = Quill.Write(plate, Quill.Italic, state, Quill.FadedInk, TextAnchor.MiddleLeft, left, h - 71, room, 32);
-            const float Size = 28;
-            for (int p = 0; p < MostRings; p++) g.Pips[p] = Quill.Picture(plate, "pip_empty", left + p * Size, h - 38, Size - 2, Size - 2);
+            g.Words.resizeTextForBestFit = true; // the stories are longer than the asking
+            g.Words.resizeTextMinSize = 18;
+            g.Words.resizeTextMaxSize = words - 2;
+            g.Words.verticalOverflow = VerticalWrapMode.Truncate;
+            float pip = Mathf.Min(28, room / MostRings);
+            for (int p = 0; p < MostRings; p++) g.Pips[p] = Quill.Picture(plate, "pip_empty", left + p * pip, h - 38, pip - 2, pip - 2);
             Quill.Touch(plate, 0, 0, w, h, () => Tell(i));
             return g;
         }

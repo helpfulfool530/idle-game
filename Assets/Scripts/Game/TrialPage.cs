@@ -224,7 +224,7 @@ namespace LiberSilvae
             if (Trial == null) return;
             var d = Trial.Of;
             bool tried = Trial.Tried >= 0, over = Trial.Over;
-            heading.text = d.Scene;
+            Quill.Snug(heading, d.Scene, 32);
             ask.text = d.Ask;
             days.text = !tried ? Scribe.Count(LiberSilvae.Trial.Days, "day") + " will pass" : over ? "After " + Trial.Day + " days" : "Day " + (Trial.Day + 1) + " of " + LiberSilvae.Trial.Days;
             sky.sprite = Quill.Art(d.Sky == Sky.Rain ? "weather_rain" : d.Sky == Sky.Heat ? "weather_heat" : "weather_clear");

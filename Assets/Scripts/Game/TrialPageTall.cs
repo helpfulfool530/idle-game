@@ -9,9 +9,9 @@ namespace LiberSilvae
 
         void BindTall()
         {
-            heading = Quill.Write(Leaf, Quill.Uncial, 32, Quill.Rubric, TextAnchor.MiddleLeft, 24, 12, 430, 50);
+            heading = Quill.Write(Leaf, Quill.Uncial, 32, Quill.Rubric, TextAnchor.MiddleLeft, 24, 12, 442, 50);
             heading.horizontalOverflow = HorizontalWrapMode.Overflow;
-            days = Quill.Write(Leaf, Quill.Italic, 25, Quill.Ink, TextAnchor.MiddleRight, 420, 14, 216, 46);
+            days = Quill.Write(Leaf, Quill.Italic, 25, Quill.Ink, TextAnchor.MiddleRight, 470, 14, 166, 46);
             sky = Quill.Picture(Leaf, "weather_clear", 646, 12, 50, 50);
             ask = Quill.Write(Leaf, Quill.Roman, 28, Quill.Ink, TextAnchor.MiddleLeft, 26, 66, 668, 108);
             ask.lineSpacing = 0.95f;
