@@ -93,6 +93,15 @@ namespace Fishing.Core
             return d < 0.3f || d > 1.7f ? 0 : M.Smooth(0.35f, 0.8f, Bay(x, z)) * M.Smooth(0.5f, 0.62f, M.Fractal(x * 0.1f + 3, z * 0.1f + 7, 2));
         }
 
+        /// <summary>Shade and shelter from wood: the dock and the drowned trees, from 0 to 1.</summary>
+        public static float Shelter(Vector2 p)
+        {
+            var d = p - DockStart; float along = M.Clamp(Vector2.Dot(d, DockDir), 0, DockLength);
+            float best = Vector2.Distance(p, DockStart + DockDir * along);
+            foreach (var s in Snags) best = Math.Min(best, Vector2.Distance(p, new Vector2(s.X, s.Z)));
+            return M.Bell(best, 0, 5);
+        }
+
         public static Bottom BottomAt(float x, float z)
         {
             if (Cliff(x, z) > 0.45f) return Bottom.Rock;

@@ -1,0 +1,429 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+namespace Fishing.Core
+{
+    public enum Doing { Ready, Casting, Waiting, Fighting, Landed }
+
+    public enum What { Splash, Settled, Touch, Taken, Missed, Hooked, Jump, Broke, Lost, Landed, BaitGone, BackIn, Feed, OnLand, Scared }
+
+    /// <summary>Something that happened, for the sound, the picture and the messages on the screen.</summary>
+    public struct News { public What What; public string Text; public Vector3 At; public float Size; }
+
+    /// <summary>What the angler does during one frame.</summary>
+    public struct Hands
+    {
+        /// <summary>The rod's tip, the way the rod points, and where the angler stands.</summary>
+        public Vector3 Tip, Axis, Feet;
+        /// <summary>From 0 to 1.</summary>
+        public float Wind, Brake;
+        public bool Strike, Net;
+    }
+
+    /// <summary>The rig as it is tied.</summary>
+    [Serializable]
+    public sealed class Rig
+    {
+        public string FloatId = "float_quill", LeaderId = "line_12", HookId = "hook_12";
+        public int Bait;
+        /// <summary>Metres from the float to the hook.</summary>
+        public float Depth = 1.2f;
+        public Bobber Float => Shop.Find(Shop.Floats, FloatId);
+        public Mono Leader => Shop.Find(Shop.Lines, LeaderId);
+        public Hook Hook => Shop.Find(Shop.Hooks, HookId);
+    }
+
+    /// <summary>A fish that has noticed the bait.</summary>
+    public sealed class Visitor
+    {
+        public Species Kind; public Shoal From; public int Index; public float Weight;
+        public Vector3 At, Heading;
+        public enum Step { Coming, Looking, Tasting, Holding, Leaving }
+        public Step Now; public float Left;
+        internal int Pecks; internal float Pulse, Side, Swim;
+        internal bool Convinced;
+    }
+
+    /// <summary>A fish in the hand.</summary>
+    [Serializable]
+    public sealed class Catch
+    {
+        public string Kind; public float Weight, Length; public double Hours; public int Bait; public float Depth, X, Z;
+        public Species Species => Fishing.Core.Species.Find(Kind);
+        /// <summary>0 young, 1 good, 2 fine, 3 trophy.</summary>
+        public int Class { get { var s = Species; return Weight >= s.Trophy ? 3 : Weight >= (s.Usual + s.Trophy) / 2 ? 2 : Weight >= s.Usual * 0.6f ? 1 : 0; } }
+        public float Price { get { var s = Species; return s.Price * Weight * new[] { 0.5f, 1, 1.35f, 2.2f }[Class]; } }
+        public static readonly string[] Classes = { "Young", "Good", "Fine", "Trophy" };
+    }
+
+    /// <summary>
+    /// What all the anglers on a lake share: the time, the weather and the fish. In co-op the host's copy leads, and the
+    /// others follow it.
+    /// </summary>
+    public sealed class World
+    {
+        public readonly int Seed; public readonly Sky Sky; public readonly Shoals Shoals;
+        public double Hours;
+
+        public World(int seed, double hours)
+        {
+            Seed = seed; Sky = new Sky(seed); Shoals = new Shoals(seed, Sky); Hours = hours; Shoals.Settle(hours);
+        }
+
+        public Weather Weather => Sky.At(Hours);
+        public float Light => Sky.Light(Hours, Sky.At(Hours));
+
+        public void Step(float dt)
+        {
+            Hours += dt * Sky.HoursPerSecond;
+            Shoals.Renew(dt * Sky.HoursPerSecond);
+            Shoals.Step(Hours, dt);
+        }
+
+        /// <summary>Lets hours go by at once, as when everybody sleeps in the hut.</summary>
+        public void Pass(double hours)
+        {
+            Hours += hours; Shoals.Feeds.Clear(); Shoals.Renew(hours); Shoals.Settle(Hours);
+        }
+    }
+
+    /// <summary>
+    /// One angler's fishing with a float, from the cast to the net. Knows nothing of Unity: it is given the hands of the angler and
+    /// says where the float, the hook and the fish are, so that a simulated angler can fish exactly the same lake.
+    /// </summary>
+    public sealed class Trip
+    {
+        public readonly World World;
+        Sky Sky => World.Sky; Shoals Shoals => World.Shoals; double Hours => World.Hours;
+        public Doing Doing;
+        public Rig Rig; public OwnRod Rod; public OwnReel Reel;
+
+        /// <summary>The float: where it is, metres it is pulled under, and how flat it lies (0 upright, 1 flat).</summary>
+        public Vector3 Float; public float Dip, Tilt;
+        public Vector3 Hook;
+        public float LineOut, SetClip;
+        public bool Baited, HookRests;
+        public Vector3 CastFrom, CastTo; public float Flight, FlightTime;
+        public Fight Fight; public Catch InHand;
+        public readonly List<Visitor> Visitors = new List<Visitor>();
+        public readonly Queue<News> News = new Queue<News>();
+        /// <summary>Real seconds since the hook came to rest without a touch.</summary>
+        public float Quiet;
+
+        readonly Rand r; float tilt, dip, sunk; bool settled;
+
+        /// <param name="luck">Different for each angler, so that two of them do not get the same bites.</param>
+        public Trip(World world, int luck) { World = world; r = new Rand((ulong)luck * 7 + 3); }
+
+        void Say(What w, string text = null, Vector3 at = default, float size = 0) => News.Enqueue(new News { What = w, Text = text, At = at, Size = size });
+
+        /// <summary>Metres the rig can be cast with full power.</summary>
+        public float Reach
+        {
+            get
+            {
+                float g = Rig.Float.Shot + 1, right = M.Within(g, Rod.Kind.CastMin, Rod.Kind.CastMax, Rod.Kind.CastMax * 0.35f);
+                float thin = 1.12f - 0.7f * Reel.Line.Thick;
+                return (7 + 7.5f * (float)Math.Sqrt(g)) * (0.55f + 0.12f * Rod.Kind.Length) * thin * (0.6f + 0.4f * right);
+            }
+        }
+
+        public void Cast(Vector3 tip, Vector2 way, float power)
+        {
+            if (Doing != Doing.Ready) return;
+            var w = Sky.At(Hours);
+            float far = Math.Max(2, Reach * M.Clamp(power, 0.1f, 1) * r.Range(0.96f, 1.03f));
+            if (SetClip > 0) far = Math.Min(far, SetClip);
+            var blow = new Vector2((float)Math.Cos(w.WindAngle), (float)Math.Sin(w.WindAngle)) * w.Wind * far * 0.012f * (3 / (Rig.Float.Shot + 1));
+            var to = new Vector2(tip.X, tip.Z) + Vector2.Normalize(way) * far + blow;
+            CastFrom = tip; CastTo = new Vector3(to.X, 0, to.Y); Flight = 0; FlightTime = 0.45f + far * 0.045f;
+            Float = tip; Hook = tip; Doing = Doing.Casting; Visitors.Clear();
+        }
+
+        /// <summary>Winds everything in at once, as when the angler starts over.</summary>
+        public void BackIn()
+        {
+            Doing = Doing.Ready; Fight = null; InHand = null; Visitors.Clear(); Dip = 0; dip = 0; Say(What.BackIn);
+        }
+
+        public void ThrowFeed(Vector2 at)
+        {
+            if (Lake.Depth(at) < 0.2f) return;
+            var near = Shoals.Feeds.Find(f => Vector2.Distance(f.At, at) < 2.5f);
+            if (near != null) near.Left = Math.Min(1.5f, near.Left + 0.35f); else Shoals.Feeds.Add(new Feed { At = at, Left = 0.5f });
+            Shoals.Scare(at, 4, 0.3f);
+            Say(What.Feed, null, new Vector3(at.X, 0, at.Y));
+        }
+
+        /// <summary>Moves this angler's tackle on. The world is stepped separately, once for everybody.</summary>
+        public void Step(float dt, in Hands h)
+        {
+            switch (Doing)
+            {
+                case Doing.Casting: Fly(dt, h); break;
+                case Doing.Waiting: Wait(dt, h); break;
+                case Doing.Fighting: Play(dt, h); break;
+            }
+        }
+
+        void Fly(float dt, in Hands h)
+        {
+            Flight += dt;
+            float t = M.Clamp01(Flight / FlightTime);
+            Float = Vector3.Lerp(CastFrom, CastTo, t) + new Vector3(0, 4 * t * (1 - t) * (1.2f + 0.06f * Vector3.Distance(CastFrom, CastTo)), 0);
+            Hook = Float - new Vector3(0, 0.3f, 0);
+            LineOut = Vector3.Distance(h.Tip, Float);
+            if (t < 1) return;
+            float bed = Lake.Depth(Float.X, Float.Z);
+            if (bed < 0.15f || Lake.OnDock(Float.X, Float.Z)) { Say(What.OnLand, "That landed out of the water.", Float); BackIn(); return; }
+            Doing = Doing.Waiting; Float.Y = 0; Hook = Float; sunk = 0; settled = false; tilt = 1; Quiet = 0; LineOut += 0.4f;
+            Say(What.Splash, null, Float, Rig.Float.Shot / 10);
+            Shoals.Scare(new Vector2(Float.X, Float.Z), 3 + Rig.Float.Shot * 0.35f, 0.25f + Rig.Float.Shot * 0.03f);
+        }
+
+        void Wait(float dt, in Hands h)
+        {
+            var w = Sky.At(Hours);
+            // Wind pushes the surface along at about a fiftieth of its speed, until the line comes tight.
+            var push = new Vector3((float)Math.Cos(w.WindAngle), 0, (float)Math.Sin(w.WindAngle)) * w.Wind * 0.012f;
+            float bed = Lake.Depth(Float.X, Float.Z);
+            HookRests = Rig.Depth > bed;
+            Float += push * dt * (HookRests ? 0.2f : 1);
+            if (h.Wind > 0)
+            {
+                LineOut = Math.Max(1, LineOut - Reel.Speed * 2.1f * h.Wind * dt);
+                Fight.WearByTurning(Reel, h.Wind * dt);
+            }
+            var toTip = h.Tip - Float; float far = toTip.Length();
+            if (far > LineOut)
+            {
+                toTip.Y = 0; float flat = Math.Max(0.01f, toTip.Length());
+                float move = Math.Min(far - LineOut, 2.5f * dt);
+                Float += toTip / flat * move;
+                if (move / dt > 0.25f && settled) { settled = false; Leave(0.5f); }
+                if (h.Wind > 0 && sunk > 0.3f) sunk = Math.Max(0.3f, sunk - move * 0.6f);
+            }
+            Float.Y = 0;
+            var feet = h.Feet; feet.Y = 0;
+            if (Vector3.Distance(Float, h.Tip) < 2.2f || Lake.FromShore(Float.X, Float.Z) > -0.3f || Vector3.Distance(Float, feet) < 1.4f) { BackIn(); return; }
+
+            // The hook sinks under the shot; the float stands up once it hangs.
+            float target = Math.Min(Rig.Depth, bed - 0.02f);
+            if (sunk < target && h.Wind <= 0) sunk = Math.Min(target, sunk + (0.16f + 0.05f * Rig.Float.Shot) * dt);
+            else if (sunk > target) sunk = target;
+            if (!settled && Math.Abs(sunk - target) < 0.02f) { settled = true; Quiet = 0; Say(What.Settled, null, Float); }
+            Hook = new Vector3(Float.X, -sunk, Float.Z);
+            // Set more than a hand's breadth too deep, the shot lies on the bottom and the float lies down: the way to find the depth.
+            float flatness = !settled ? M.Clamp01(1 - sunk / Math.Max(0.4f, target * 0.8f)) : M.Smooth(0.12f, 0.35f, Rig.Depth - bed);
+            tilt += (flatness - tilt) * Math.Min(1, dt * 4); Tilt = tilt;
+
+            float pulled = 0;
+            if (settled && Baited) { Quiet += dt; Invite(dt, w, bed); }
+            for (int i = Visitors.Count - 1; i >= 0; i--) pulled = Math.Max(pulled, Visit(Visitors[i], dt));
+            dip += (pulled - dip) * Math.Min(1, dt * 14); Dip = dip;
+
+            if (h.Strike) StrikeNow(h);
+        }
+
+        /// <summary>How well the bait, hook and line suit a fish, from 0 to 1.</summary>
+        public float Tempts(Species k, float kg)
+        {
+            float mouth = k.MouthMm(kg), size = Math.Max(Shop.BaitSize[Rig.Bait] * 0.8f, Rig.Hook.Gape);
+            float fits = 1 - M.Smooth(0.75f, 1.25f, size / mouth);
+            float seen = M.Clamp01((Rig.Leader.Thick - 0.1f) / 0.2f) * k.Wary * (0.35f + 0.65f * M.Clamp01(Sky.Light(Hours, Sky.At(Hours)) * 2));
+            return k.Likes[Rig.Bait] * fits * (1 - 0.85f * seen);
+        }
+
+        /// <summary>How well the hook's depth suits a shoal, from 0 to 1.</summary>
+        public float Finds(Shoal s) => M.Bell(sunk, s.Depth, s.Kind.Layer == Layer.Bottom ? 0.22f : 0.55f);
+
+        void Invite(float dt, in Weather w, float bed)
+        {
+            if (Visitors.Count >= 2) return;
+            var here = new Vector2(Hook.X, Hook.Z);
+            float feed = 0;
+            foreach (var f in Shoals.Feeds) feed = Math.Max(feed, f.Left * M.Bell(Vector2.Distance(f.At, here), 0, 2));
+            foreach (var s in Shoals.All)
+            {
+                float far = Vector2.Distance(s.At, here);
+                if (far > 14 || s.Fish.Count == 0) continue;
+                int i = r.Pick(s.Fish.Count);
+                float rate = 0.1f * (float)Math.Pow(s.Fish.Count, 0.55) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 4.8f) * Finds(s) * Tempts(s.Kind, s.Fish[i]) * (1 + 1.5f * feed);
+                if (!r.Chance(rate, dt)) continue;
+                float a = r.Range(0, 6.283f);
+                var at = Hook + new Vector3((float)Math.Cos(a), 0, (float)Math.Sin(a)) * r.Range(1.8f, 3.2f);
+                at.Y = M.Clamp(-s.Depth, -Lake.Depth(at.X, at.Z) + 0.05f, -0.1f);
+                Visitors.Add(new Visitor { Kind = s.Kind, From = s, Index = i, Weight = s.Fish[i], At = at, Now = Visitor.Step.Coming, Left = 8, Side = a });
+                return;
+            }
+        }
+
+        /// <summary>Moves one visitor on, and says how far it pulls the float under, in metres.</summary>
+        float Visit(Visitor v, float dt)
+        {
+            var to = Hook - v.At; float far = to.Length(), nose = v.Kind.Length(v.Weight) * 0.005f;
+            v.Left -= dt; v.Swim += dt;
+            switch (v.Now)
+            {
+                case Visitor.Step.Coming:
+                    v.Heading = to / Math.Max(0.01f, far);
+                    v.At += v.Heading * Math.Min(far, 0.55f * dt);
+                    if (far < nose + 0.12f)
+                    {
+                        v.Now = Visitor.Step.Looking; v.Left = r.Range(0.5f, 1.5f) + 5 * v.Kind.Wary * r.Next();
+                        // The closer it looks, the more it sees: a cautious fish may still turn away.
+                        v.Convinced = r.Next() < 0.55f + 0.45f * Tempts(v.Kind, v.Weight);
+                    }
+                    else if (v.Left < 0) Leave(v);
+                    return 0;
+                case Visitor.Step.Looking:
+                    if (v.Left > 0) return 0;
+                    if (!v.Convinced) { Leave(v); return 0; }
+                    v.Pecks = v.Kind.Style == Style.Peck ? 2 + r.Pick(5) : v.Kind.Style == Style.Sharp ? r.Pick(2) : 1 + r.Pick(3);
+                    v.Now = Visitor.Step.Tasting; v.Left = r.Range(0.2f, 0.7f); Quiet = 0;
+                    return 0;
+                case Visitor.Step.Tasting:
+                    v.Pulse = Math.Max(0, v.Pulse - dt * 4);
+                    if (v.Left <= 0)
+                    {
+                        if (v.Pecks-- <= 0)
+                        {
+                            v.Now = Visitor.Step.Holding; v.Swim = 0;
+                            v.Left = v.Kind.Style switch { Style.Peck => r.Range(0.8f, 1.8f), Style.Sharp => r.Range(1.1f, 2.4f), Style.Lift => r.Range(1.6f, 3.2f), Style.Run => r.Range(3, 6), _ => r.Range(4, 9) };
+                            Say(What.Taken, null, Float, v.Weight);
+                        }
+                        else
+                        {
+                            v.Pulse = 1; v.Left = r.Range(0.25f, 1.3f); Say(What.Touch, null, Float, v.Weight);
+                            // Small mouths pick a soft bait to pieces.
+                            if (r.Next() < 0.05f + (Rig.Bait == (int)Bait.Bread ? 0.12f : 0)) { Baited = false; Say(What.BaitGone, null, Float); Leave(v); }
+                        }
+                    }
+                    return v.Pulse * (0.012f + 0.03f * (float)Math.Sqrt(v.Weight)) * (0.5f + Rig.Float.Fine);
+                case Visitor.Step.Holding:
+                    if (v.Left <= 0) { if (r.Next() < 0.6f) { Baited = false; Say(What.BaitGone, null, Float); } Leave(v); return 0; }
+                    var way = new Vector3((float)Math.Cos(v.Side), 0, (float)Math.Sin(v.Side));
+                    float speed = v.Kind.Style switch { Style.Sharp => 0.7f, Style.Run => 0.45f, Style.Slow => 0.12f, Style.Lift => 0.05f, _ => 0.25f };
+                    Float += way * speed * dt * M.Smooth(0.2f, 0.8f, v.Swim); v.At = Hook; v.Heading = way;
+                    // A lifting bite takes the weight off, and the float rises instead of sinking.
+                    if (v.Kind.Style == Style.Lift) return -0.05f * M.Smooth(0, 0.6f, v.Swim);
+                    return M.Smooth(0, 0.5f, v.Swim) * (0.06f + 0.22f * M.Clamp01(v.Weight * 2)) * (v.Kind.Style == Style.Slow ? 0.6f : 1);
+                default:
+                    v.At += v.Heading * 0.9f * dt;
+                    if (v.Left < 0) Visitors.Remove(v);
+                    return 0;
+            }
+        }
+
+        void Leave(Visitor v)
+        {
+            v.Now = Visitor.Step.Leaving; v.Left = 3; float a = r.Range(0, 6.283f);
+            v.Heading = new Vector3((float)Math.Cos(a), -0.05f, (float)Math.Sin(a));
+        }
+
+        void Leave(float alarm) { foreach (var v in Visitors) if (v.Now != Visitor.Step.Leaving) { v.From.Alarm = Math.Max(v.From.Alarm, alarm * v.Kind.Wary); Leave(v); } }
+
+        void StrikeNow(in Hands h)
+        {
+            var v = Visitors.Find(x => x.Now == Visitor.Step.Holding) ?? Visitors.Find(x => x.Now == Visitor.Step.Tasting);
+            if (v == null) { if (settled) { Leave(1); if (r.Next() < 0.25f && Rig.Bait != (int)Bait.Nightcrawler) Baited = r.Next() < 0.7f; } return; }
+            float ratio = Rig.Hook.Gape / v.Kind.MouthMm(v.Weight);
+            float bites = M.Smooth(0.06f, 0.28f, ratio) * (1 - M.Smooth(0.7f, 1.1f, ratio));
+            float slack = M.Clamp01(1.25f - 0.3f * Math.Max(0, LineOut - Vector3.Distance(h.Tip, Float)));
+            float chance = (v.Now == Visitor.Step.Holding ? 0.55f + 0.42f * M.Smooth(0.1f, 0.6f, v.Swim) : 0.12f) * (0.35f + 0.65f * bites) * slack;
+            if (r.Next() > chance)
+            {
+                Say(What.Missed, v.Now == Visitor.Step.Tasting ? "Too soon. It had only nibbled." : bites < 0.35f ? (ratio > 0.7f ? "The hook is too large for that mouth." : "The hook is too small to hold in that mouth.") : "It felt the hook and let go.", Float, v.Weight);
+                v.From.Alarm = Math.Min(1, v.From.Alarm + 0.35f + 0.3f * v.Kind.Wary); Baited = r.Next() < 0.4f; Leave(1);
+                return;
+            }
+            v.From.Fish.RemoveAt(Math.Min(v.Index, v.From.Fish.Count - 1));
+            v.From.Alarm = Math.Min(1, v.From.Alarm + 0.25f);
+            Visitors.Clear(); Doing = Doing.Fighting; Baited = false; Dip = 0; dip = 0;
+            Fight = new Fight(v.Kind, v.Weight, Hook, Vector3.Distance(h.Tip, Hook) - 0.15f, Rod, Reel, Rig.Leader, Rig.Hook, r);
+            Say(What.Hooked, null, Hook, v.Weight);
+        }
+
+        void Play(float dt, in Hands h)
+        {
+            var before = Fight.Mood;
+            Fight.Step(dt, h.Tip, h.Axis, h.Feet, h.Wind, h.Brake);
+            LineOut = Fight.LineOut; Hook = Fight.At;
+            // The float slides up the line behind the fish.
+            var up = Vector3.Normalize(h.Tip - Fight.At);
+            Float = Fight.At + up * Math.Min(Rig.Depth, Math.Max(0.4f, LineOut - 0.5f));
+            if (Float.Y > 0 && Fight.At.Y < 0) { float k = -Fight.At.Y / (Float.Y - Fight.At.Y); Float = Vector3.Lerp(Fight.At, Float, Math.Max(k, 0.5f)); }
+            if (Fight.Mood == Mood.Jump && before != Mood.Jump) Say(What.Jump, null, Fight.At, Fight.Weight);
+            if (Fight.Over != Fight.End.None) { Lose(); return; }
+            bool close = Fight.LineOut < Rod.Kind.Length * 1.1f && Fight.Liftable;
+            if (close || h.Net && Fight.Nettable(h.Feet)) Land();
+            else if (h.Net) Say(What.Missed, Fight.Strength >= 0.4f ? "It is still too strong for the net." : "Bring it closer to the net.");
+        }
+
+        void Land()
+        {
+            InHand = new Catch { Kind = Fight.Kind.Id, Weight = Fight.Weight, Length = Fight.Kind.Length(Fight.Weight), Hours = Hours, Bait = Rig.Bait, Depth = Rig.Depth, X = CastTo.X, Z = CastTo.Z };
+            Doing = Doing.Landed; Say(What.Landed, null, Fight.At, Fight.Weight);
+        }
+
+        /// <summary>What the last loss took along, for the angler to replace.</summary>
+        public bool LostHook, LostFloat;
+
+        void Lose()
+        {
+            var f = Fight; string text;
+            switch (f.Over)
+            {
+                case Fight.End.ThrewHook: text = "The line went slack and it shook the hook out."; break;
+                case Fight.End.ToreOut: text = $"The hook tore out. {(f.Kind.Lips < 2 ? "This kind has a thin mouth." : "The pull was too hard for its mouth.")}"; break;
+                case Fight.End.Spooled: text = "It took all the line and broke off."; Reel.LineLeft = 20; LostHook = LostFloat = true; break;
+                default:
+                    switch (f.BrokePart)
+                    {
+                        case Part.Leader: text = "The leader broke."; LostHook = true; break;
+                        case Part.Hook: text = "The hook bent open."; LostHook = true; break;
+                        case Part.Line: text = "The main line broke, and the float is gone."; LostHook = LostFloat = true; Reel.LineLeft = Math.Max(20, Reel.LineLeft - f.LineOut); break;
+                        case Part.Reel: text = "The reel's gears broke."; Reel.Broken = true; Reel.Gears = Math.Max(Reel.Gears, 0.6f); break;
+                        default: text = "The rod broke."; Rod.Broken = true; break;
+                    }
+                    break;
+            }
+            Say(f.Over == Fight.End.Broke || f.Over == Fight.End.Spooled ? What.Broke : What.Lost, text, f.At, f.Weight);
+            Fight = null; Doing = Doing.Ready; Dip = 0; dip = 0;
+        }
+
+        /// <summary>
+        /// What a watchful angler would notice about a quiet float. It names the largest of the reasons, never the numbers.
+        /// </summary>
+        public string Clue()
+        {
+            var here = new Vector2(Float.X, Float.Z); float bed = Lake.Depth(here);
+            if (!Baited) return "The bait is probably gone. Wind in and look at the hook.";
+            Shoal best = null; float most = 0;
+            foreach (var s in Shoals.All)
+            {
+                float v = M.Bell(Vector2.Distance(s.At, here), 0, 6) * (0.2f + s.Keen);
+                if (v > most) { most = v; best = s; }
+            }
+            if (best == null || most < 0.03f) return bed < 1 ? "Nothing moves here. The water may be too shallow at this hour." : "No sign of fish near the float. Another place, or some groundbait, might help.";
+            if (best.Alarm > 0.4f) return "The fish here have been frightened. Give them a few minutes.";
+            if (Finds(best) < 0.3f)
+            {
+                float off = best.Depth - sunk;
+                if (off < 0) return best.Depth < 1 ? "There are rings on the surface. Fish are feeding high up." : "Small bubbles and a shadow well above the hook. The bait hangs too deep.";
+                return best.Kind.Layer == Layer.Bottom ? "Bubbles rise from the bottom. The fish are down there, below the bait." : "Something turned deep down, below the bait.";
+            }
+            if (best.Kind.Likes[Rig.Bait] < 0.3f) return "Fish come close and turn away. They want another bait.";
+            float mouth = best.Kind.MouthMm(best.Fish.Count > 0 ? best.Fish[0] : best.Kind.Usual);
+            if (Math.Max(Shop.BaitSize[Rig.Bait] * 0.8f, Rig.Hook.Gape) / mouth > 0.95f) return "The float trembles now and then. The fish here have small mouths.";
+            if (Rig.Leader.Thick > 0.2f && best.Kind.Wary > 0.4f) return "A fish came close and shied away. The leader may be too easy to see.";
+            if (best.Keen < 0.25f)
+            {
+                float hour = (float)Sky.HourOfDay(Hours);
+                return best.Kind.Light < -1.1f && hour > 8 && hour < 18 ? "There are fish here, but they are not feeding in this bright light." : best.Kind.Light > -0.8f && (hour > 21 || hour < 5) ? "There are fish here, but they are resting in the dark." : "There are fish here, but they are not hungry now.";
+            }
+            return "There are fish here. Give them time.";
+        }
+    }
+}

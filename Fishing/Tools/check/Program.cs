@@ -1,0 +1,211 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Fishing.Core;
+
+/// <summary>
+/// Fishes the lake with simulated anglers, without Unity, and checks that the numbers stay sensible.
+///   dotnet run --project Tools/check -c Release            the checks
+///   dotnet run --project Tools/check -c Release map        the lake in letters
+///   dotnet run --project Tools/check -c Release kinds      what each kind bites on, where and when
+///   dotnet run --project Tools/check -c Release days 6     an ordinary player's first days, with money and wear
+/// </summary>
+static class Program
+{
+    static int bad;
+    static void Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) bad++; }
+
+    sealed class Tally { public int Bites, Strikes, Hooked, Landed, Broke, Threw, Tore; public float Kg, Money, Seconds, FightSeconds, FirstTouch; public int Casts; public readonly Dictionary<string, int> By = new Dictionary<string, int>(); public readonly List<Catch> Fish = new List<Catch>(); public Dictionary<string, int> Parts = new Dictionary<string, int>(); }
+
+    /// <summary>An angler with ordinary reactions who stands on the shore and fishes one place for some real seconds.</summary>
+    static Tally Go(Trip t, Vector2 spot, float seconds, float brake, float reaction, Rand r, bool feed = false)
+    {
+        var tally = new Tally(); float a = (float)Math.Atan2(spot.Y, spot.X); var shore = Lake.ShorePoint(a) * 1.015f;
+        if (Vector2.Distance(shore, spot) > t.Reach) spot = shore + Vector2.Normalize(spot - shore) * t.Reach * 0.95f;
+        var feet = new Vector3(shore.X, Math.Max(0.1f, Lake.Ground(shore.X, shore.Y)), shore.Y);
+        var outward = Vector3.Normalize(new Vector3(spot.X - shore.X, 0, spot.Y - shore.Y));
+        const float dt = 1 / 60f; float strikeIn = -1, pause = 0, waited = 0, fight = 0; var rodAxis = Vector3.Normalize(outward + new Vector3(0, 0.55f, 0)); bool touched = false;
+        if (feed) for (int i = 0; i < 3; i++) t.ThrowFeed(spot);
+        for (float s = 0; s < seconds; s += dt)
+        {
+            tally.Seconds += dt;
+            var h = new Hands { Feet = feet, Brake = brake, Axis = Vector3.Normalize(outward + new Vector3(0, 0.55f, 0)) };
+            if (t.Doing == Doing.Fighting)
+            {
+                fight += dt; tally.FightSeconds += dt; var f = t.Fight;
+                var way = f.At - feet; way.Y = 0; way = Vector3.Normalize(way);
+                h.Axis = Vector3.Normalize(way + new Vector3(0, 1.1f, 0));
+                h.Wind = f.Load > 0.85f ? 0 : f.Slip > 0.02f ? 0 : 0.8f;
+                h.Net = f.Nettable(feet) && r.Next() < dt * 2;
+                // A careful angler loosens the brake near the limit.
+                if (f.Load > 0.8f) h.Brake *= 0.8f;
+            }
+            // Arms take a moment to follow.
+            h.Axis = rodAxis = Vector3.Normalize(Vector3.Lerp(rodAxis, h.Axis, dt * 3));
+            h.Tip = feet + new Vector3(0, 1.4f, 0) + h.Axis * t.Rod.Kind.Length;
+            if (t.Doing == Doing.Ready)
+            {
+                if ((pause -= dt) > 0) { t.World.Step(dt); t.Step(dt, h); continue; }
+                t.Baited = true; t.Cast(h.Tip, new Vector2(outward.X, outward.Z), Math.Min(1, Vector2.Distance(spot, new Vector2(h.Tip.X, h.Tip.Z)) / t.Reach)); tally.Casts++; waited = 0; strikeIn = -1;
+            }
+            if (t.Doing == Doing.Waiting)
+            {
+                waited += dt;
+                if (strikeIn > 0 && (strikeIn -= dt) <= 0) { h.Strike = true; tally.Strikes++; strikeIn = -1; }
+                if (!t.Baited || waited > 240) { t.BackIn(); pause = 6; }
+            }
+            t.World.Step(dt); t.Step(dt, h);
+            while (t.News.Count > 0)
+            {
+                var n = t.News.Dequeue();
+                if (n.What == What.Touch && !touched) { touched = true; tally.FirstTouch = s; }
+                if (n.What == What.Taken) { tally.Bites++; if (!touched) { touched = true; tally.FirstTouch = s; } strikeIn = reaction * r.Range(0.7f, 1.6f); }
+                if (n.What == What.Hooked) tally.Hooked++;
+                if (n.What == What.Broke) { tally.Broke++; pause = 25; tally.Parts.TryGetValue(n.Text, out int k); tally.Parts[n.Text] = k + 1; }
+                if (n.What == What.Lost) { if (n.Text.StartsWith("The line")) tally.Threw++; else tally.Tore++; pause = 8; }
+                if (n.What == What.Landed)
+                {
+                    tally.Landed++; tally.Kg += t.InHand.Weight; tally.Money += t.InHand.Price; tally.Fish.Add(t.InHand);
+                    tally.By.TryGetValue(t.InHand.Kind, out int k); tally.By[t.InHand.Kind] = k + 1; t.BackIn(); pause = 9;
+                }
+            }
+            if (t.Rod.Broken) { t.Rod.Broken = false; }
+            if (t.Reel.Broken) { t.Reel.Broken = false; }
+            if (t.Reel.LineLeft < 60) t.Reel.LineLeft = 150;
+        }
+        return tally;
+    }
+
+    static Trip Trip(int seed, double hours, string rod, string reel, string line, string leader, string hook, string flt, Bait bait, float depth)
+    {
+        var own = new OwnReel { Id = reel }; own.FillLine(Shop.Find(Shop.Lines, line));
+        return new Trip(new World(seed, hours), seed) { Rod = new OwnRod { Id = rod }, Reel = own, Rig = new Rig { FloatId = flt, LeaderId = leader, HookId = hook, Bait = (int)bait, Depth = depth } };
+    }
+
+    static string Say(Tally t) => $"{t.Landed} landed of {t.Hooked} hooked, {t.Bites} bites in {t.Seconds / 60:0} min; first touch {t.FirstTouch:0}s; broke {t.Broke}, threw {t.Threw}, tore {t.Tore}; {t.Kg:0.0} kg, ${t.Money:0}; " + string.Join(" ", t.By.OrderByDescending(b => b.Value).Select(b => b.Key + " " + b.Value));
+
+    static void Map()
+    {
+        for (float z = 85; z >= -85; z -= 7)
+        {
+            var row = "";
+            for (float x = -125; x <= 125; x += 3.5f)
+                row += Lake.OnDock(x, z, 1) ? '#' : Lake.FromShore(x, z) > 0 ? '.' : Lake.Weed(x, z) > 0.5f ? 'w' : (char)('0' + Math.Min(9, (int)Lake.Depth(x, z)));
+            Console.WriteLine(row);
+        }
+    }
+
+    static void Kinds()
+    {
+        var r = new Rand(5);
+        foreach (var k in Species.All)
+        {
+            // The hour, place and bait this kind likes best, by asking the same rules the fish follow.
+            double hour = 0; float best = 0; Vector2 spot = default; float at = 1; int bait = Array.IndexOf(k.Likes, k.Likes.Max());
+            for (int h = 0; h < 24; h += 2)
+            {
+                var trip = Trip(3, 24 + h, "rod_heron", "reel_creek", "line_18", "line_14", "hook_12", "float_quill", (Bait)bait, 1);
+                foreach (var s in trip.World.Shoals.All.Where(s => s.Kind == k))
+                    if (s.Keen > best && Lake.FromShore(s.At.X, s.At.Y) > -18) { best = s.Keen; hour = 24 + h; spot = s.At; at = s.Depth; }
+            }
+            float gape = k.MouthMm(k.Usual) * 0.42f; var hook = Shop.Hooks.OrderBy(h => Math.Abs(h.Gape - gape)).First();
+            bool big = k.Usual > 0.6f;
+            var t = Trip(3, hour, big ? "rod_kodiak" : "rod_heron", big ? "reel_osprey" : "reel_creek", big ? "line_25" : "line_18", big ? "line_20" : "line_14", hook.Id, big ? "float_waggler" : "float_quill", (Bait)bait, at);
+            var g = Go(t, spot, 1800, 0.45f, 0.45f, r, true);
+            Console.WriteLine($"{k.Id,-10} {Sky.Clock(hour)} depth {at:0.0} of {Lake.Depth(spot):0.0} m, #{hook.Size} {(Bait)bait}: {Say(g)}");
+        }
+    }
+
+    /// <summary>A beginner's spot by the dock, worms near the bottom.</summary>
+    static readonly Vector2 ByDock = Lake.DockStart + Lake.DockDir * (Lake.DockLength + 5);
+
+    static void Days(int days)
+    {
+        var r = new Rand(9); var save = Save.New(4);
+        for (int d = 0; d < days; d++)
+        {
+            var t = new Trip(new World(save.Seed, d * 24 + 5), d) { Rod = save.Rods[^1], Reel = save.Reels[^1], Rig = save.Rig };
+            float dep = Lake.Depth(ByDock); var line = "";
+            foreach (var (h, bait, depth) in new[] { (5.0, Bait.RedWorm, dep - 0.05f), (11.0, Bait.Maggot, 1.2f), (19.0, Bait.RedWorm, dep - 0.05f) })
+            {
+                t.BackIn(); t.World.Pass(d * 24 + h - t.World.Hours); t.Rig.Bait = (int)bait; t.Rig.Depth = depth; t.Rig.HookId = "hook_14";
+                var g = Go(t, ByDock, 600, 0.5f, 0.6f, r); save.Money += g.Money - 3; line += $" | {g.Landed} fish ${g.Money:0} broke {g.Broke}";
+            }
+            Console.WriteLine($"day {d + 1}{line} | ${save.Money:0} | rod {save.Rods[^1].Blank:0.00} line {save.Reels[^1].LineWear:0.00} gears {save.Reels[^1].Gears:0.00} brake {save.Reels[^1].Brake:0.00}");
+        }
+    }
+
+    static int Main(string[] a)
+    {
+        string mode = a.Length > 0 ? a[0] : "";
+        if (mode == "map") { Map(); return 0; }
+        if (mode == "kinds") { Kinds(); return 0; }
+        if (mode == "days") { Days(a.Length > 1 ? int.Parse(a[1]) : 6); return 0; }
+
+        // The lake.
+        float deepest = 0, bay = 0; int plants = 0, wet = 0;
+        for (float x = -130; x < 130; x += 2) for (float z = -100; z < 100; z += 2) { float d = Lake.Depth(x, z); if (d <= 0) continue; wet++; deepest = Math.Max(deepest, d); if (Lake.Weed(x, z) > 0.5f) plants++; if (Lake.Bay(x, z) > 0.8f) bay = Math.Max(bay, d); }
+        Check(deepest > 8 && deepest < 13, $"the deepest place is {deepest:0.0} m");
+        Check(Lake.Depth(ByDock) > 1.2f && Lake.Depth(ByDock) < 4, $"off the dock it is {Lake.Depth(ByDock):0.0} m deep");
+        Check(plants > wet * 0.04f && plants < wet * 0.3f, $"plants cover {100f * plants / wet:0}% of the bed");
+        // The sky.
+        var sky = new Sky(1); var noon = sky.At(36); Sky.Sun(36 + 1.15, out float high, out float south);
+        Check(high > 1.1f && high < 1.2f && Math.Abs(south - Math.PI) < 0.05, $"at noon the sun stands {high * 57.3f:0} degrees high in the south ({south * 57.3f:0})");
+        Check(sky.Water(37, 9, 1, noon) - sky.Water(37, 9, 8.5f, noon) > 6, $"the water is {sky.Water(37, 9, 1, noon):0.0} C near the top and {sky.Water(37, 9, 8.5f, noon):0.0} C deep down");
+        int wetHours = 0; for (int h = 0; h < 2000; h++) if (sky.At(h).Rain > 0.05f) wetHours++;
+        Check(wetHours > 40 && wetHours < 400, $"it rains in {wetHours / 20f:0}% of the hours");
+        // The fish keep to water.
+        var watch = new World(2, 30); for (int i = 0; i < 6000; i++) watch.Step(0.1f);
+        Check(watch.Shoals.All.All(s => Lake.Depth(s.At) > 0.2f), "after ten minutes every shoal is still in the water");
+
+        // A beginner by the dock at dawn, on three lakes.
+        var r = new Rand(1); var sum = new List<Tally>(); var wrong = new List<Tally>(); var hot = new List<Tally>(); var tight = new List<Tally>();
+        for (int seed = 1; seed <= 6; seed++)
+        {
+            float dep = Lake.Depth(ByDock);
+            sum.Add(Go(Trip(seed, 29.5, "rod_alder", "reel_pebble", "line_16", "line_12", "hook_14", "float_quill", Bait.RedWorm, dep - 0.05f), ByDock, 900, 0.45f, 0.6f, r));
+            wrong.Add(Go(Trip(seed, 29.5, "rod_alder", "reel_pebble", "line_16", "line_12", "hook_4", "float_quill", Bait.Bread, 0.4f), ByDock, 900, 0.45f, 0.6f, r));
+            tight.Add(Go(Trip(seed, 29.5, "rod_heron", "reel_osprey", "line_22", "line_10", "hook_12", "float_quill", Bait.Nightcrawler, dep - 0.4f), ByDock, 900, 1, 0.6f, r));
+        }
+        foreach (var t in sum) Console.WriteLine("      " + Say(t));
+        float perHour = 4f * sum.Sum(t => t.Bites) / sum.Count, wrongPerHour = 4f * wrong.Sum(t => t.Bites) / wrong.Count;
+        Check(perHour > 25 && perHour < 110, $"a beginner with worms at the bottom gets {perHour:0} bites an hour");
+        Check(wrongPerHour < perHour * 0.3f, $"with the wrong hook, bait and depth it is {wrongPerHour:0}");
+        Check(sum.Average(t => t.FirstTouch) < 150, $"the first touch comes after {sum.Average(t => t.FirstTouch):0} seconds");
+        float kept = sum.Sum(t => t.Landed) / (float)Math.Max(1, sum.Sum(t => t.Hooked));
+        Check(kept > 0.6f && kept < 0.97f, $"{kept * 100:0}% of the hooked fish are landed with the brake at a sensible setting");
+        // Alone against big fish: the brake decides.
+        foreach (var (name, brake, lo, hi) in new[] { ("closed", 1f, 0f, 0.35f), ("set right", 0.3f, 0.6f, 1f), ("almost open", 0.04f, 0f, 0.7f) })
+        {
+            int won = 0; float secs = 0; const int n = 60; var why = new Dictionary<string, int>();
+            for (int i = 0; i < n; i++) { bool w = Duel("carp", 4.5f, "rod_kodiak", "reel_granite", "line_25", "line_22", "hook_8", brake, r, out float s, out string end); if (w) { won++; secs += s; } why.TryGetValue(end, out int k); why[end] = k + 1; }
+            Check(won / (float)n >= lo && won / (float)n <= hi, $"a 4.5 kg carp with the brake {name}: landed {won * 100 / n}%, in {secs / Math.Max(1, won):0} s ({string.Join(", ", why.Select(x => x.Key + " " + x.Value))})");
+        }
+        foreach (var (k, kg, rod, reel, line, leader, hook, brake) in new[] { ("rainbow", 0.9f, "rod_heron", "reel_creek", "line_18", "line_14", "hook_10", 0.25f), ("bass", 2f, "rod_tamarack", "reel_osprey", "line_22", "line_20", "hook_6", 0.35f), ("perch", 0.2f, "rod_alder", "reel_pebble", "line_16", "line_12", "hook_12", 0.4f), ("crappie", 0.35f, "rod_alder", "reel_pebble", "line_16", "line_12", "hook_10", 0.4f), ("crappie", 0.35f, "rod_alder", "reel_pebble", "line_16", "line_12", "hook_10", 0.2f) })
+        {
+            int won = 0; float secs = 0; var why = new Dictionary<string, int>();
+            for (int i = 0; i < 60; i++) { if (Duel(k, kg, rod, reel, line, leader, hook, brake, r, out float s, out string end)) { won++; secs += s; } why.TryGetValue(end, out int c); why[end] = c + 1; }
+            Console.WriteLine($"      {k} of {kg} kg, brake {brake}: landed {won * 100 / 60}%, in {secs / Math.Max(1, won):0} s ({string.Join(", ", why.Select(x => x.Key + " " + x.Value))})");
+        }
+        Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed.");
+        return bad;
+    }
+
+    /// <summary>One fight off the dock, by somebody who winds when the brake is quiet and never touches its setting.</summary>
+    static bool Duel(string kind, float kg, string rod, string reel, string line, string leader, string hook, float brake, Rand r, out float seconds, out string end)
+    {
+        var own = new OwnReel { Id = reel }; own.FillLine(Shop.Find(Shop.Lines, line));
+        var feet = new Vector3(ByDock.X, Lake.DockHeight, ByDock.Y - 5); var at = new Vector3(ByDock.X, -1.5f, ByDock.Y + 8); var stick = new OwnRod { Id = rod };
+        Vector3 Axis(Vector3 p) { var w = p - feet; w.Y = 0; return Vector3.Normalize(Vector3.Normalize(w) + new Vector3(0, 1.1f, 0)); }
+        var axis = Axis(at); var tip = feet + new Vector3(0, 1.4f, 0) + axis * stick.Kind.Length;
+        var f = new Fight(Species.Find(kind), kg, at, Vector3.Distance(tip, at), stick, own, Shop.Find(Shop.Lines, leader), Shop.Find(Shop.Hooks, hook), r);
+        while (f.Over == Fight.End.None && f.Seconds < 900)
+        {
+            axis = Vector3.Normalize(Vector3.Lerp(axis, Axis(f.At), 3 / 60f)); tip = feet + new Vector3(0, 1.4f, 0) + axis * stick.Kind.Length;
+            f.Step(1 / 60f, tip, axis, feet, f.Slip > 0.02f || f.Load > 0.85f ? 0 : 0.8f, brake);
+            if (f.Nettable(feet) && r.Next() < 0.03f || f.LineOut < stick.Kind.Length * 1.1f && f.Liftable) { seconds = f.Seconds; end = "landed"; return true; }
+        }
+        seconds = f.Seconds; end = f.Over == Fight.End.Broke ? "broke " + f.BrokePart : f.Over.ToString(); return false;
+    }
+}
