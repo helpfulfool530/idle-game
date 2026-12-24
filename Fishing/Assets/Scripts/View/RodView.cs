@@ -57,6 +57,24 @@ namespace Fishing.View
 
         static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
 
+        static Material palm;
+
+        /// <summary>
+        /// The hand that carries a fish of this kind and length at a place before the eyes: a photograph of a palm that the fish lies in, and of a thumb that lies on the fish.
+        /// It belongs to the eyes (x right, y up, z ahead), where the fish is seen from its side with its head to the left.
+        /// </summary>
+        public static GameObject Carry(string kind, float metres, Vector3 at)
+        {
+            var body = FishPicture.Find(kind); if (body == null) return null; if (palm == null) { palm = Art.Leaf("hand", 0.5f, 0, 0, 0, 0); palm.SetFloat("_Vary", 0); palm.SetFloat("_Rough", 0.8f); palm.SetFloat("_Fuller", 0); }
+            // The picture: 580 by 1260 points of 0.359 mm. The belly lies at row 150, the palm's middle in column 352. Small fish lie further forward, so that the thumb leaves their heads free.
+            const float w = 580, h = 1260, size = 0.000359f, belly = 150, middle = 352; var g = body.Girth(0.5f); var s = new Shape(); var n = V(0, 0.45f, -1).normalized; float x0 = at.x - g.ahead * metres + Mathf.Max(0, 0.069f - 0.22f * metres), y0 = at.y + (g.axis - g.deep) * metres;
+            int P(float x, float y, float near) => s.Point(V(x0 + (x - middle) * size, y0 - (y - belly) * size, at.z) * near, n, new Vector2(x / w, 1 - y / h));
+            int i = P(0, 0, 1); P(w, 0, 1); P(w, h, 1); P(0, h, 1); s.Tri(i, i + 1, i + 2); s.Tri(i, i + 2, i + 3);
+            // The thumb with the root of its glove, nearer to the eyes than the fish.
+            float close = 1 - (g.wide * metres + 0.012f) / at.z; i = P(168, 2, close); P(258, 2, close); P(258, 124, close); P(214, 262, close); P(168, 262, close); s.Tri(i, i + 1, i + 2); s.Tri(i, i + 2, i + 3); s.Tri(i, i + 3, i + 4);
+            var hand = Landscape.Still("carrying hand", s.Make("carrying hand", true), palm, null, false); hand.layer = WaterView.HandLayer; return hand;
+        }
+
         /// <summary>A hand in a fingerless glove around a bar along z.</summary>
         static void Fist(Shape glove, Shape skin, Shape sleeve, float bar, int side, Vector3 elbow)
         {

@@ -1,0 +1,11 @@
+{
+ "hand": {"file": "hand_v2_s11.png", "back": "magenta", "crop": [20, 340, 600, 1600], "erase": [[256, 0, 580, 126], [0, 0, 176, 128]], "colour": 0.9},
+ "reed1": {"file": "reed_tule_v1_s11.png", "back": "white", "fit": true, "size": [640, 1344], "foot": 0.55, "specks": 0.0005, "light": 0.62, "tint": [1.02, 1.0, 0.74], "colour": 1.1, "heads": [0.62, 0.74, 0.95]},
+ "reed2": {"file": "reed_tule_bent_v1_s23.png", "back": "white", "fit": true, "size": [640, 1344], "foot": 0.55, "specks": 0.0005, "light": 0.62, "tint": [1.02, 1.0, 0.74], "colour": 1.1, "heads": [0.62, 0.74, 0.95]},
+ "reed3": {"file": "reed_cattail_v1_s11.png", "back": "white", "fit": true, "size": [640, 1344], "foot": 0.55, "specks": 0.0005, "light": 0.55, "tint": [1.0, 1.0, 0.72], "colour": 1.0, "heads": [0.62, 0.74, 0.95]},
+ "reed4": {"file": "reed_cattail_young_v1_s11.png", "back": "white", "fit": true, "size": [640, 1344], "foot": 0.55, "specks": 0.0005, "light": 0.55, "tint": [1.0, 1.0, 0.72], "colour": 1.0, "heads": [0.62, 0.74, 0.95]},
+ "weed": {"file": "weed_v1_s11.png", "back": "white", "fit": true, "size": [704, 1280], "specks": 0.0005, "light": 0.8, "tint": [1, 1, 0.85]},
+ "lily": {"file": "lily_v2_s11.png", "back": "white", "fit": true, "size": [768, 768], "specks": 0.05, "light": 0.72, "colour": 0.92},
+ "face1": {"file": "face_man_v1_s11.png", "back": "grey", "size": [624, 768]},
+ "face2": {"file": "face_woman_v1_s11.png", "back": "grey", "size": [624, 768], "erase": [[592, 715, 700, 880], [135, 360, 160, 400], [695, 365, 722, 405]]}
+}

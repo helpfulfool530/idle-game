@@ -62,10 +62,10 @@ Shader "Fishing/Ground"
                 float patch = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, i.pos.xz * 0.021).r;
                 c.rgb *= 0.72 + 0.56 * patch;
                 // The bank is dark and shining where the water has reached it.
-                float wet = max(_Air.w * 0.8, smoothstep(0.17 + 0.1 * patch, 0.02, i.pos.y));
+                float wet = max(_Air.w * 0.8, smoothstep(0.26 + 0.12 * patch, 0.06, i.pos.y));
                 c.rgb *= lerp(1, 0.5, wet);
                 if (i.pos.y < 0) c.rgb = lerp(c.rgb, c.rgb * float3(0.75, 0.9, 0.55) + float3(0.008, 0.012, 0.003), smoothstep(0, -0.8, i.pos.y));
-                float3 col = LitBy(i.pos, n, view, c.rgb, lerp(0.93, 0.45, wet), 1, 0);
+                float3 col = LitBy(i.pos, n, view, c.rgb, lerp(0.93, 0.7, wet), 1, 0);
                 return half4(InAir(col, i.pos), 1);
             }
             ENDHLSL

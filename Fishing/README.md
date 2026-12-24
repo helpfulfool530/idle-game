@@ -27,9 +27,10 @@ Cedar Hollow Lake, a made-up lake in the Cascade foothills, fished with a float.
 | `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `World` is what all share), `Save`, `Party` and `Router` (fishing together) |
 | `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape`, `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Menu`, `Sound`, `MateView` and `Company` (the other anglers), `Tour` (plays by itself from a list of steps) |
 | `Assets/Resources/Shaders/` | Sky, ground, water, plants and things, fish, line. They share `Common.hlsl` |
-| `Assets/Resources/Art/` | Leaves and reeds painted by `Tools/art/plants.py` |
+| `Assets/Resources/Art/` | Leaves painted by `Tools/art/plants.py`; reeds, water weed, lily pads, the carrying hand and the other anglers' faces, made with FLUX and cut out by `Tools/art/cutouts.py` |
+| `Assets/Resources/Fish/` | The 11 fish: for each a tracing (`.json`), its colours, its outline and its scales, made by `Tools/art/fish.py`. Where the pictures come from: `Tools/art/fish-sources.md` |
 | `Assets/Editor/` | `Build` (settings and builds), `KitMaker` (turns the downloaded scenery into game assets) |
-| `Tools/art/` | `assets.json` lists the free models and textures (all CC0), `fetch.py` downloads them, `lighten.py` makes trees light enough to draw |
+| `Tools/art/` | `assets.json` lists the free models and textures (all CC0), `fetch.py` downloads them, `lighten.py` makes trees light enough to draw, `plants.py`, `cutouts.py` and `fish.py` make the pictures in `Assets/Resources` |
 | `Tools/check/` | Simulated anglers, without Unity |
 | `Tools/local/` | Scripts for building and testing on a PC |
 
@@ -44,6 +45,7 @@ Fishing/Tools/local/build.sh fresh            # the first time, and after change
 Fishing/Tools/local/build.sh                  # after changes to code
 Fishing/Tools/local/look.sh                   # the game walks around the lake by itself and takes pictures
 Fishing/Tools/local/friends.sh                # two games at once, one the guest of the other
+Fishing/Tools/local/keep.sh                   # copies a good build to ~/Games/CedarHollow and puts it in the desktop's menu
 dotnet run --project Fishing/Tools/check -c Release          # bites, fights and the lake, with simulated anglers
 dotnet run --project Fishing/Tools/check -c Release party    # fishing together, over real connections
 dotnet run --project Fishing/Tools/check -c Release days 6   # an ordinary player's first days: money and wear

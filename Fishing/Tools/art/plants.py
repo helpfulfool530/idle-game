@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paints the leaves that the game's own plants wear: a fir bough, a fern, grass, reeds, water weed and a lily pad.
+"""Paints the leaves that the game's own plants wear: fir boughs, a fern, grass and sedge. Reeds, water weed and lily pads: cutouts.py.
 
     python3 Tools/art/plants.py Assets/Resources/Art
 
@@ -126,7 +126,7 @@ def fern(out):
     finish(im, w, h, 'fern', out)
 
 
-def blades(out, name, seed, count, width, dark, light, lean, tall=(0.55, 1.0), heads=False):
+def blades(out, name, seed, count, width, dark, light, lean, tall=(0.55, 1.0)):
     w, h = 512, 512
     im, d = canvas(w, h); r = random.Random(seed); W, H = w * S, h * S
     for k in range(count):
@@ -140,45 +140,7 @@ def blades(out, name, seed, count, width, dark, light, lean, tall=(0.55, 1.0), h
             c = mix(base, tip, i / m)
             d.polygon([left[i], right[i], right[i + 1], left[i + 1]], fill=c + (255,))
             d.line([((left[i][0] + right[i][0]) / 2, left[i][1]), ((left[i + 1][0] + right[i + 1][0]) / 2, left[i + 1][1])], fill=mix(c, (255, 255, 220), 0.16) + (255,), width=max(1, int(0.8 * S)))
-        if heads and k % 4 == 0:
-            cx, y = x + b * 0.8, H - top * 0.9
-            d.rounded_rectangle([cx - 6 * S, y - 34 * S, cx + 6 * S, y + 34 * S], 6 * S, fill=(88, 56, 32, 255))
     finish(im, w, h, name, out)
-
-
-def weed(out):
-    w, h = 256, 512
-    im, d = canvas(w, h); r = random.Random(8); W, H = w * S, h * S
-    for k in range(7):
-        x0 = W * r.uniform(0.2, 0.8); top = H * r.uniform(0.6, 0.97); ph = r.uniform(0, 6); n = 34
-        dark, light = (40, 58, 20), (104, 122, 48)
-        P = lambda t: (x0 + math.sin(ph + t * 4) * W * 0.05 * t * 2, H - top * t)
-        for i in range(n, 0, -1):
-            t = i / n; x, y = P(t); l = 24 * S * (1 - t * 0.55)
-            for a in (-0.35, -0.9, math.pi + 0.35, math.pi + 0.9):
-                a += r.gauss(0, 0.15); c = mix(dark, light, min(1, max(0, 0.2 + 0.6 * t + r.gauss(0, 0.12))))
-                for q in range(-2, 3):
-                    d.line([(x, y), (x + math.cos(a + q * 0.13) * l, y + math.sin(a + q * 0.13) * l)], fill=c + (255,), width=int(1.2 * S))
-        d.line([P(i / 30) for i in range(31)], fill=(86, 92, 40, 255), width=int(2.4 * S))
-    finish(im, w, h, 'weed', out)
-
-
-def lily(out):
-    w = h = 256
-    im, d = canvas(w, h); W = w * S; c = W / 2; R = W * 0.47
-    pts = [(c, c)] + [(c + math.cos(a) * R * (1 + 0.012 * math.sin(a * 9)), c + math.sin(a) * R * (1 + 0.012 * math.sin(a * 9))) for a in np.linspace(0.16, 2 * math.pi - 0.16, 120)]
-    d.polygon(pts, fill=(70, 104, 38, 255))
-    r = random.Random(3)
-    for k in range(22):
-        a = 0.25 + (2 * math.pi - 0.5) * k / 21
-        for j in range(20):
-            t0, t1 = j / 20, (j + 1) / 20
-            d.line([(c + math.cos(a) * R * 0.97 * t0, c + math.sin(a) * R * 0.97 * t0), (c + math.cos(a) * R * 0.97 * t1, c + math.sin(a) * R * 0.97 * t1)], fill=mix((118, 142, 66), (76, 108, 40), t1) + (255,), width=max(1, int((2.6 - 2 * t0) * S)))
-    for k in range(260):
-        a, q = r.uniform(0.2, 6.08), R * math.sqrt(r.random()) * 0.96; s = r.uniform(1, 5) * S
-        x, y = c + math.cos(a) * q, c + math.sin(a) * q
-        d.ellipse([x - s, y - s, x + s, y + s], fill=mix((66, 98, 35), (84, 114, 45), r.random()) + (255,))
-    finish(im, w, h, 'lily', out)
 
 
 if __name__ == '__main__':
@@ -188,6 +150,3 @@ if __name__ == '__main__':
     fern(out)
     blades(out, 'grass', 5, 150, 3.0, (52, 76, 26), (142, 158, 74), 0.13, (0.35, 1.0))
     blades(out, 'sedge', 6, 90, 4.0, (44, 70, 26), (120, 146, 62), 0.09, (0.5, 1.0))
-    blades(out, 'reed', 7, 26, 6.0, (58, 78, 30), (134, 146, 70), 0.05, (0.7, 1.0), heads=True)
-    weed(out)
-    lily(out)

@@ -10,7 +10,7 @@ namespace Fishing.View
     {
         public readonly Mate Who; readonly GameObject root = new GameObject("mate"); readonly Transform body, head, float_; readonly Transform[] thigh = new Transform[2], shin = new Transform[2], boot = new Transform[2], upper = new Transform[2], fore = new Transform[2], hand = new Transform[2];
         readonly Shape rodShape = new Shape(); readonly Mesh rod = new Mesh { name = "mate rod" }, line = new Mesh { name = "mate line" }; readonly Text name; FishBody fish; readonly List<Vector3> p = new List<Vector3>(), path = new List<Vector3>(), nodes = new List<Vector3>(); readonly List<float> thick = new List<float>(); readonly List<Color> c = new List<Color>(); readonly List<int> t = new List<int>(); float stride, yaw, bend, height; Vector3 feet; bool begun; Doing before;
-        static readonly Color[] jackets = { new Color(0.30f, 0.10f, 0.08f), new Color(0.09f, 0.16f, 0.26f), new Color(0.34f, 0.24f, 0.09f), new Color(0.12f, 0.20f, 0.12f) };
+        static readonly Color[] jackets = { new Color(0.27f, 0.11f, 0.09f), new Color(0.13f, 0.17f, 0.23f), new Color(0.30f, 0.23f, 0.12f), new Color(0.14f, 0.19f, 0.13f) };
 
         static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
 
@@ -21,18 +21,43 @@ namespace Fishing.View
             // A limb is one metre long and gets its length from the bones.
             Shape Limb(float a, float b) { var s = new Shape(); s.Tube(new[] { V(0, -0.02f, 0), V(0, 0.03f, 0), V(0, 0.35f, 0), V(0, 0.97f, 0), V(0, 1.02f, 0) }, new[] { a * 0.6f, a, (a + b) * 0.53f, b, b * 0.6f }, 10, 1, 1, true); return s; }
             body = new GameObject("body").transform; body.SetParent(root.transform, false);
-            var torso = new Shape(); torso.Tube(new[] { V(0, -0.06f, 0), V(0, 0.02f, 0), V(0, 0.18f, 0.005f), V(0, 0.36f, 0.01f), V(0, 0.48f, 0), V(0, 0.545f, -0.005f), V(0, 0.60f, 0.005f) }, new[] { 0.150f, 0.168f, 0.165f, 0.182f, 0.165f, 0.09f, 0.072f }, 16, 1, 1, true); for (int i = 0; i < torso.P.Count; i++) torso.P[i] = V(torso.P[i].x * 1.18f, torso.P[i].y, torso.P[i].z * 0.78f); Part("coat", torso, coat, body);
+            var torso = new Shape(); torso.Tube(new[] { V(0, -0.06f, 0), V(0, 0.02f, 0), V(0, 0.18f, 0.005f), V(0, 0.36f, 0.01f), V(0, 0.48f, 0), V(0, 0.545f, -0.005f), V(0, 0.60f, 0.005f) }, new[] { 0.150f, 0.168f, 0.165f, 0.182f, 0.165f, 0.09f, 0.072f }, 16, 1, 1, true); for (int i = 0; i < torso.P.Count; i++) torso.P[i] = V(torso.P[i].x * Mathf.Lerp(1.18f, 1.30f, M.Smooth(0.2f, 0.42f, torso.P[i].y)), torso.P[i].y, torso.P[i].z * 0.78f); Part("coat", torso, coat, body);
             var vest = new Shape(); foreach (int q in new[] { -1, 1 }) for (int k = 0; k < 2; k++) vest.Box(V(q * 0.095f, 0.10f + 0.19f * k, 0.135f), V(0.115f, 0.11f, 0.05f), Quaternion.Euler(0, q * 14, 0)); Part("pockets", vest, cap, body);
-            head = new GameObject("head").transform; head.SetParent(body, false); head.localPosition = V(0, 0.61f, 0.01f); var face = new Shape(); face.Tube(new[] { V(0, -0.05f, 0), V(0, 0.02f, 0.005f), V(0, 0.06f, 0.012f), V(0, 0.12f, 0.012f), V(0, 0.19f, 0.004f), V(0, 0.235f, 0) }, new[] { 0.052f, 0.056f, 0.075f, 0.086f, 0.085f, 0.03f }, 14, 1, 1, true); face.Tube(new[] { V(0, 0.135f, 0.09f), V(0, 0.10f, 0.112f), V(0, 0.09f, 0.09f) }, new[] { 0.008f, 0.014f, 0.006f }, 7); Part("face", face, skin, head);
-            var hat = new Shape(); hat.Tube(new[] { V(0, 0.145f, 0), V(0, 0.15f, 0), V(0, 0.20f, 0), V(0, 0.245f, -0.003f), V(0, 0.262f, -0.005f) }, new[] { 0.088f, 0.0935f, 0.093f, 0.066f, 0.012f }, 16, 1, 1, true); hat.Box(V(0, 0.152f, 0.115f), V(0.135f, 0.008f, 0.09f), Quaternion.Euler(9, 0, 0)); Part("cap", hat, cap, head);
+            head = new GameObject("head").transform; head.SetParent(body, false); head.localPosition = V(0, 0.61f, 0.01f); Head(who.Id % 2, head);
+            var hat = new Shape(); hat.Tube(new[] { V(0, 0.145f, 0), V(0, 0.15f, 0), V(0, 0.20f, 0), V(0, 0.245f, -0.003f), V(0, 0.262f, -0.005f) }, new[] { 0.088f, 0.0935f, 0.093f, 0.066f, 0.012f }, 16, 1, 1, true); hat.Box(V(0, 0.152f, 0.125f), V(0.135f, 0.006f, 0.085f), Quaternion.Euler(9, 0, 0)); Part("cap", hat, cap, head).localPosition = V(0, 0.010f, 0.002f);
             for (int i = 0; i < 2; i++)
             {
                 thigh[i] = Part("thigh", Limb(0.088f, 0.066f), trousers, root.transform); shin[i] = Part("shin", Limb(0.072f, 0.064f), rubber, root.transform); var b = new Shape(); b.Box(V(0, 0.045f, 0.05f), V(0.10f, 0.09f, 0.27f), Quaternion.identity); boot[i] = Part("boot", b, rubber, root.transform);
-                upper[i] = Part("upper arm", Limb(0.062f, 0.050f), coat, root.transform); fore[i] = Part("forearm", Limb(0.051f, 0.038f), coat, root.transform); var h = new Shape(); h.Tube(new[] { V(0, 0, -0.05f), V(0, 0, -0.03f), V(0, 0, 0.03f), V(0, 0, 0.05f) }, new[] { 0.02f, 0.038f, 0.038f, 0.02f }, 10, 1, 1, true); hand[i] = Part("hand", h, skin, root.transform);
+                var arm = new Shape(); arm.Tube(new[] { V(0, -0.20f, 0), V(0, -0.17f, 0), V(0, -0.09f, 0), V(0, 0.02f, 0), V(0, 0.12f, 0), V(0, 0.45f, 0), V(0, 0.97f, 0), V(0, 1.02f, 0) }, new[] { 0.016f, 0.042f, 0.064f, 0.073f, 0.071f, 0.060f, 0.050f, 0.030f }, 14, 1, 1, true); upper[i] = Part("upper arm", arm, coat, root.transform); fore[i] = Part("forearm", Limb(0.051f, 0.038f), coat, root.transform); var h = new Shape(); h.Tube(new[] { V(0, 0, -0.05f), V(0, 0, -0.03f), V(0, 0, 0.03f), V(0, 0, 0.05f) }, new[] { 0.02f, 0.038f, 0.038f, 0.02f }, 10, 1, 1, true); hand[i] = Part("hand", h, skin, root.transform);
             }
             rod.MarkDynamic(); line.MarkDynamic(); Landscape.Still("rod", rod, Art.Plain(new Color(0.04f, 0.05f, 0.055f), 0.3f), root.transform); Landscape.Still("line", line, Art.Line(new Color(0.8f, 0.84f, 0.8f, 1)), root.transform, false);
             var f = new Shape(); f.Tube(new[] { V(0, -0.12f, 0), V(0, -0.05f, 0), V(0, 0.01f, 0) }, new[] { 0.002f, 0.006f, 0.003f }, 8, 1, 1, true); float_ = Part("float", f, Art.Plain(new Color(0.13f, 0.17f, 0.11f), 0.4f), root.transform); f = new Shape(); f.Tube(new[] { V(0, 0.01f, 0), V(0, 0.075f, 0) }, new[] { 0.003f, 0.0028f }, 8, 1, 1, true); Part("tip", f, Art.Plain(new Color(1.6f, 0.34f, 0.05f), 0.5f), float_);
             name = Ui.Shadowed(Ui.Label(labels, new Vector2(0, 0), 0, 0, 260, 30, who.Name, 20, Ui.Paper, TextAnchor.LowerCenter, Ui.Bold)); name.rectTransform.pivot = new Vector2(0.5f, 0);
+        }
+
+        /// <summary>A head that wears a portrait: the front looks through the picture, the ears lie on the sides, and hair goes around the back.</summary>
+        static void Head(int which, Transform to)
+        {
+            // Height of each ring above the neck, half its width, and how far it reaches to the front and the back.
+            float[] y = { -0.07f, -0.03f, 0.000f, 0.010f, 0.018f, 0.032f, 0.045f, 0.055f, 0.066f, 0.075f, 0.082f, 0.090f, 0.100f, 0.112f, 0.122f, 0.131f, 0.140f, 0.150f, 0.170f, 0.195f, 0.220f, 0.235f }, w = { 0.060f, 0.056f, 0.050f, 0.049f, 0.050f, 0.057f, 0.061f, 0.064f, 0.066f, 0.067f, 0.068f, 0.069f, 0.070f, 0.071f, 0.072f, 0.072f, 0.072f, 0.0725f, 0.072f, 0.066f, 0.045f, 0.018f }, f = { 0.052f, 0.046f, 0.050f, 0.072f, 0.083f, 0.087f, 0.087f, 0.089f, 0.088f, 0.087f, 0.087f, 0.086f, 0.086f, 0.085f, 0.085f, 0.086f, 0.090f, 0.092f, 0.092f, 0.082f, 0.054f, 0.020f }, bk = { 0.060f, 0.056f, 0.056f, 0.058f, 0.060f, 0.066f, 0.072f, 0.077f, 0.082f, 0.085f, 0.087f, 0.089f, 0.092f, 0.094f, 0.096f, 0.097f, 0.097f, 0.097f, 0.095f, 0.086f, 0.058f, 0.020f };
+            const float point = 0.000259f, chin = 0.018f; float low = which == 0 ? 878 : 858, middle = which == 0 ? 416 : 418; float G(float d, float s) => Mathf.Exp(-d * d / (2 * s * s)); var s0 = new Shape();
+            void Part(float from, float till, int around, bool hair)
+            {
+                int first = s0.P.Count; for (int j = 0; j < y.Length; j++) for (int i = 0; i <= around; i++)
+                {
+                    float a = Mathf.Lerp(from, till, i / (float)around), x = w[j] * Mathf.Sin(a * Mathf.Deg2Rad), z = Mathf.Cos(a * Mathf.Deg2Rad) * (Mathf.Abs(a) < 90 ? f[j] : bk[j]);
+                    if (Mathf.Abs(a) < 70)
+                    {
+                        float nose = Mathf.Lerp(0.004f, 0.021f, Mathf.InverseLerp(0.128f, 0.086f, y[j])) * M.Smooth(0.070f, 0.080f, y[j]) * M.Smooth(0.138f, 0.122f, y[j]);
+                        z += nose * G(x, Mathf.Lerp(0.0075f, 0.0115f, Mathf.InverseLerp(0.12f, 0.085f, y[j]))) - 0.007f * (G(x - 0.031f, 0.011f) + G(x + 0.031f, 0.011f)) * G(y[j] - 0.131f, 0.008f) + 0.003f * G(x, 0.02f) * G(y[j] - 0.057f, 0.008f);
+                    }
+                    float px = middle + x / point, py = low - (y[j] - chin) / point; float off = Mathf.Abs(a) - 72; if (off > 0) px = middle + Mathf.Sign(a) * (w[j] * Mathf.Sin(72 * Mathf.Deg2Rad) / point + off * 2.6f); if (hair) { if (y[j] > 0.04f) { px = middle + (a - 180) * 1.6f; py = 95 + 40 * (0.24f - y[j]) / 0.2f; } else { px = middle + (a - 180) * 0.8f; py = 960; } }
+                    s0.Point(new Vector3(x, y[j], z), Vector3.up, new Vector2(Mathf.Clamp(px, 6, 826) / 832, 1 - Mathf.Clamp(py, 6, 1010) / 1024));
+                }
+                int row = around + 1; for (int j = 0; j + 1 < y.Length; j++) for (int i = 0; i < around; i++) { int k = first + j * row + i; s0.Tri(k, k + 1, k + row); s0.Tri(k + 1, k + row + 1, k + row); }
+            }
+            Part(-104, 104, 64, false); Part(104, 256, 16, true); var m = s0.Make("head"); m.RecalculateNormals(); if (Vector3.Dot(m.normals[15 * 65 + 32], Vector3.forward) < 0) { var tri = m.triangles; for (int i = 0; i < tri.Length; i += 3) (tri[i], tri[i + 1]) = (tri[i + 1], tri[i]); m.triangles = tri; m.RecalculateNormals(); }
+            var skin = Art.Thing(Art.Picture(which == 0 ? "face1" : "face2"), null, 0.7f); skin.SetFloat("_Vary", 0); Landscape.Still("face", m, skin, to);
         }
 
         static void Bone(Transform b, Vector3 from, Vector3 to) { var d = to - from; b.SetPositionAndRotation(from, Quaternion.FromToRotation(Vector3.up, d)); b.localScale = new Vector3(1, d.magnitude, 1); }

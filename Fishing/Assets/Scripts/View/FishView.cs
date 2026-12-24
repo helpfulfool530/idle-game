@@ -29,6 +29,9 @@ namespace Fishing.View
 
         static readonly Dictionary<string, Mesh> shapes = new Dictionary<string, Mesh>(); static readonly Dictionary<string, Material> skins = new Dictionary<string, Material>();
 
+        /// <summary>Makes every kind before the game begins: unpacking the pictures of a fish takes a tenth of a second, which would show in the middle of a bite.</summary>
+        public static void Ready() { foreach (var id in looks.Keys) { Shape(id); Skin(id); } foreach (var p in new[] { "hand", "face1", "face2" }) Art.Picture(p); }
+
         public static Mesh Shape(string id)
         {
             if (shapes.TryGetValue(id, out var m)) return m; if (FishPicture.Find(id) is FishPicture picture) return shapes[id] = picture.Body();
@@ -119,6 +122,8 @@ namespace Fishing.View
         public float wide = 0.55f;
         /// <summary>The fin behind the gills: x, y, x, y and so on. The first two points are its root.</summary>
         public float[] pectoral;
+        /// <summary>The fin under the belly in the same way, where the picture shows one of the pair.</summary>
+        public float[] pelvic;
 
         static readonly Dictionary<string, FishPicture> all = new Dictionary<string, FishPicture>(); string id;
 
@@ -127,29 +132,47 @@ namespace Fishing.View
             if (all.TryGetValue(id, out var f)) return f; var t = Resources.Load<TextAsset>("Fish/" + id); f = t == null ? null : JsonUtility.FromJson<FishPicture>(t.text); if (f != null) f.id = id; if (f?.top == null || f.top.Length < 4 || f.bottom.Length != f.top.Length) f = null; return all[id] = f;
         }
 
+        /// <summary>The body at one place between the root of the tail (0) and the snout (1), as shares of the whole length: how far ahead of the middle, how high its axis lies, half its depth and half its width.</summary>
+        public (float ahead, float axis, float deep, float wide) Girth(float t)
+        {
+            int n = top.Length; float whole = x1 - x0, mid = 0, most = 0; for (int i = 0; i < n; i++) { most = Mathf.Max(most, bottom[i] - top[i]); mid += (top[i] + bottom[i]) / 2 / n; }
+            int k = Mathf.Clamp(Mathf.RoundToInt(t * (n - 1)), 0, n - 1); float deep = bottom[k] - top[k]; return ((Mathf.Lerp(body0, body1, t) - x0) / whole - 0.5f, (mid - (top[k] + bottom[k]) / 2) / whole, deep / whole / 2, wide * most / whole / 2 * Mathf.Pow(deep / most, 0.72f));
+        }
+
         public Mesh Body()
         {
             int n = top.Length; float whole = x1 - x0, mid = 0, most = 0; for (int i = 0; i < n; i++) { most = Mathf.Max(most, bottom[i] - top[i]); mid += (top[i] + bottom[i]) / 2 / n; }
             float Z(float px) => (px - x0) / whole - 0.5f; float Y(float py) => (mid - py) / whole; Vector2 At(float px, float py) => new Vector2(px / w, 1 - py / h);
-            float Read(float[] a, float t) { t = Mathf.Clamp01(t) * (n - 1); int i = Mathf.Min((int)t, n - 2); return Mathf.Lerp(a[i], a[i + 1], t - i); } float Half(float t) { float deep = (Read(bottom, t) - Read(top, t)) / most; return wide * most / whole / 2 * Mathf.Pow(Mathf.Max(0, deep), 0.72f) * Mathf.Lerp(0.45f, 1, M.Smooth(0, 0.55f, t)); }
+            float Read(float[] a, float t) { t = Mathf.Clamp01(t) * (n - 1); int i = Mathf.Min((int)t, n - 2); return Mathf.Lerp(a[i], a[i + 1], t - i); } float Half(float t) { float deep = (Read(bottom, t) - Read(top, t)) / most; return wide * most / whole / 2 * Mathf.Pow(Mathf.Max(0, deep), 0.72f) * Mathf.Lerp(0.45f, 1, M.Smooth(0, 0.55f, t)) * Mathf.Lerp(0.2f, 1, M.Smooth(0, 0.09f, t)); }
             var s = new Shape(); var fin = new List<Vector2>(); const int rings = 48, around = 28;
             for (int i = 0; i <= rings; i++)
             {
                 // More rings toward the head, where the shape turns quickly.
                 float t = 1 - Mathf.Pow(1 - i / (float)rings, 1.35f), px = Mathf.Lerp(body0, body1, t), a0 = Read(top, t), b0 = Read(bottom, t), c = (a0 + b0) / 2, tall = (b0 - a0) / 2, half = Half(t);
-                for (int j = 0; j <= around; j++) { float a = j * Mathf.PI * 2 / around, x = Mathf.Sin(a), y = Mathf.Cos(a); s.Point(new Vector3(x * half, Y(c - y * tall), Z(px)), Vector3.up, At(px, c - y * tall * 0.955f)); fin.Add(Vector2.zero); }
+                for (int j = 0; j <= around; j++) { float a = j * Mathf.PI * 2 / around, x = Mathf.Sin(a), y = Mathf.Cos(a); s.Point(new Vector3(x * half, Y(c - y * tall * 1.015f), Z(px)), Vector3.up, At(px, c - y * tall * 0.95f)); fin.Add(Vector2.zero); }
             }
             int row = around + 1; for (int i = 0; i < rings; i++) for (int j = 0; j < around; j++) { int a = i * row + j; s.Tri(a, a + row, a + 1); s.Tri(a + 1, a + row, a + row + 1); }
             for (int i = 0; i <= rings; i++) for (int j = 0; j <= around; j++) { int up = Mathf.Min(i + 1, rings), dn = Mathf.Max(i - 1, 0), jn = (j + 1) % around, jp = (j + around - 1) % around; var along = s.P[up * row + j] - s.P[dn * row + j]; var over = s.P[i * row + jn] - s.P[i * row + jp]; var q = Vector3.Cross(over, along); s.N[i * row + j] = q.sqrMagnitude > 1e-12f ? q.normalized : i == rings ? Vector3.forward : Vector3.back; if (Vector3.Dot(s.N[i * row + j], new Vector3(s.P[i * row + j].x, 0, 0)) < 0) s.N[i * row + j] = -s.N[i * row + j]; }
-            // All the other fins stand in the middle: one sheet with the whole picture, of which the body hides its own part.
-            const int steps = 30; int first = s.P.Count; for (int i = 0; i <= steps; i++) { float px = w * i / (float)steps; s.Point(new Vector3(0, Y(h), Z(px)), Vector3.right, At(px, h)); s.Point(new Vector3(0, Y(0), Z(px)), Vector3.right, At(px, 0)); fin.Add(Vector2.right); fin.Add(Vector2.right); }
-            for (int i = 0; i < steps; i++) { int a = first + i * 2; s.Tri(a, a + 1, a + 2); s.Tri(a + 2, a + 1, a + 3); }
-            if (pectoral != null && pectoral.Length >= 6)
+            // How far the skin is from the middle at a place of the picture.
+            float Skin(Vector2 q) { float t = Mathf.InverseLerp(body0, body1, q.x), a0 = Read(top, t), b0 = Read(bottom, t), y = Mathf.Clamp((q.y - (a0 + b0) / 2) / Mathf.Max(1, (b0 - a0) / 2), -1, 1); return Half(t) * Mathf.Max(0.3f, Mathf.Sqrt(1 - y * y)); }
+            bool Hangs(float[] f) { if (f == null || f.Length < 6) return false; for (int i = 0; i < f.Length; i += 2) if (f[i + 1] > Read(bottom, Mathf.InverseLerp(body0, body1, f[i])) + most * 0.04f) return true; return false; }
+            // The fins that are single stand in the middle: one sheet with the whole picture, of which the body hides its own part. Below the belly it leaves out the fins that are pairs.
+            var pairs = new List<Vector2>(); var columns = new List<float>(); const int steps = 40; for (int i = 0; i <= steps; i++) columns.Add(w * i / (float)steps);
+            foreach (var f in new[] { pectoral, pelvic }) if (Hangs(f)) { float lo = f[0], hi = f[0]; for (int i = 0; i < f.Length; i += 2) { lo = Mathf.Min(lo, f[i]); hi = Mathf.Max(hi, f[i]); } lo -= w * 0.004f; hi += w * 0.004f; pairs.Add(new Vector2(lo, hi)); columns.AddRange(new[] { lo - 0.1f, lo, hi, hi + 0.1f }); }
+            columns.Sort(); int first = s.P.Count, last = columns.Count - 1;
+            foreach (float px in columns) { float low = h; foreach (var q in pairs) if (px >= q.x && px <= q.y) low = Mathf.Lerp(Read(top, Mathf.InverseLerp(body0, body1, px)), Read(bottom, Mathf.InverseLerp(body0, body1, px)), 0.85f); s.Point(new Vector3(0, Y(low), Z(px)), Vector3.right, At(px, low)); s.Point(new Vector3(0, Y(0), Z(px)), Vector3.right, At(px, 0)); fin.Add(Vector2.right); fin.Add(Vector2.right); }
+            for (int i = 0; i < last; i++) { int a = first + i * 2; s.Tri(a, a + 1, a + 2); s.Tri(a + 2, a + 1, a + 3); }
+            // The fins that are pairs grow out of the skin on both sides and point outward a little.
+            void Pair(float[] f, float outward)
+            {
+                if (f == null || f.Length < 6) return; int k = f.Length / 2; var a = new Vector2(f[0], f[1]); var b = new Vector2(f[2], f[3]); var hinge = (b - a).normalized; float along = Mathf.Sqrt(1 - outward * outward);
                 foreach (int side in new[] { -1, 1 })
                 {
-                    int k = pectoral.Length / 2; var a = new Vector2(pectoral[0], pectoral[1]); var b = new Vector2(pectoral[2], pectoral[3]); var hinge = (b - a).normalized; float at = Half(Mathf.InverseLerp(body0, body1, (a.x + b.x) / 2)) * 0.93f; first = s.P.Count;
-                    for (int i = 0; i < k; i++) { var q = new Vector2(pectoral[2 * i], pectoral[2 * i + 1]); var from = q - a; var on = a + hinge * Vector2.Dot(from, hinge); var off = q - on; var p = on + off * 0.86f; s.Point(new Vector3(side * (at + off.magnitude / whole * 0.5f), Y(p.y), Z(p.x)), new Vector3(side, 0.2f, 0.3f).normalized, At(q.x, q.y)); fin.Add(Vector2.right); } for (int i = 1; i + 1 < k; i++) s.Tri(first, first + i, first + i + 1);
+                    int start = s.P.Count; for (int i = 0; i < k; i++) { var q = new Vector2(f[2 * i], f[2 * i + 1]); var on = a + hinge * Mathf.Clamp(Vector2.Dot(q - a, hinge), 0, (b - a).magnitude); var off = q - on; var p = on + off * along; s.Point(new Vector3(side * (Skin(on) * 0.94f + off.magnitude / whole * outward), Y(p.y), Z(p.x)), new Vector3(side, 0.2f, 0.3f).normalized, At(q.x, q.y)); fin.Add(Vector2.right); }
+                    for (int i = 1; i + 1 < k; i++) if (side > 0 == Vector3.Cross(s.P[start + i] - s.P[start], s.P[start + i + 1] - s.P[start]).x > 0) s.Tri(start, start + i, start + i + 1); else s.Tri(start, start + i + 1, start + i);
                 }
+            }
+            Pair(pectoral, 0.45f); if (Hangs(pelvic)) Pair(pelvic, 0.3f);
             var m = s.Make(id); m.SetUVs(1, fin); return m;
         }
 

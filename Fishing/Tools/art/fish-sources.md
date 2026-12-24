@@ -1,0 +1,38 @@
+# Where the fish come from
+
+Every picture here is in the public domain or CC0. The licences were read on the page of each picture at Wikimedia Commons on 23 December 2026, and where it names one, the origin is given too. Nothing is used that is only free to look at.
+
+`fish.py` turns the pictures into the files in `Assets/Resources/Fish`; `fish.json` holds the tracings.
+
+## Photographs used as they are
+
+Cut out, levelled and graded only. All five were taken by Sam Stukel, U.S. Fish and Wildlife Service, at the Gavins Point National Fish Hatchery in Yankton, South Dakota. As work of the U.S. government they are in the public domain.
+
+| Fish | Picture | Origin | Licence |
+|---|---|---|---|
+| bass (largemouth bass) | [Largemouth Bass on Black](https://commons.wikimedia.org/wiki/File:Largemouth_Bass_on_Black.jpg) | [Flickr 52812052681](https://www.flickr.com/photos/51986662@N05/52812052681/) | Public domain (US FWS) |
+| bluegill | [Bluegill Sunfish (52018564875)](https://commons.wikimedia.org/wiki/File:Bluegill_Sunfish_(Lepomis_macrochirus)_(52018564875).jpg) | [Flickr 52018564875](https://www.flickr.com/photos/usfwsmtnprairie/52018564875) | Public domain (US FWS) |
+| crappie (black crappie) | [Black Crappie on Black](https://commons.wikimedia.org/wiki/File:Black_Crappie_on_Black.jpg) | [Flickr 52812247109](https://www.flickr.com/photos/51986662@N05/52812247109/) | Public domain (Public Domain Mark at the source) |
+| perch (yellow perch) | [Yellow Perch (51798088037)](https://commons.wikimedia.org/wiki/File:Yellow_Perch_(Perca_flavescens)_(51798088037).jpg) | [Flickr 51798088037](https://www.flickr.com/photos/usfwsmtnprairie/51798088037) | Public domain (US FWS) |
+| rainbow (rainbow trout) | [Regenbogenforelle, Seitenansicht 1](https://commons.wikimedia.org/wiki/File:Regenbogenforelle_(Oncorhynchus_mykiss)_Seitenansicht_1.jpg) | [Flickr 53921272874](https://www.flickr.com/photos/usfwsmtnprairie/53921272874/) | Public domain (US FWS) |
+
+## Pictures that FLUX made from free references
+
+No free photograph shows these fish from the side with their fins spread. FLUX, run locally, made a studio picture of each from the references named here: the first gives the outline and the fins, the second the skin. Each result was compared with its references.
+
+| Fish | Reference for the outline | Reference for the skin |
+|---|---|---|
+| shiner (redside shiner) | [Drawing, California Fish and Game](https://commons.wikimedia.org/wiki/File:Richardsonius_balteatus.jpg), public domain | [Photograph by Deviant, iNaturalist](https://commons.wikimedia.org/wiki/File:Richardsonius_balteatus_227183003.jpg), CC0 |
+| peamouth | [Watercolour by Joseph Drayton, 1841, Smithsonian](https://commons.wikimedia.org/wiki/File:Watercolor_of_Cyprinoid.jpg), public domain | [School in Abernathy Creek, Ryan Hagerty, USFWS](https://commons.wikimedia.org/wiki/File:Peamouth_Abernathy_Creek.png), public domain |
+| pikeminnow (northern pikeminnow) | [Engraving, D. S. Jordan, Fishes, 1907](https://commons.wikimedia.org/wiki/File:FMIB_51569_Squaw-fish,_Ptychocheilus_oregonensis_(Richardson)_Columbia_River.jpeg), public domain | [Colorado pikeminnow, its nearest relative, J. E. Johnson, USFWS](https://commons.wikimedia.org/wiki/File:Colorado_Pikeminnow.jpg), public domain |
+| cutthroat (coastal cutthroat trout) | the rainbow trout above, whose body is nearly the same, checked against the [engraving of the coastal form, U.S. Fish Commission](https://commons.wikimedia.org/wiki/File:Oncorhynchus_clarkii_clarkii.jpg), public domain | [Bonneville cutthroat, Clint Wirick, USFWS](https://commons.wikimedia.org/wiki/File:Bonneville_cutthroat_trout.png), public domain |
+| bullhead (brown bullhead) | [Painting by Duane Raver, USFWS](https://commons.wikimedia.org/wiki/File:Brown_bullhead_fish_ameiurus_nebulosus_(white_background).jpg), public domain | [Black bullhead, Sam Stukel, USFWS](https://commons.wikimedia.org/wiki/File:Black_bullhead_(49624102742).jpg), public domain |
+| carp (common carp) | [Common carp (51222524751), Sam Stukel, USFWS](https://commons.wikimedia.org/wiki/File:Common_Carp_(Cyprinus_carpio)_(2)_(51222524751)_(cropped).jpg), public domain; its folded back fin and torn tail are spread | the same |
+
+## Not fish
+
+The hand that carries the catch, the reeds, the water weed, the lily pad and the two faces of the other anglers (`hand`, `reed1` to `reed4`, `weed`, `lily`, `face1`, `face2` in `Assets/Resources/Art`) were made by FLUX from descriptions alone, without any photograph as a reference. The faces show nobody: the people are invented. `cutouts.py` and `cutouts.json` turn those pictures into the files of the game.
+
+## Left out on purpose
+
+[Redside Shiner.png](https://commons.wikimedia.org/wiki/File:Redside_Shiner.png) is marked CC0, but its page says that a friend of the uploader took it, so the mark is not surely the photographer's own.

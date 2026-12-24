@@ -69,15 +69,15 @@ namespace Fishing.View
         /// <summary>Two ridges far behind the forest, and one snowy peak. They stand closer than they would, and the haze makes up for it.</summary>
         void Mountains()
         {
-            const int w = 1024, h = 128, around = 360, up = 26; var px = new Color[w * h]; var forest = new Color(0.055f, 0.085f, 0.055f); var rock = new Color(0.20f, 0.19f, 0.18f); var snow = new Color(0.80f, 0.83f, 0.88f);
-            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { float v = y / (float)h, a = M.Fractal(x * 0.05f + 9, y * 0.09f + 4, 4), b = M.Fractal(x * 0.17f + 70, y * 0.06f + 40, 3); var c = Color.Lerp(forest * (0.75f + 0.6f * b), rock * (0.6f + 0.8f * a), M.Smooth(0.50f, 0.62f, v + (a - 0.5f) * 0.5f)); c = Color.Lerp(c, snow, M.Smooth(0.68f, 0.76f, v + (b - 0.5f) * 0.55f)); c.a = 1; px[y * w + x] = c; }
+            const int w = 1024, h = 128, around = 720, up = 26; var px = new Color[w * h]; var forest = new Color(0.055f, 0.085f, 0.055f); var rock = new Color(0.20f, 0.19f, 0.18f); var snow = new Color(0.80f, 0.83f, 0.88f);
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { float v = y / (float)h, a = M.Fractal(x * 0.05f + 9, y * 0.09f + 4, 4), b = M.Fractal(x * 0.075f + 70, y * 0.13f + 40, 4); var c = Color.Lerp(forest * (0.75f + 0.6f * b), rock * (0.6f + 0.8f * a), M.Smooth(0.50f, 0.62f, v + (a - 0.5f) * 0.5f)); c = Color.Lerp(c, snow, M.Smooth(0.60f, 0.70f, v + (b - 0.5f) * 0.9f)); c.a = 1; px[y * w + x] = c; }
             var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "mountains", wrapMode = TextureWrapMode.Clamp, wrapModeU = TextureWrapMode.Repeat }; t.SetPixels(px); t.Apply(true, true); var m = Art.Thing(t, null, 1); m.SetFloat("_Vary", 0);
-            foreach (var (far, tall, seed) in new[] { (1050f, 215f, 3), (1500f, 330f, 31) })
+            foreach (var (far, tall, seed, deep) in new[] { (780f, 338f, 3, 200f), (1150f, 330f, 31, 330f) })
             {
-                var s = new Shape(); float High(float a) { float x = Mathf.Cos(a) * 3.1f + seed, z = Mathf.Sin(a) * 3.1f + seed; float ridge = 0.45f + 0.55f * M.Fractal(x + 20, z + 20, 5) + 0.10f * (1 - Mathf.Abs(2 * M.Noise(x * 7 + 50, z * 7 + 50) - 1)); float peak = seed > 9 ? 1.15f * Mathf.Exp(-Mathf.Pow(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 68) / 7.5f, 2)) : 0; return tall * (ridge + peak * 0.9f); }
+                var s = new Shape(); float High(float a) { float x = Mathf.Cos(a) * 3.1f + seed, z = Mathf.Sin(a) * 3.1f + seed; float ridge = 0.45f + 0.55f * M.Fractal(x + 20, z + 20, 5) + 0.10f * (1 - Mathf.Abs(2 * M.Noise(x * 7 + 50, z * 7 + 50) - 1)); if (seed < 9) return tall * ridge; float off = Mathf.DeltaAngle(a * Mathf.Rad2Deg, 68), side = Mathf.Abs(off) / (off < 0 ? 15 : 19); return tall * (ridge + 1.45f * Mathf.Pow(Mathf.Max(0, 1 - side), 1.35f) + 0.16f * Mathf.Exp(-side * side * 6) * (M.Fractal(off * 0.9f + 80, 7, 3) - 0.5f)); }
                 for (int i = 0; i <= around; i++) for (int j = 0; j <= up; j++)
                 {
-                    float a = i * Mathf.PI * 2 / around, v = j / (float)up, top = High(a), y = top * v, rough = M.Fractal(Mathf.Cos(a) * 22 + 40, Mathf.Sin(a) * 22 + 40 + v * 3, 4) - 0.5f, r = far + 330 * v + rough * 190 * v * (1.2f - v); s.Point(new Vector3(Mathf.Cos(a) * r, y - 20, Mathf.Sin(a) * r), Vector3.up, new Vector2(i * 6f / around, Mathf.Clamp(y / (seed > 9 ? 560 : 520), 0.01f, 0.98f)));
+                    float a = i * Mathf.PI * 2 / around, v = j / (float)up, top = High(a), y = top * v, rough = M.Fractal(Mathf.Cos(a) * 22 + 40, Mathf.Sin(a) * 22 + 40 + v * 3, 4) - 0.5f, r = far + deep * v + rough * 190 * v * (1.2f - v); s.Point(new Vector3(Mathf.Cos(a) * r, y - 20, Mathf.Sin(a) * r), Vector3.up, new Vector2(i * 6f / around, Mathf.Clamp(y / (seed > 9 ? 680 : 1000), 0.01f, 0.98f)));
                 }
                 for (int i = 0; i < around; i++) for (int j = 0; j < up; j++) { int a = i * (up + 1) + j; s.Tri(a, a + 1, a + up + 1); s.Tri(a + 1, a + up + 2, a + up + 1); }
                 var mesh = s.Make("ridge"); mesh.RecalculateNormals(); if (Vector3.Dot(mesh.normals[up / 2], new Vector3(-1, 0.3f, 0)) < 0) { var tri = mesh.triangles; for (int i = 0; i < tri.Length; i += 3) (tri[i], tri[i + 1]) = (tri[i + 1], tri[i]); mesh.triangles = tri; mesh.RecalculateNormals(); } Still("mountains", mesh, m, root, false);
@@ -190,7 +190,8 @@ namespace Fishing.View
         void InTheWater()
         {
             var r = new Rand(91);
-            var reeds = Grow.Crossed("reed", "reed", "reed", 0.9f, 1.9f, 3, 0.35f, 0.07f, 0.004f, 0); reeds.Materials[0].SetColor("_Tint", new Color(0.66f, 0.58f, 0.70f)); var reed = new Crowd(reeds, 14, 30, 160);
+            // Two clumps of bulrush and two of cattail, each kind in stands of its own.
+            var reeds = new[] { "reed1", "reed2", "reed3", "reed4" }.Select((p, i) => new Crowd(Grow.Crossed(p, "reed", p, 0.98f, i < 2 ? 2.0f : 1.85f, 3, 0.35f, 0.06f, 0.004f, 0), 14, 30, 160)).ToArray();
             var sedges = Some("sedge", () => new[] { Grow.Crossed("sedge", "reed", "sedge", 0.8f, 0.9f, 3, 0.35f, 0.18f, 0.005f, 0) }).Select(p => new Crowd(p, 14, 0, 10, 90)).ToArray();
             var weed = new Crowd(Grow.Crossed("weed", "weed", "weed", 0.55f, 1, 2, 0.35f, 0.12f, 0.01f, 30), 10, 0, 32); var lily = new Crowd(Grow.LilyPad(), 20, 0, 150);
             for (float x = -130; x < 130; x += 0.55f) for (float z = -95; z < 95; z += 0.55f)
@@ -198,12 +199,12 @@ namespace Fishing.View
                 float px = x + r.Range(-0.3f, 0.3f), pz = z + r.Range(-0.3f, 0.3f), off = Lake.FromShore(px, pz), a = r.Next(), turn = r.Range(0, 360); if (off > 1.4f || off < -60 || Lake.OnDock(px, pz, 1.2f)) continue;
                 float y = Lake.Ground(px, pz), bay = Lake.Bay(px, pz); var q = Quaternion.Euler(0, turn, 0);
                 float stand = M.Smooth(0.5f, 0.62f, M.Fractal(px * 0.07f + 15, pz * 0.07f + 25, 3) + 0.14f * bay) * (1 - Lake.Cliff(px, pz)) * (1 - Mathf.Clamp01(Clearing(px, pz) * 3));
-                if (y > -0.7f && y < 0.12f && a < stand * 0.5f) reed.Add(new Vector3(px, y - 0.05f, pz), q, new Vector3(1, r.Range(0.8f, 1.25f), 1));
-                else if (y > -0.2f && y < 0.35f && a < 0.12f + stand * 0.4f) sedges[(int)(turn * 7) % sedges.Length].Add(new Vector3(px, y - 0.03f, pz), q, Vector3.one * r.Range(0.7f, 1.2f));
+                if (y > -0.7f && y < 0.12f && a < stand * 0.5f) reeds[(M.Noise(px * 0.09f + 5, pz * 0.09f + 55) + r.Range(-0.12f, 0.12f) > 0.5f ? 2 : 0) + (turn > 180 ? 1 : 0)].Add(new Vector3(px, y - 0.05f, pz), q, new Vector3(1, r.Range(0.8f, 1.25f), 1));
+                else if (y > -0.03f && y < 0.35f && a < 0.12f + stand * 0.4f) sedges[(int)(turn * 7) % sedges.Length].Add(new Vector3(px, y - 0.03f, pz), q, Vector3.one * r.Range(0.7f, 1.2f));
                 else if (y < -0.35f && a < Lake.Weed(px, pz) * 0.55f) weed.Add(new Vector3(px, y - 0.03f, pz), q, new Vector3(1, Mathf.Min(-y * 0.85f, r.Range(0.5f, 1.5f)), 1));
                 else if (y < -0.3f && a > 0.62f && Lake.Lilies(px, pz) > 0.5f) lily.Add(new Vector3(px, 0.012f + 0.004f * a, pz), q, Vector3.one * r.Range(0.18f, 0.34f));
             }
-            crowds.Add(reed); crowds.AddRange(sedges); crowds.Add(weed); crowds.Add(lily);
+            crowds.AddRange(reeds); crowds.AddRange(sedges); crowds.Add(weed); crowds.Add(lily);
             // Drowned trees reach from the bank side toward the open water.
             var bark = Art.Thing(Art.Kit.Bark, Art.Kit.BarkNormal, 0.9f); bark.SetColor("_Tint", Art.Kit.Bark != null ? new Color(0.62f, 0.58f, 0.52f) : new Color(0.2f, 0.16f, 0.12f));
             foreach (var s in Lake.Snags)

@@ -92,7 +92,7 @@ float3 InAir(float3 c, float3 pos)
     float layer = high - low < 0.02 ? exp(-low / z) : z * (exp(-low / z) - exp(-high / z)) / (high - low);
     float2 where = lerp(_WorldSpaceCameraPos.xz, pos.xz, 0.7) * 0.006; float bank = SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, where + _WindNow.w * 0.0009 * (_WindNow.xy + 0.2), 0).r;
     float f = 1 - exp(-far * _Air.x - far * _Air.y * layer * lerp(0.35, 1.65, smoothstep(0.3, 0.7, bank)));
-    float3 air = lerp(_Horizon.rgb, _Zenith.rgb, 0.12) * 0.95 + _SunGlow.rgb * pow(saturate(dot(d, _SunDir.xyz)), 5) * 0.4;
+    float3 air = lerp(_Horizon.rgb, _Zenith.rgb, 0.12) * 0.95; air = lerp(air, dot(air, float3(0.3, 0.5, 0.2)), 0.2) + _SunGlow.rgb * pow(saturate(dot(d, _SunDir.xyz)), 5) * 0.4;
     return lerp(c, air, f);
 }
 
