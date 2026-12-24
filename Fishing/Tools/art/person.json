@@ -143,14 +143,18 @@
     "file": "shoes_shoes02",
     "picture": "boots",
     "kind": "boot"
-   },
-   {
-    "name": "hair",
-    "file": "hair_short02",
-    "picture": "hair_ray",
-    "kind": "hair"
    }
-  ]
+  ],
+  "crop": {
+   "like": "hair_short02",
+   "far": 0.1,
+   "soft": 3,
+   "colour": [
+    0.46,
+    0.45,
+    0.43
+   ]
+  }
  },
  "mei": {
   "sex": "female",
@@ -235,7 +239,7 @@
    "from": "eyebrows_eyebrow001.png",
    "size": 256,
    "alpha": true,
-   "add": 0.32
+   "add": 0.14
   },
   "lashes": {
    "from": "eyelashes_eyelashes01.png",
@@ -262,13 +266,6 @@
     0.26,
     0.25
    ]
-  },
-  "hair_ray": {
-   "from": "hair_short02.png",
-   "size": 512,
-   "alpha": true,
-   "grey": 1,
-   "add": 0.2
   },
   "jacket_green": {
    "from": "outfit_male_casualsuit05.jpg",

@@ -16,7 +16,7 @@ x is right, y up, z forward, as Unity has it, and the feet stand on y = 0.
 """
 import gzip, io, json, os, struct, sys, tarfile, urllib.request
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__)); GAME = os.path.normpath(os.path.join(HERE, '../..')); OUT = os.path.join(GAME, 'Assets/Resources/People')
 PACK = 'https://registry.npmjs.org/ara3d-data/-/ara3d-data-1.4.0.tgz'; KEPT = os.environ.get('PEOPLE_DATA') or os.path.join(GAME, 'build/art/people')
@@ -120,6 +120,35 @@ def cloth(name, colour, size=256):
     b = io.BytesIO(); Image.fromarray((np.clip(c[..., None] * np.array(colour), 0, 1) * 255).astype(np.uint8)).save(b, 'JPEG', quality=88); open(os.path.join(OUT, name + '.bytes'), 'wb').write(b.getvalue())
 
 
+def crop(name, how):
+    """Hair cut close to the skin: painted on the picture of the skin wherever a hair style covers the head, and let go softly at its edge."""
+    who = FOLK[name]; body = Body(who); w = body.weights(); _, a, hair, _ = worn(body, w, how['like']); p = body.p; head = np.where(p[:13380, 1] > body.joint('neck02____head')[1])[0]; near = np.full(len(p), 9.0)
+    # Points all over the hair, where its picture is not clear.
+    v, u, uv = faces(a); mix = np.array([(x, y, 6 - x - y) for x in range(7) for y in range(7 - x)]) / 6; at = np.einsum('mk,tkc->tmc', mix, hair[v]).reshape(-1, 3); q = np.einsum('mk,tkc->tmc', mix, uv[u]).reshape(-1, 2) % 1
+    clear = np.asarray(Image.open(os.path.join(KEPT, 'textures', how['like'] + '.png')).convert('RGBA'))[..., 3]; at = at[clear[np.clip(((1 - q[:, 1]) * clear.shape[0]).astype(int), 0, clear.shape[0] - 1), np.clip((q[:, 0] * clear.shape[1]).astype(int), 0, clear.shape[1] - 1)] > 128]
+    # A place on the skin is covered when hair lies straight above it. The distance to the side tells how far the edge is.
+    out = smooth(p, faces(body.a)[0])
+    for k in head:
+        d = at - p[k]; up = d @ out[k]; ok = (up > -0.05) & (up < 0.7) & ((d * d).sum(axis=1) < 1)
+        if ok.any(): near[k] = np.sqrt(np.maximum(0, (d[ok] ** 2).sum(axis=1) - up[ok] ** 2)).min()
+    thick, ear = (near < how['far']).astype(np.float64), np.zeros(len(p), bool)
+    for n in ('ears/l-ear-trans-backward', 'ears/r-ear-trans-backward'):
+        b, c, unit = body.names[n]; t = body.t; i = np.cumsum(t['idx'][b:b + c].astype(np.int64)); d = np.stack([np.cumsum(t[x + 'lo'][b:b + c].astype(np.int64) | t[x + 'hi'][b:b + c].astype(np.int64) << 8).astype(np.uint16).astype(np.int16) for x in 'xyz'], 1); ear[i[np.abs(d).max(axis=1) > 0.93 * np.abs(d).max()]] = True
+    # The edge is spread over the neighbours, so that the hair thins out.
+    v, u, uv = faces(body.a); e = np.concatenate([v[:, [0, 1]], v[:, [1, 2]], v[:, [2, 0]]]); thick[ear] = 0
+    for _ in range(how['soft']):
+        total = np.zeros(len(p)); n = np.zeros(len(p)); [(np.add.at(total, e[:, x], thick[e[:, 1 - x]]), np.add.at(n, e[:, x], 1)) for x in (0, 1)]; thick = (thick + total / np.maximum(1, n)) / 2; thick[ear] = np.minimum(thick[ear], 0.15)
+    path = os.path.join(OUT, who['skin'] + '.bytes'); im = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255; size = len(im); ok = (thick[v] > 0.02).any(axis=1) & (v < 13380).all(axis=1); full = np.zeros((size, size), np.float32)
+    for a, b in zip(v[ok], u[ok]):
+        q = uv[b] * [size, -size] + [0, size]; lo = np.maximum(0, np.floor(q.min(axis=0)).astype(int) - 1); hi = np.minimum(size - 1, np.ceil(q.max(axis=0)).astype(int) + 1); x, y = np.meshgrid(np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1)); d = (q[1, 1] - q[2, 1]) * (q[0, 0] - q[2, 0]) + (q[2, 0] - q[1, 0]) * (q[0, 1] - q[2, 1])
+        if abs(d) < 1e-9: continue
+        s0 = ((q[1, 1] - q[2, 1]) * (x + 0.5 - q[2, 0]) + (q[2, 0] - q[1, 0]) * (y + 0.5 - q[2, 1])) / d; s1 = ((q[2, 1] - q[0, 1]) * (x + 0.5 - q[2, 0]) + (q[0, 0] - q[2, 0]) * (y + 0.5 - q[2, 1])) / d; s2 = 1 - s0 - s1; into = np.minimum(np.minimum(s0, s1), s2) * abs(d) > -3 * np.sqrt(abs(d)); s0, s1, s2 = [np.clip(z, 0, 1) for z in (s0, s1, s2)]; z = s0 + s1 + s2; s0, s1, s2 = s0 / z, s1 / z, s2 / z
+        full[y[into], x[into]] = np.maximum(full[y[into], x[into]], (s0 * thick[a[0]] + s1 * thick[a[1]] + s2 * thick[a[2]])[into])
+    r = np.random.default_rng(3); fine = np.asarray(Image.fromarray((r.random((size, size)) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.1))).astype(np.float32) / 255; fine = np.clip((fine - fine.mean()) / fine.std() * 0.22 + 0.5, 0, 1); curl = np.asarray(Image.fromarray((r.random((size, size)) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3))).astype(np.float32); curl = np.clip((curl - curl.mean()) / curl.std() * 0.2 + 0.5, 0, 1)
+    full = full * full * (3 - 2 * full); cover = np.clip(full * 1.5 - (1 - full) * fine * 1.2 - 0.15 * fine, 0, 1)[..., None] * 0.9; shade = (0.45 + 0.75 * fine) * (0.7 + 0.6 * curl); colour = np.array(how['colour'], np.float32) * shade[..., None]; im = im * (1 - cover) + colour * cover
+    Image.fromarray((np.clip(im, 0, 1) * 255 + 0.5).astype(np.uint8)).save(path, 'JPEG', quality=82)
+
+
 def smooth(p, v):
     n = np.zeros_like(p); f = np.cross(p[v[:, 1]] - p[v[:, 0]], p[v[:, 2]] - p[v[:, 0]]); [np.add.at(n, v[:, k], f) for k in range(3)]; return n / np.maximum(1e-12, np.linalg.norm(n, axis=1))[:, None]
 
@@ -202,6 +231,8 @@ def pictures():
         k = dict(k)
         if 'cloth' in k: cloth(name, k['cloth'])
         else: picture(name, k.pop('from'), k.pop('size'), **k)
+    for name, who in FOLK.items():
+        if 'crop' in who: crop(name, who['crop'])
 
 
 if __name__ == '__main__':
