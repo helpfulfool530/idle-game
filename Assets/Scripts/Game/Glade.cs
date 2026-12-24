@@ -260,9 +260,29 @@ namespace LiberSilvae
             });
             var top = Surface(0);
             m.Band(top, Array.ConvertAll(top, p => new Pt(p.X, -4)), new Ink(0x4F86B8, 0.62f), new Ink(0x1F3F73, 0.78f));
-            m.Stroke(top, _ => 1.1f, new Ink(0xDCEBF7, 0.75f));
-            m.Stroke(Surface(0.3f), _ => 0.6f, new Ink(0xDCEBF7, 0.28f));
-            m.Stroke(Surface(0.6f), _ => 0.6f, new Ink(0xDCEBF7, 0.2f));
+            var names = new List<Rect>();
+            foreach (var s in spots)
+                foreach (var t in new[] { s.Name, s.UnderName })
+                    if (t.text.Length > 0)
+                    {
+                        var size = new Vector2(t.preferredWidth + 16, t.fontSize + 4) * Small;
+                        names.Add(new Rect(t.rectTransform.anchoredPosition + new Vector2(0, H) - size / 2, size));
+                    }
+            Glint(m, top, 1.1f, new Ink(0xDCEBF7, 0.75f), names);
+            Glint(m, Surface(0.3f), 0.6f, new Ink(0xDCEBF7, 0.28f), names);
+            Glint(m, Surface(0.6f), 0.6f, new Ink(0xDCEBF7, 0.2f), names);
+        }
+
+        /// <summary>A bright line on the water. It stops short of the names, which it would otherwise strike through.</summary>
+        static void Glint(InkMesh m, Pt[] path, float half, Ink ink, List<Rect> names)
+        {
+            var run = new List<Pt>();
+            for (int i = 0; i <= path.Length; i++)
+            {
+                if (i < path.Length && !names.Exists(n => n.Contains(new Vector2(path[i].X, path[i].Y)))) { run.Add(path[i]); continue; }
+                if (run.Count > 1) m.Stroke(run.ToArray(), _ => half, ink);
+                run.Clear();
+            }
         }
 
         static void Threads(InkMesh m)
@@ -504,9 +524,11 @@ namespace LiberSilvae
                 s.Clear.gameObject.SetActive(!p.open && w.Can(Power.Company) && w.AtEdge(i) && (book.Chosen == i || w.S.sugar >= w.OpenCost) || p.open && bare);
                 if (!p.open) s.Clear.Set("Clear: " + w.OpenCost, w.CanOpen(i));
                 else if (bare) s.Clear.Set("Sow here", true);
+                string names = s.Name.text + s.UnderName.text;
                 s.Name.text = p.tree.Here ? p.tree.Kind.Name + (p.tree.Rings > 0 ? ", " + Scribe.Count(p.tree.Rings, "ring") : "") : p.open ? p.under.Here ? "Open" : "Open ground" : "Wild";
                 s.Name.color = p.open ? Quill.Cream : new Color(0.93f, 0.86f, 0.7f, 0.6f);
                 s.UnderName.text = p.under.Here ? "over " + p.under.Kind.Name.ToLowerInvariant() : "";
+                if (s.Name.text + s.UnderName.text != names) water.SetVerticesDirty();
                 ShowNeed(w, s.Need, s.NeedLook, i, false);
                 ShowNeed(w, s.UnderNeed, s.UnderNeedLook, i, true);
                 Keep(s.Name.rectTransform, Middle(i), 8 + 13 * big);
@@ -624,6 +646,7 @@ namespace LiberSilvae
         /// <summary>Brings the picture nearer around the middle tree. The clouds and the weather stay as large as they were.</summary>
         void Near(float to)
         {
+            if (zoom != to) water.SetVerticesDirty();
             zoom = to;
             picture.localScale = new Vector3(zoom, zoom, 1);
             picture.anchoredPosition = new Vector2(W / 2, (Top - H / 2) * zoom);

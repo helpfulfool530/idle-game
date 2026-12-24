@@ -364,12 +364,13 @@ for name, subject in {
                  "seedling stands. Bright sky.",
     "try_ring": "a clean cut slice of a young tree trunk seen from the front, a perfect round disc of pale wood with four clear growth rings and brown bark. Many fine upright blue "
                 "streams of water run up the bark beside it. Green leaves above.",
-    "try_prune": "a long handled iron pruning hook cuts a thick leafy branch from a tree, and two cut branches already lie on the grass below. Clear sky.",
+    "try_prune": "one very large curved iron pruning blade on a short wooden handle fills the middle of the picture and cuts clean through one single thick branch, seen from very "
+                 "close. The pale round cut wood shows. A few green leaves grow on the branch. Plain flat cream background.",
     "try_birch": "one slim young birch with white bark, small black marks and a light airy crown of small bright green leaves stands alone on a green hill.",
     "try_pine": "one broad dark green pine with a thick orange brown trunk and heavy crowded crowns of needles stands alone on a green hill.",
     "try_empty": "one square garden bed of bare freshly raked brown earth between low woven willow fences. Nothing grows in it. Sunshine falls on it.",
 }.items():
-    add("cards", f"card_{name}_v1", f"SUBJECT: {subject}", CARD, 6)
+    add("cards", f"card_{name}_v{2 if name == 'try_prune' else 1}", f"SUBJECT: {subject}", CARD, 6)
 add("book", "riddle_v1", "SUBJECT: a grown monk in a plain brown habit kneels in a small walled garden and looks closely at two little green seedlings in two garden beds, one hand on his "
     "chin, puzzled and curious. An open blank book lies beside him on the grass. Bright morning.", seeds=10)
 add("book", "stands_v1", "SUBJECT: the morning after a great storm. A few tall strong green pines and white birches stand upright and whole on a hill in golden sunlight, dark blue storm "
