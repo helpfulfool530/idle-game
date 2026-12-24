@@ -14,7 +14,7 @@ namespace Fishing.View
     /// </summary>
     public sealed class Tour
     {
-        readonly List<string[]> steps = new List<string[]>(); readonly string shots; int at; float left, fishing, strikeIn = -1, held; string shotName; int shotIn; public Keys Keys; float speed = 1; float worst, sum; int frames, caught, lost;
+        readonly List<string[]> steps = new List<string[]>(); readonly string shots; public string Folder => shots; int at; float left, fishing, strikeIn = -1, held; string shotName; int shotIn; public Keys Keys; float speed = 1; float worst, sum; int frames, caught, lost;
         /// <summary>The script itself keeps what it catches, so that no card stops it.</summary>
         public bool Plays => fishing > 0;
 
@@ -47,6 +47,8 @@ namespace Fishing.View
                 case "strike": Keys.Raise = Keys.RaiseDown = true; break; case "lamp": Keys.Lamp = true; break; case "zoom": left = F(s, 1, 1); Keys.Zoom = true; break; case "look": g.Quality((int)F(s, 1)); break; case "stats": Debug.Log($"TOUR frames {frames}, mean {1000 * sum / Mathf.Max(1, frames):0.0} ms, worst {1000 * worst:0} ms"); frames = 0; sum = worst = 0; break;
                 case "hook": { g.Trip.Doing = Doing.Ready; var kind = Species.Find(s[1]); float kg = F(s, 2, kind.Usual); var e = g.Walker.Eye.transform.forward; var p = g.Walker.Feet + new Vector3(e.x, 0, e.z).normalized * F(s, 3, 9); g.Trip.Fight = new Fight(kind, kg, new System.Numerics.Vector3(p.x, -0.5f, p.z), F(s, 3, 9), g.Trip.Rod, g.Trip.Reel, g.Trip.Rig.Leader, g.Trip.Rig.Hook, new Rand(5)); g.Trip.Doing = Doing.Fighting; break; }
                 case "show": { var kind = Species.Find(s[1]); float kg = F(s, 2, kind.Usual); g.Trip.InHand = new Catch { Kind = kind.Id, Weight = kg, Length = kind.Length(kg), Hours = g.World.Hours, Depth = 1.2f }; g.Trip.Doing = Doing.Landed; g.Menu.Open(Page.Catch); break; } case "keep": g.Keep(F(s, 1, 1) > 0); break;
+                // Two games on one computer: one writes its code into a file, the other waits for the file and joins.
+                case "host": g.Company.Host(); File.WriteAllText(s[1], g.Company.HomeCode); break; case "join": if (!File.Exists(s[1])) { at--; left = 0.5f; break; } g.Company.Join(File.ReadAllText(s[1]).Trim()); break; case "friends": Debug.Log($"TOUR friends: {string.Join(", ", g.Company.Names)}; away {g.Company.Away}; trouble {g.Company.Trouble}"); break;
                 case "fight": fishing = F(s, 1, 20); break; default: Debug.LogWarning("TOUR does not know " + s[0]); break;
             }
             return dt;

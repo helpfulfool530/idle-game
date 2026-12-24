@@ -9,7 +9,7 @@ namespace Fishing.View
     /// <summary>Puts the lake, the angler and the screens together, and runs them.</summary>
     public sealed class Game : MonoBehaviour
     {
-        public Save Save; public World World; public Trip Trip; public Landscape Land; public SkyView Sky; public WaterView Water; public FishView Fish; public RodView Rod; public Walker Walker; public Hud Hud; public Menu Menu; public Sound Sound; public Camera Eye;
+        public Save Save; public World World; public Trip Trip; public Landscape Land; public SkyView Sky; public WaterView Water; public FishView Fish; public RodView Rod; public Walker Walker; public Hud Hud; public Menu Menu; public Sound Sound; public Camera Eye; public Company Company; public bool Lamp => lamp;
         /// <summary>The last catch was the heaviest of its kind.</summary>
         public bool Record; public int Look = 1; public Tour Tour;
         public bool NearHut => Vector3.Distance(Walker.Feet, Land.Door) < 3.2f;
@@ -21,7 +21,7 @@ namespace Fishing.View
 
         void Awake()
         {
-            Application.targetFrameRate = -1; QualitySettings.vSyncCount = 1; Tour = Tour.FromCommandLine(); file = Path.Combine(Application.persistentDataPath, Tour != null ? "tour.json" : "save.json"); if (Tour != null && File.Exists(file)) File.Delete(file);
+            Application.targetFrameRate = -1; QualitySettings.vSyncCount = 1; Tour = Tour.FromCommandLine(); file = Path.Combine(Tour != null ? Tour.Folder : Application.persistentDataPath, Tour != null ? "tour.json" : "save.json"); if (Tour != null && File.Exists(file)) File.Delete(file);
             AudioListener.volume = Tour != null ? 0 : PlayerPrefs.GetFloat("volume", 0.8f); Keys.Sensitivity = PlayerPrefs.GetFloat("mouse", 1); Units.Metric = PlayerPrefs.GetInt("metric", 0) == 1;
             Save = Load() ?? Save.New(Tour != null ? 7 : Environment.TickCount & 0xFFFF); Save.DayBegins(Core.Sky.Day(Save.Hours));
             World = new World(Save.Seed, Save.Hours); Trip = new Trip(World, Environment.TickCount & 0xFFF); Tied();
@@ -29,7 +29,7 @@ namespace Fishing.View
             foreach (var c in FindObjectsByType<Camera>(FindObjectsSortMode.None)) Destroy(c.gameObject);
             var g = new GameObject("eye") { tag = "MainCamera" }; Eye = g.AddComponent<Camera>(); g.AddComponent<AudioListener>(); Eye.nearClipPlane = 0.06f; Eye.farClipPlane = 2200; Eye.clearFlags = CameraClearFlags.SolidColor; Eye.backgroundColor = Color.black; Eye.allowHDR = true; Eye.allowMSAA = true;
             var more = g.AddComponent<UniversalAdditionalCameraData>(); more.renderPostProcessing = true; more.requiresDepthOption = CameraOverrideOption.On; more.requiresColorOption = CameraOverrideOption.On; more.antialiasing = AntialiasingMode.None; more.dithering = true;
-            Land = new Landscape(); Sky = new SkyView(Eye); Water = new WaterView(Eye); Fish = new FishView(); Rod = new RodView(); Walker = new Walker(Eye, Land); Sound = new Sound(g.transform); Hud = new Hud(); Menu = new Menu(this); Drops(); Quality(PlayerPrefs.GetInt("look", 1));
+            Land = new Landscape(); Sky = new SkyView(Eye); Water = new WaterView(Eye); Fish = new FishView(); Rod = new RodView(); Walker = new Walker(Eye, Land); Sound = new Sound(g.transform); Hud = new Hud(); Company = new Company(this); Menu = new Menu(this); Drops(); Quality(PlayerPrefs.GetInt("look", 1));
             ball = Landscape.Still("feed", Grow.Rock(5).Meshes[0], Art.Plain(new Color(0.36f, 0.25f, 0.14f), 0.95f), null); ball.transform.localScale = Vector3.one * 0.035f; ball.SetActive(false);
             Hud.Hints = PlayerPrefs.GetInt("hints", 1) == 1; if (Tour == null) Menu.Open(Page.Title); Walker.Go(default, 0.01f, false); Cursors();
         }
@@ -38,11 +38,14 @@ namespace Fishing.View
 
         public void Store()
         {
-            Save.Hours = World.Hours; try { File.WriteAllText(file + ".new", JsonUtility.ToJson(Save)); if (File.Exists(file)) File.Delete(file); File.Move(file + ".new", file); } catch (Exception e) { Debug.LogWarning("Could not save: " + e.Message); } storeIn = 20;
+            if (!Company.Away) Save.Hours = World.Hours; try { File.WriteAllText(file + ".new", JsonUtility.ToJson(Save)); if (File.Exists(file)) File.Delete(file); File.Move(file + ".new", file); } catch (Exception e) { Debug.LogWarning("Could not save: " + e.Message); } storeIn = 20;
         }
 
-        void OnApplicationQuit() => Store();
+        void OnApplicationQuit() { Store(); Company.Quit(); }
         public void Quit() { Store(); PlayerPrefs.Save(); Application.Quit(); }
+
+        /// <summary>Goes to another lake: a friend's, or back to one's own.</summary>
+        public void Move(World to) { if (Menu.Now == Page.Catch) Keep(true); World = to; bool baited = Trip.Baited, hook = Trip.LostHook, bobber = Trip.LostFloat; Trip = new Trip(World, Environment.TickCount & 0xFFF) { Baited = baited, LostHook = hook, LostFloat = bobber }; Tied(); }
 
         /// <summary>Tells the trip what is tied on now.</summary>
         public void Tied() { Trip.Rig = Save.Rig; Trip.Rod = Save.Rods[Save.Rod]; Trip.Reel = Save.Reels[Save.Reel]; }
@@ -54,7 +57,7 @@ namespace Fishing.View
 
         public void Rest(float hours)
         {
-            if (Trip.Doing != Doing.Ready) Trip.BackIn(); World.Pass(hours); Save.DayBegins(Core.Sky.Day(World.Hours)); Store(); Hud.Say($"{Core.Sky.Clock(World.Hours)}, day {Core.Sky.Day(World.Hours) + 1}");
+            if (Company.Away) { Hud.Say("At a friend's lake the host decides when everybody rests"); return; } if (Trip.Doing != Doing.Ready) Trip.BackIn(); World.Pass(hours); Save.DayBegins(Core.Sky.Day(World.Hours)); Store(); Hud.Say($"{Core.Sky.Clock(World.Hours)}, day {Core.Sky.Day(World.Hours) + 1}");
         }
 
         public void CloseMenu() { if (Menu.Now == Page.Catch) return; Menu.Close(); armed = false; Cursors(); PlayerPrefs.Save(); Sound.Click(); }
@@ -68,9 +71,9 @@ namespace Fishing.View
         void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f); if (Tour != null) dt = Tour.Step(this, dt); var k = Tour != null ? Tour.Keys : Keys.Read(Menu.Now != Page.None); bool menu = Menu.Now != Page.None;
-            Screens(k); if (menu || Menu.Now != Page.None) { var only = new Keys(); only.Look = Vector2.zero; k = only; }
-            bool still = Menu.Now == Page.Title || Menu.Now == Page.Pause;
-            if (!still) World.Step(dt); int day = Core.Sky.Day(World.Hours); if (day != Save.OrderDay) { Save.DayBegins(day); Hud.Say("A new day. The lodge kitchen has new orders.", Ui.Gold); }
+            Screens(k); Menu.Refresh(); if (menu || Menu.Now != Page.None) { var only = new Keys(); only.Look = Vector2.zero; k = only; }
+            bool still = !Company.On && (Menu.Now == Page.Title || Menu.Now == Page.Pause || Menu.Now == Page.Friends);
+            if (!still) World.Step(dt); int day = Core.Sky.Day(World.Hours); if (day != Save.OrderDay && !Company.Away) { Save.DayBegins(day); Hud.Say("A new day. The lodge kitchen has new orders.", Ui.Gold); }
 
             Walker.Go(k, dt, Trip.Doing == Doing.Fighting); if (Walker.Step > 0) Sound.Step(Walker.Step); if (k.Lamp) { lamp = !lamp; Sky.Lamp(lamp); Sound.Click(); }
             if (k.Pull == false) armed = true; if (k.Wheel != 0) { Save.Brake = Mathf.Clamp01(Mathf.Round((Save.Brake + k.Wheel * 0.05f) * 20) / 20); Save.Brake = Mathf.Max(0.05f, Save.Brake); Sound.Click(); }
@@ -81,7 +84,7 @@ namespace Fishing.View
             var hands = new Hands { Tip = RodView.N(Rod.Tip), Axis = RodView.N(Rod.Axis), Feet = RodView.N(Walker.Feet), Wind = wind, Brake = Save.Brake, Strike = k.RaiseDown && Trip.Doing == Doing.Waiting, Net = k.Net && Trip.Doing == Doing.Fighting }; if (hands.Strike) Sound.Strike();
             if (!still) Trip.Step(dt, hands); if (k.BackIn && Trip.Doing == Doing.Waiting) Trip.BackIn(); Listen(); Feed(k, dt);
 
-            Rod.Visible(Trip.Doing != Doing.Landed); Rod.Show(dt, Trip, Eye, wind); Rings(dt); Fish.Show(Trip, Eye.transform.position, dt); Hold(dt); Sky.Show(World, Eye.transform, dt); Water.Show(dt); Land.Draw(Eye.transform.position); Hud.Root.gameObject.SetActive(Menu.Now == Page.None || Menu.Now == Page.Catch); Hud.Show(this, dt, casting); Sound.Show(this, Sky, dt, wind);
+            Rod.Visible(Trip.Doing != Doing.Landed); Rod.Show(dt, Trip, Eye, wind); Rings(dt); Fish.Show(Trip, Eye.transform.position, dt); Hold(dt); Sky.Show(World, Eye.transform, dt); Water.Show(dt); Company.Step(dt); Land.Draw(Eye.transform.position); Hud.Root.gameObject.SetActive(Menu.Now == Page.None || Menu.Now == Page.Catch); Hud.Show(this, dt, casting); Sound.Show(this, Sky, dt, wind);
             if (Trip.Doing == Doing.Waiting && Trip.Quiet > 40) { quiet -= dt; if (quiet < 0) { quiet = 45; Hud.Think(Trip.Clue()); } } else quiet = 0;
             storeIn -= dt; if (storeIn < 0) Store();
         }
@@ -90,7 +93,7 @@ namespace Fishing.View
         {
             if (Menu.Now == Page.Catch) { if (k.Keep) Keep(true); else if (k.Release || k.Escape) Keep(false); return; }
             if (k.Escape) { if (Menu.Now == Page.Title) return; if (Menu.Now != Page.None) CloseMenu(); else Open(Page.Pause); return; }
-            if (Menu.Now == Page.Title || Menu.Now == Page.Pause) return; if (Trip.Doing == Doing.Fighting) return;
+            if (Menu.Now == Page.Title || Menu.Now == Page.Pause || Menu.Now == Page.Friends) return; if (Trip.Doing == Doing.Fighting) return;
             if (k.Tackle) Open(Page.Tackle); else if (k.Journal) Open(Page.Journal); else if (k.Map) Open(Page.Map); else if (k.Use) { if (Menu.Now == Page.Hut) CloseMenu(); else if (NearHut) Open(Page.Hut); else Hud.Say("The hut stands behind the dock. Go to its door to sell, buy, mend and rest."); } else if (k.Help) { Hud.Hints = !Hud.Hints; PlayerPrefs.SetInt("hints", Hud.Hints ? 1 : 0); }
         }
 
@@ -132,7 +135,7 @@ namespace Fishing.View
                     case What.Broke: Sound.Snap(); Hud.Say(n.Text, Ui.Bad, 6); Water.Ring(at, 1); Store(); break;
                     case What.Lost: Hud.Say(n.Text, Ui.Bad, 6); Water.Ring(at, 0.8f); break;
                     case What.Missed: case What.Scared: case What.OnLand: Hud.Say(n.Text); break;
-                    case What.Landed: Sound.Splash(at, 0.4f); Spray(new Vector3(at.x, Mathf.Max(0, at.y), at.z), 26, 1.6f); Record = Save.Note(Trip.InHand); if (Tour == null || !Tour.Plays) { Menu.Open(Page.Catch); Cursors(); } else Tour.Caught(this); break;
+                    case What.Landed: Sound.Splash(at, 0.4f); Spray(new Vector3(at.x, Mathf.Max(0, at.y), at.z), 26, 1.6f); Record = Save.Note(Trip.InHand); Company.Say($"landed a {Trip.InHand.Species.Name.ToLowerInvariant()}, {Units.Weight(Trip.InHand.Weight)}"); if (Tour == null || !Tour.Plays) { Menu.Open(Page.Catch); Cursors(); } else Tour.Caught(this); break;
                     case What.Feed: Water.Ring(at, 0.9f); Spray(at, 16, 1.2f); Sound.Splash(at, 0.3f); break;
                     default: if (!string.IsNullOrEmpty(n.Text)) Hud.Say(n.Text); break;
                 }

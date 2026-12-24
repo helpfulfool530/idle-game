@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace Fishing.View
 {
-    public enum Page { None, Title, Pause, Tackle, Hut, Journal, Map, Catch }
+    public enum Page { None, Title, Pause, Tackle, Hut, Journal, Map, Catch, Friends }
 
     /// <summary>The screens that stop the fishing: tackle box, hut, journal, map, the fish in the hand and the settings.</summary>
     public sealed class Menu
@@ -32,19 +32,52 @@ namespace Fishing.View
         void Draw()
         {
             Ui.Clear(root);
-            switch (Now) { case Page.Title: Title(false); break; case Page.Pause: Title(true); break; case Page.Tackle: Tackle(); break; case Page.Hut: Hut(); break; case Page.Journal: Journal(); break; case Page.Map: Map(); break; case Page.Catch: InHand(); break; }
+            switch (Now) { case Page.Title: Title(false); break; case Page.Pause: Title(true); break; case Page.Tackle: Tackle(); break; case Page.Hut: Hut(); break; case Page.Journal: Journal(); break; case Page.Map: Map(); break; case Page.Catch: InHand(); break; case Page.Friends: Friends(); break; }
         }
 
         void Title(bool pause)
         {
-            var veil = Ui.Panel(root, mid, 0, 0, 6000, 3000, new Color(0, 0, 0, pause ? 0.45f : 0.18f), false); veil.raycastTarget = true; box = Ui.Panel(root, new Vector2(0, 0.5f), 110, 0, 620, 820, Ui.Dark).rectTransform;
+            var veil = Ui.Panel(root, mid, 0, 0, 6000, 3000, new Color(0, 0, 0, pause ? 0.45f : 0.18f), false); veil.raycastTarget = true; box = Ui.Panel(root, new Vector2(0, 0.5f), 110, 0, 620, 880, Ui.Dark).rectTransform;
             Ui.Label(box, tl, 44, -40, 540, 60, Lake.Name, 48, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(box, tl, 46, -104, 540, 30, pause ? $"Day {Sky.Day(S.Hours) + 1}, {Sky.Clock(S.Hours)}" : "Float fishing in the Cascade foothills", 23, Ui.Quiet);
             Ui.Press(box, tl, 44, -160, 532, 60, pause ? "Back to the lake" : S.Journal.Count > 0 ? "Go on fishing" : "Go fishing", () => g.CloseMenu(), true, true, 25);
             float y = -256; Ui.Slide(box, 46, y, 530, "Sound", AudioListener.volume, 0, 1, v => { AudioListener.volume = v; PlayerPrefs.SetFloat("volume", v); }, v => $"{v * 100:0}%"); Ui.Slide(box, 46, y - 44, 530, "Mouse", Keys.Sensitivity, 0.2f, 3, v => { Keys.Sensitivity = v; PlayerPrefs.SetFloat("mouse", v); }, v => $"{v:0.0}");
             Ui.Label(box, tl, 46, y - 92, 200, 28, "Measures", 20, Ui.Paper); Ui.Press(box, tl, 246, y - 88, 158, 36, "Pounds, feet", () => { Units.Metric = false; PlayerPrefs.SetInt("metric", 0); Draw(); }, !Units.Metric, true, 18); Ui.Press(box, tl, 414, y - 88, 162, 36, "Kilograms, metres", () => { Units.Metric = true; PlayerPrefs.SetInt("metric", 1); Draw(); }, Units.Metric, true, 18);
             Ui.Label(box, tl, 46, y - 138, 200, 28, "Picture", 20, Ui.Paper); string[] q = { "Fast", "Good", "Best" }; for (int i = 0; i < 3; i++) { int k = i; Ui.Press(box, tl, 246 + i * 112, y - 134, 106, 36, q[i], () => { g.Quality(k); Draw(); }, g.Look == k, true, 18); }
             Ui.Label(box, tl, 46, y - 196, 530, 260, "W A S D   Walk,  Shift to run\nLeft button   Hold and release to cast, then wind in\nRight button   Strike, and raise the rod in a fight\nWheel   Friction brake\nX / Z   Hook deeper or shallower\nSpace   Landing net      G   Groundbait\nV   Look closer      F   Head lamp\nT   Tackle    J   Journal    M   Map    E   Hut", 20, Ui.Quiet).lineSpacing = 1.18f;
-            Ui.Press(box, bl, 44, 40, 532, 48, "Save and leave the game", () => g.Quit());
+            Ui.Press(box, bl, 44, 98, 532, 48, "Fish with friends", () => Open(Page.Friends)); Ui.Press(box, bl, 44, 40, 532, 48, "Save and leave the game", () => g.Quit());
+        }
+
+        // ---- friends ----
+
+        string typed = "";
+
+        /// <summary>Draws the page again when something has changed by itself, as when a friend arrives.</summary>
+        public void Refresh() { if (Now != Page.Friends) return; string state = $"{g.Company.On} {g.Company.Joining} {g.Company.Asking} {g.Company.FarCode} {g.Company.FarTrouble} {g.Company.Trouble} {string.Join(",", g.Company.Names)}"; if (state == friendsState) return; friendsState = state; Draw(); }
+        string friendsState;
+
+        void Friends()
+        {
+            var c = g.Company; Sheet(1000, 640, "Fish with friends", "Up to four anglers on one lake. Everybody keeps their own tackle, money and fish."); Shut();
+            if (c.On && !c.Joining)
+            {
+                Ui.Label(box, tl, 46, -140, 900, 34, c.Hosting ? "Your lake is open" : "You are at a friend's lake", 26, Ui.Good, TextAnchor.UpperLeft, Ui.Bold); var names = c.Names.ToList(); Ui.Label(box, tl, 46, -180, 900, 30, names.Count == 0 ? "Nobody else is here yet." : "With you: " + string.Join(", ", names), 22, Ui.Paper);
+                if (c.Hosting)
+                {
+                    void Code(float y, string title, string code) { Ui.Label(box, tl, 46, y, 480, 30, title, 21, Ui.Quiet); Ui.Label(box, tl, 46, y - 28, 480, 44, code, 34, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Press(box, tl, 480, y - 26, 130, 42, "Copy", () => { GUIUtility.systemCopyBuffer = code; g.Sound.Click(); }); }
+                    Code(-240, "Code for friends in your home", c.HomeCode); if (c.FarCode != null) Code(-340, "Code for friends elsewhere", c.FarCode);
+                    else { Ui.Label(box, tl, 46, -340, 900, 60, c.FarTrouble ?? "Friends elsewhere need a way in through your router. The game can ask it to open one port for as long as your lake is open.", 21, Ui.Quiet); if (c.FarTrouble == null) Ui.Press(box, tl, 46, -408, 420, 46, c.Asking ? "Asking the router..." : "Let friends in from outside", () => { c.OpenWide(); Draw(); }, false, !c.Asking); }
+                }
+                Ui.Press(box, bl, 46, 40, 300, 50, c.Hosting ? "Close the lake" : "Go home", () => { c.Leave(); Draw(); }); return;
+            }
+            if (c.Trouble != null) Ui.Label(box, tl, 46, -122, 900, 30, c.Trouble, 21, Ui.Bad); Field(46, -190, 420, "Your name", Company.MyName, 18, v => Company.MyName = v);
+            Ui.Panel(box, tl, 46, -260, 900, 2, new Color(1, 1, 1, 0.1f), false); Ui.Label(box, tl, 46, -290, 420, 60, "Open your lake, and give a friend the code.", 21, Ui.Quiet); Ui.Press(box, tl, 46, -380, 420, 56, "Open my lake", () => { c.Host(); Draw(); }, true, !c.Joining, 23);
+            Field(530, -330, 416, "A friend's code", typed, 16, v => typed = v); Ui.Press(box, tl, 530, -380, 416, 56, c.Joining ? "Knocking..." : "Join", () => { c.Join(typed); Draw(); }, true, !c.Joining, 23);
+        }
+
+        void Field(float x, float y, float w, string title, string value, int most, Action<string> act)
+        {
+            Ui.Label(box, tl, x, y + 32, w, 28, title, 20, Ui.Quiet); var back = Ui.Panel(box, tl, x, y, w, 46, new Color(1, 1, 1, 0.09f)); back.raycastTarget = true; var t = Ui.Label(back.transform, mid, 0, 0, w - 24, 40, value, 24, Ui.Paper, TextAnchor.MiddleLeft, Ui.Bold); t.supportRichText = false; t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var f = back.gameObject.AddComponent<InputField>(); f.textComponent = t; f.characterLimit = most; f.text = value; f.targetGraphic = back; f.onValueChanged.AddListener(v => act(v));
         }
 
         // ---- the rig ----

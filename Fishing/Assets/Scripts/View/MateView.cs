@@ -67,7 +67,7 @@ namespace Fishing.View
             var up = eye.WorldToScreenPoint(on + Vector3.up * 1.98f); float far = Vector3.Distance(eye.transform.position, on); bool see = up.z > 0 && far < 90; name.enabled = see; if (see) { var canvas = name.canvas; name.rectTransform.anchoredPosition = new Vector2(up.x, up.y) / canvas.scaleFactor; var col = name.color; col.a = Mathf.Clamp01(1.6f - far / 60); name.color = col; }
         }
 
-        void Line(in Pose b, Vector3 tip, Vector3 end, Camera eye, Vector3 bob)
+        void Line(in Stance b, Vector3 tip, Vector3 end, Camera eye, Vector3 bob)
         {
             path.Clear(); path.Add(tip); bool wet = b.Doing == Doing.Waiting; bool shown = b.Doing != Doing.Landed; float_.gameObject.SetActive(shown && (b.Doing != Doing.Fighting || bob.y > 0)); if (b.Doing == Doing.Fighting && end.y < 0 && tip.y > 0) end = Vector3.Lerp(tip, end, tip.y / (tip.y - end.y));
             float far = Vector3.Distance(eye.transform.position, bob), size = Mathf.Clamp(far / 6 * eye.fieldOfView / Walker.Wide, 1, 3.4f); if (b.Doing == Doing.Ready) { float_.SetPositionAndRotation(end, Quaternion.identity); float_.localScale = Vector3.one; } else { float_.SetPositionAndRotation(bob - Vector3.up * (wet ? b.Dip * Mathf.Max(1, size * 0.6f) : 0), Quaternion.Euler(wet ? b.Tilt * 84 : 0, 0, 0)); float_.localScale = Vector3.one * size; }

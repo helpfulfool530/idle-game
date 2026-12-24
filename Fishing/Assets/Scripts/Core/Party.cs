@@ -12,7 +12,7 @@ using System.Threading;
 namespace Fishing.Core
 {
     /// <summary>How an angler stands and what the rod is doing, as the others see it.</summary>
-    public struct Pose
+    public struct Stance
     {
         public Vector3 Feet; public float Yaw, Pitch, Raised, Back; public byte Rod, Bobber; public bool Lamp;
         public Doing Doing; public Vector3 Float; public float Dip, Tilt, LineOut;
@@ -25,9 +25,9 @@ namespace Fishing.Core
             Put(w, Float); w.Write(Dip); w.Write(Tilt); w.Write(LineOut); w.Write(Kind); w.Write(Weight); w.Write(Pull); Put(w, Fish);
         }
 
-        public static Pose Read(BinaryReader r)
+        public static Stance Read(BinaryReader r)
         {
-            var p = new Pose { Feet = Get3(r), Yaw = One(r), Pitch = One(r), Raised = One(r, 1), Back = One(r, 1), Rod = r.ReadByte(), Bobber = r.ReadByte(), Lamp = r.ReadBoolean(), Doing = (Doing)Math.Min((byte)4, r.ReadByte()), Float = Get3(r), Dip = One(r, 2), Tilt = One(r, 1), LineOut = One(r, 300), Kind = r.ReadByte(), Weight = One(r, 60), Pull = One(r, 500), Fish = Get3(r) };
+            var p = new Stance { Feet = Get3(r), Yaw = One(r), Pitch = One(r), Raised = One(r, 1), Back = One(r, 1), Rod = r.ReadByte(), Bobber = r.ReadByte(), Lamp = r.ReadBoolean(), Doing = (Doing)Math.Min((byte)4, r.ReadByte()), Float = Get3(r), Dip = One(r, 2), Tilt = One(r, 1), LineOut = One(r, 300), Kind = r.ReadByte(), Weight = One(r, 60), Pull = One(r, 500), Fish = Get3(r) };
             if (p.Kind >= Species.All.Length) p.Kind = 255; if (p.Rod >= Shop.Rods.Length) p.Rod = 0; if (p.Bobber >= Shop.Floats.Length) p.Bobber = 0; return p;
         }
 
@@ -38,7 +38,7 @@ namespace Fishing.Core
     }
 
     /// <summary>Somebody else on the lake.</summary>
-    public sealed class Mate { public byte Id; public string Name; public Pose Now, Before; public float Since; }
+    public sealed class Mate { public byte Id; public string Name; public Stance Now, Before; public float Since; }
 
     /// <summary>
     /// Several anglers on one lake. One of them hosts: that computer moves the fish and the clock, and passes on what the
@@ -165,7 +165,7 @@ namespace Fishing.Core
             n = r.ReadByte(); World.Shoals.Feeds.Clear(); for (int i = 0; i < n; i++) World.Shoals.Feeds.Add(new Feed { At = new Vector2(r.ReadInt16(), r.ReadInt16()) / 100, Left = r.ReadByte() / 120f });
         }
 
-        void TakeFish(BinaryReader r) { int i = r.ReadByte(), n = r.ReadByte(); if (i >= World.Shoals.All.Count) return; var f = World.Shoals.All[i].Fish; f.Clear(); for (int k = 0; k < n; k++) f.Add(M.Clamp(Pose.One(r, 60), 0.001f, 60)); }
+        void TakeFish(BinaryReader r) { int i = r.ReadByte(), n = r.ReadByte(); if (i >= World.Shoals.All.Count) return; var f = World.Shoals.All[i].Fish; f.Clear(); for (int k = 0; k < n; k++) f.Add(M.Clamp(Stance.One(r, 60), 0.001f, 60)); }
 
         void Tell(Deed d) { var b = Make(Msg.Deed, w => { w.Write((byte)d.What); w.Write((short)d.Shoal); w.Write(d.At.X); w.Write(d.At.Y); w.Write(d.A); w.Write(d.B); }); if (Hosting) lakeIn = Math.Min(lakeIn, 0.1f); else host?.Send(b); }
 
@@ -174,12 +174,12 @@ namespace Fishing.Core
 
         // ---- each frame ----
 
-        public void Step(float dt, in Pose mine)
+        public void Step(float dt, in Stance mine)
         {
             if (Now == State.Closed) return; foreach (var m in Mates) m.Since += dt; var me = mine; if (Hosting) StepHost(dt, me); else StepGuest(dt, me);
         }
 
-        void StepHost(float dt, Pose mine)
+        void StepHost(float dt, Stance mine)
         {
             while (arrived.TryDequeue(out var c)) { var l = new Link(c); if (wrong.TryGetValue(l.From, out int k) && k >= 5 || links.Count > 8) { l.Dead = true; l.Dispose(); } else links.Add(l); }
             for (int i = links.Count - 1; i >= 0; i--)
@@ -200,21 +200,21 @@ namespace Fishing.Core
                 if (m != Msg.Hello) { l.Dead = true; return; } int version = r.ReadInt32(); uint key = r.ReadUInt32(); string name = CleanName(r.ReadString()), no = null;
                 if (key != Key) { wrong[l.From] = (wrong.TryGetValue(l.From, out int k) ? k : 0) + 1; no = "That code is no longer right. Ask for the new one."; } else if (version != Version) no = "Your game and the host's are of different versions."; else if (Mates.Count >= Most - 1) no = "The lake is full: four anglers at most.";
                 if (no != null) { l.Send(Make(Msg.Refuse, w => w.Write(no))); l.Dead = true; return; }
-                byte id = 1; while (Mates.Exists(x => x.Id == id)) id++; l.Mate = new Mate { Id = id, Name = name, Now = new Pose { Kind = 255 } };
+                byte id = 1; while (Mates.Exists(x => x.Id == id)) id++; l.Mate = new Mate { Id = id, Name = name, Now = new Stance { Kind = 255 } };
                 l.Send(Make(Msg.Welcome, w => { w.Write(id); w.Write(World.Seed); w.Write(World.Hours); w.Write((byte)(Mates.Count + 1)); w.Write((byte)0); w.Write(Name); foreach (var x in Mates) { w.Write(x.Id); w.Write(x.Name); } })); l.Send(LakeNow(World)); for (int i = 0; i < World.Shoals.All.Count; i++) l.Send(FishOf(World, i));
                 All(Make(Msg.Joined, w => { w.Write(id); w.Write(name); }), l); Mates.Add(l.Mate); News.Enqueue(name + " has come to the lake"); return;
             }
             switch (m)
             {
-                case Msg.Pose: { var p = Pose.Read(r); Seen(l.Mate, p); byte id = l.Mate.Id; All(Make(Msg.Pose, w => { w.Write(id); p.Write(w); }), l); break; }
-                case Msg.Deed: { var d = new Deed { What = (Deed.Kind)r.ReadByte(), Shoal = r.ReadInt16(), At = new Vector2(Pose.One(r), Pose.One(r)), A = Pose.One(r, 60), B = Pose.One(r, 1) }; if (d.What == Deed.Kind.Scare) d.A = Math.Min(d.A, 12); World.Apply(d); lakeIn = Math.Min(lakeIn, 0.1f); break; }
+                case Msg.Pose: { var p = Stance.Read(r); Seen(l.Mate, p); byte id = l.Mate.Id; All(Make(Msg.Pose, w => { w.Write(id); p.Write(w); }), l); break; }
+                case Msg.Deed: { var d = new Deed { What = (Deed.Kind)r.ReadByte(), Shoal = r.ReadInt16(), At = new Vector2(Stance.One(r), Stance.One(r)), A = Stance.One(r, 60), B = Stance.One(r, 1) }; if (d.What == Deed.Kind.Scare) d.A = Math.Min(d.A, 12); World.Apply(d); lakeIn = Math.Min(lakeIn, 0.1f); break; }
                 case Msg.Say: { string text = Clean(r.ReadString(), 120); News.Enqueue(l.Mate.Name + ": " + text); string line = l.Mate.Name + ": " + text; All(Make(Msg.Say, w => w.Write(line)), l); break; }
             }
         }
 
-        static void Seen(Mate m, in Pose p) { m.Before = m.Since > 2 || Vector3.Distance(m.Now.Feet, p.Feet) > 8 ? p : m.Now; m.Now = p; m.Since = 0; }
+        static void Seen(Mate m, in Stance p) { m.Before = m.Since > 2 || Vector3.Distance(m.Now.Feet, p.Feet) > 8 ? p : m.Now; m.Now = p; m.Since = 0; }
 
-        void StepGuest(float dt, Pose mine)
+        void StepGuest(float dt, Stance mine)
         {
             if (host == null)
             {
@@ -233,10 +233,10 @@ namespace Fishing.Core
             {
                 case Msg.Refuse: Trouble = Clean(r.ReadString(), 120); Close(); break;
                 case Msg.Welcome:
-                    r.ReadByte(); int seed = r.ReadInt32(); double hours = r.ReadDouble(); if (!(hours >= 0 && hours < 1e7)) throw new InvalidDataException(); World = new World(seed, hours) { Follows = true }; World.Told += Tell; int n = r.ReadByte(); for (int i = 0; i < n && i < Most; i++) Mates.Add(new Mate { Id = r.ReadByte(), Name = CleanName(r.ReadString()), Now = new Pose { Kind = 255 } }); fresh = true; Now = State.Open; News.Enqueue("You are at " + Mates[0].Name + "'s lake"); break;
-                case Msg.Joined: { var x = new Mate { Id = r.ReadByte(), Name = CleanName(r.ReadString()), Now = new Pose { Kind = 255 } }; Mates.RemoveAll(q => q.Id == x.Id); if (Mates.Count < Most) Mates.Add(x); News.Enqueue(x.Name + " has come to the lake"); break; }
+                    r.ReadByte(); int seed = r.ReadInt32(); double hours = r.ReadDouble(); if (!(hours >= 0 && hours < 1e7)) throw new InvalidDataException(); World = new World(seed, hours) { Follows = true }; World.Told += Tell; int n = r.ReadByte(); for (int i = 0; i < n && i < Most; i++) Mates.Add(new Mate { Id = r.ReadByte(), Name = CleanName(r.ReadString()), Now = new Stance { Kind = 255 } }); fresh = true; Now = State.Open; News.Enqueue("You are at " + Mates[0].Name + "'s lake"); break;
+                case Msg.Joined: { var x = new Mate { Id = r.ReadByte(), Name = CleanName(r.ReadString()), Now = new Stance { Kind = 255 } }; Mates.RemoveAll(q => q.Id == x.Id); if (Mates.Count < Most) Mates.Add(x); News.Enqueue(x.Name + " has come to the lake"); break; }
                 case Msg.Left: { byte id = r.ReadByte(); var x = Mates.Find(q => q.Id == id); if (x != null) { Mates.Remove(x); News.Enqueue(x.Name + " has gone home"); } break; }
-                case Msg.Pose: { byte id = r.ReadByte(); var p = Pose.Read(r); var x = Mates.Find(q => q.Id == id); if (x != null) Seen(x, p); break; }
+                case Msg.Pose: { byte id = r.ReadByte(); var p = Stance.Read(r); var x = Mates.Find(q => q.Id == id); if (x != null) Seen(x, p); break; }
                 case Msg.Lake: TakeLake(r, fresh); fresh = false; break; case Msg.Fish: TakeFish(r); break; case Msg.Say: News.Enqueue(Clean(r.ReadString(), 160)); break;
             }
         }

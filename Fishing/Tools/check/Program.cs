@@ -143,7 +143,7 @@ static class Program
         var world = new World(4, 30); using var host = Party.Host(world, "Dana <b>"); string code = Party.Pack(System.Net.IPAddress.Loopback, host.Port, host.Key);
         Check(Party.Unpack(code.ToLower(), out var ip, out int port, out uint key) && ip.Equals(System.Net.IPAddress.Loopback) && port == host.Port && key == host.Key, "a code such as " + code + " leads back to its address");
         Check(host.Name == "Dana b", "names lose their markup");
-        Pose At(float x) => new Pose { Feet = new Vector3(x, 0.5f, -60), Kind = 255, Rod = 1 }; var party = new List<Party> { host };
+        Stance At(float x) => new Stance { Feet = new Vector3(x, 0.5f, -60), Kind = 255, Rod = 1 }; var party = new List<Party> { host };
         void Run(float seconds) { for (float t = 0; t < seconds; t += 0.02f) { world.Step(0.02f); for (int i = 0; i < party.Count; i++) { party[i].Step(0.02f, At(i * 3)); if (i > 0 && party[i].World != null) party[i].World.Step(0.02f); } System.Threading.Thread.Sleep(5); } }
         var a = Party.Join(code, "Ann"); party.Add(a); Run(1.5f); var b = Party.Join(code, "Bo"); party.Add(b); Run(1.5f);
         Check(a.Now == Party.State.Open && b.Now == Party.State.Open && host.Mates.Count == 2 && a.Mates.Count == 2 && b.Mates.Count == 2, $"two guests are in ({a.Now}, {b.Now}; each sees {host.Mates.Count}, {a.Mates.Count} and {b.Mates.Count} others) {a.Trouble}{b.Trouble}");

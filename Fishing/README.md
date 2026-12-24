@@ -1,0 +1,62 @@
+# Cedar Hollow Fishing
+
+A first-person fishing simulator for the PC, with the realism of Russian Fishing 4 as its measure. The first water is
+Cedar Hollow Lake, a made-up lake in the Cascade foothills, fished with a float.
+
+## Rules in short
+
+- **Tackle.** Rod, reel, main line, float, leader and hook each have a strength in kilograms. In a fight the load on the
+  weakest one is shown, and that one breaks. Rods, reels and line wear: a worn blank cannot be mended, the rest can.
+- **The friction brake** gives line when the pull passes its setting. Closed, the leader breaks; open, the fish takes
+  all the line or the slack lets it shake the hook out.
+- **Fish** are always somewhere. Each shoal looks for water of the depth, warmth, light and cover that its kind likes,
+  changes place through the day, tires of being frightened and comes to groundbait. A bite depends on where the hook
+  hangs, the bait, the size of the hook against the mouth, and how easily the leader is seen.
+- **Bites** differ by kind: pecks, a sharp pull, a lift, a slow run. Striking at a peck pulls the bait away.
+- **When nothing bites**, the angler notices something after a while, and it is always a true reason.
+- **One day lasts one hour.** Weather, wind, pressure and the warmth of the water follow the hour and the day.
+- **Money** comes from fish: the market pays by kind, weight and class, the lodge kitchen asks for three things a day.
+  There is no shop for real money, and there will be none.
+- **Together:** two to four anglers on one lake. One opens the lake and gives the others a code. Everybody keeps their own
+  tackle, money and fish; the host's computer moves the fish and the clock.
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `World` is what all share), `Save`, `Party` and `Router` (fishing together) |
+| `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape`, `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Menu`, `Sound`, `MateView` and `Company` (the other anglers), `Tour` (plays by itself from a list of steps) |
+| `Assets/Resources/Shaders/` | Sky, ground, water, plants and things, fish, line. They share `Common.hlsl` |
+| `Assets/Resources/Art/` | Leaves and reeds painted by `Tools/art/plants.py` |
+| `Assets/Editor/` | `Build` (settings and builds), `KitMaker` (turns the downloaded scenery into game assets) |
+| `Tools/art/` | `assets.json` lists the free models and textures (all CC0), `fetch.py` downloads them, `lighten.py` makes trees light enough to draw |
+| `Tools/check/` | Simulated anglers, without Unity |
+| `Tools/local/` | Scripts for building and testing on a PC |
+
+Downloaded models and everything made from them stay out of the repository. Without them the game still runs, with
+plants and ground of its own making.
+
+## Building and testing
+
+```
+python3 Fishing/Tools/art/fetch.py            # once: downloads the scenery, about 1.6 GB
+Fishing/Tools/local/build.sh fresh            # the first time, and after changes to scenery, settings or shaders
+Fishing/Tools/local/build.sh                  # after changes to code
+Fishing/Tools/local/look.sh                   # the game walks around the lake by itself and takes pictures
+Fishing/Tools/local/friends.sh                # two games at once, one the guest of the other
+dotnet run --project Fishing/Tools/check -c Release          # bites, fights and the lake, with simulated anglers
+dotnet run --project Fishing/Tools/check -c Release party    # fishing together, over real connections
+dotnet run --project Fishing/Tools/check -c Release days 6   # an ordinary player's first days: money and wear
+```
+
+## Fishing together, in detail
+
+Plain TCP between the computers, one port from 27180 to 27195. The code holds the host's address, the port and a random
+key that is new each time; after five wrong keys an address is not heard again. Codes for friends in the same home work
+at once. For friends elsewhere the host can let the game ask the router (by UPnP) to open that one port; it is closed
+again with the lake, and after eight hours at the latest on routers that keep time. Behind a provider that shares one
+address among many homes this cannot work.
+
+## What comes next
+
+Spinning, bottom fishing, boats, more waters.
