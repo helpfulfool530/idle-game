@@ -202,8 +202,8 @@ namespace LiberSilvae
             // Beside a tall picture the leaf is as tall as its words, but not smaller than it looks well.
             Quill.Place(overlayText.rectTransform, 60, 0, 640, 10);
             Quill.Place(overlayTitle.rectTransform, 40, 0, 680, 10);
-            float more = !wide && overlayTitle.preferredHeight > 60 ? 12 : 0; // a title of two lines
-            float text = Mathf.Max(wide ? 230 : 260, overlayText.preferredHeight), leafH = wide ? 170 + text : 240 + more + text;
+            float more = overlayTitle.preferredHeight > 60 ? wide ? 36 : 12 : 0; // a title of two lines
+            float text = Mathf.Max(wide ? 230 : 260, overlayText.preferredHeight), leafH = wide ? 170 + more + text : 240 + more + text;
             // Long words below a wide picture make the picture smaller.
             float artW = wide ? Mathf.Min(640, (900 - 78 - 20 - leafH) * sprite.rect.width / sprite.rect.height) : 446, artH = has ? artW * sprite.rect.height / sprite.rect.width : 0;
             Quill.Place(overlayLeaf, O + (has && !wide ? 654 : 420), O + (wide ? 62 + artH + 16 : 450 - leafH / 2), 760, leafH);
@@ -212,9 +212,9 @@ namespace LiberSilvae
                 Quill.Place(overlayFrame, O + (wide ? 800 - artW / 2 - 10 : 176), O + (wide ? 46 : 200 + 250 - artH / 2 - 10), artW + 20, artH + 20);
                 Quill.Place(overlayArt.rectTransform, 10, 10, artW, artH);
             }
-            Quill.Place(overlayTitle.rectTransform, 40, wide ? 22 : 34, 680, wide ? 54 : 100);
-            Quill.Place(overlayText.rectTransform, 60, wide ? 78 : 130 + more, 640, text);
-            Quill.Place((RectTransform)overlayButton.transform, 230, wide ? 86 + text : 144 + more + text, 300, 60);
+            Quill.Place(overlayTitle.rectTransform, 40, wide ? 22 : 34, 680, wide ? 54 + more : 100);
+            Quill.Place(overlayText.rectTransform, 60, (wide ? 78 : 130) + more, 640, text);
+            Quill.Place((RectTransform)overlayButton.transform, 230, (wide ? 86 : 144) + more + text, 300, 60);
         }
 
         /// <summary>On an upright page the picture is always above, and the leaf is as tall as its words.</summary>
@@ -415,7 +415,7 @@ namespace LiberSilvae
             string left = $"It leaves <size=34><color=#9C2620>{earth} black earth</color></size>.\n";
             if (stands)
             {
-                Say("Thy Wood Stands", ground.Story + "\n\n" + $"<size=23>From now on, {ground.Name.Replace("The ", "the ")} sends {Codex.StandingGives} black earth after every storm.</size>\n" + left,
+                Say("Thy Wood Stands", ground.Story + "\n\n" + $"<size=23>{ground.Name} now sends {Codex.StandingGives} black earth after every storm.</size>\n" + left,
                     "Open the book", Codex.S.standing % Goal.PerChapter == 0 ? EndChapter : (Action)null, Quill.Has("stands") ? "stands" : "storm");
                 return;
             }
@@ -447,7 +447,7 @@ namespace LiberSilvae
             Codex.S.told = now + 1;
             Game.Save();
             var chapter = Chapter.All[now];
-            if (chapter.Opens != null) Say(chapter.Heading + ": " + chapter.Name, chapter.Opens, "To new ground", null, Quill.Has(chapter.Art) ? chapter.Art : "sowing");
+            if (chapter.Opens != null) Say($"<size={(Sheet.Tall ? 32 : 28)}>{chapter.Heading}</size>\n{chapter.Name}", chapter.Opens, "To new ground", null, Quill.Has(chapter.Art) ? chapter.Art : "sowing");
         }
     }
 }

@@ -112,8 +112,12 @@ namespace LiberSilvae
             g.Picture.preserveAspect = true;
             g.Name = Quill.Write(plate, Quill.Uncial, 21, Quill.Rubric, TextAnchor.MiddleLeft, 138, 4, 240, 28);
             g.State = Quill.Write(plate, Quill.Italic, 17, Quill.FadedInk, TextAnchor.MiddleRight, 330, 5, w - 342, 26);
-            g.Words = Quill.Write(plate, Quill.Roman, 17, Quill.Ink, TextAnchor.UpperLeft, 138, 32, w - 150, 50);
-            g.Words.lineSpacing = 0.98f;
+            g.Words = Quill.Write(plate, Quill.Roman, 17, Quill.Ink, TextAnchor.UpperLeft, 138, 31, w - 150, 50);
+            g.Words.lineSpacing = 0.95f;
+            g.Words.resizeTextForBestFit = true; // some grounds ask for more words than others
+            g.Words.resizeTextMinSize = 12;
+            g.Words.resizeTextMaxSize = 17;
+            g.Words.verticalOverflow = VerticalWrapMode.Truncate;
             for (int p = 0; p < MostRings; p++) g.Pips[p] = Quill.Picture(plate, "pip_empty", w - 12 - (MostRings - p) * 17, 9, 16, 16);
             Quill.Touch(plate, 0, 0, w, h, () => Tell(i));
             return g;

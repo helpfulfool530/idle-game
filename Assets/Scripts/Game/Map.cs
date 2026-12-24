@@ -80,7 +80,7 @@ namespace LiberSilvae
                         float dx = Mathf.Max(0, Mathf.Max(land[0] - u, u - land[2])), dy = Mathf.Max(0, Mathf.Max(land[1] - v, v - land[3]));
                         part = Mathf.Max(part, 1 - Mathf.Sqrt(dx * dx + dy * dy) / Soft);
                     }
-                    part = Mathf.Max(part, 1 - Mathf.Max(0, Mathf.Abs(u - 0.485f) - 0.05f) / Soft); // the river belongs to no chapter
+                    part = Mathf.Max(part, 1 - Mathf.Max(0, Mathf.Abs(u - 0.48f) - 0.03f) / Soft); // the river belongs to no chapter
                     if (part <= 0) continue;
                     int at = y * w + x;
                     a[at] = Color32.Lerp(a[at], b[at], Mathf.SmoothStep(0, 1, part));

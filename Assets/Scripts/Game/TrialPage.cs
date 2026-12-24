@@ -86,6 +86,10 @@ namespace LiberSilvae
             verdictBox = plate.gameObject;
             verdict = Quill.Write(plate.transform, Quill.Roman, 22, Quill.Ink, TextAnchor.MiddleLeft, 20, 8, 606, 126);
             verdict.lineSpacing = 1;
+            verdict.resizeTextForBestFit = true;
+            verdict.resizeTextMinSize = 16;
+            verdict.resizeTextMaxSize = 22;
+            verdict.verticalOverflow = VerticalWrapMode.Truncate;
             aside = Quill.Button(plate.transform, 20, 142, 240, 50, 20, Aside);
             on = Quill.Button(plate.transform, 276, 142, 350, 50, 23, On);
         }

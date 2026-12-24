@@ -118,7 +118,7 @@ namespace LiberSilvae
                 Power = Power.Wax, Sky = Sky.Heat,
                 Riddle = "The pores are narrow and the ground is covered, and still water goes missing.",
                 Scene = "The Sweating Barrels",
-                Story = "The cellarer has closed every tap and put the lids on. Still the barrels are lighter each morning. The staves are thin, and the damp goes out through the wood itself.\n\n"
+                Story = "The cellarer has driven in every plug and put the lids on. Still the barrels are lighter each morning. The staves are thin, and the damp goes out through the wood itself.\n\n"
                     + "Thirty leaves hang in the heat with their pores all but shut. Even so, twelve cups a day pass through their skins, and nothing is baked with them.",
                 Ask = "Thirty leaves have narrowed their pores, yet twelve water a day still goes out through their skins. What will hold it in?",
                 Healed = "Every Barrel Sealed",

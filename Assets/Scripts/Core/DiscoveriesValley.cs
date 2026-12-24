@@ -133,7 +133,7 @@ namespace LiberSilvae
                 Power = Power.Raise, Sky = Sky.Clear, Small = true, Of = "The hazel",
                 Riddle = "Below the great tree it is so dark that even the hazel starves.",
                 Scene = "The Low Curtains",
-                Story = "In this hall the curtains hang down to the floor. The lord of the house sits high above them, in full light. Down here the children feel their way along the walls.\n\n"
+                Story = "In this hall the curtains hang down to the floor. The lord of the house sits high above them, in full light. Down here the servants feel their way along the walls.\n\n"
                     + "Nobody drew these curtains to be cruel. They were hung when the lord was small, and he has long grown past them. They do nothing for him now but hang there, and gather dust.",
                 Ask = "Six rays a day reach the hazel's sixteen leaves, and the great tree has more boughs than it needs. How can both of them live well?",
                 Healed = "The Curtains Drawn Up",

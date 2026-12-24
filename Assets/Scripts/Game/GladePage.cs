@@ -65,7 +65,7 @@ namespace LiberSilvae
             for (int i = 0; i < days.Length; i++) days[i] = Quill.Picture(Leaf, "weather_clear", i == 0 ? 516 : 530 + i * 44, i == 0 ? 38 : 43, i == 0 ? 48 : 38, i == 0 ? 48 : 38);
             omen = Quill.Write(Leaf, Quill.Italic, 21, Quill.Rubric, TextAnchor.MiddleLeft, 750, 40, 160, 44);
 
-            goal = Quill.Write(Leaf, Quill.Italic, 19, Quill.FadedInk, TextAnchor.MiddleLeft, 906, 32, 230, 26);
+            goal = Quill.Write(Leaf, Quill.Italic, 19, Quill.FadedInk, TextAnchor.MiddleLeft, 906, 28, 230, 26);
             for (int i = 0; i < pips.Length; i++) pips[i] = Quill.Picture(Leaf, "pip_empty", 0, 0, 26, 26);
             Quill.Touch(Leaf, 900, 32, 230, 58, () => Book.Turn(Book.Ribbon.Pages));
 
@@ -91,7 +91,7 @@ namespace LiberSilvae
             land.verticalOverflow = VerticalWrapMode.Truncate;
             soil = Quill.Write(left, Quill.Roman, 19, Quill.Ink, TextAnchor.MiddleLeft, 14, 98, 240, 26);
             water = new Gauge(left, new Color32(0x4F, 0x86, 0xC8, 255), 12, 126, 238, 20);
-            covered = Quill.Edged(Quill.Write(left, Quill.Italic, 16, Quill.Cream, TextAnchor.MiddleCenter, 12, 125, 238, 20), 0.7f);
+            covered = Quill.Edged(Quill.Write(left, Quill.Roman, 16, Quill.Cream, TextAnchor.MiddleCenter, 12, 125, 238, 20));
             fell = Quill.Button(left, 10, 156, 242, 38, 19, Fell);
 
             var mid = Quill.Picture(Leaf, "plate", 336, StripY, 846, StripH, 8).transform;
@@ -326,13 +326,13 @@ namespace LiberSilvae
             bool two = Sheet.Tall && want > 6;
             int row = two ? want / 2 : want;
             if (!Sheet.Tall && want > 12) { two = true; row = want / 2; }
-            float size = Sheet.Tall ? want > 12 ? 15.5f : two ? 19 : 21 : two ? 19 : want > 6 ? 18.5f : 25;
+            float size = Sheet.Tall ? want > 12 ? 15.5f : two ? 19 : 21 : two ? 18.5f : want > 6 ? 18.5f : 25;
             for (int i = 0; i < pips.Length; i++)
             {
                 pips[i].enabled = aim != null && i < want;
                 if (!pips[i].enabled) continue;
                 pips[i].sprite = Quill.Art(i < have ? "pip_full" : "pip_empty");
-                float x = Sheet.Tall ? 384 + (126 - row * size) / 2 + i % row * size : 904 + (two ? i % row : i) * size, y = Sheet.Tall ? two ? 118 - size + i / row * size : 108 : two ? 57 + i / row * size : 72 - size / 2;
+                float x = Sheet.Tall ? 384 + (126 - row * size) / 2 + i % row * size : 904 + (two ? i % row : i) * size, y = Sheet.Tall ? two ? 118 - size + i / row * size : 108 : two ? 59 + i / row * size : 72 - size / 2;
                 Quill.Place(pips[i].rectTransform, x, y, size - 1, size - 1);
             }
         }
