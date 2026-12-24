@@ -132,11 +132,11 @@ namespace LiberSilvae
             c.Short = Quill.Write(t, Quill.Italic, 18, Quill.Rubric, TextAnchor.MiddleCenter, 6, 74, 192, 24);
             c.Riddle = Quill.Write(t, Quill.Italic, 19, Quill.FadedInk, TextAnchor.MiddleCenter, 14, 10, 176, 130, Hidden);
             c.Grow = Quill.Button(t, 10, 102, 184, 40, 20, () => Grow(i));
-            c.Cut = Quill.Button(t, 130, 102, 64, 40, 17, () => Cut(i));
+            c.Cut = Quill.Button(t, 122, 102, 74, 40, 17, () => Cut(i));
             return c;
         }
 
-        const string Hidden = "Something here is still a riddle.";
+        const string Hidden = "<size=52>?</size>\nstill a riddle";
 
         void Cut(int part)
         {
@@ -345,8 +345,8 @@ namespace LiberSilvae
                 bool lacks = reads && (d.Short == Short.Leaves && i == 0 || d.Short == Short.Branches && i == 1 || d.Short == Short.Roots && i == 2 || d.Short == Short.Trunk && i == 3);
                 c.Short.text = lacks ? "what it lacks most" : "";
                 if (Sheet.Tall) PartTall(c, i, cuts);
-                else ((RectTransform)c.Grow.transform).sizeDelta = new Vector2(cuts ? 116 : 184, 40);
-                if (!Sheet.Tall) ((RectTransform)c.Grow.transform).anchoredPosition = new Vector2(10 + (cuts ? 58 : 92), -122);
+                else ((RectTransform)c.Grow.transform).sizeDelta = new Vector2(cuts ? 110 : 184, 40);
+                if (!Sheet.Tall) ((RectTransform)c.Grow.transform).anchoredPosition = new Vector2(10 + (cuts ? 55 : 92), -122);
                 c.Grow.Set(!room ? waits ? "no room" : "full grown" : (i == 3 ? "ring" : "+" + w.GainOf(p, part)) + (Sheet.Tall ? "\nfor " : "  for ") + w.GrowCost(p, part), w.CanGrow(at, under, part));
                 if (cuts) c.Cut.Set(p.parts[i] > 0 ? (Sheet.Tall ? "cut, +" : "cut +") + w.PruneGain(p, part) : "cut", w.CanPrune(at, under, part));
             }

@@ -12,7 +12,9 @@ namespace LiberSilvae
     {
         /// <summary>Seconds for each day in the garden.</summary>
         const float DayLength = 0.8f;
-        static readonly string[] Signs = { "icon_leaf", "icon_branch", "icon_root", "icon_trunk", "weather_rain" };
+        static readonly string[] Signs = { "icon_leaf", "icon_branch", "icon_root", "icon_trunk", "drop" };
+        /// <summary>A small tree is looked at from nearer by, according to its age.</summary>
+        static readonly float[] Near = { 2.1f, 1.3f, 1.1f, 1 };
         static readonly string[] AgeIds = { "sapling", "young", "mature", "ancient" };
 
         /// <summary>One bed: a piece of the garden with its trees, and what is known of it below.</summary>
@@ -71,7 +73,7 @@ namespace LiberSilvae
                 Quill.Place(o.Mark.rectTransform, 12, 12 + Tall - 40, 184, 36);
                 o.Name.alignment = TextAnchor.MiddleCenter;
                 o.Words.alignment = TextAnchor.UpperCenter;
-                o.Name.fontSize = 22; o.Words.fontSize = 20;
+                o.Name.fontSize = 21; o.Words.fontSize = 20;
             }
             var plate = Quill.Picture(Leaf, "plate", 856, 606, 646, 204, 8);
             verdictBox = plate.gameObject;
@@ -243,17 +245,18 @@ namespace LiberSilvae
             int stand = w.S.places[1].tree.Here || Trial.Left.S.places[1].tree.Here ? 2 : 1;
             // A bed that was given more is drawn a little greater than the other, and one that was cut back a little smaller.
             float more = stand > 1 ? 1 : 1 + 0.35f * (Mathf.Sqrt(Sum(w) / (float)Mathf.Max(1, Sum(Trial.Left))) - 1);
+            float near = Near[Trial.Left.S.places[0].tree.age];
             for (int t = 0; t < 2; t++)
             {
                 var p = w.S.places[t].tree;
-                float x = b.W * (stand == 1 ? 0.5f : t == 0 ? 0.28f : 0.73f), size = (stand == 1 ? 1 : 0.86f) * scale * more;
+                float x = b.W * (stand == 1 ? 0.5f : t == 0 ? 0.28f : 0.73f), size = (stand == 1 ? 1 : 0.86f) * scale * near * more;
                 b.Trees[t].Show(p, 1.5f, false, size);
                 b.Trees[t].Root.anchoredPosition = new Vector2(x, -turf - 5);
                 b.Roots[t].enabled = p.Here;
                 if (!p.Here) continue;
                 var look = Quill.Art("thing_roots_" + AgeIds[p.age]);
                 b.Roots[t].sprite = look;
-                float wide = Mathf.Min(b.W * 0.9f / stand, (40 + p.size[(int)Part.Roots] * 6f) * scale * 1.1f), tall = Mathf.Min(b.H - turf - 14, wide * look.rect.height / look.rect.width);
+                float wide = Mathf.Min(b.W * 0.9f / stand, (40 + p.size[(int)Part.Roots] * 6f) * scale * (0.4f + 0.7f * near)), tall = Mathf.Min(b.H - turf - 14, wide * look.rect.height / look.rect.width);
                 Quill.Place(b.Roots[t].rectTransform, x - wide / 2, turf + 1, wide, tall);
             }
             b.Name.text = name;

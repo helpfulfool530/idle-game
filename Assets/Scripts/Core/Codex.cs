@@ -65,7 +65,7 @@ namespace LiberSilvae
         public static readonly IReadOnlyList<Goal> All = new[]
         {
             new Goal { Name = "The Old Field", Site = Site.Glade, Land = "Good soil and an open sky.", Words = "one ancient pine", Count = w => (Greatest(w, 1), 3) },
-            new Goal { Name = "The Stony Bank", Site = Site.Stony, Land = "Thin soil that holds half the water.", Words = "an ancient pine and an ancient birch, side by side", Count = w => (Pair(w), 6) },
+            new Goal { Name = "The Stony Bank", Site = Site.Stony, Land = "Thin soil that holds half the water.", Words = "an ancient pine beside an ancient birch", Count = w => (Pair(w), 6) },
             new Goal { Name = "The Windy Corner", Site = Site.Windy, Land = "Each autumn a gale breaks the greatest tree.", Words = "four ancient trees", Count = w => (Greatest(w, 4), 12) },
         };
     }

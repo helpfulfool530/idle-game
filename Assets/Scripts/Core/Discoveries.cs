@@ -60,7 +60,7 @@ namespace LiberSilvae
 
         static Remedy MoreLeaves(string seen) => new Remedy { Art = "many_leaves", Name = "More Leaves", Words = "Half as many leaves again.", Do = w => Add(w, Part.Leaves, Tree(w).size[0] / 2), Seen = seen };
         static Remedy MoreRoots(string seen) => new Remedy { Art = "deep_roots", Name = "Longer Roots", Words = "Roots that draw twice as much.", Do = w => Add(w, Part.Roots, Tree(w).size[2]), Seen = seen };
-        static Remedy Water(string seen) => new Remedy { Art = "try_water", Name = "A Can of Water", Words = "Poured on the soil today.", Do = w => { foreach (var p in w.S.places) p.water = 80; }, Seen = seen };
+        static Remedy Water(string seen) => new Remedy { Art = "try_water", Name = "More Water", Words = "A full can, poured on the soil.", Do = w => { foreach (var p in w.S.places) p.water = Wood.BaseHold; }, Seen = seen };
 
         public static readonly IReadOnlyList<Discovery> All = new[]
         {
@@ -152,7 +152,7 @@ namespace LiberSilvae
             new Discovery
             {
                 Power = Power.Company, Sky = Sky.Clear,
-                Riddle = "The pine has all the light that falls on its place, and can make no more of it.",
+                Riddle = "The pine catches all the light on its place, and can make no more.",
                 Ask = "Two pines stand side by side in each bed. What could stand beside the first pine instead of the second?",
                 Met = c => c.S.woods > 0 && (Any(c, Short.Light) || c.Wood.S.places.Exists(p => p.tree.age >= Kind.Mature)),
                 Bed = w => { Plant(w, 0, "pine", 1, 12, 12, 12, 80); Plant(w, 1, "pine", 1, 12, 12, 12, 80); },

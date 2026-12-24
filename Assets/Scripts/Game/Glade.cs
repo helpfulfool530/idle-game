@@ -289,8 +289,8 @@ namespace LiberSilvae
             Quill.Touch(parent, Step * i, 0, Step, H, () => book.Choose(i, false));
             Quill.Touch(parent, UnderX(i) - 42, FootY(i) - 78, 84, 108, () => book.Choose(i, spots[i].Tree.Here && !(book.Chosen == i && book.ChosenUnder)));
             s.Clear = Quill.Button(parent, mid - 66 * big, Turf - 14 - 44 * big, 132 * big, 44 * big, Mathf.RoundToInt(20 * big), () => book.PressPlace(i));
-            s.Need = Badge(parent, Step * i + 12, H - 50, out s.NeedLook, () => book.Choose(i, false));
-            s.UnderNeed = Badge(parent, Step * (i + 1) - 54, H - 50, out s.UnderNeedLook, () => book.Choose(i, true));
+            s.Need = Badge(parent, Step * i + 12, H - 52 - 26 * big, out s.NeedLook, () => book.Choose(i, false));
+            s.UnderNeed = Badge(parent, Step * (i + 1) - 54, H - 52 - 26 * big, out s.UnderNeedLook, () => book.Choose(i, true));
         }
 
         static Image Badge(Transform parent, float x, float y, out Image look, UnityEngine.Events.UnityAction press)

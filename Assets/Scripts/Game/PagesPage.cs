@@ -59,7 +59,7 @@ namespace LiberSilvae
                 Quill.Fill(Leaf, Line, 858, y + 63, 644, 1.2f);
             }
             tally = Quill.Write(Leaf, Quill.Italic, 20, Quill.FadedInk, TextAnchor.MiddleLeft, 858, 648, 644, 90);
-            go = Quill.Button(Leaf, 970, 748, 418, 64, 26, Go);
+            go = Quill.Button(Leaf, 970, 748, 418, 64, 24, Go);
         }
 
         Ground BindGround(Transform on, int i, float x, float y, float w, float h, float art, int name, int words, int state)
@@ -70,9 +70,9 @@ namespace LiberSilvae
             g.Picture.preserveAspect = true;
             float left = art + 28, room = w - left - 14;
             g.Name = Quill.Write(plate, Quill.Uncial, name - 6, Quill.Rubric, TextAnchor.MiddleLeft, left, 8, room, name + 6);
-            g.Words = Quill.Write(plate, Quill.Roman, words - 2, Quill.Ink, TextAnchor.UpperLeft, left, name + 18, room, h - name - 90);
+            g.Words = Quill.Write(plate, Quill.Roman, words - 2, Quill.Ink, TextAnchor.UpperLeft, left, name + 13, room, h - name - 90);
             g.Words.lineSpacing = 1;
-            g.State = Quill.Write(plate, Quill.Italic, state, Quill.FadedInk, TextAnchor.MiddleLeft, left, h - 74, room, 34);
+            g.State = Quill.Write(plate, Quill.Italic, state, Quill.FadedInk, TextAnchor.MiddleLeft, left, h - 71, room, 32);
             int want = Goal.All[i].Count(Wood.Begin(1, 1)).want;
             float size = Mathf.Min(28, room / want);
             g.Pips = new Image[want];
@@ -122,7 +122,7 @@ namespace LiberSilvae
                 g.Picture.color = stands ? Color.white : now ? new Color(1, 1, 1, 0.75f) : Unseen;
                 g.Name.text = stands || now ? goal.Name : "Ground Not Yet Seen";
                 g.Words.text = stands || now ? goal.Land + " It asks for " + goal.Words + "." : "It opens when the wood before it stands.";
-                g.State.text = stands ? Red("It stands for good.") + " Each storm it sends " + Codex.StandingGives + " black earth." : !now ? "" : have >= want ? Red("It will stand through the storm.")
+                g.State.text = stands ? Red("It stands for good") + ": " + Codex.StandingGives + " black earth each storm" : !now ? "" : have >= want ? Red("It will stand through the storm.")
                     : growing ? have + " of " + want + " rings have grown" : "Thy next wood grows here";
                 for (int p = 0; p < g.Pips.Length; p++)
                 {
