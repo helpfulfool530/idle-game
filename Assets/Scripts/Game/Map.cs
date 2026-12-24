@@ -54,14 +54,8 @@ namespace LiberSilvae
                 signs[i].Label.color = open ? Quill.Ink : new Color(0.3f, 0.2f, 0.12f, 0.6f);
                 names[i].text = open ? Chapter.All[i].Name : "";
             }
-            if (coloured == now) return;
+            if (coloured == now || !Quill.Has("map_wide_ink")) return;
             coloured = now;
-            if (!Quill.Has("map_wide_ink")) // until the map is painted, the valley shows through the page
-            {
-                picture.sprite = Quill.Art("stands");
-                picture.color = new Color(1, 1, 1, 0.4f);
-                return;
-            }
             if (picture.sprite) { UnityEngine.Object.Destroy(picture.sprite.texture); UnityEngine.Object.Destroy(picture.sprite); }
             picture.sprite = Colour(now);
             picture.color = Color.white;
