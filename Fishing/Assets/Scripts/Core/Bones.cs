@@ -93,13 +93,13 @@ namespace Fishing.Core
         /// <summary>
         /// Finds the grip for a bar that leans in the palm: 0 lies straight across it, and more lets the wrist come from behind, as when the bar goes on under the forearm.
         /// Every finger closes joint by joint until it touches, and the thumb searches for its place: along the bar (1), or around it to meet the fingers (0).
-        /// A small knob is held by the tips of the thumb and two fingers (2). It points away from the palm, and "lean" says how far from the way of the hand.
+        /// A small knob is held as one holds a key (2): on the side of the half closed first finger, with the thumb on top. It points away from the palm, and "lean" says how far from the way of the hand.
         /// </summary>
         Grip Close(int s, float lean, float thick, int thumb)
         {
             var key = (Head[Of("finger3-3", s)], lean, thick, thumb); if (grips.TryGetValue(key, out var g)) return g; var o = outward[s]; var hand = Head[Of("wrist", s)]; var row = Vector3.Zero; for (int f = 2; f <= 5; f++) row += Head[Of("finger" + f + "-1", s)] / 4;
             var across = Vector3.Normalize(Head[Of("finger2-1", s)] - Head[Of("finger5-1", s)]); across = Vector3.Normalize(across - o * Vector3.Dot(across, o)); var ahead = Vector3.Normalize(row - hand); ahead = Vector3.Normalize(ahead - o * Vector3.Dot(ahead, o) - across * Vector3.Dot(ahead, across)); float w = lean * MathF.PI / 180; bool tips = thumb == 2;
-            var way = across * MathF.Cos(w) + ahead * MathF.Sin(w); var into = o; var bar = middle[s] + o * thick; float half = 9; g = new Grip { Joints = new int[15], Bends = new Quaternion[15] }; Quaternion By(Vector3 axis, float degrees) => Quaternion.CreateFromAxisAngle(axis, degrees * MathF.PI / 180);
+            var way = across * MathF.Cos(w) + ahead * MathF.Sin(w); var into = o; var above = across; var bar = middle[s] + o * thick; float half = 9; g = new Grip { Joints = new int[15], Bends = new Quaternion[15] }; Quaternion By(Vector3 axis, float degrees) => Quaternion.CreateFromAxisAngle(axis, degrees * MathF.PI / 180);
             // Bends a finger, sideways and at its three joints, and says where the last two bones are.
             (Vector3 knuckle, Vector3 last, Vector3 tip) Bend(int f, float[] by)
             {
@@ -109,10 +109,10 @@ namespace Fishing.Core
             }
             if (tips)
             {
-                // The knob lies where the first two fingers come to by themselves.
-                way = ahead * MathF.Cos(w) + o * MathF.Sin(w); into = o * MathF.Cos(w) - ahead * MathF.Sin(w); half = 0.012f; var a2 = Bend(2, Easy(2)); var a3 = Bend(3, Easy(3)); bar = (a2.last + a2.tip + a3.last + a3.tip) / 4 + into * thick * 1.5f + way * 0.003f;
+                // The fingers are half closed by themselves, and the knob lies on the side of the first one, where the thumb comes down on it.
+                way = ahead * MathF.Cos(w) + o * MathF.Sin(w); into = o * MathF.Cos(w) - ahead * MathF.Sin(w); half = 0.012f; (way, above) = (way * MathF.Cos(0.35f) + across * MathF.Sin(0.35f), across * MathF.Cos(0.35f) - way * MathF.Sin(0.35f)); var a2 = Bend(2, Easy(2)); bar = Vector3.Lerp(a2.knuckle, a2.last, 0.75f) + above * (thick + 0.0082f) + way * 0.004f;
             }
-            g.Palm = Look(way, into); g.Bar = bar; float[] Easy(int f) => f == 2 ? new[] { 0f, 26, 32, 14 } : f == 3 ? new[] { 0f, 32, 38, 16 } : f == 4 ? new[] { 0f, 50, 60, 34 } : new[] { 0f, 58, 66, 40 };
+            g.Palm = Look(way, into); g.Bar = bar; float[] Easy(int f) => f == 2 ? new[] { 0f, 46, 68, 30 } : f == 3 ? new[] { 0f, 58, 78, 38 } : f == 4 ? new[] { 0f, 66, 84, 42 } : new[] { 0f, 70, 86, 44 };
             // How far a piece of a finger is from the middle of the bar.
             float Near(Vector3 a, Vector3 b) { float least = 9; for (int i = 0; i <= 6; i++) { var p = Vector3.Lerp(a, b, i / 6f) - bar; least = MathF.Min(least, (p - way * Math.Clamp(Vector3.Dot(p, way), -half, half)).Length()); } return least; }
             // Moves the angles in smaller and smaller steps for as long as that makes the hold better.
@@ -121,8 +121,7 @@ namespace Fishing.Core
             {
                 if (tips)
                 {
-                    var easy = Easy(f); if (f > 3) { Bend(f, easy); continue; } var pad = bar + (across * (f == 2 ? 0.64f : -0.64f) - into * 0.77f) * (thick + 0.0068f);
-                    Bend(f, Settle((float[])easy.Clone(), q => { var (knuckle, last, tip) = Bend(f, q); float n = Near(knuckle, last), off = 0; for (int i = 0; i < 4; i++) off += (q[i] - easy[i]) * (q[i] - easy[i]) * (i == 0 ? 0.01f : 0.0016f); return Vector3.Distance((last + tip) / 2, pad) * 1500 + MathF.Max(0, thick + 0.008f - n) * 3000 + (1 - Vector3.Dot(Vector3.Normalize(tip - last), way)) * 8 + MathF.Max(0, -q[2]) + MathF.Max(0, -q[3]) + off; })); continue;
+                    Bend(f, Easy(f)); continue;
                 }
                 var turn = Quaternion.Identity; var at = Head[Of("finger" + f + "-1", s)];
                 for (int j = 1; j <= 3; j++)
@@ -136,13 +135,14 @@ namespace Fishing.Core
             int t1 = Of("finger1-1", s), t2 = Of("finger1-2", s), t3 = Of("finger1-3", s); var b1 = Tail[t1] - Head[t1]; var b2 = Tail[t2] - Head[t2]; var b3 = Tail[t3] - Head[t3]; var u = Vector3.Normalize(b1); var side = Vector3.Normalize(Vector3.Cross(u, o)); var flex = Vector3.Normalize(Vector3.Cross(Vector3.Normalize(b2), Vector3.Normalize(o * 0.75f - across * 0.65f))); float best = 1e9f; float touch = thick + 0.0095f;
             if (tips)
             {
-                g.Joints[12] = t1; g.Joints[13] = t2; g.Joints[14] = t3; var pad = bar + into * (thick + 0.0060f);
+                g.Joints[12] = t1; g.Joints[13] = t2; g.Joints[14] = t3; var pad = bar + above * (thick + 0.0062f); var soft = o * 0.75f - across * 0.65f; var last = Vector3.Normalize(b3); soft = Vector3.Normalize(soft - last * Vector3.Dot(soft, last));
                 float Cost(float[] q)
                 {
-                    g.Bends[12] = By(o, q[0]) * By(side, q[1]); g.Bends[13] = By(flex, q[2]); g.Bends[14] = By(flex, q[3]); var q2 = g.Bends[12] * g.Bends[13]; var p1 = Head[t1] + Vector3.Transform(b1, g.Bends[12]); var p2 = p1 + Vector3.Transform(b2, q2); var p3 = p2 + Vector3.Transform(b3, q2 * g.Bends[14]);
-                    return Vector3.Distance((p2 + p3) / 2, pad) * 1500 + MathF.Max(0, thick + 0.0085f - Near(p1, p2)) * 3000 + (1 - Vector3.Dot(Vector3.Normalize(p3 - p2), way)) * 8 + (q[0] * q[0] + q[1] * q[1]) * 0.0011f + (q[2] - 14) * (q[2] - 14) * 0.0016f + (q[3] - 10) * (q[3] - 10) * 0.0016f + MathF.Max(0, -15 - q[3]);
+                    g.Bends[12] = By(o, q[0]) * By(side, q[1]) * By(u, q[4]); g.Bends[13] = By(flex, q[2]); g.Bends[14] = By(flex, q[3]); var q2 = g.Bends[12] * g.Bends[13]; var q3 = q2 * g.Bends[14]; var p1 = Head[t1] + Vector3.Transform(b1, g.Bends[12]); var p2 = p1 + Vector3.Transform(b2, q2); var p3 = p2 + Vector3.Transform(b3, q3);
+                    // The soft side of the thumb looks at the knob, and no joint goes farther than a thumb can.
+                    return Vector3.Distance(p2 * 0.45f + p3 * 0.55f, pad) * 1500 + MathF.Max(0, thick + 0.0085f - Near(p1, p2)) * 3000 + (1 + Vector3.Dot(Vector3.Transform(soft, q3), above)) * 9 + (q[0] * q[0] + q[1] * q[1] + q[4] * q[4]) * 0.0016f + (q[2] - 18) * (q[2] - 18) * 0.0020f + (q[3] - 16) * (q[3] - 16) * 0.0020f + MathF.Max(0, -q[2]) + MathF.Max(0, -q[3]);
                 }
-                float[] found = null; foreach (float a in new[] { -25f, 0, 25 }) foreach (float b in new[] { -20f, 10, 40 }) { var q = Settle(new[] { a, b, 14, 10 }, Cost); if (found == null || Cost(q) < Cost(found)) found = q; } Cost(found); return grips[key] = g;
+                float[] found = null; foreach (float a in new[] { -25f, 0, 25 }) foreach (float b in new[] { -20f, 10, 40 }) { var q = Settle(new[] { a, b, 18, 16, 0 }, Cost); if (found == null || Cost(q) < Cost(found)) found = q; } Cost(found); return grips[key] = g;
             }
             float In(float n) => n < touch ? (touch - n) * (touch - n) * 9e5f : 0;
             for (float a = -45; a <= 45; a += 7.5f) for (float b = -30; b <= 60; b += 7.5f)
@@ -203,16 +203,16 @@ namespace Fishing.Core
         }
 
         /// <summary>The right hand around the seat of the rod, the reel's foot between its fingers. The rod points along "axis", and the reel hangs on the other side of "up".</summary>
-        public void Rod(Vector3 seat, Vector3 axis, Vector3 up) => Grasp(1, Seat(seat, axis, up), Right(axis, up) * 0.55f - Vector3.UnitY - Vector3.UnitZ * 0.2f);
+        public void Rod(Vector3 seat, Vector3 axis, Vector3 up) => Grasp(1, Seat(seat, axis, up), Right(axis, up) * 0.75f - Vector3.UnitY * 0.9f - Vector3.UnitZ * 0.2f);
 
         /// <summary>The left hand on the knob of the reel, which sticks out to the left of the rod. Seen from outside the arm comes down to it from the shoulder, so the hand points ahead, not up.</summary>
-        public void Crank(Vector3 knob, Vector3 axis, Vector3 up) { var k = Knob(knob, axis, up); k.Into = new Vector3(0, 0.10f, -0.995f); Grasp(0, k, Right(axis, up) * -0.8f - Vector3.UnitY - Vector3.UnitZ * 0.2f); }
+        public void Crank(Vector3 knob, Vector3 axis, Vector3 up) { var k = Knob(knob, axis, up); k.Into = new Vector3(0, 0.45f, -0.89f); Grasp(0, k, Right(axis, up) * -0.8f - Vector3.UnitY - Vector3.UnitZ * 0.2f); }
 
         static Vector3 Right(Vector3 axis, Vector3 up) => Vector3.Normalize(Vector3.Cross(up, axis));
         /// <summary>The seat of the reel, for the right hand: the palm comes from the right and a little from above, and the thumb lies along the rod.</summary>
-        public static Bar Seat(Vector3 seat, Vector3 axis, Vector3 up) => new Bar { At = seat, Along = axis, Into = Vector3.Normalize(Right(axis, up) * -0.836f - up * 0.548f), Thick = 0.0125f, Lean = 32, Thumb = 1 };
-        /// <summary>The knob of the reel, between the tips of the left hand's thumb and first two fingers: the index lies on top, and the thumb comes from below.</summary>
-        public static Bar Knob(Vector3 knob, Vector3 axis, Vector3 up) => new Bar { At = knob, Along = Right(axis, up), Into = new Vector3(0, -0.745f, -0.667f), Thick = 0.009f, Lean = 50, Thumb = 2 };
+        public static Bar Seat(Vector3 seat, Vector3 axis, Vector3 up) => new Bar { At = seat, Along = axis, Into = Vector3.Normalize(Right(axis, up) * -0.836f - up * 0.548f), Thick = 0.0125f, Lean = 46, Thumb = 1 };
+        /// <summary>The knob of the reel, between the thumb of the left hand, which lies on top, and the side of the first finger. The hand goes on in the line of the forearm, so that the wrist is straight.</summary>
+        public static Bar Knob(Vector3 knob, Vector3 axis, Vector3 up) => new Bar { At = knob, Along = Right(axis, up), Into = new Vector3(0, -0.35f, -0.94f), Thick = 0.009f, Lean = 50, Thumb = 2 };
         /// <summary>The end of the rod, which the left hand takes for a cast.</summary>
         public static Bar Butt(Vector3 end, Vector3 axis, Vector3 up) => new Bar { At = end, Along = axis, Into = Vector3.Normalize(Right(axis, up) * 0.9f + up * 0.2f), Thick = 0.0155f, Lean = 30, Thumb = 0 };
 
