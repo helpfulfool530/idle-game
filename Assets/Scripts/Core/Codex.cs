@@ -24,7 +24,7 @@ namespace LiberSilvae
             new Leaf("peace", "A Longer Peace", "The great storm comes a year later.", 1, 10, 22, 40),
             new Leaf("saw", "The Forester's Axe", "Clearing a place costs half the sugar.", 1, 18),
             new Leaf("glade", "A Wider Glade", "Each wood begins with one more place cleared.", 2, 26),
-            new Leaf("survivor", "The One That Stood", "The greatest tree survives the storm, and stands young again in the next wood.", 2, 30),
+            new Leaf("survivor", "The One That Stood", "The greatest tree lives on, young again, in the next wood.", 2, 30),
             new Leaf("cards", "A Fourth Card", "Choose from four gifts, not three.", 2, 36),
         };
     }
