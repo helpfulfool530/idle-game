@@ -168,7 +168,7 @@ namespace LiberSeminum
                 }
                 m.Plate.gameObject.SetActive(n == 0);
                 m.Plate.color = here ? new Color(1, 0.84f, 0.4f) : may ? Color.white : new Color(0.55f, 0.48f, 0.4f, 0.75f);
-                m.Sign.color = shut ? new Color(0.25f, 0.2f, 0.16f, 0.55f) : Color.white;
+                m.Sign.color = shut ? new Color(0.62f, 0.54f, 0.45f, 0.9f) : Color.white;
                 m.Label.color = i == chosen ? new Color(1, 0.86f, 0.5f) : shut ? new Color(0.86f, 0.8f, 0.68f, 1) : Color.white;
                 m.Name.color = i == chosen ? Quill.Rubric : shut ? Quill.FadedInk : Quill.Ink;
             }
@@ -196,7 +196,7 @@ namespace LiberSeminum
             else
             {
                 tell += "<i>" + wood.Advice + "</i>\n\nIt asks for " + Quill.Red(wood.Old + " old trees") + " and one last year.";
-                tell += " " + Beasts(wood);
+                tell += Beasts(wood);
                 if (wood.Finds != "") tell += " Its gift is a new card for the packets: " + Quill.Red(Card.All[Card.Find(wood.Finds)].Name) + ".";
                 if (chosen != s.wood && !Chronicle.MayGo(chosen)) tell += "\n\n" + Quill.Faded(chosen == Wood.Heart ? "The way opens when all other woods are grown." : s.mayKeep ? "First choose what to take along." : s.wood >= 0 ? "Finish " + The(Chronicle.Wood.Name) + " first." : "The way there is not open yet.");
             }
@@ -212,9 +212,9 @@ namespace LiberSeminum
         static string Beasts(Wood wood)
         {
             var own = BeastKind.Of(wood.Id);
-            if (wood.Id == Wood.All[Wood.Heart].Id) return "Great beasts from two other woods come here, and at the end of winter " + Quill.Red(The(own[0].Name)) + ".";
+            if (wood.Id == Wood.All[Wood.Heart].Id) return " Great beasts from two other woods come here, and at the end of winter " + Quill.Red(The(own[0].Name)) + ".";
             if (own.Count != 2) return "";
-            return "In summer comes " + Quill.Red(The(own[0].Name)) + ", in winter " + Quill.Red(The(own[1].Name)) + ".";
+            return " In summer comes " + Quill.Red(The(own[0].Name)) + ", in winter " + Quill.Red(The(own[1].Name)) + ".";
         }
 
         public static string The(string name) => name.StartsWith("The ") ? "t" + name.Substring(1) : name;
