@@ -55,6 +55,26 @@ for name, words in {
 }.items():
     add("valley", name, f"{FIGURE} {words} {GROUND}")
 
+# ---------- the great beasts that each wood of the valley has of its own ----------
+for name, words in {
+    "boss_pike_v1": "one enormous old green and gold striped pike, a long river fish with a flat snout, a huge open jaw full of sharp teeth and red fins, wearing a small gold crown, with two curls of blue water under its belly.",
+    "boss_beaver_v1": "one enormous fat brown beaver standing upright on its hind legs, dressed as a medieval abbot in a white robe and a tall gold and white mitre, with long orange front teeth and a broad flat scaly tail, holding a golden crozier in its front paws.",
+    "boss_cockatrice_v1": "one fierce cockatrice, with the head, red comb and red wattles of a rooster, a green scaly dragon body, two green bat wings, two yellow bird legs and a long curling serpent tail, its round yellow eye staring wide.",
+    "boss_giant_v1": "one huge heavy giant made wholly of grey boulders, with a mossy green beard, two small glowing yellow eyes and a small birch growing from his shoulder, walking with a thick stone club.",
+    "boss_salamander_v1": "one enormous black salamander with bright yellow spots, a long low body and a thick tail, walking on four short legs, with orange and red flames burning all along its back.",
+    "boss_phoenix_v1": "one great phoenix, a large eagle with burning red, orange and gold feathers, both wings raised high, a long trailing tail of flames and a small gold crown, standing on a low heap of glowing dark embers.",
+    "boss_toadking_v1": "one enormous fat warty olive green toad sitting ready to leap, wearing a gold crown and a short purple cloak, with a shining blue jewel in the middle of its forehead and golden eyes.",
+    "boss_nightmare_v1": "one tall gaunt black horse, galloping, with glowing pale yellow eyes, a long ragged mane and tail that turn into dark blue smoke, and tiny gold stars scattered over its black coat.",
+    "boss_siren_v1": "one siren of the sea, a bird the size of a person with the calm face and long golden hair of a woman, a body of blue green feathers, two folded wings and a curling fish tail, her mouth open in song, playing a small golden harp.",
+    "boss_griffin_v1": "one powerful griffin with the white head, hooked yellow beak and grey wings of a sea eagle and the tawny body and tail of a lion, both wings raised high and beating, with three curls of pale blue wind under the wings.",
+    "boss_boar_v1": "one enormous dark brown wild boar with long curved white tusks and a high bristling mane, head lowered, charging, wearing a broad red collar with gold studs and a torn golden chain.",
+    "boss_unicorn_v1": "one great white unicorn, rearing on its hind legs, with a long spiral golden horn, a curled white mane, a small beard, cloven golden hooves and a blue collar with gold studs. A thin dark brown ink outline runs around the whole animal.",
+    "boss_ibex_v1": "one enormous grey mountain ibex with two very long ridged horns curving back over its shoulders, a long shaggy beard and snow on its back, in full leap with its front legs folded.",
+    "boss_winterking_v1": "one tall old king of ice, walking, with a long beard of white icicles, a high silver crown of sharp icicles, pale blue skin and a wide dark blue cloak edged with white fur, holding up a long silver sceptre tipped with a snowflake.",
+    "boss_sevenheads_v1": "one enormous red beast from an old manuscript of the Apocalypse, with the spotted body of a leopard, the heavy feet of a bear and seven long scaly necks that spread out like a fan. Each neck carries one small horned dragon head with a gold crown and an open mouth, seven heads in all.",
+}.items():
+    add("bosses", name, f"{FIGURE} {words} {SIDE}{GROUND}")
+
 TREE = ("A new, original painted tree for a storybook, in the manner of a fifteenth century illuminated manuscript: flat opaque gouache in "
         "natural colours, crisp dark brown ink outlines, leaves painted in clear separate clusters, simple shapes. No text, no lettering.")
 for kind, ages in {

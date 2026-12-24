@@ -90,7 +90,7 @@ def stand(im, size, box=None):
 
 
 def few(im):
-    """256 colours are plenty for a painted tree, and take a third of the room."""
+    """256 colours are plenty for a painted tree or a great beast, and take a third of the room."""
     return im.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
 
 
@@ -133,7 +133,9 @@ def main():
         im = cutout(im)
         if row.get("flip", "").strip() == "yes": im = im.transpose(Image.FLIP_LEFT_RIGHT)
         if name.startswith("tree_"): total += save(name + ".bytes", few(stand(im, TREE_SIZES[int(name[-1])])), out)
-        else: total += save(name + ".bytes", stand(im, SIZES[name.split("_")[0]]), out)
+        else:
+            im = stand(im, SIZES[name.split("_")[0]])
+            total += save(name + ".bytes", few(im) if name.startswith("boss_") else im, out)
     if len(args) > 1:
         folder = os.path.expanduser(args[1])
         tree = lambda name: Image.open(os.path.join(folder, f"tree_{name}.bytes")).convert("RGBA")
