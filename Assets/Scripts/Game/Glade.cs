@@ -69,8 +69,9 @@ namespace LiberSilvae
         float zoom = 1;
         /// <summary>How much smaller the writing and the sky are made, so that they stay as they are when the picture comes nearer.</summary>
         float Small => 1 / zoom;
-        /// <summary>The first row of the picture that can be seen.</summary>
-        float Top => H - H * Small;
+        /// <summary>The first and the last row of the picture that can be seen. Nearer by, a little less of the sky shows, and less of the deep soil.</summary>
+        float Top => Turf - (Turf - 0.1f * H * (zoom - 1)) * Small;
+        float Foot => Top + H * Small;
         Vector2 SunAt => reel ? new Vector2(Left + seen - 150, 30) : new Vector2(W / 2 + (W / 2 - 150) * Small, -Top);
 
         static float Middle(int place) => Step * (place + 0.5f);
@@ -513,6 +514,8 @@ namespace LiberSilvae
                 Keep(s.Need.rectTransform, Middle(i) - 69 * Small, 31 + 26 * big, s.Need.rectTransform.localScale.x);
                 Keep(s.UnderNeed.rectTransform, Middle(i) + 69 * Small, 31 + 26 * big, s.UnderNeed.rectTransform.localScale.x);
                 s.Clear.transform.localScale = Vector3.one * Small;
+                s.Mark.rectTransform.localScale = new Vector3(1, Small, 1);
+                s.Mark.rectTransform.anchoredPosition = new Vector2(Middle(i), -Foot + 5 * Small);
             }
             PlaceFriends(w);
             threads.enabled = w.S.friends.Contains(Friend.Fungus);
@@ -615,15 +618,15 @@ namespace LiberSilvae
                 if (spots[i].Tree.Here) tall = Mathf.Max(tall, spots[i].Tree.Height);
                 if (w.S.places[i].open) far = Mathf.Max(far, Mathf.Abs(i - Wood.Places / 2));
             }
-            return Mathf.Clamp(Mathf.Min((H - 40) / (tall + Deep + 30), W / 2 / (Step * (far + 1.5f))), 1, 2);
+            return Mathf.Clamp(Mathf.Min((Turf - 40) / tall, W / 2 / (Step * (far + 1.5f))), 1, 1.55f);
         }
 
-        /// <summary>Brings the picture nearer around the middle of its foot. The sky stays as large as it was.</summary>
+        /// <summary>Brings the picture nearer around the middle tree. The clouds and the weather stay as large as they were.</summary>
         void Near(float to)
         {
             zoom = to;
             picture.localScale = new Vector3(zoom, zoom, 1);
-            picture.anchoredPosition = new Vector2(W / 2, -H + zoom * H / 2);
+            picture.anchoredPosition = new Vector2(W / 2, (Top - H / 2) * zoom);
             foreach (var layer in new[] { cloudLayer, rainLayer, snowLayer })
             {
                 var rt = (RectTransform)layer.transform;
@@ -636,7 +639,7 @@ namespace LiberSilvae
         void Keep(RectTransform rt, float x, float above, float size = 1)
         {
             rt.localScale = Vector3.one * size * Small;
-            rt.anchoredPosition = new Vector2(x, -H + above * Small);
+            rt.anchoredPosition = new Vector2(x, -Foot + above * Small);
         }
 
         void Follow(float dt)
