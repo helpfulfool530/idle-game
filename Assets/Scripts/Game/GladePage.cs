@@ -34,7 +34,7 @@ namespace LiberSilvae
         public readonly Glade Glade;
         Text initial, year, season, sugar, net, omen;
         readonly Image[] days = new Image[5], pips = new Image[12];
-        readonly PlateButton[] pace = new PlateButton[3];
+        readonly PlateButton[] pace = new PlateButton[Sheet.Tall ? 3 : 4];
         PlateButton treeTab, underTab, fell;
         Text soil, title, words, account, boons, goal, land;
         Gauge water;
@@ -69,11 +69,11 @@ namespace LiberSilvae
             for (int i = 0; i < pips.Length; i++) pips[i] = Quill.Picture(Leaf, "pip_empty", 0, 0, 26, 26);
             Quill.Touch(Leaf, 900, 32, 230, 58, () => Book.Turn(Book.Ribbon.Pages));
 
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 4; i++)
             {
                 int p = i;
-                pace[i] = Quill.Button(Leaf, 1140 + i * 50, 42, 46, 40, 20, () => { Book.Game.Pace = p; Refresh(); });
-                pace[i].Label.fontSize = 19;
+                pace[i] = Quill.Button(Leaf, 1136 + i * 41, 42, 38, 40, 20, () => { if (p == 3) Hurry(); else Go(p); });
+                pace[i].Label.fontSize = i == 3 ? 27 : 19;
             }
             Quill.Picture(Leaf, "mote", 1302, 42, 40, 40);
             sugar = Quill.Write(Leaf, Quill.Roman, 42, Quill.Ink, TextAnchor.MiddleLeft, 1348, 32, 180, 46);
@@ -95,7 +95,7 @@ namespace LiberSilvae
             for (int i = 0; i < 4; i++) parts[i] = BindPart(partRow.transform, i);
             kindRow = Quill.Box(mid, "Kinds", 0, 0, 846, StripH).gameObject;
             for (int i = 0; i < kinds.Length; i++) kinds[i] = BindKind(kindRow.transform, i);
-            clear = Quill.Button(mid, 263, 98, 320, 58, 25, () => { if (Wood.Open(Book.Chosen)) Changed(); });
+            clear = Quill.Button(mid, 263, 98, 320, 58, 25, Clear);
 
             var right = Quill.Picture(Leaf, "plate", 1192, StripY, 344, StripH, 8).transform;
             account = Quill.Write(right, Quill.Roman, 19, Quill.Ink, TextAnchor.UpperLeft, 16, 10, 316, 124);
@@ -139,11 +139,26 @@ namespace LiberSilvae
 
         const string Hidden = "<size=52>?</size>\nstill a riddle";
 
+        void Go(int at)
+        {
+            Book.Game.Hurry(false);
+            Book.Game.Pace = at;
+            Refresh();
+        }
+
+        /// <summary>Lets the days hurry by until something can be done, or stops them.</summary>
+        void Hurry()
+        {
+            if (Wood.S.offer == 0) Book.Game.Hurry(!Book.Game.Skips);
+            Refresh();
+        }
+
         void Cut(int part)
         {
             var p = Wood.At(Book.Chosen, Book.ChosenUnder);
             if (!Wood.Prune(Book.Chosen, Book.ChosenUnder, (Part)part)) return;
             Glade.Grew(Book.Chosen, Book.ChosenUnder);
+            Book.Lute.Snip();
             Tell("What was cut off feeds the trunk, and the next ring now costs " + Wood.GrowCost(p, Part.Trunk) + ". The wounds heal until " + NextSeason(Wood) + ".");
             Changed();
         }
@@ -151,6 +166,7 @@ namespace LiberSilvae
         void Grow(int part)
         {
             if (!Wood.Grow(Book.Chosen, Book.ChosenUnder, (Part)part)) return;
+            Book.Lute.Grow(part);
             Glade.Grew(Book.Chosen, Book.ChosenUnder);
             Changed();
         }
@@ -158,6 +174,7 @@ namespace LiberSilvae
         void Sow(int kind)
         {
             if (!Wood.Sow(kind, Book.Chosen, Book.ChosenUnder)) return;
+            Book.Lute.Pluck(5);
             Glade.Grew(Book.Chosen, Book.ChosenUnder);
             Changed();
         }
@@ -189,15 +206,23 @@ namespace LiberSilvae
         void Changed()
         {
             sureToFell = -1;
+            Book.Game.Hurry(false);
             Book.Game.Save();
             Refresh();
+        }
+
+        void Clear()
+        {
+            if (!Wood.Open(Book.Chosen)) return;
+            Book.Lute.Thud();
+            Changed();
         }
 
         void Fell()
         {
             if (sureToFell != Book.Chosen) { sureToFell = Book.Chosen; Refresh(); return; }
             bool under = Book.ChosenUnder;
-            if (!Wood.S.over && Wood.S.offer == 0) Glade.Felling(Book.Chosen, under);
+            if (!Wood.S.over && Wood.S.offer == 0) { Glade.Felling(Book.Chosen, under); Book.Lute.Snip(); Book.Lute.Thud(); }
             if (Wood.Fell(Book.Chosen, under) && under) Book.Choose(Book.Chosen, false);
             Changed();
         }
@@ -255,6 +280,7 @@ namespace LiberSilvae
             var first = w.S.places[3].tree;
             if (!first.Here) return "One pine seed is thine. Press “Sow here”, then " + (Sheet.Tall ? "“Sow pine”." : "choose the pine.");
             if (first.Growths == 0) return w.CanGrow(3, false, Part.Leaves) ? "Each day it makes sugar. Spend it below, and grow more leaves." : null;
+            if (!Codex.S.skipped && w.S.day > 6 && w.Offers().Count == 0) return "Nothing to do today? Press » above, and the days hurry by until there is.";
             if (Codex.Can(Power.Rings) && first.Rings < Kind.Mature) return "The great storm fells every wood that is not strong enough. Two rings make a pine mature, and then it can stand.";
             if (Codex.Can(Power.Roots) && first.parts[(int)Part.Roots] == 0) return "Now roots can grow as well. Leaves can only use what the roots bring.";
             return null;
@@ -270,11 +296,12 @@ namespace LiberSilvae
             string says = OmenWords[(int)w.Omen];
             omen.text = says == "" ? "" : Cap(says);
             Aim();
-            string[] signs = { "II", "I", "III" };
-            pace[0].Choose("❙❙", Book.Game.Pace == 0);
-            pace[1].Choose("1", Book.Game.Pace == 1);
-            pace[2].Choose("2", Book.Game.Pace == 2);
-            pace[0].Label.text = signs[0];
+            bool skips = Book.Game.Skips;
+            int now = skips ? -1 : Book.Game.Pace;
+            pace[0].Choose("II", now == 0);
+            if (Sheet.Tall) pace[1].Choose(Book.Game.Pace == 2 ? "2" : "1", now > 0);
+            else for (int i = 1; i < 3; i++) pace[i].Choose(i.ToString(), now == i);
+            pace[pace.Length - 1].Choose("»", skips);
             int today = w.MadeToday - w.BurntToday;
             net.text = w.S.day == 0 ? "sugar" : (today >= 0 ? "+" : "\u2013") + Mathf.Abs(today) + " yesterday";
         }

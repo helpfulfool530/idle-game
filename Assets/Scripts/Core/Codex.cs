@@ -88,6 +88,8 @@ namespace LiberSilvae
         public WoodState wood = new WoodState();
         public double played;
         public int pace = 1;
+        /// <summary>Whether the player has let the days hurry by at least once, and whether the sound is off.</summary>
+        public bool skipped, mute;
     }
 
     /// <summary>What passes from one wood to the next: black earth, what has been found out, the woods that stand, and lasting help.</summary>

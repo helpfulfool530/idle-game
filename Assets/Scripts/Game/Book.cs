@@ -22,6 +22,8 @@ namespace LiberSilvae
         public int Chosen { get; private set; } = 3;
         public bool ChosenUnder { get; private set; }
 
+        public Lute Lute { get; private set; }
+
         /// <summary>Which of the two shelves of the lasting pages is shown on an upright page.</summary>
         public int Shelf;
 
@@ -66,6 +68,8 @@ namespace LiberSilvae
             if (!FindAnyObjectByType<EventSystem>())
                 new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
 
+            Lute = gameObject.AddComponent<Lute>();
+            Lute.Muted = Game.Codex.S.mute;
             Sheet.Fit();
             Lay();
             Restart();
@@ -124,8 +128,8 @@ namespace LiberSilvae
             Turn(Ribbon.Pages);
             if (Codex.S.woods > 0) return;
             Say("Here Beginneth the Book of the Forest",
-                "Thou hast one pine seed, one clear place in the wild, and three years until the great storm.\n\nThe wood will set thee riddles. Find the answers in the trial garden, "
-                + "and each one gives thee a new power over thy trees.", "Sow the first seed", BeginWood, "sowing");
+                "Thou hast one pine seed, one clear place in the wild, and three years until the great storm.\n\nThe wood will set thee seven riddles in this first chapter. Find the answers in the trial garden, "
+                + "and each one gives thee a new power over thy trees.\n\n<size=22><color=#6B5236>The chapter takes about an hour. Nothing here asks for quick fingers, and the wood waits while the book is closed.</color></size>", "Sow the first seed", BeginWood, "sowing");
         }
 
         void BindRibbons()
@@ -250,6 +254,7 @@ namespace LiberSilvae
             }
             if (to == Ribbon.Garden && Trial == null) to = Ribbon.Wood;
             if (to == Ribbon.Wood && Codex.Wood == null) to = Ribbon.Pages;
+            if (page != null && to != turned) Lute.Leaf();
             turned = to;
             page?.Show(false);
             page = to == Ribbon.Pages ? pagesPage : to == Ribbon.Discoveries ? discoveriesPage : to == Ribbon.Garden ? (Page)trialPage : gladePage;
@@ -294,7 +299,7 @@ namespace LiberSilvae
         {
             var w = Codex.Wood;
             if (w == null) return;
-            if (!w.S.places[place].open && w.Open(place)) Game.Save();
+            if (!w.S.places[place].open && w.Open(place)) { Lute.Thud(); Game.Save(); }
             Choose(place, false);
         }
 
@@ -302,6 +307,21 @@ namespace LiberSilvae
         public void Took(bool boon, int place, bool under)
         {
             if (boon) gladePage.Glade.Grew(place, under);
+            Refresh();
+        }
+
+        /// <summary>The days have hurried by, and now there is something to do.</summary>
+        public void Roused()
+        {
+            if (!Waiting && !Codex.Wood.S.over) Lute.Ready();
+            Refresh();
+        }
+
+        public void Hush()
+        {
+            Lute.Muted = Codex.S.mute = !Codex.S.mute;
+            Lute.Pluck(7);
+            Game.Save();
             Refresh();
         }
 
@@ -353,8 +373,10 @@ namespace LiberSilvae
         {
             var w = Codex.Wood;
             gladePage.DayDone(w);
+            if (w.DayOfSeason == 0) Lute.Season((int)w.Season);
             if (w.Limb >= 0)
             {
+                Lute.Gale();
                 string tree = w.S.places[w.Limb].tree.Kind.Name.ToLowerInvariant();
                 gladePage.Tell(w.Site == Site.Windy ? "The autumn gale has broken branches and leaves from the great " + tree + "." : "A gale has broken a great limb from the " + tree + ". Left to lie, it feeds the soil.");
             }
@@ -363,6 +385,7 @@ namespace LiberSilvae
                 Game.Save();
                 var d = Codex.Riddle;
                 string art = "scene_" + d.Art;
+                Lute.Riddle();
                 Say(d.Scene, d.Story, "To the trial garden", () => Turn(Ribbon.Garden), Quill.Has(art) ? art : "riddle");
             }
             Refresh();
@@ -379,6 +402,7 @@ namespace LiberSilvae
             int best = Codex.S.bestEarth, earth = Codex.Fall();
             Game.Save();
             Turn(Ribbon.Pages);
+            if (stands) Lute.Stands(); else Lute.Storm();
             string left = $"It leaves <size=34><color=#9C2620>{earth} black earth</color></size>.\n";
             if (stands)
             {
@@ -397,7 +421,7 @@ namespace LiberSilvae
             Codex.S.finished = true;
             Game.Save();
             Say("Here Endeth the First Chapter", $"From one pine seed thou hast raised three woods that stand for good, in {Scribe.Count(Codex.S.woods, "wood")} and {Scribe.Duration(Codex.S.played)}.\n\n"
-                + "The chapters to come are not yet written. The wood may grow on as long as thou wilt.", "Amen", null, "ending");
+                + "This is a good place to stop. The chapters to come are not yet written. But if thou wilt, thy wood may grow on.", "Amen", null, "ending");
         }
     }
 }

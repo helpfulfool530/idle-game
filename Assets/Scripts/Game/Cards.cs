@@ -77,6 +77,7 @@ namespace LiberSilvae
             if (w == null || w.S.offer == 0) { if (Shown) box.SetActive(false); return; }
             if (Shown) return;
             box.SetActive(true);
+            book.Lute.Gift();
             if (w.S.offer == 1)
             {
                 var p = w.At(w.S.offerPlace, w.S.offerUnder);
@@ -126,6 +127,7 @@ namespace LiberSilvae
             int place = w.S.offerPlace;
             bool beneath = w.S.offerUnder;
             if (!w.Choose(n)) return;
+            book.Lute.Pluck(9);
             box.SetActive(false);
             book.Game.Save();
             book.Took(boon, place, beneath);

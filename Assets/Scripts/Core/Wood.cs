@@ -533,6 +533,24 @@ namespace LiberSilvae
         /// <summary>How much dearer each growth is than the last, the common measure of all prices, what the first ring costs beside a growth, and how many growths' worth dearer each ring is.</summary>
         public const double Dearer = 1.2, Base = 0.9, Ring = 7, RingStep = 4.5;
 
+        /// <summary>Everything that sugar could buy today, each thing by a number of its own.</summary>
+        public HashSet<int> Offers()
+        {
+            const int Under = 8, Seeds = 16, Ground = 99;
+            var can = new HashSet<int>();
+            for (int i = 0; i < S.places.Count; i++)
+            {
+                if (CanOpen(i)) can.Add(i * 100 + Ground);
+                foreach (bool under in new[] { false, true })
+                {
+                    int own = i * 100 + (under ? Under : 0);
+                    for (int part = 0; part < 4; part++) if (CanGrow(i, under, (Part)part)) can.Add(own + part);
+                    for (int k = 0; k < Kind.All.Count; k++) if (CanSow(k, i, under)) can.Add(i * 100 + Seeds + 2 * k + (under ? 1 : 0));
+                }
+            }
+            return can;
+        }
+
         /// <summary>Under another tree there is room to wait, but not to grow up, unless the plant belongs there.</summary>
         public bool Waits(int place, bool under)
         {

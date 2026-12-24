@@ -22,6 +22,7 @@ static class Program
         if (args.Length > 0 && args[0] == "chapter") { WoodCheck.Chapter(args.Length > 1 ? int.Parse(args[1]) : 60, Expect); return 0; }
         Rules();
         Trials();
+        WoodCheck.Skipping(Expect);
         WoodCheck.Chapter(60, Expect);
         Console.WriteLine(failures == 0 ? "all checks passed" : failures + " checks failed");
         return failures == 0 ? 0 : 1;

@@ -28,7 +28,8 @@ namespace LiberSilvae
             for (int i = 0; i < grounds.Length; i++) grounds[i] = BindGround(on, i, 0, i * (GroundH + 12), 672, GroundH, 200, 40, 28, 25);
             float below = grounds.Length * (GroundH + 12);
             tally = Quill.Write(on, Quill.Italic, 24, Quill.FadedInk, TextAnchor.MiddleLeft, 6, below, 660, 62);
-            anew = Quill.Button(on, 166, below + 70, 340, 64, 25, Anew);
+            sound = Quill.Button(on, 41, below + 70, 240, 64, 25, Book.Hush);
+            anew = Quill.Button(on, 291, below + 70, 340, 64, 25, Anew);
 
             on = Quill.Scroll(shelves[1].transform, 20, top, 676, tall, leaves.Length * HelpH);
             for (int i = 0; i < leaves.Length; i++)

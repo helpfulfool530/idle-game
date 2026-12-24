@@ -594,7 +594,7 @@ namespace LiberSilvae
                 if (words != null) m.Words.text = words;
                 m.A = from; m.C = to;
                 m.B = words != null ? Vector2.Lerp(from, to, 0.7f) : Vector2.Lerp(from, to, 0.4f) + new Vector2(0, 60);
-                m.T = 0; m.Span = span / Mathf.Max(1, book.Game.Pace); m.Wait = wait;
+                m.T = 0; m.Span = span / Mathf.Max(1, book.Game.Swift); m.Wait = wait;
                 m.Rect.anchoredPosition = from;
                 m.Rect.localScale = Vector3.one * Small;
                 m.Look.gameObject.SetActive(true);
@@ -677,6 +677,8 @@ namespace LiberSilvae
 
         // ---------- each frame ----------
 
+        float breath = 0.55f;
+
         public void Frame(float dt)
         {
             var w = book.Codex.Wood;
@@ -701,7 +703,8 @@ namespace LiberSilvae
             dusk.color = new Color(0.08f, 0.1f, 0.24f, 0.10f * cloudLayer.alpha + (w.Season == Season.Winter ? 0.08f : 0));
 
             // One slow breath of light for each day.
-            float hour = book.Game.Hour, breath = 0.55f + 0.45f * Mathf.Sin(Mathf.PI * hour), rays = w.Rays(sky);
+            breath = book.Game.Skips ? breath + (0.8f - breath) * ease : 0.55f + 0.45f * Mathf.Sin(Mathf.PI * book.Game.Hour); // days that hurry by must not flicker
+            float rays = w.Rays(sky);
             bool moved = false;
             for (int i = 0; i < spots.Length; i++)
             {

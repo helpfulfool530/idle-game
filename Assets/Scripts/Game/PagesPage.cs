@@ -27,7 +27,7 @@ namespace LiberSilvae
         readonly Ground[] grounds = new Ground[Goal.All.Count];
         readonly Row[] leaves = new Row[LiberSilvae.Leaf.All.Count];
         Text earth, note, tally;
-        PlateButton go, anew;
+        PlateButton go, anew, sound;
         bool sure, sureAnew;
 
         public PagesPage(Book book) : base(book, "PagesPage", "book_plain")
@@ -41,6 +41,7 @@ namespace LiberSilvae
             Quill.Write(Leaf, Quill.Uncial, 34, Quill.Rubric, TextAnchor.MiddleLeft, 108, 50, 600, 46, "Woods That Stand for Good");
             for (int i = 0; i < grounds.Length; i++) grounds[i] = BindGround(Leaf, i, 104, 112 + i * 216, 636, 200, 256, 34, 24, 21);
             anew = Quill.Button(Leaf, 104, 768, 210, 42, 19, Anew);
+            sound = Quill.Button(Leaf, 324, 768, 150, 42, 19, Book.Hush);
 
             Quill.Write(Leaf, Quill.Uncial, 34, Quill.Rubric, TextAnchor.MiddleLeft, 856, 50, 400, 46, "Lasting Help");
             earth = Quill.Write(Leaf, Quill.Roman, 32, Quill.Ink, TextAnchor.MiddleRight, 1160, 46, 340, 42);
@@ -90,6 +91,7 @@ namespace LiberSilvae
         void Wrote()
         {
             sure = sureAnew = false;
+            Book.Lute.Write();
             Book.Game.Save();
             Refresh();
         }
@@ -158,6 +160,7 @@ namespace LiberSilvae
                 go.Set("Sow a new wood", true);
             }
             anew.Set(sureAnew ? "Truly? All is lost" : "Begin the book anew", true);
+            sound.Set(s.mute ? "Sound is off" : "Sound is on", true);
         }
 
         static readonly string[] Numbers = { "", "one", "two", "three" };

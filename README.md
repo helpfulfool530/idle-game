@@ -20,6 +20,8 @@ This is chapter 1 of a longer game, and takes a little over an hour, or longer f
 - **Cutting back** takes two growths off a part, once a season for each tree. The tree burns less, and what is cut off pays for a part of its next ring. So idle leaves, or the whole crown when the storm is near, can become a ring.
 - **Three grounds**, one after another: the old field, the stony bank (soil that holds half the water) and the windy corner (a gale breaks the greatest tree each autumn). Each asks for a number of rings: 2, 6 and 12. A wood that has them stands through the storm for good, and from then on sends black earth after every storm.
 - **Other woods fall**, after three years at first and five later. The black earth they leave writes lasting help into the book. Some pages stay sealed until one or two woods stand.
+- **»** beside the pace lets the days hurry by, eight times as fast, until something new can be bought, a riddle or a gift waits, or the storm is ten days off. With two bars pressed as well, the wood can be played one decision at a time.
+- **Sound** is made in code from plucked strings and noise (`Lute.cs`, no sound files) and can be turned off on the book page.
 - **Discoveries** holds the whole story behind each answered riddle, for whoever wants to read it. Time waits meanwhile.
 - **On a phone** the book has an upright page of its own, with larger words and buttons. It is laid out anew whenever the window changes between wide and upright.
 

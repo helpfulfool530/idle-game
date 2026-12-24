@@ -166,6 +166,7 @@ namespace LiberSilvae
             if (Book.Failed.Contains(remedy)) return;
             var before = Counts(Trial.Changed);
             Trial.Try(remedy);
+            Book.Lute.Pluck(4);
             var after = Counts(Trial.Changed);
             for (int k = 0; k < given.Length; k++) given[k] = after[k] != before[k];
             clock = 0;
@@ -317,6 +318,7 @@ namespace LiberSilvae
                 {
                     if (!Trial.Found) Book.Failed.Add(Trial.Tried);
                     Codex.Judge(Trial);
+                    if (Trial.Found) Book.Lute.Solved(); else Book.Lute.Failed();
                     Book.Game.Save();
                 }
                 Refresh();

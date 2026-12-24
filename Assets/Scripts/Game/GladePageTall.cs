@@ -47,7 +47,8 @@ namespace LiberSilvae
             for (int i = 0; i < 3; i++)
             {
                 int p = i;
-                pace[i] = Quill.Button(Leaf, 516 + i * 62, 90, 58, 56, 25, () => { Book.Game.Pace = p; Refresh(); });
+                // One button for both paces: fingers need the room.
+                pace[i] = Quill.Button(Leaf, 516 + i * 62, 90, 58, 56, i == 2 ? 36 : 25, () => { if (p == 2) Hurry(); else Go(p == 0 ? 0 : Book.Game.Pace == 1 && !Book.Game.Skips ? 2 : 1); });
             }
 
             float y = PictureY + PictureH + 10;
@@ -71,7 +72,7 @@ namespace LiberSilvae
             for (int i = 0; i < kinds.Length; i++) kinds[i] = BindKindTall(kindRow.transform, i);
             kindWords = Quill.Write(kindRow.transform, Quill.Italic, 24, Quill.Ink, TextAnchor.MiddleLeft, 6, BelowH - 88, 446, 88);
             sow = Quill.Button(kindRow.transform, 460, BelowH - 84, 220, 80, 27, () => { if (picked >= 0) Sow(picked); });
-            clear = Quill.Button(Leaf, 130, y + BelowH / 2 - 46, 460, 92, 32, () => { if (Wood.Open(Book.Chosen)) Changed(); });
+            clear = Quill.Button(Leaf, 130, y + BelowH / 2 - 46, 460, 92, 32, Clear);
 
             dayBox = Quill.Picture(Leaf, "plate", Edge, y, Room, BelowH, 8).gameObject;
             var on = dayBox.transform;

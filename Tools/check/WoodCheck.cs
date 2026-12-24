@@ -21,7 +21,7 @@ static class WoodCheck
     }
 
     /// <summary>Someone who presses twice a day at most, follows the sign beneath the tree once it is found, sometimes misjudges a trial, and never looks ahead.</summary>
-    static Game Everyday(int seed, int cuts = 1)
+    static Game Everyday(int seed, int cuts = 1, bool skips = false)
     {
         var c = new Codex();
         var rng = new Random(seed);
@@ -33,19 +33,28 @@ static class WoodCheck
             var w = c.Wood;
             double from = t;
             int idle = g.Idle;
+            Skip skip = null;
             while (!w.S.over)
             {
+                int pressed = g.Presses;
                 for (int press = 0; press < 2; press++)
                 {
                     if (w.S.offer != 0) { w.Choose(rng.Next(w.S.choices.Count)); t += 5 / 60.0; continue; }
                     if (cuts > 0 && CutBack(c, cuts, rng)) { g.Presses++; g.Cuts++; }
                     else if (Press(c, rng)) g.Presses++;
-                    else if (press == 0) g.Idle++;
+                    else if (press == 0)
+                    {
+                        g.Idle++;
+                        if (skips && skip == null && w.Count > 0) { skip = new Skip(w); t += 0.7 / 60; } // finds the button
+                    }
                 }
+                if (g.Presses > pressed) skip = null;
                 w.Day();
                 g.Days++;
-                t += 2.4 / 60;
+                t += 2.4 / 60 / (skip != null ? Skip.Pace : 1);
+                if (skip != null && skip.Ends(w)) skip = null;
                 c.Meet();
+                if (c.Riddle != null) skip = null;
                 if (c.Riddle != null && w.S.offer == 0)
                 {
                     var trial = new Trial(c.Riddle, rng.Next());
@@ -153,6 +162,34 @@ static class WoodCheck
         }
     }
 
+    /// <summary>Days that hurry by stop as soon as there is something new to do, and never run on for good.</summary>
+    public static void Skipping(Action<bool, string> expect)
+    {
+        var w = Wood.Begin(1, 5);
+        w.Can = p => p != Power.Company;
+        w.Sow(0, 3, false);
+        w.S.sugar = 0;
+        bool bare = w.Offers().Count == 0;
+        var skip = new Skip(w);
+        int days = 0;
+        do { w.Day(); days++; } while (!skip.Ends(w) && days < 500);
+        expect(bare && days > 1 && days < 60 && w.Offers().Count > 0, $"days hurry by until something can be bought ({days} of them)");
+
+        w.S.sugar = w.GrowCost(w.At(3, false), Part.Leaves);
+        skip = new Skip(w);
+        int ring = w.GrowCost(w.At(3, false), Part.Trunk);
+        do w.Day(); while (!skip.Ends(w));
+        expect(w.DayOfSeason == 0 || w.S.sugar >= ring || w.Offers().Count > 1, "and no further than the next season while something waits to be bought");
+
+        // A wood that never has any sugar to spend.
+        w = Wood.Begin(1, 5);
+        w.Can = p => false;
+        w.Sow(0, 3, false);
+        w.S.day = w.S.years * Wood.YearDays - 15;
+        int Halt() { var s = new Skip(w); do { w.Day(); w.S.sugar = 0; } while (!s.Ends(w)); return w.S.years * Wood.YearDays - w.S.day; }
+        expect(Halt() == Skip.BeforeStorm && !w.S.over && Halt() == 0 && w.S.over, "they halt once before the storm, and then run on to it");
+    }
+
     static List<int> Spend(Codex c, Random rng)
     {
         var wrote = new List<int>();
@@ -183,6 +220,12 @@ static class WoodCheck
             var tries = all.Select(g => (double)g.Each.Count(e => e.goal == goal)).OrderBy(x => x).ToArray();
             Console.WriteLine($"      {Goal.All[goal].Name}: {Mid(tries)} woods ({tries[games / 10]} to {tries[games - 1 - games / 10]}), {100.0 * woods.Sum(e => e.idle) / woods.Sum(e => e.days):0}% of days with nothing to press, came to {woods.Average(e => e.have):0.0} of {Goal.All[goal].Count(Wood.Begin(1, 1)).want}");
         }
+        // The same player, who lets the days hurry by whenever there is nothing to press.
+        var quick = new Game[games];
+        Parallel.For(0, games, i => quick[i] = Everyday(i, 1, true));
+        double quickly = Mid(quick.Select(g => g.Minutes));
+        Console.WriteLine($"      with days that hurry by: {quickly:0} minutes, {Mid(quick.Select(g => (double)g.Woods.Count))} woods of {Mid(quick.SelectMany(g => g.Woods)):0.0} minutes");
+        expect(quick.All(g => g.Done) && quickly < Mid(minutes) * 0.8, "skipping the empty days saves a fifth of the time, and loses nothing");
         // The longest wait for something new.
         Console.WriteLine($"      longest wait for something new: {Mid(all.Select(g => g.Log.Select(e => e.minute).Zip(g.Log.Skip(1).Select(e => e.minute), (a, b) => b - a).Max())):0} minutes");
         expect(all.All(g => g.Done), "an everyday player finishes the chapter");
