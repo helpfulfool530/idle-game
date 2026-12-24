@@ -56,7 +56,7 @@ for f in range(1, 6):
         # A joint: folds across its back, creases inside it.
         a, e = bone[f'finger{f}-{j}.R']; w = norm(e - a); back = -norm(inner - w * (inner @ w)); side = np.cross(w, back); q = place - a; z = along(q, w) * mm; x = along(q, side) * mm; r = q - (z / mm)[..., None] * w; r = r / np.maximum(np.linalg.norm(r, axis=2), 1e-6)[..., None]; up = along(r, back)
         big = 1.25 if f == 1 else 0.85 if f == 5 else 1.0; wide = (6.0 if j == 2 else 4.2) * big; step = (2.1 if j == 2 else 1.5) * big; over = np.exp(-(z / wide) ** 2) * smooth(-0.05, 0.75, up) * finger
-        bent = z + wob * 0.75 + wob2 * 0.22 + np.sign(z) * (x / 6) ** 2 * 0.8; fold = np.power(0.5 + 0.5 * np.cos(bent / step * 2 * np.pi), 5); height -= over * fold * (0.26 if j == 2 else 0.16) * (0.75 + 0.5 * noise(3, 10 + f)); height += over * 0.12; red += over * 0.75
+        bent = z + wob * 0.75 + wob2 * 0.22 + np.sign(z) * (x / 6) ** 2 * 0.8; fold = np.power(0.5 + 0.5 * np.cos(bent / step * 2 * np.pi), 5); mild = 0.45 if f == 1 else 1; height -= over * fold * (0.26 if j == 2 else 0.16) * mild * (0.75 + 0.5 * noise(3, 10 + f)); height += over * 0.12 * mild; red += over * 0.75 * mild
         under = smooth(0.0, 0.7, -up) * finger
         for c, deep in ((-0.9, 0.30), (0.9, 0.24)): height -= under * deep * np.exp(-((z + wob * 0.35 - c * big) / 0.34) ** 2)
     a, e = bone[f'finger{f}-1.R']; w = norm(e - a); q = place - a; z = along(q, w) * mm; body = smooth(0.15, 0.7, -along(face, palm))

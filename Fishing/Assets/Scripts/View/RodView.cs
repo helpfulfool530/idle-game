@@ -137,7 +137,7 @@ namespace Fishing.View
 
             // The reel turns, and the left hand with it.
             float slip = trip.Fight?.Slip ?? 0; turned += dt * wind * 640; crank.localRotation = Quaternion.Euler(turned, 0, 0); rotor.localRotation = Quaternion.Euler(0, 0, turned * 5.1f);
-            cranking = Mathf.MoveTowards(cranking, trip.Doing == Doing.Waiting || trip.Doing == Doing.Fighting ? 1 : 0, dt * 3); float reach = Mathf.SmoothStep(0, 1, cranking); var knob = crank.TransformPoint(new Vector3(-0.043f, -0.05f, 0));
+            cranking = Mathf.MoveTowards(cranking, trip.Doing == Doing.Waiting || trip.Doing == Doing.Fighting ? 1 : 0, dt * 2); float reach = Mathf.SmoothStep(0, 1, cranking); var knob = crank.TransformPoint(new Vector3(-0.043f, -0.05f, 0));
             // It hangs beside the body until there is something to wind, and for a cast it takes the end of the rod.
             var root = arms.Root; var away = root.TransformPoint(new Vector3(-0.20f, 1.02f, 0.30f)); var b = arms.Bones; b.Rest(); b.Solve(); N3 At(Vector3 q) => arms.In(q); var ax = arms.Way(Axis); var top = arms.Way(up); arms.Rod(gripAt, Axis, up);
             b.Grasp(0, Bones.Knob(At(Vector3.Lerp(away, knob, reach)), ax, top), Bones.Butt(At(gripAt - Axis * 0.345f), ax, top), Mathf.SmoothStep(0, 1, Mathf.Clamp01(Back * 3.5f)), new N3(-0.55f, -1, -0.2f)); arms.Show();
