@@ -17,6 +17,7 @@ namespace LiberSilvae
             public Image Icon, Thread, Knot;
             public Text Name, Words;
             public readonly Image[] Marks = new Image[MostMarks];
+            public float Tall;
         }
 
         /// <summary>Where each sign is found in the picture of a bed, across and down.</summary>
@@ -62,54 +63,65 @@ namespace LiberSilvae
         void ShowClues(bool show)
         {
             var d = Trial.Of;
+            int n = d.Clues.Length;
             bool told = show && (d == Discovery.All[0] || Book.Failed.Count > 0);
-            float foot = told ? 2.4f * clueSize : 0, tall = Mathf.Min((clueBox.height - foot) / d.Clues.Length, 5.6f * clueSize), y = clueBox.y;
+            // Each row is as tall as its words, and what is left of the page is shared out between them.
+            float used = told ? 1.6f * clueSize : 0;
             for (int i = 0; i < MostClues; i++)
             {
-                var c = clues[i];
-                bool here = show && i < d.Clues.Length;
-                c.All.SetActive(here);
-                if (!here) continue;
-                ShowClue(c, d.Clues[i], y);
-                y += tall;
+                clues[i].All.SetActive(show && i < n);
+                if (!show || i >= n) continue;
+                clues[i].Words.text = string.Format(d.Clues[i].Words, Trial.Count(d.Clues[i].Sign));
+                Quill.Place(clues[i].Words.rectTransform, 0, 0, clueBox.width - Icon - 8, 2 * clueSize);
+                used += clues[i].Tall = NameTall + clues[i].Words.preferredHeight + clueBox.width / MostMarks + 2;
+            }
+            float gap = Mathf.Min((clueBox.height - used) / n, 1.5f * clueSize), y = clueBox.y;
+            for (int i = 0; show && i < n; i++)
+            {
+                ShowClue(clues[i], d.Clues[i], y);
+                y += clues[i].Tall + gap;
             }
             hint.gameObject.SetActive(told);
             hint.text = d.Hint;
-            Quill.Place(hint.rectTransform, clueBox.x, y + 2, clueBox.width, 2.2f * clueSize);
+            Quill.Place(hint.rectTransform, clueBox.x, y, clueBox.width, 1.6f * clueSize);
         }
+
+        float Icon => clueSize * 1.7f;
+        float NameTall => clueSize * 1.35f;
 
         void ShowClue(ClueRow c, Clue clue, float y)
         {
             int sign = (int)clue.Sign, count = Trial.Count(clue.Sign);
-            float x = clueBox.x, icon = clueSize * 1.7f, left = x + icon + 8, w = clueBox.width - icon - 8, name = clueSize * 1.35f;
+            float x = clueBox.x, left = x + Icon + 8, w = clueBox.width - Icon - 8;
             c.Icon.sprite = Quill.Art(ClueIcons[sign]);
             c.Icon.color = clue.Sign == Sign.Burnt ? Ember : Color.white;
-            Quill.Place(c.Icon.rectTransform, x, y, icon, icon);
+            Quill.Place(c.Icon.rectTransform, x, y, Icon, Icon);
             c.Name.text = ClueNames[sign];
-            Quill.Place(c.Name.rectTransform, left, y - 2, w, name);
-            c.Words.text = string.Format(clue.Words, count);
-            Quill.Place(c.Words.rectTransform, left, y + name - 2, w, clueSize * 2);
+            Quill.Place(c.Name.rectTransform, left, y - 2, w, NameTall);
+            Quill.Place(c.Words.rectTransform, left, y + NameTall - 2, w, clueSize * 2);
 
-            // Counted out in a row. A row that runs on beyond the page fades.
+            // Counted out in a row. A row that runs on beyond the page fades. What is burnt is shown as a part of what was made.
             string mark = ClueMarks[sign];
-            float step = clueBox.width / MostMarks, size = step + 1.5f, down = y + name + 1 + c.Words.preferredHeight;
-            int marks = mark == null ? 0 : clue.Sign == Sign.Rich ? 8 : Mathf.Min(count, MostMarks);
+            float step = clueBox.width / MostMarks, size = step + 1.5f, down = y + NameTall + 1 + c.Words.preferredHeight;
+            int all = mark == null ? 0 : clue.Sign == Sign.Rich ? 8 : clue.Sign == Sign.Burnt ? Trial.Yesterday.Made : count;
             for (int k = 0; k < MostMarks; k++)
             {
                 var m = c.Marks[k];
-                m.enabled = k < marks;
-                if (k >= marks) continue;
+                m.enabled = k < all;
+                if (k >= all) continue;
                 m.sprite = Quill.Art(clue.Sign == Sign.Rich && k >= count ? "pip_empty" : mark);
-                var colour = clue.Sign == Sign.Burnt ? Ember : Color.white;
-                colour.a = count > MostMarks ? Mathf.Clamp01((MostMarks - k) / 5f) : 1;
+                var colour = clue.Sign == Sign.Burnt && k < count ? Ember : Color.white;
+                colour.a = all > MostMarks ? Mathf.Clamp01((MostMarks - k) / 5f) : 1;
                 m.color = colour;
                 Quill.Place(m.rectTransform, x + k * step, down, size, size);
             }
 
             // The thread, from the sign to where it is in the picture.
             var bed = beds[0];
-            var from = new Vector2(x - 4, y + icon / 2);
-            var to = new Vector2(bed.X + bed.W * Spots[sign].x, bed.Y + bed.H * Spots[sign].y);
+            var spot = Spots[sign];
+            if (Trial.Left.S.places[1].tree.Here && (clue.Sign == Sign.Leaves || clue.Sign == Sign.Roots)) spot.x = 0.72f; // the nearer of two trees
+            var from = new Vector2(x - 4, y + Icon / 2);
+            var to = new Vector2(bed.X + bed.W * spot.x, bed.Y + bed.H * spot.y);
             var way = to - from;
             var rt = c.Thread.rectTransform;
             Quill.Place(rt, (from.x + to.x - way.magnitude) / 2, (from.y + to.y) / 2 - 1.5f, way.magnitude, 3);

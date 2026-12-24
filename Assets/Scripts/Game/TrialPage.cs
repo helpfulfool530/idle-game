@@ -45,6 +45,8 @@ namespace LiberSilvae
         GameObject verdictBox;
         PlateButton on, aside;
         float clock, drift;
+        /// <summary>Which of the five counts were changed by what is being tried. They are written in red.</summary>
+        readonly bool[] given = new bool[5];
 
         Trial Trial => Book.Trial;
 
@@ -162,7 +164,10 @@ namespace LiberSilvae
             if (Trial == null || Trial.Tried >= 0) return;
             int remedy = Trial.Order[place];
             if (Book.Failed.Contains(remedy)) return;
+            var before = Counts(Trial.Changed);
             Trial.Try(remedy);
+            var after = Counts(Trial.Changed);
+            for (int k = 0; k < given.Length; k++) given[k] = after[k] != before[k];
             clock = 0;
             foreach (var t in beds[0].Trees) t.Leap();
             Refresh();
@@ -276,22 +281,24 @@ namespace LiberSilvae
             b.Name.text = name;
             b.Log.enabled = w.S.places[0].logs > 0;
             b.Humus.color = new Color(1, 1, 1, 0.2f * w.S.places[0].rich);
-            int[] counts = Counts(w), alone = Counts(Trial.Left);
+            int[] counts = Counts(w);
             for (int k = 0; k < 5; k++)
             {
                 b.Signs[k].enabled = b.Counts[k].enabled = stand == 1 && Trial.Tried >= 0;
                 b.Counts[k].text = counts[k].ToString();
-                b.Counts[k].color = b == beds[0] && counts[k] > alone[k] ? Quill.Rubric : Quill.Ink; // what was given to it
+                b.Counts[k].color = b == beds[0] && given[k] ? Quill.Rubric : Quill.Ink;
             }
             if (Trial.Tried < 0)
             {
                 var was = Trial.Yesterday;
+                b.Day.color = Quill.Ink;
                 b.Sugar.text = was.Made + " sugar a day";
-                b.Day.text = (stand == 1 ? "It burns " : "The first tree makes that. It burns ") + was.Burnt + " of them to stay alive.\nEach sugar takes one ray and one water.";
+                b.Day.text = (stand == 1 ? "It burns " + was.Burnt + " of them to stay alive." : "The first tree burns " + was.Burnt + " of them.") + "\nEach sugar takes one ray and one water.";
                 return;
             }
             b.Sugar.text = Trial.Day == 0 ? "No sugar yet" : sugar + (Sheet.Tall ? " sugar" : " sugar kept");
             var deed = w.TreeDeeds[0];
+            b.Day.color = Quill.FadedInk;
             b.Day.text = Trial.Day == 0 ? ""
                 : "The " + (stand == 1 ? "tree" : "first") + " caught " + deed.Caught + " rays and drank " + deed.Drank + ". It made " + deed.Made + " and burnt " + deed.Burnt + ".";
         }

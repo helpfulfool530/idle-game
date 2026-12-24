@@ -102,6 +102,8 @@ namespace LiberSilvae
         public Func<Power, bool> Can = p => true;
         /// <summary>For a trial: the same sky every day, whatever the almanac says.</summary>
         public Sky? Always;
+        /// <summary>A season that does not end, for the trial garden, whose days are more than a season has.</summary>
+        public Season? Held;
         public Site Site => (Site)S.site;
 
         public Deed[] TreeDeeds => S.treeDeeds;
@@ -140,7 +142,7 @@ namespace LiberSilvae
 
         public int Year => S.day / YearDays;
         public int DayOfYear => S.day % YearDays;
-        public Season Season => (Season)(DayOfYear / SeasonDays);
+        public Season Season => Held ?? (Season)(DayOfYear / SeasonDays);
         public int DayOfSeason => DayOfYear % SeasonDays;
         /// <summary>Broad leaves are not yet open on the first two days of spring, or four when the frost stays late.</summary>
         public bool EarlySpring => Season == Season.Spring && DayOfSeason < (Omen == Omen.Late ? 4 : 2);

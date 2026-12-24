@@ -73,8 +73,8 @@ namespace LiberSilvae
 
         static Clue See(Sign sign, string words) => new Clue { Sign = sign, Words = words };
         static readonly Clue Sun = See(Sign.Light, "{0} rays fall here each day."), Crown = See(Sign.Leaves, "They can catch {0} rays."),
-            Below = See(Sign.Roots, "They can draw {0} water."), Damp = See(Sign.Soil, "There is {0} water in it.");
-        const string Shortest = "The shortest row holds back all the others.";
+            Below = See(Sign.Roots, "They can draw {0} water."), Damp = See(Sign.Soil, "The soil holds {0} water.");
+        const string Shortest = "The shortest row holds back the rest.";
         static void Add(Wood w, Part part, int more) => Tree(w).size[(int)part] += more;
 
         static Remedy MoreLeaves(string seen) => new Remedy { Art = "many_leaves", Name = "More Leaves", Words = "Half as many leaves again.", Do = w => Add(w, Part.Leaves, Tree(w).size[0] / 2), Seen = seen };
@@ -109,7 +109,7 @@ namespace LiberSilvae
                 Ask = "Two young pines with fine leaves and long roots, after days without rain. What will help?",
                 Met = c => c.Wood.S.vain,
                 Bed = w => Plant(w, 0, "pine", 1, 14, 16, 14, 0),
-                Clues = new[] { Sun, Crown, Below, See(Sign.Soil, "It is dry. Only {0} water comes each day.") },
+                Clues = new[] { Sun, Crown, Below, See(Sign.Soil, "The soil is dry. Only {0} water comes each day.") },
                 Hint = Shortest,
                 Remedies = new[]
                 {
@@ -166,7 +166,7 @@ namespace LiberSilvae
                 Ask = "Two great pines under dark skies. They catch little, and they burn much. What will help?",
                 Met = c => c.Wood.BurntToday >= 5,
                 Bed = w => { w.S.day = 2 * Wood.SeasonDays; Plant(w, 0, "pine", 3, 27, 27, 27, 80); },
-                Clues = new[] { See(Sign.Light, "Only {0} rays come through the rain."), See(Sign.Leaves, "There are {0}, more than there are rays."), See(Sign.Burnt, "It burns {0} sugar a day to feed all its parts."), Below, Damp },
+                Clues = new[] { See(Sign.Light, "Only {0} rays come through the rain."), See(Sign.Leaves, "There are {0}, more than there are rays."), See(Sign.Burnt, "It burns {0} of its sugar each day to feed all its parts."), Below, Damp },
                 Hint = "Leaves that catch nothing still have to be fed.",
                 Remedies = new[]
                 {
@@ -185,7 +185,7 @@ namespace LiberSilvae
                 Ask = "Two pines stand side by side in each bed. What could stand beside the first pine instead of the second?",
                 Met = c => c.S.standing > 0 && (Any(c, Short.Light) || c.Wood.S.day >= Wood.SeasonDays && c.Wood.Count > 0),
                 Bed = w => { Plant(w, 0, "pine", 1, 12, 12, 12, 80); Plant(w, 1, "pine", 1, 12, 12, 12, 80); },
-                Clues = new[] { See(Sign.Leaves, "Each tree catches {0} rays, and there is light to spare."), See(Sign.Kind, "Both are pines. They want the same things at the same time."), See(Sign.Roots, "Each tree can draw {0} water."), See(Sign.Soil, "There is water enough for both.") },
+                Clues = new[] { See(Sign.Leaves, "Each tree catches {0} rays, and there is light to spare."), See(Sign.Kind, "Both are pines. They want the same things at the same time."), See(Sign.Roots, "Each tree can draw {0} water."), See(Sign.Soil, "There is enough for both.") },
                 Hint = "What would want other things than a pine does?",
                 Remedies = new[]
                 {
@@ -204,7 +204,7 @@ namespace LiberSilvae
                 Ask = "Two pines have light and water enough, but the soil beneath them is thin and pale. What will help?",
                 Met = c => c.S.standing > 1 && c.Wood.S.places.Exists(p => p.logs > 0),
                 Bed = w => Plant(w, 0, "pine", 2, 18, 18, 18, 80),
-                Clues = new[] { Sun, Crown, See(Sign.Rich, "{0} of its 8 parts are dark and rich. Nothing lies here to rot."), Below, Damp },
+                Clues = new[] { Sun, Crown, See(Sign.Rich, "None of its 8 parts is dark and rich. Nothing lies here to rot."), Below, Damp },
                 Hint = Shortest,
                 Remedies = new[]
                 {
@@ -253,6 +253,7 @@ namespace LiberSilvae
             w.S.sugar = 1000;
             w.Always = Of.Sky;
             Of.Bed(w);
+            w.Held = w.Season;
             return w;
         }
 

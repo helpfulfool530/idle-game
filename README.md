@@ -34,7 +34,7 @@ The rules for seven more kinds of tree, growing beneath trees, and friends of th
 | What each ground asks for, what carries over between woods, and its prices | `Assets/Scripts/Core/Codex.cs` |
 | The riddles, trials and the pages about them | `Assets/Scripts/Core/Discoveries.cs` |
 | The wide picture | `Assets/Scripts/Game/Glade.cs`, `TreeView.cs`, and `Assets/Resources/Shaders/Leaves.shader` for the turning leaves |
-| The pages and their wording | `Assets/Scripts/Game/GladePage.cs`, `TrialPage.cs`, `PagesPage.cs`, `DiscoveriesPage.cs`, `Cards.cs`, `Book.cs` |
+| The pages and their wording | `Assets/Scripts/Game/GladePage.cs`, `TrialPage.cs`, `TrialClues.cs`, `PagesPage.cs`, `DiscoveriesPage.cs`, `Cards.cs`, `Book.cs` |
 | The upright pages for phones | `GladePageTall.cs`, `TrialPageTall.cs`, `PagesPageTall.cs`, and `Sheet` in `Quill.cs`, which chooses between wide and upright |
 | Paintings: trees, glade, animals, cards, lessons | `Tools/art/flux` (see below) |
 | Parchment, frames, buttons, the leaf diagram | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
