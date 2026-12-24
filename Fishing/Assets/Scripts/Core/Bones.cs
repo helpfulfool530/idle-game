@@ -294,7 +294,7 @@ namespace Fishing.Core
             if (small)
             {
                 // It lies in the open palm and on the fingers, its side toward the eyes, and nothing is before it. The other hand hangs. For others to see ("shown"), the palm tips away from the body and the fingers lie flat, so that they do not hide it.
-                var under = shown ? back * 0.85f - near * 0.53f : back * 0.80f + near * 0.60f; float up = Vector3.Dot(under, back), side = Vector3.Dot(under, near), half = MathF.Sqrt(up * up * g.deep * g.deep + side * side * g.wide * g.wide) * metres; float thin = Math.Clamp((0.23f - metres) / 0.08f, 0, 1); var fingers = shown ? back * -0.53f - near * 0.85f : back * 0.60f - near * 0.80f;
+                var under = shown ? back * 0.985f - near * 0.17f : back * 0.80f + near * 0.60f; float up = Vector3.Dot(under, back), side = Vector3.Dot(under, near), half = MathF.Sqrt(up * up * g.deep * g.deep + side * side * g.wide * g.wide) * metres; float thin = Math.Clamp((0.23f - metres) / 0.08f, 0, 1); var fingers = shown ? back * -0.17f - near * 0.985f : back * 0.60f - near * 0.80f;
                 Lie((0, metres, g.deep, shown), 0, middle + ahead * (g.ahead * metres) + back * (g.axis * metres) - fingers * (shown ? 0.040f : 0.030f * thin), ahead, under, half * 0.96f, new Vector3(-0.35f, -1, 0.1f), shown ? new[] { 4f, 8, 6, 2, -24, 6, 8 } : new[] { 16 + 8 * thin, 24 + 8 * thin, 16, 3, 2 - 30 * thin, 26 - 20 * thin, 8 }, shown ? 0 : 120 * (1 - thin), Skin);
                 Hang(); return;
             }

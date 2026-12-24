@@ -128,8 +128,8 @@ namespace Fishing.Core
             if (Speed.Length() > 9) Speed *= 9 / Speed.Length();
             At += Speed * dt;
             if (At.Y < -bed + 0.06f) { At.Y = -bed + 0.06f; if (Speed.Y < 0) Speed.Y = 0; }
-            // Only a jump, or a line that can carry its weight, takes a fish out of the water. Far from the angler it comes along the surface: a light fish would fly past the rod, and leave the line slack.
-            if (At.Y > -0.05f && Mood != Mood.Jump && !Airborne && (!Liftable || Pull * along.Y < Weight * G * 1.1f || LineOut > Math.Max(rod.Kind.Length * 1.2f, tip.Y + 0.8f))) { At.Y = -0.05f; if (Speed.Y > 0) Speed.Y = 0; }
+            // Only a jump, or a line that can carry its weight, takes a fish out of the water. Until it is nearly under the tip it comes along the surface: a light fish would fly past the rod, and leave the line slack.
+            if (At.Y > -0.05f && Mood != Mood.Jump && !Airborne && (!Liftable || Pull * along.Y < Weight * G * 1.1f || LineOut > Math.Max(rod.Kind.Length * 1.2f, tip.Y + 0.8f) || along.Y < 0.9f)) { At.Y = -0.05f; if (Speed.Y > 0) Speed.Y = 0; }
             if (Lake.FromShore(At.X, At.Z) > -0.4f && !Airborne) { var inward = -Vector3.Normalize(new Vector3(At.X, 0, At.Z)); At += inward * 0.6f * dt; Speed += inward * 1.5f * dt; }
 
             // Swimming hard costs strength, and being dragged costs a little more.

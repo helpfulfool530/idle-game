@@ -13,6 +13,8 @@ namespace Fishing.View
 
         /// <summary>Where the tip would be if the rod did not bend, and where it is.</summary>
         public Vector3 Tip, BentTip, Axis = Vector3.forward;
+        /// <summary>Where the float is drawn during a fight.</summary>
+        public Vector3 Bob;
         /// <summary>From 0 (held low) to 1 (raised), and how far it is drawn back for a cast.</summary>
         public float Raised, Back;
         /// <summary>The spot where the line meets the water, if it does.</summary>
@@ -168,7 +170,9 @@ namespace Fishing.View
             else
             {
                 var f = U(trip.Fight.At); InWater = f.y < 0 && from.y > 0; Entry = InWater ? Vector3.Lerp(from, f, from.y / (from.y - f.y)) : f; Sag(from, InWater ? Entry : f, 0.004f + trip.Fight.Loose, 0.004f);
-                var b = U(trip.Float); bool over = b.y > 0; bobber.gameObject.SetActive(over); if (over) Float(b, Quaternion.FromToRotation(Vector3.up, (from - b).normalized), Mathf.Clamp(Vector3.Distance(b, eye.transform.position) / 6 * view, 1, 2.5f)); hook.gameObject.SetActive(false); hang = f; hangSpeed = Vector3.zero;
+                var b = U(trip.Float); bool over = b.y > 0; bobber.gameObject.SetActive(over);
+                // On a loose line the float sinks back to the water, to where the line goes in.
+                if (over && InWater) { b = Vector3.Lerp(b, Entry, Mathf.Clamp01(trip.Fight.Loose / 0.25f)); b.y = Mathf.Max(b.y, 0.004f); } Bob = b; if (over) Float(b, Quaternion.FromToRotation(Vector3.up, (from - b).normalized), Mathf.Clamp(Vector3.Distance(b, eye.transform.position) / 6 * view, 1, 2.5f)); hook.gameObject.SetActive(false); hang = f; hangSpeed = Vector3.zero;
             }
             Ribbon(eye, trip.Reel.Line.Thick / 1000);
         }
