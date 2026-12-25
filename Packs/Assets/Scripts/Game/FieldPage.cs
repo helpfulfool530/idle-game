@@ -24,7 +24,7 @@ namespace LiberSeminum
             public float Pop, Shake, Height = 44, Clear = 1, Swell;
         }
 
-        sealed class BeastView { public RectTransform Rt; public Image Img; public Gauge Life; public float Hurt, LastHp, Step, Size, Low, Dark; public Vector2 At; public bool Seen; }
+        sealed class BeastView { public RectTransform Rt; public Image Img; public Gauge Life; public float Hurt, LastHp, Step, Size, Low, Dark, In; public Vector2 At; public bool Seen; }
         sealed class HandCard { public CardView View; public Vector2 At; public float Wait; public bool Up; }
 
         Field F => Folio.Game.Field;
@@ -436,7 +436,7 @@ namespace LiberSeminum
         {
             if (Chronicle.S.novice == 0 || moved <= 0 || held || S.over || (noviceWait -= moved) > 0) return;
             noviceWait = 1.1f;
-            if (Chronicle.S.novice == 3) { Feed(); return; }
+            if (Chronicle.S.novice == 3) { noviceWait = 0.7f; Feed(); return; }
             if (S.hand.Count > 0) { Steward.PlayOne(F); return; }
             if (Chronicle.S.novice < 2) return;
             if (S.waiting.Count > 0) { Unseal(); return; }
@@ -597,7 +597,7 @@ namespace LiberSeminum
                     v.Rt.sizeDelta = new Vector2(v.Size, v.Size);
                     v.At = At(b.x, b.y);
                     v.LastHp = (float)b.hp;
-                    v.Hurt = v.Low = v.Dark = 0;
+                    v.Hurt = v.Low = v.Dark = v.In = 0;
                     v.Rt.gameObject.SetActive(true);
                 }
                 v.Seen = true;
@@ -605,6 +605,13 @@ namespace LiberSeminum
                 if (v.Rt.parent != rows[row]) v.Rt.SetParent(rows[row], false);
                 float spread = kind.Boss ? 0 : 1;
                 var to = At(b.x, b.y) + new Vector2((b.id * 37 % 23 - 11) * spread, (b.id * 53 % 19 - 5) * spread + 8);
+                if (kind.Boss)
+                {
+                    // A great beast bites the outermost tree from beyond the frame; it steps in far enough to be seen whole.
+                    v.In = Mathf.MoveTowards(v.In, 1, moved / 4);
+                    float half = v.Size * Size(b.y) * 0.47f;
+                    to.x = Mathf.Lerp(to.x, Mathf.Clamp(to.x, half, BW - half), v.In);
+                }
                 float went = (to - v.At).magnitude;
                 v.At = Vector2.Lerp(v.At, to, 1 - Mathf.Exp(-14 * dt));
                 bool walking = went > 0.05f * v.Size * dt;
