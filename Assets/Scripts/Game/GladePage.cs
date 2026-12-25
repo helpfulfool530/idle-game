@@ -323,6 +323,20 @@ namespace LiberSilvae
             Refresh();
         }
 
+        /// <summary>The year, of this wood alone, in which the advice below was last given.</summary>
+        (int seed, int year) advised = (0, -1);
+
+        /// <summary>Once in every year, when a ring is within reach that this ground needs, tells what it costs and how soon it could be paid for.</summary>
+        public void Advise(Wood w)
+        {
+            if (advised == (w.S.seed, w.Year) || News(w) != null || Codex.Riddle != null) return;
+            var (place, cost, days) = Codex.WorthSaving();
+            if (place < 0) return;
+            advised = (w.S.seed, w.Year);
+            Tell("Only rings hold against the storm. The next, for the " + w.At(place, false).Kind.Name.ToLowerInvariant() + ", costs " + Red(cost.ToString()) + ". Buy nothing else, and in about "
+                + Scribe.Count(days, "day") + " there is sugar enough for it.");
+        }
+
         string News(Wood w) => news != null && w.S.day < newsUntil && newsUntil - w.S.day <= 6 ? news : null;
 
         /// <summary>A few words for the first steps of the first wood.</summary>
@@ -451,7 +465,7 @@ namespace LiberSilvae
                 if (!found) continue;
                 c.Have.text = string.Format(does[i], have[i]);
                 bool lacks = reads && (d.Short == Short.Leaves && i == 0 || d.Short == Short.Branches && i == 1 || d.Short == Short.Roots && i == 2 || d.Short == Short.Trunk && i == 3);
-                c.Short.text = lacks ? "what it lacks most" : i == 3 && p.laid > 0 ? p.laid + (Sheet.Tall && p.laid > 99 ? " by cutting" : " paid by cutting") : "";
+                c.Short.text = lacks ? "what it lacks most" : i == 3 && p.laid > 0 ? p.laid + (Sheet.Tall && p.laid > 99 ? " by cutting" : " paid by cutting") : i == 3 && room ? SaveFor(w.DaysTo(w.GrowCost(p, part))) : "";
                 if (Sheet.Tall) PartTall(c, i, cuts);
                 else ((RectTransform)c.Grow.transform).sizeDelta = new Vector2(cuts ? 110 : 184, 40);
                 if (!Sheet.Tall) ((RectTransform)c.Grow.transform).anchoredPosition = new Vector2(10 + (cuts ? 55 : 92), -122);
@@ -461,6 +475,9 @@ namespace LiberSilvae
             if (crafts) ShowCrafts(w, p, at, under);
             Account(w, p, d, at);
         }
+
+        /// <summary>How soon a ring could be paid for, if nothing else were bought.</summary>
+        static string SaveFor(int days) => days < 1 || days > 40 ? "" : "save for " + Scribe.Count(days, "day");
 
         void Account(Wood w, Plant p, Deed d, int at)
         {

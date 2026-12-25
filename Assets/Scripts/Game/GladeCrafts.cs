@@ -146,7 +146,7 @@ namespace LiberSilvae
             bool never = p.Kind.Evergreen || p.Kind.Nature == Nature.Golden, hang = w.Season == Season.Autumn && w.InLeaf(p);
             crafts[Stores].Words.text = never ? "It has no need of a store." : hang ? "Call its leaves in first. What is in them fills the store." : w.Season == Season.Summer || w.Season == Season.Spring ? kept + " of its " + leaves + " leaves can open now." : "It can open " + kept + " of its " + leaves + " leaves in spring.";
             crafts[Stores].Do.Set(Said("Its store", never || hang ? "\nfills later" : kept >= leaves ? "\nis full" : For(w.StoreCost(p))), w.CanStore(at, under));
-            crafts[Tends].Words.text = p.tended ? "He grows what it lacks most." : "He would grow what it lacks most.";
+            crafts[Tends].Words.text = p.old ? "It stood here long before him." : p.tended ? "He saves for its next ring." : "He would save for its next ring.";
             crafts[Tends].Do.Choose(Sheet.Tall ? p.tended ? "The steward\nminds it" : "Give it to\nthe steward" : p.tended ? "he minds it" : "let him", p.tended);
         }
 
