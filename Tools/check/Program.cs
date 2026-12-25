@@ -20,9 +20,7 @@ static class Program
         if (args.Length > 0 && args[0] == "worth") { WoodCheck.Worth(args.Length > 1 ? int.Parse(args[1]) : 12); return 0; }
         if (args.Length > 0 && args[0] == "cut") { WoodCheck.Cutting(args.Length > 1 ? int.Parse(args[1]) : 200); return 0; }
         if (args.Length > 0 && args[0] == "chapter") { WoodCheck.Chapter(args.Length > 1 ? int.Parse(args[1]) : 60, Expect); return 0; }
-        if (args.Length > 0 && args[0] == "goals") { Goals(); return failures; }
         Rules();
-        Goals();
         Trials();
         WoodCheck.Skipping(Expect);
         WoodCheck.Chapter(60, Expect);
@@ -31,44 +29,6 @@ static class Program
     }
 
     static void Pass(Wood w, int days) { for (int d = 0; d < days; d++) { if (w.S.offer != 0) w.Choose(0); w.Day(); } }
-
-    /// <summary>The plain lines of a goal must be done exactly when the rings that it counts are full, in any wood whatever.</summary>
-    static void Goals()
-    {
-        var chance = new Random(7);
-        foreach (var goal in Goal.All)
-        {
-            int stood = 0, fell = 0, wrong = 0;
-            string[] asked = { "beech", "larch", "spruce", "birch", "pine", "rowan", "hazel" };
-            for (int n = 0; n < 10000; n++)
-            {
-                var w = Wood.Begin(7, 1);
-                int odds = chance.Next(goal.Tasks[0].Want > 1 ? 60 : 0, 100); // from thin woods to nearly full ones
-                bool Lucky() => chance.Next(100) < odds;
-                foreach (var p in w.S.places)
-                {
-                    p.tree = Tree(Kind.Find(asked[chance.Next(asked.Length)]), Lucky() ? chance.Next(goal.Need, 6) : chance.Next(0, goal.Need), Lucky());
-                    p.under = Tree(Kind.Find(Lucky() ? "hazel" : "pine"), Lucky() ? 2 : 1, false);
-                    p.tree.old = chance.Next(20) == 0;
-                    if (chance.Next(20) == 0) p.tree.kind = -1;
-                    p.rich = Lucky() ? chance.Next(5, 9) : chance.Next(0, 5);
-                    p.threads = Lucky() || chance.Next(3) > 0;
-                }
-                var (have, want) = goal.Count(w);
-                bool stands = have >= want;
-                if (stands) stood++; else fell++;
-                if (stands != goal.Tasks.All(t => t.Done(w))) wrong++;
-                if (goal.Tasks.Any(t => t.Have(w) < 0) || stands && w.S.places.Count(goal.Ready) < goal.Tasks.Max(t => t.Want)) wrong++;
-            }
-            Expect(wrong == 0 && stood > 100 && fell > 100, $"{goal.Name}: its lines say the same as its rings, in {stood} woods that stand and {fell} that do not" + (wrong > 0 ? $", but not in {wrong}" : ""));
-        }
-        static Plant Tree(int kind, int rings, bool tap)
-        {
-            var p = new Plant { kind = kind, tap = tap, age = Math.Min(rings, Kind.Ancient) };
-            p.parts[(int)Part.Trunk] = rings;
-            return p;
-        }
-    }
 
     /// <summary>In every trial the answer must do better than leaving the bed alone, and nothing else may.</summary>
     static void Trials()

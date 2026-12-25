@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -378,31 +376,8 @@ namespace LiberSilvae
             ChosenUnder = false;
             Game.Save();
             Turn(Ribbon.Wood);
-            ShowGoal();
+            if (Codex.S.standing >= Goal.PerChapter) gladePage.TellGoal(); // the first grounds ask for no more than a few rings
         }
-
-        /// <summary>What the wood here must have before the storm comes: a page of its own before every new wood, and whenever the goal is pressed.</summary>
-        public void ShowGoal()
-        {
-            var w = Codex.Wood;
-            var goal = Codex.Goal;
-            if (w == null || goal == null) return;
-            bool begins = w.S.day == 0, rings = Codex.Can(Power.Rings);
-            var says = new StringBuilder("<color=#6B5236>" + goal.Land + "</color>\n\nBefore the great storm, grow here:\n");
-            foreach (var task in goal.Tasks)
-            {
-                bool closed = task.Needs is Power power && !Codex.Can(power);
-                says.Append("\n<size=30>" + Rubric(task.Words) + "</size>");
-                if (closed) says.Append("\n<size=22><color=#6B5236>A riddle that is still to come will show thee how.</color></size>");
-                else if (!begins) says.Append(task.Done(w) ? "  <color=#3A7A48>done</color>" : "  " + task.Have(w) + " of " + task.Want);
-            }
-            int left = w.S.years - w.Year;
-            says.Append("\n\n<size=23>" + (left > 1 ? "The storm comes in " + Scribe.Count(left, "year") + "." : "The storm comes this year.") + " If all of it is there, the wood stands for good, and new ground opens. If not, the wood falls, and its black earth helps the next one."
-                + (rings ? " A tree gains a ring when thou payest for one at its trunk." : "") + "</size>");
-            Say(goal.Name, says.ToString(), begins ? "To work" : "Back to the wood", null, PagesPage.GroundArt[Codex.S.standing]);
-        }
-
-        static string Rubric(string words) => "<color=#9C2620>" + words + "</color>";
 
         public void DayDone()
         {
@@ -451,8 +426,8 @@ namespace LiberSilvae
             var w = Codex.Wood;
             if (w == null) return;
             var ground = Codex.Goal;
+            var (have, want) = Codex.Progress;
             bool stands = Codex.WillStand;
-            string lacked = ground == null ? "" : string.Join("\n", ground.Tasks.Where(t => !t.Done(w)).Select(t => Rubric(t.Words) + "  " + t.Have(w) + " of " + t.Want));
             int best = Codex.S.bestEarth, earth = Codex.Fall();
             Game.Save();
             Turn(Ribbon.Pages);
@@ -468,7 +443,7 @@ namespace LiberSilvae
             string next = Codex.S.woods > 1 && earth > best ? "No wood before it has left so much." : "Write with it, and the next wood will grow greater.";
             if (ground != null && Codex.S.standing >= Goal.PerChapter && Codex.S.tries <= Codex.MostFallen)
                 next = $"What has fallen feeds the next wood here: it begins with {Codex.FallenGives * Codex.S.tries} more sugar, on richer soil.";
-            Say("The Great Storm", $"The wood has fallen. In {years} it made {made} sugar" + (ground == null ? ".\n" : ".\n\nTo stand, it still lacked:\n" + lacked + "\n\n" + (Codex.S.standing > 0 ? "Only rings hold against the storm, so save for them first.\n" : "")) + left + next, "Open the book",
+            Say("The Great Storm", $"The wood has fallen. In {years} it made {made} sugar" + (ground == null ? ".\n" : $" and grew {have} of the {want} rings it needed to stand.\n" + (Codex.S.standing > 0 ? "Only rings hold against the storm, so save for them first.\n" : "")) + left + next, "Open the book",
                 () => OpenChapter(), "storm");
         }
 
