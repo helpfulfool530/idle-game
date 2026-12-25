@@ -216,6 +216,39 @@ static class Program
         Expect(windy.logs == 4 && windy.tree.parts[1] == 1 && windy.tree.parts[0] == 1 && windy.tree.size[1] < 22 && windy.tree.Here, "in the windy corner a gale breaks branches every autumn but the first");
         Expect(Autumns(Site.Stony).HoldOf(calm) < Autumns(Site.Glade).HoldOf(calm), "stony ground holds less water");
 
+        // A steward who saves, and advice about what is worth saving for.
+        Wood Kept(int sugar, bool two)
+        {
+            var x = Wood.Begin(1, 5);
+            x.S.years = 5; x.Can = p => p < Power.Pores; x.Steward = true; x.S.sugar = sugar;
+            foreach (int i in two ? new[] { 3, 2 } : new[] { 3 })
+            {
+                x.S.places[i].open = true;
+                x.S.places[i].tree.Set(pine);
+                var t = x.At(i, false);
+                t.age = 2; t.parts = new[] { 5, 5, 3, i == 3 ? 2 : 1 }; t.size = new[] { 18, 22, 9, 0 };
+            }
+            x.Tend(3, false);
+            return x;
+        }
+        int third = Kept(0, false).GrowCost(Kept(0, false).At(3, false), Part.Trunk), first = Kept(0, true).GrowCost(Kept(0, true).At(2, false), Part.Trunk);
+        var saves = Kept(third - 40, false);
+        Pass(saves, 1);
+        Expect(saves.At(3, false).Growths == 15 && saves.S.sugar > third - 40, "the steward buys nothing while he saves for a ring");
+        var bought = Kept(third, false);
+        bought.Day();
+        Expect(bought.At(3, false).Rings == 3 && bought.At(3, false).Living == 13 && bought.S.offer == 1, "and pays for the ring as soon as he can");
+        var waits = Kept(third, true);
+        Expect(first < third && waits.NextRing(4) == 2, "the next ring is the one that costs least");
+        waits.Day();
+        Expect(waits.At(3, false).Growths == 15 && waits.At(2, false).Rings == 1, "he leaves enough for it, even where the tree is not in his care");
+        var slow = Kept(0, false);
+        int burns = slow.BurnOf(slow.At(3, false));
+        slow.At(3, false).boons.Add(Boon.SlowHeart);
+        Expect(burns > Boon.Spares && slow.BurnOf(slow.At(3, false)) == burns - Boon.Spares, $"a slow heart burns {Boon.Spares} less");
+        slow.S.portent = Portent.ThinBark + 1;
+        Expect(slow.GrowCost(slow.At(3, false), Part.Trunk) is var barked && Math.Abs(barked - third * 5 / 6.0) <= 1, "a thin bark costs a sixth less");
+
         // The storm, woods that stand, and the book.
         Pass(w, 1000);
         Expect(w.S.over && w.S.day == w.S.years * Wood.YearDays && w.S.years == Codex.FirstYears, "the first storm comes after three years");
@@ -225,6 +258,15 @@ static class Program
         Expect(c.WriteLeaf(Leaf.Seedbag) && c.S.earth == 500 - Leaf.All[Leaf.Seedbag].Prices[0] && !c.WriteLeaf(Leaf.Glade), "help is written at its price, and some only once enough woods stand");
         c.Begin(2);
         Expect(c.Wood.Site == Site.Stony && c.Wood.S.years == Codex.FirstYears + 1 && !c.WriteLeaf(Leaf.Dew), "the second wood lies on the stony bank, and nothing can be written while it grows");
+        c.Wood.Sow(pine, c.Wood.S.places.FindIndex(p => p.open), false);
+        Pass(c.Wood, 3);
+        int ring1 = c.Wood.GrowCost(c.Wood.At(c.Wood.NextRing(3), false), Part.Trunk), daily = c.Wood.MadeToday - c.Wood.BurntToday;
+        c.Wood.S.sugar = ring1 - 2 * daily;
+        Expect(daily > 0 && c.WorthSaving() is var near && near.cost == ring1 && near.days == 2 && c.Wood.DaysTo(ring1) == 2, "a ring that is two days away is worth saving for");
+        c.Wood.S.sugar = ring1;
+        Expect(c.WorthSaving().place < 0, "and one that can be paid for needs no advice");
+        foreach (var p in c.Wood.S.places) p.tree.Clear();
+        c.Wood.S.made = 0;
         Pass(c.Wood, 1000);
         Expect(!c.WillStand && c.Fall() == Codex.StandingGives && c.S.standing == 1, "a wood without what is asked falls, and the ones that stand still send black earth");
         c.S.standing = Goal.All.Count;

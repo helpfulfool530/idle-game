@@ -280,9 +280,9 @@ namespace LiberSilvae
         /// <summary>Sugar it burns each day to stay alive. A tree without leaves sleeps.</summary>
         public int BurnOf(Plant p)
         {
-            if (!p.Here || p.Has(Boon.SlowHeart) || !InLeaf(p) || Frozen) return 0;
+            if (!p.Here || !InLeaf(p) || Frozen) return 0;
             int burn = ((p.shade ? LeavesOf(p) / 2 : LeavesOf(p)) + BranchesOf(p) + RootsOf(p)) / (p.Kind.Frugal ? 18 : 9);
-            return Math.Max(0, burn - (p.age > Kind.Sapling && Friendly(Friend.Woodpecker) ? 1 : 0));
+            return Math.Max(0, burn - (p.Has(Boon.SlowHeart) ? Boon.Spares : 0) - (p.age > Kind.Sapling && Friendly(Friend.Woodpecker) ? 1 : 0));
         }
         public int LetsOf(Plant p) => p.Kind.Lets + (p.Has(Boon.HighBranches) ? Boon.Lets : 0);
         /// <summary>Rays that come in from the side, beneath a crown, for each time that it was raised, and how often it can be.</summary>
@@ -436,18 +436,45 @@ namespace LiberSilvae
             if (DayOfYear == 0) NewYear();
         }
 
-        /// <summary>The steward grows what each tree in his care lacks most, once there is sugar enough for it three times over.</summary>
+        /// <summary>
+        /// The steward saves. As soon as there is sugar enough for the next ring of the wood, he pays for it, if the tree is in his care and has fewer than four.
+        /// What a tree lacks most he grows only from what is left over once the next ring and the next piece of ground could both be paid for.
+        /// </summary>
         void Tend()
         {
             for (int i = 0; i < S.places.Count; i++)
                 foreach (bool under in new[] { false, true })
                 {
+                    if (S.offer != 0) return; // a ring has brought a gift, and nothing goes on before it is chosen
                     var p = At(i, under);
-                    if (!p.Here || !p.tended || S.offer != 0) continue;
+                    if (!p.Here || !p.tended || p.old) continue;
+                    int next = NextRing(LastGift);
+                    if (next == i && !under && Grow(i, false, Part.Trunk)) continue;
                     var what = (under ? UnderDeeds[i] : TreeDeeds[i]).Short;
-                    var part = what == Short.Leaves ? Part.Leaves : what == Short.Branches ? Part.Branches : what == Short.Roots ? Part.Roots : Part.Trunk;
-                    if (part != Part.Trunk && 3 * GrowCost(p, part) <= S.sugar) Grow(i, under, part);
+                    if (what != Short.Leaves && what != Short.Branches && what != Short.Roots) continue;
+                    var part = what == Short.Leaves ? Part.Leaves : what == Short.Branches ? Part.Branches : Part.Roots;
+                    int keeps = (next < 0 ? 0 : GrowCost(At(next, false), Part.Trunk)) + (OpenPlaces < Places ? OpenCost : 0);
+                    if (S.sugar >= keeps + GrowCost(p, part)) Grow(i, under, part);
                 }
+        }
+
+        /// <summary>The place of the tree whose next ring costs least, among those the player has grown that have fewer rings than this, or -1.</summary>
+        public int NextRing(int most)
+        {
+            int best = -1;
+            for (int i = 0; i < S.places.Count; i++)
+            {
+                var p = S.places[i].tree;
+                if (p.Here && !p.old && p.Rings < most && (best < 0 || GrowCost(p, Part.Trunk) < GrowCost(S.places[best].tree, Part.Trunk))) best = i;
+            }
+            return best;
+        }
+
+        /// <summary>Days until so much sugar has come together, at yesterday's pace and with nothing else bought: 0 when it is there, -1 when it would never be.</summary>
+        public int DaysTo(int cost)
+        {
+            int left = cost - S.sugar, a_day = MadeToday - BurntToday;
+            return left <= 0 ? 0 : a_day <= 0 ? -1 : (left + a_day - 1) / a_day;
         }
 
         /// <summary>Sugar a day for each other kind that stands beside, above or beneath a plant. Mixed woods grow better.</summary>
@@ -758,7 +785,7 @@ namespace LiberSilvae
         {
             double cost = Base * p.Kind.Price * (part == Part.Trunk ? Ring * Math.Pow(Dearer, RingStep * p.Rings) : Math.Pow(Dearer, p.Living));
             if (Eager(p)) cost /= 2;
-            if (part == Part.Trunk) cost = Fated(Portent.ThinBark) ? cost * 2 / 3 : Fated(Portent.OldStock) ? cost + 12 : cost;
+            if (part == Part.Trunk) cost = Fated(Portent.ThinBark) ? cost * 5 / 6 : Fated(Portent.OldStock) ? cost + 12 : cost;
             if (part == Part.Leaves && Fated(Portent.Hares)) cost = cost * 4 / 3;
             return Math.Max(1, (int)Math.Round(cost) - (part == Part.Trunk ? p.laid : 0));
         }
@@ -822,7 +849,7 @@ namespace LiberSilvae
 
         public bool Tend(int place, bool under)
         {
-            if (!Steward || !At(place, under).Here) return false;
+            if (!Steward || !At(place, under).Here || At(place, under).old) return false;
             At(place, under).tended = !At(place, under).tended;
             return true;
         }

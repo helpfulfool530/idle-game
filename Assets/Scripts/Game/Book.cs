@@ -399,6 +399,7 @@ namespace LiberSilvae
                 Lute.Riddle();
                 Say(d.Scene, d.Story, "To the trial garden", () => Turn(Ribbon.Garden), Quill.Has(art) ? art : "riddle");
             }
+            gladePage.Advise(w);
             Refresh();
         }
 
@@ -442,7 +443,7 @@ namespace LiberSilvae
             string next = Codex.S.woods > 1 && earth > best ? "No wood before it has left so much." : "Write with it, and the next wood will grow greater.";
             if (ground != null && Codex.S.standing >= Goal.PerChapter && Codex.S.tries <= Codex.MostFallen)
                 next = $"What has fallen feeds the next wood here: it begins with {Codex.FallenGives * Codex.S.tries} more sugar, on richer soil.";
-            Say("The Great Storm", $"The wood has fallen. In {years} it made {made} sugar" + (ground == null ? ".\n" : $" and grew {have} of the {want} rings it needed to stand.\n") + left + next, "Open the book",
+            Say("The Great Storm", $"The wood has fallen. In {years} it made {made} sugar" + (ground == null ? ".\n" : $" and grew {have} of the {want} rings it needed to stand.\n" + (Codex.S.standing > 0 ? "Only rings hold against the storm, so save for them first.\n" : "")) + left + next, "Open the book",
                 () => OpenChapter(), "storm");
         }
 

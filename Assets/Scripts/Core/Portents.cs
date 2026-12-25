@@ -25,7 +25,7 @@ namespace LiberSilvae
             new Portent("stock", "The Old Stock", "The first tree is young from the day it is sown. Every ring costs 12 sugar more."),
             new Portent("soil", "Black Soil", "The soil is 3 parts richer everywhere. The wood begins without any sugar.", Power.Soil),
             new Portent("gifts", "The Generous Spring", "The first ring of each tree brings two gifts. The second brings none."),
-            new Portent("bark", "Thin Bark", "Every ring costs a third less. Each autumn a gale breaks the greatest tree."),
+            new Portent("bark", "Thin Bark", "Every ring costs a sixth less. Each autumn a gale breaks the greatest tree."),
             new Portent("fellowship", "Good Fellowship", "Company of another kind gives 4 sugar, not 2. Rich soil gives none.", Power.Company),
             new Portent("hares", "The Year of Hares", "All seeds are free. Growing leaves costs a third more.", Power.Company),
             new Portent("reeve", "The Kind Reeve", $"The soil feeds {Wood.ReeveFeeds} more leaves in every place. Leaf mould costs twice as much.", Power.Food, Site.Raked, Site.Needles),

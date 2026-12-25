@@ -93,7 +93,7 @@ namespace LiberSilvae
         public const int ManyLeaves = 0, ShadeLeaves = 1, WaxedLeaves = 2, EarlyLeaves = 3, WideBranches = 4, HighBranches = 5,
             DeepRoots = 6, WideRoots = 7, StoutTrunk = 8, TallTrunk = 9, SlowHeart = 10, FarSeeds = 11, Thrift = 12, SweetSap = 13;
         /// <summary>What each gives. The rules and the words on the cards both read these.</summary>
-        public const int Catches = 8, ShadeGives = 6, Reaches = 8, Lets = 6, BelowGives = 5, Draws = 8, Brings = 8, Stores = 50, Thrifts = 8;
+        public const int Catches = 8, ShadeGives = 6, Reaches = 8, Lets = 6, BelowGives = 5, Draws = 8, Brings = 8, Stores = 50, Thrifts = 8, Spares = 2;
 
         public static readonly IReadOnlyList<Boon> All = new[]
         {
@@ -107,7 +107,7 @@ namespace LiberSilvae
             new Boon("wide_roots", "Roots", "Wide Roots", "Drinks from the soil next door as well."),
             new Boon("stout_trunk", "Trunk", "Stout Trunk", $"Stores {Stores} more water for dry days."),
             new Boon("tall_trunk", "Trunk", "Tall Trunk", "Stands above every tree beside it."),
-            new Boon("slow_heart", "Trunk", "Slow Heart", "Burns no sugar to stay alive."),
+            new Boon("slow_heart", "Trunk", "Slow Heart", $"Burns {Spares} less sugar a day."),
             new Boon("far_seeds", "Seeds", "Far Seeds", "Each autumn, one of its seeds sprouts in an empty place."),
             new Boon("thrifty_leaves", "Leaves", "Thrifty Leaves", $"On hungry soil, {Thrifts} more of its leaves are fed."),
             new Boon("sweet_sap", "Trunk", "Sweet Sap", "Frost never takes its leaves, in spring or in autumn."),
