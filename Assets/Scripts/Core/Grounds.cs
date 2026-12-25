@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace LiberSilvae
 {
     /// <summary>A piece of ground, and the wood that must grow there before it can stand for good.</summary>
-    public sealed class Goal
+    public sealed partial class Goal
     {
         /// <summary>Grounds in each chapter.</summary>
         public const int PerChapter = 3;
@@ -110,7 +110,7 @@ namespace LiberSilvae
         static List<Place> Leaders(Wood w, int trees, Func<Place, bool> counts)
         {
             var all = w.S.places.FindAll(p => counts(p));
-            all.Sort((a, b) => Rings(a.tree) != Rings(b.tree) ? Rings(b.tree) - Rings(a.tree) : w.S.places.IndexOf(a) - w.S.places.IndexOf(b));
+            all.Sort((a, b) => Rings(a.tree, 4) != Rings(b.tree, 4) ? Rings(b.tree, 4) - Rings(a.tree, 4) : w.S.places.IndexOf(a) - w.S.places.IndexOf(b));
             return all.GetRange(0, Math.Min(trees, all.Count));
         }
 
@@ -119,11 +119,11 @@ namespace LiberSilvae
 
         public static readonly IReadOnlyList<Goal> All = new[]
         {
-            new Goal { Name = "The Old Field", Site = Site.Glade, Land = "Good soil and an open sky.", Words = "one mature pine", Count = w => (Greatest(w, 1), 2),
+            new Goal { Name = "The Old Field", Site = Site.Glade, Land = "Good soil and an open sky.", Words = "one pine of two rings", Count = w => (Greatest(w, 1), 2),
                 Story = "On the first evening a carter stopped his horse in the shade of the pine. He looked up, and took off his hat. “My grandfather,” he said, “told me that there used to be these.”" },
-            new Goal { Name = "The Stony Bank", Site = Site.Stony, Land = "Thin soil that holds half the water.", Words = "an ancient pine beside an ancient birch", Count = w => (Pair(w), 6),
+            new Goal { Name = "The Stony Bank", Site = Site.Stony, Land = "Thin soil that holds half the water.", Words = "a pine and a birch side by side, each of three rings", Count = w => (Pair(w), 6),
                 Story = "Each spring the rain had carried a piece of the bank into the river. This spring the river ran clear. Brother Anselm laid his ear to the birch and said that he could hear it drink." },
-            new Goal { Name = "The Windy Corner", Site = Site.Windy, Land = "Each autumn a gale breaks the greatest tree.", Words = "four ancient trees", Count = w => (Greatest(w, 4), 12),
+            new Goal { Name = "The Windy Corner", Site = Site.Windy, Land = "Each autumn a gale breaks the greatest tree.", Words = "four trees of three rings", Count = w => (Greatest(w, 4), 12),
                 Story = "The candles in the chapel no longer blow out when the door is opened. Brother Anselm has taken an old map from the chest, and laid a pine cone on it, so that it stays flat." },
 
             new Goal { Name = "The Sunny Slope", Site = Site.Slope, Years = 3, Land = "The sun takes water from bare ground, and on hot days leaves lose twice as much.", Words = "four trees of four rings", Count = w => (Greatest(w, 4, 4), 16),

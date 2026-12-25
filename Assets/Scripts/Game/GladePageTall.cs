@@ -19,7 +19,9 @@ namespace LiberSilvae
         sealed class Chip
         {
             public PlateButton Button;
-            public Image Tree, Need, NeedLook;
+            public Image Tree, Need, NeedLook, Ready;
+            public GameObject Count;
+            public Text Rings;
         }
 
         readonly Chip[] chips = new Chip[Wood.Places];
@@ -43,8 +45,8 @@ namespace LiberSilvae
             for (int i = 0; i < days.Length; i++) days[i] = Quill.Picture(Leaf, "weather_clear", i == 0 ? 20 : 30 + i * 42, i == 0 ? 92 : 97, i == 0 ? 50 : 40, i == 0 ? 50 : 40);
             BindFrosts();
             omen = Quill.Write(Leaf, Quill.Italic, 24, Quill.Rubric, TextAnchor.MiddleLeft, 248, 92, 150, 50);
-            for (int i = 0; i < pips.Length; i++) pips[i] = Quill.Picture(Leaf, "pip_empty", 0, 0, 23, 23);
-            Quill.Touch(Leaf, 380, 88, 130, 60, () => { Book.Shelf = 0; Book.Turn(Book.Ribbon.Pages); });
+            goal = Quill.Write(Leaf, Quill.Italic, 22, Quill.FadedInk, TextAnchor.MiddleCenter, 376, 90, 136, 56);
+            goal.lineSpacing = 0.8f;
             for (int i = 0; i < 3; i++)
             {
                 int p = i;
@@ -85,7 +87,8 @@ namespace LiberSilvae
             soil = Quill.Write(on, Quill.Roman, 24, Quill.Ink, TextAnchor.MiddleLeft, 16, BelowH - 46, 330, 34);
             water = new Gauge(on, new Color32(0x4F, 0x86, 0xC8, 255), 356, BelowH - 42, 306, 26);
             covered = Quill.Edged(Quill.Write(on, Quill.Italic, 20, Quill.Cream, TextAnchor.MiddleCenter, 356, BelowH - 43, 306, 26), 0.7f);
-            Quill.Touch(Leaf, 384, 92, 128, 56, TellGoal);
+            Quill.Touch(Leaf, 380, 88, 130, 60, Book.ShowGoal);
+            BindGoal(24);
             BindNights(24);
             BindNotice(25);
         }
@@ -98,6 +101,9 @@ namespace LiberSilvae
             c.Need = Quill.Picture(c.Button.transform, "badge", 52, 62, 40, 40);
             c.NeedLook = Quill.Picture(c.Need.transform, "drop", 8, 8, 24, 24);
             c.NeedLook.preserveAspect = true;
+            c.Count = Quill.Fill(c.Button.transform, new Color32(0xF3, 0xE6, 0xC4, 230), 5, 5, 38, 25).gameObject;
+            c.Rings = Quill.Write(c.Count.transform, Quill.Roman, 23, Quill.Ink, TextAnchor.MiddleCenter, 0, 0, 38, 24);
+            c.Ready = Quill.Picture(c.Button.transform, "pip_full", 4, 4, 30, 30);
             return c;
         }
 
@@ -143,13 +149,13 @@ namespace LiberSilvae
             return c;
         }
 
-        void NoticeTall()
+        void NoticeTall(float below)
         {
             float tall = Mathf.Max(56, noticeWords.preferredHeight + 28);
-            Quill.Place((RectTransform)notice.transform, 34, PictureY + 12, 652, tall);
-            Quill.Place((RectTransform)pores.transform, Edge + 12, PictureY + 12 + tall + 8, 214, 54);
+            Quill.Place((RectTransform)notice.transform, 34, below, 652, tall);
+            Quill.Place((RectTransform)pores.transform, Edge + 12, below + tall + 8, 214, 54);
             Quill.Place(noticeWords.rectTransform, 18, 0, 616, tall - 1);
-            ShowNights(Wood, PictureY + 12 + tall + 6);
+            ShowNights(Wood, below + tall + 6);
         }
 
         void StripTall(Plant p, bool cleared)
@@ -183,6 +189,10 @@ namespace LiberSilvae
                 c.Button.Label.color = place.open ? Quill.Ink : Quill.FadedInk;
                 c.Tree.enabled = here;
                 if (here) c.Tree.sprite = Quill.Art(TreeView.Portrait(place.tree.kind, place.tree.age));
+                bool counts = here && !place.tree.old && Codex.Goal != null && Wood.Can(Power.Rings);
+                c.Ready.enabled = counts && Codex.Goal.Ready(place);
+                c.Count.SetActive(counts && !c.Ready.enabled);
+                if (counts) c.Rings.text = place.tree.Rings + "/" + Codex.Goal.Need;
                 Glade.ShowNeed(Wood, c.Need, c.NeedLook, i, false);
                 if (!c.Need.gameObject.activeSelf) Glade.ShowNeed(Wood, c.Need, c.NeedLook, i, true);
             }

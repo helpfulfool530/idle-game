@@ -6,7 +6,7 @@ namespace LiberSilvae
     /// <summary>What lasts from wood to wood: the map of the valley with the grounds to be won on the left page, and lasting help on the right.</summary>
     public sealed partial class PagesPage : Page
     {
-        static readonly string[] GroundArt = { "wood_field", "wood_bank", "wood_corner", "wood_slope", "wood_rock", "wood_summer", "wood_roof", "wood_cleft", "wood_hollow", "wood_raked", "wood_drift", "wood_needles", "wood_meadow", "wood_saddle", "wood_ridge" };
+        public static readonly string[] GroundArt = { "wood_field", "wood_bank", "wood_corner", "wood_slope", "wood_rock", "wood_summer", "wood_roof", "wood_cleft", "wood_hollow", "wood_raked", "wood_drift", "wood_needles", "wood_meadow", "wood_saddle", "wood_ridge" };
         const int MostRings = 28, Shelved = 8;
         static readonly Color Line = new Color(0.3f, 0.18f, 0.08f, 0.22f), Unseen = new Color(0.35f, 0.28f, 0.2f, 0.45f);
 
@@ -205,7 +205,7 @@ namespace LiberSilvae
                 g.Picture.sprite = Quill.Art(art);
                 g.Picture.color = stands ? Color.white : now ? new Color(1, 1, 1, 0.75f) : Unseen;
                 Quill.Snug(g.Name, stands || now ? goal.Name : "Ground Not Yet Seen", g.Size);
-                g.Words.text = stands && told == i ? goal.Story : stands || now ? goal.Land + " It asks for " + goal.Words + "." : "It opens when the wood before it stands.";
+                g.Words.text = stands && told == i ? goal.Story : stands || now ? Red("Goal: ") + goal.Words + ". " + goal.Land : "It opens when the wood before it stands.";
                 g.State.text = stands ? Sheet.Tall ? Red("It stands for good") + ": " + Codex.StandingGives + " black earth each storm" : Red(told == i ? "It stands for good" : "It stands. Press to read of it")
                     : !now ? "" : have >= want ? Red("It will stand through the storm.") : grows ? have + " of " + want + " rings have grown" : "Thy next wood grows here";
                 for (int p = 0; p < MostRings; p++)
