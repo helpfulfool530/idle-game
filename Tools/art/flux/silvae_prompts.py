@@ -549,8 +549,6 @@ MENDED["scene_water_after_v3"] = ("scene_water_after_v2", "The same picture as t
     "each with a full wooden pail. The kitchen, the bakers, the golden loaves, the green crown, the trunk and the roots stay exactly the same as in the reference image. No text, no lettering.")
 # The same for four more: one last thing is changed in the picked second picture.
 for name, what, words in (
-    ("pores", "the window shutters change", "In every window both brown wooden shutters are now pulled half closed, so that each window is only half as wide as before, and the baker with his golden loaf is seen through the "
-              "narrow gap between them"),
     ("siege", "the land behind the town changes", "All the small white tents far away on the yellow hills are gone, and the hills behind the town are bare and empty"),
     ("sunshade", "the baker changes", "He stands upright behind his table with both hands on his hips, holds no basket any more, and smiles with pride at his golden loaves"),
     ("lean", "the light changes", "The broad golden sunbeam from the window now falls right on the scribe, his white page and his desk, so that they stand in warm bright golden light, and the scribe smiles. The far left "
@@ -666,9 +664,9 @@ for name, words, size in (
     add("things", f"thing_{name}_v1", f"SUBJECT: {words}. {ALONE}", size, 5, THING)
 for name, words in {
     "air": "one small round white cloud with the calm face of an old bearded man, seen from the side, who blows three curling lines of wind out of his mouth to the right, like the wind on an old map",
-    "shelter": "one tiny bright green sprout with two round leaves grows out of a small brown mound of earth. High above it, with open space between them, one wide roof of three big dark green leaves bends down to both sides like a cloak",
+    "shelter": "one small round parasol made of broad green leaves on a thin brown stick, that stands over one tiny green sprout with two leaves",
 }.items():
-    add("icons", f"icon_{name}_v{2 if name == 'shelter' else 1}", f"{words}. {ALONE}", (1024, 1024), 6, ICON)
+    add("icons", f"icon_{name}_v1", f"{words}. {ALONE}", (1024, 1024), 6, ICON)
 # The whole book on one page. The game draws the names, and shows each place in bare ink until it is reached.
 MAP = ("A picture map for a storybook, in the manner of an old hand drawn estate map: crisp dark brown ink outlines filled with flat opaque gouache in natural colours, on plain cream vellum, clear "
        "simple shapes. No text, no lettering, no numbers, no compass, no frame.")
