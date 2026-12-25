@@ -547,7 +547,7 @@ MENDED = {f"scene_{name}_after_v{AGAIN.get(name, 1)}": (f"scene_{name}_v{VERSION
 # One more step, painted from the picked second picture, because only one bearer climbed the stair in it.
 MENDED["scene_water_after_v3"] = ("scene_water_after_v2", "The same picture as the reference image. Only the stair inside the trunk changes: five grown bearded water bearers in brown tunics and white caps now climb the stair close behind one another in a row, from the blue water at the bottom up to the kitchen, "
     "each with a full wooden pail. The kitchen, the bakers, the golden loaves, the green crown, the trunk and the roots stay exactly the same as in the reference image. No text, no lettering.")
-# The same for four more: one last thing is changed in the picked second picture.
+# The same for three more: one last thing is changed in the picked second picture.
 for name, what, words in (
     ("siege", "the land behind the town changes", "All the small white tents far away on the yellow hills are gone, and the hills behind the town are bare and empty"),
     ("sunshade", "the baker changes", "He stands upright behind his table with both hands on his hips, holds no basket any more, and smiles with pride at his golden loaves"),
