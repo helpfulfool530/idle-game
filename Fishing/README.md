@@ -46,6 +46,8 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
 - **One day lasts one hour,** unless the settings say otherwise. Weather, wind, pressure and the warmth of the water follow the hour and the day.
 - **Money** comes from fish: the market pays by kind, weight and class, the lodge kitchen asks for three things a day.
   A kilogram of a fine fish brings half as much again, and one of a trophy three times as much. There is no shop for real money, and there will be none.
+- **Three houses make the tackle.** Wrenfield: cork, green lacquer, brass, and names with length and purpose. Mizunara: light and exact, one accent
+  colour, model codes. Coldiron: black and steel, length and test curve. All three are invented, on the patterns of real catalogues.
 - **Standing at the lodge** grows with what one has caught, never with money or time alone. Six steps, each with three
   deeds (kinds, fine fish, old fish, orders, a weight), of which any two are enough. They open the trail pass, the better
   shelves of the shop, more talk, and orders for large fish. It is worked out from the journal, so older saves have it at once.
@@ -63,11 +65,12 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
 | Path | What |
 | --- | --- |
 | `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants of the water one is at; `Tarn` is the shape of the second), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `Spin` is its half for lures; `World` is what all share), `Lore` (names, places, hours and tales of the old fish, marks), `Loss` (why a fish got away), `Chart` (the depth map's picture), `Bones` (how an angler's body bends: hands around a rod, a reel or a fish), `Save`, `Party`, `Board` (the common order and the prize), `Standing` (the steps at the lodge), `Rise` (what a day brings to eat) and `Router` (fishing together) |
-| `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape` (with `Camp`, the packer's tent), `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Helps` (the switches), `Lesson`, `LossView`, `Rigs` (lures, weights and the rod rest), `Menu`, `Sound`, `Person`, `MateView` and `Company` (the other anglers), `Tour` (plays by itself from a list of steps) |
+| `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape` (with `Camp`, the packer's tent), `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Helps` (the switches), `Lesson`, `LossView`, `Rigs` (lures, weights and the rod rest), `Menu` (with `Counter`, the shop), `Goods` (the items' pictures, and the colours of rod and reel), `Sound`, `Person`, `MateView` and `Company` (the other anglers), `Tour` (plays by itself from a list of steps) |
 | `Assets/Resources/Shaders/` | Sky, ground, water, plants and things, fish, line. They share `Common.hlsl` |
 | `Assets/Resources/Art/` | Leaves painted by `Tools/art/plants.py`; reeds, water weed and lily pads, made with FLUX and cut out by `Tools/art/cutouts.py`; the mountains, the clouds, the far trees and shrubs, and the boards. Where they come from: `Tools/art/scenery-sources.md` |
 | `Assets/Resources/People/` | The four anglers and the player's own arms, with bones and clothes, made by `Tools/art/person.py` from MakeHuman's free bodies; `person.json` says who they are and what they wear. The player's own hands, which are always near the eye, have a finer skin (`hand_*`), painted by `Tools/art/hands.py` |
 | `Assets/Resources/Fish/` | The 11 fish: for each a tracing (`.json`), its colours, its outline and its scales, made by `Tools/art/fish.py`. Where the pictures come from: `Tools/art/fish-sources.md` |
+| `Assets/Resources/Goods/` | A picture of every item in the shop and the tackle box, painted by FLUX from `Tools/art/goods_prompts.py` and made by `Tools/art/goods.py` |
 | `Assets/Editor/` | `Build` (settings and builds), `KitMaker` (turns the downloaded scenery into game assets) |
 | `Tools/art/` | `assets.json` lists the free models and textures (all CC0), `fetch.py` downloads them, `lighten.py` makes trees light enough to draw, `plants.py`, `cutouts.py`, `fish.py`, `hands.py`, `mountains.py`, `clouds.py`, `trees.py` and `boards.py` make the pictures in `Assets/Resources` |
 | `Tools/check/` | Simulated anglers, without Unity |

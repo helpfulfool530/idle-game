@@ -10,7 +10,7 @@ namespace Fishing.View
     public enum Page { None, Title, Pause, Tackle, Hut, Journal, Map, Catch, Friends, Settings }
 
     /// <summary>The screens that stop the fishing: tackle box, hut, journal, map, the fish in the hand and the settings.</summary>
-    public sealed class Menu
+    public sealed partial class Menu
     {
         readonly Game g; readonly RectTransform root; RectTransform box; public Page Now; int tab; string pick = "rod"; string note = "";
         static readonly Vector2 tl = new Vector2(0, 1), tr = new Vector2(1, 1), mid = new Vector2(0.5f, 0.5f), low = new Vector2(0.5f, 0), br = new Vector2(1, 0), bl = new Vector2(0, 0), rm = new Vector2(1, 0.5f);
@@ -104,32 +104,33 @@ namespace Fishing.View
         {
             bool free = g.Trip.Doing == Doing.Ready; Sheet(1240, 800, "Tackle", free ? "What is tied on. Pick a part to change it." : "Bring the rig in before changing it.");
             Shut(); var rod = S.Rods[S.Rod]; var reel = S.Reels[S.Reel]; var rig = S.Rig;
-            var way = rod.Kind.Way; var rows = new List<(string, string, string)> { ("rod", "Rod", rod.Kind.Name), ("reel", "Reel", reel.Kind.Name), ("line", "Main line", $"{reel.Line.Name}, {Units.Far(reel.LineLeft)}") };
-            if (way == Way.Float) rows.Add(("float", "Float", g.Trip.LostFloat ? "None" : rig.Float.Name)); if (way == Way.Bottom) rows.Add(("sinker", "Weight", g.Trip.LostFloat ? "None" : rig.Sinker.Name)); rows.Add(("leader", "Leader", g.Trip.LostHook ? "None" : rig.Leader.Name));
-            if (way == Way.Spin) rows.Add(("lure", "Lure", g.Trip.LostHook ? "None" : rig.Lure.Name)); else { rows.Add(("hook", "Hook", g.Trip.LostHook ? "None" : rig.Hook.Name)); rows.Add(("bait", "Bait", Shop.Baits.First(b => (int)b.Bait == rig.Bait).Name)); } if (way == Way.Float) rows.Add(("depth", "Depth", Units.Deep(rig.Depth))); if (!rows.Exists(q => q.Item1 == pick)) pick = "rod";
+            var way = rod.Kind.Way; var rows = new List<(string, string, string, string)> { ("rod", "Rod", rod.Kind.Name, rod.Id), ("reel", "Reel", reel.Kind.Name, reel.Id), ("line", "Main line", $"{reel.Line.Name}, {Units.Far(reel.LineLeft)}", reel.LineId) };
+            if (way == Way.Float) rows.Add(("float", "Float", g.Trip.LostFloat ? "None" : rig.Float.Name, g.Trip.LostFloat ? "" : rig.FloatId)); if (way == Way.Bottom) rows.Add(("sinker", "Weight", g.Trip.LostFloat ? "None" : rig.Sinker.Name, g.Trip.LostFloat ? "" : rig.SinkerId)); rows.Add(("leader", "Leader", g.Trip.LostHook ? "None" : rig.Leader.Name, g.Trip.LostHook ? "" : rig.LeaderId));
+            if (way == Way.Spin) rows.Add(("lure", "Lure", g.Trip.LostHook ? "None" : rig.Lure.Name, g.Trip.LostHook ? "" : rig.LureId)); else { rows.Add(("hook", "Hook", g.Trip.LostHook ? "None" : rig.Hook.Name, g.Trip.LostHook ? "" : rig.HookId)); rows.Add(("bait", "Bait", Shop.Baits.First(b => (int)b.Bait == rig.Bait).Name, "bait_" + (Bait)rig.Bait)); } if (way == Way.Float) rows.Add(("depth", "Depth", Units.Deep(rig.Depth), "")); if (!rows.Exists(q => q.Item1 == pick)) pick = "rod";
             for (int i = 0; i < rows.Count; i++)
             {
-                var (id, name, what) = rows[i]; var p = Ui.Panel(box, tl, 40, -132 - i * 76, 470, 68, pick == id ? new Color(0.95f, 0.47f, 0.18f, 0.20f) : Ui.Row); p.raycastTarget = true; var b = p.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None; b.onClick.AddListener(() => { pick = id; Draw(); g.Sound.Click(); });
-                Ui.Label(p.transform, tl, 18, -9, 200, 24, name, 18, Ui.Quiet); Ui.Label(p.transform, tl, 18, -31, 440, 30, what, 23, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold);
+                var (id, name, what, look) = rows[i]; var p = Ui.Panel(box, tl, 40, -132 - i * 76, 400, 68, pick == id ? new Color(0.95f, 0.47f, 0.18f, 0.20f) : Ui.Row); p.raycastTarget = true; var b = p.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None; b.onClick.AddListener(() => { pick = id; Draw(); g.Sound.Click(); });
+                if (look != "") Goods.Show(p.transform, tl, 4, -4, 90, 60, look); Ui.Label(p.transform, tl, 106, -7, 200, 24, name, 17, Ui.Quiet); Fit(Ui.Label(p.transform, tl, 106, -29, 288, 32, what, 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold), 15);
             }
             float most = Shop.Holds(rod, reel, rig.Leader, rig.Barb(way)); Ui.Label(box, tl, 44, -744, 1150, 30, $"This tackle holds a fish of about {Units.Weight(most)} in steady hands. With skill, one twice as heavy can be landed.", 19, Ui.Gold);
-            float y = -132; void Choice(string title, string about, bool used, bool can, Action use)
+            int many = pick == "leader" ? Shop.Lines.Count(f => S.Has(f.Id) > 0 || rig.LeaderId == f.Id) : pick == "hook" ? Shop.Hooks.Count(f => S.Has(f.Id) > 0 || rig.HookId == f.Id) : 8; float y = -132, tall = Mathf.Min(68, 600f / Mathf.Max(1, many) - 6), mark = tall < 60 ? 0.84f : 1;
+            void Choice(string id, string title, string about, bool used, bool can, Action use)
             {
-                var p = Ui.Panel(box, tl, 540, y, 660, 68, Ui.Row); Ui.Label(p.transform, tl, 18, -9, 520, 28, title, 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(p.transform, tl, 18, -36, 520, 26, about, 18, Ui.Quiet);
-                if (used) Ui.Label(p.transform, rm, -18, 0, 110, 40, "In use", 19, Ui.Float, TextAnchor.MiddleRight, Ui.Bold); else Ui.Press(p.transform, rm, -14, 0, 110, 42, "Use", () => { use(); g.Tied(); Draw(); g.Sound.Click(); }, false, can && free); y -= 74;
+                var p = Ui.Panel(box, tl, 460, y, 740, tall, Ui.Row); Goods.Show(p.transform, tl, 4, -4, (tall - 8) * 1.5f, tall - 8, id); Ui.Label(p.transform, tl, 106, -tall * 0.10f, 500, 28, title, Mathf.RoundToInt(22 * mark), Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Fit(Ui.Label(p.transform, tl, 106, -tall * 0.52f, 506, 26, about, Mathf.RoundToInt(18 * mark), Ui.Quiet), 13);
+                if (used) Ui.Label(p.transform, rm, -18, 0, 110, 40, "In use", 19, Ui.Float, TextAnchor.MiddleRight, Ui.Bold); else Ui.Press(p.transform, rm, -14, 0, 110, Mathf.Min(42, tall - 8), "Use", () => { use(); g.Tied(); Draw(); g.Sound.Click(); }, false, can && free); y -= tall + 6;
             }
             switch (pick)
             {
-                case "rod": for (int i = 0; i < S.Rods.Count; i++) { int k = i; var r = S.Rods[i]; Choice($"{r.Kind.Name}, {WayWord(r.Kind.Way)}", RodWords(r.Kind) + (r.Broken ? ", broken" : $", wear {Wear(Mathf.Max(r.Blank, r.Guides))}"), S.Rod == i, !r.Broken, () => S.Rod = k); } break;
-                case "reel": for (int i = 0; i < S.Reels.Count; i++) { int k = i; var r = S.Reels[i]; Choice(r.Kind.Name, $"Holds {Units.Pull(r.MaxBrake)}, {r.Line.Name}" + (r.Broken ? ", broken" : $", wear {Wear(Mathf.Max(r.Gears, r.Brake, r.Bearings))}"), S.Reel == i, !r.Broken, () => S.Reel = k); } break;
-                case "line": Ui.Label(box, tl, 542, y, 650, 200, $"{reel.Line.Name} breaks at {Units.Pull(reel.Line.Strength)} when new. Now it holds about {Units.Pull(reel.LineLoad)}.\n{Units.Far(reel.LineLeft)} are left on the spool.\n\nFresh line is wound on at the hut.", 21, Ui.Paper); break;
-                case "float": foreach (var f in Shop.Floats) if (S.Has(f.Id) > 0 || rig.FloatId == f.Id) Choice(f.Name, $"{S.Has(f.Id)} in the box. {f.Note}", rig.FloatId == f.Id && !g.Trip.LostFloat, S.Has(f.Id) > 0, () => { if (!g.Trip.LostFloat) S.Add(rig.FloatId, 1); S.Use(f.Id); rig.FloatId = f.Id; g.Trip.LostFloat = false; }); break;
-                case "leader": foreach (var f in Shop.Lines) if (S.Has(f.Id) > 0 || rig.LeaderId == f.Id) Choice(f.Name, $"{S.Has(f.Id)} in the box. Breaks at {Units.Pull(f.Strength)}. {(f.Thick < 0.13f ? "Hard to see." : f.Thick < 0.2f ? "Shy fish may notice it." : "Easy to see in clear water.")}", rig.LeaderId == f.Id && !g.Trip.LostHook, S.Has(f.Id) > 0, () => { if (!g.Trip.LostHook) S.Add(rig.LeaderId, 1); S.Use(f.Id); rig.LeaderId = f.Id; if (g.Trip.LostHook && S.Use(rig.HookId)) g.Trip.LostHook = false; }); break;
-                case "hook": foreach (var f in Shop.Hooks) if (S.Has(f.Id) > 0 || rig.HookId == f.Id) Choice(f.Name, $"{S.Has(f.Id)} in the box. Gape {f.Gape:0.#} mm, bends at {Units.Pull(f.Strength)}.", rig.HookId == f.Id && !g.Trip.LostHook, S.Has(f.Id) > 0, () => { if (!g.Trip.LostHook) S.Add(rig.HookId, 1); S.Use(f.Id); rig.HookId = f.Id; if (g.Trip.LostHook && S.Use(rig.LeaderId)) g.Trip.LostHook = false; g.Trip.Baited = false; }); break;
-                case "lure": foreach (var f in Shop.Lures) if (S.Has(f.Id) > 0 || rig.LureId == f.Id) Choice($"{f.Name}, {S.Has(f.Id)} more", f.Note, rig.LureId == f.Id && !g.Trip.LostHook, S.Has(f.Id) > 0, () => { if (!g.Trip.LostHook) { S.Add(rig.LureId, 1); S.Use(f.Id); } rig.LureId = f.Id; }); break;
-                case "sinker": foreach (var f in Shop.Sinkers) if (S.Has(f.Id) > 0 || rig.SinkerId == f.Id) Choice($"{f.Name}, {S.Has(f.Id)} more", f.Note, rig.SinkerId == f.Id && !g.Trip.LostFloat, S.Has(f.Id) > 0, () => { if (!g.Trip.LostFloat) { S.Add(rig.SinkerId, 1); S.Use(f.Id); } rig.SinkerId = f.Id; g.Trip.Filled = false; }); break;
-                case "bait": foreach (var f in Shop.Baits) if (S.Has(f.Id) > 0 || rig.Bait == (int)f.Bait) Choice(f.Name, $"{S.Has(f.Id)} in the tin", rig.Bait == (int)f.Bait, S.Has(f.Id) > 0, () => { rig.Bait = (int)f.Bait; g.Trip.Baited = false; }); break;
-                default: Ui.Slide(box, 542, y - 6, 650, "Float to hook", rig.Depth, 0.3f, 6, v => { if (free) rig.Depth = Mathf.Round(v * 20) / 20; }, v => Units.Deep(Mathf.Round(v * 20) / 20)); Ui.Label(box, tl, 542, y - 60, 640, 200, "When the hook hangs deeper than the water, its weights lie on the bottom and the float lies flat. Then make it shallower, a little at a time, until the float stands up: now the bait just touches the bottom.", 21, Ui.Quiet); break;
+                case "rod": for (int i = 0; i < S.Rods.Count; i++) { int k = i; var r = S.Rods[i]; Choice(r.Id, $"{r.Kind.Name}, {WayWord(r.Kind.Way)}", RodWords(r.Kind) + (r.Broken ? ", broken" : $", wear {Wear(Mathf.Max(r.Blank, r.Guides))}"), S.Rod == i, !r.Broken, () => S.Rod = k); } break;
+                case "reel": for (int i = 0; i < S.Reels.Count; i++) { int k = i; var r = S.Reels[i]; Choice(r.Id, r.Kind.Name, $"Holds {Units.Pull(r.MaxBrake)}, {r.Line.Name}" + (r.Broken ? ", broken" : $", wear {Wear(Mathf.Max(r.Gears, r.Brake, r.Bearings))}"), S.Reel == i, !r.Broken, () => S.Reel = k); } break;
+                case "line": Goods.Show(box, tl, 460, y, 740, 330, reel.LineId); Ui.Label(box, tl, 462, y - 350, 730, 200, $"{reel.Line.Name} breaks at {Units.Pull(reel.Line.Strength)} when new. Now it holds about {Units.Pull(reel.LineLoad)}.\n{Units.Far(reel.LineLeft)} are left on the spool.\n\nFresh line is wound on at the hut.", 21, Ui.Paper); break;
+                case "float": foreach (var f in Shop.Floats) if (S.Has(f.Id) > 0 || rig.FloatId == f.Id) Choice(f.Id, f.Name, $"{S.Has(f.Id)} in the box. {f.Note}", rig.FloatId == f.Id && !g.Trip.LostFloat, S.Has(f.Id) > 0, () => { if (!g.Trip.LostFloat) S.Add(rig.FloatId, 1); S.Use(f.Id); rig.FloatId = f.Id; g.Trip.LostFloat = false; }); break;
+                case "leader": foreach (var f in Shop.Lines) if (S.Has(f.Id) > 0 || rig.LeaderId == f.Id) Choice(f.Id, f.Name, $"{S.Has(f.Id)} in the box. Breaks at {Units.Pull(f.Strength)}. {(f.Thick < 0.13f ? "Hard to see." : f.Thick < 0.2f ? "Shy fish may notice it." : "Easy to see in clear water.")}", rig.LeaderId == f.Id && !g.Trip.LostHook, S.Has(f.Id) > 0, () => { if (!g.Trip.LostHook) S.Add(rig.LeaderId, 1); S.Use(f.Id); rig.LeaderId = f.Id; if (g.Trip.LostHook && S.Use(rig.HookId)) g.Trip.LostHook = false; }); break;
+                case "hook": foreach (var f in Shop.Hooks) if (S.Has(f.Id) > 0 || rig.HookId == f.Id) Choice(f.Id, f.Name, $"{S.Has(f.Id)} in the box. Gape {f.Gape:0.#} mm, bends at {Units.Pull(f.Strength)}.", rig.HookId == f.Id && !g.Trip.LostHook, S.Has(f.Id) > 0, () => { if (!g.Trip.LostHook) S.Add(rig.HookId, 1); S.Use(f.Id); rig.HookId = f.Id; if (g.Trip.LostHook && S.Use(rig.LeaderId)) g.Trip.LostHook = false; g.Trip.Baited = false; }); break;
+                case "lure": foreach (var f in Shop.Lures) if (S.Has(f.Id) > 0 || rig.LureId == f.Id) Choice(f.Id, $"{f.Name}, {S.Has(f.Id)} more", f.Note, rig.LureId == f.Id && !g.Trip.LostHook, S.Has(f.Id) > 0, () => { if (!g.Trip.LostHook) { S.Add(rig.LureId, 1); S.Use(f.Id); } rig.LureId = f.Id; }); break;
+                case "sinker": foreach (var f in Shop.Sinkers) if (S.Has(f.Id) > 0 || rig.SinkerId == f.Id) Choice(f.Id, $"{f.Name}, {S.Has(f.Id)} more", f.Note, rig.SinkerId == f.Id && !g.Trip.LostFloat, S.Has(f.Id) > 0, () => { if (!g.Trip.LostFloat) { S.Add(rig.SinkerId, 1); S.Use(f.Id); } rig.SinkerId = f.Id; g.Trip.Filled = false; }); break;
+                case "bait": foreach (var f in Shop.Baits) if (S.Has(f.Id) > 0 || rig.Bait == (int)f.Bait) Choice(f.Id, f.Name, $"{S.Has(f.Id)} in the tin", rig.Bait == (int)f.Bait, S.Has(f.Id) > 0, () => { rig.Bait = (int)f.Bait; g.Trip.Baited = false; }); break;
+                default: Ui.Slide(box, 462, y - 6, 730, "Float to hook", rig.Depth, 0.3f, 6, v => { if (free) rig.Depth = Mathf.Round(v * 20) / 20; }, v => Units.Deep(Mathf.Round(v * 20) / 20)); Ui.Label(box, tl, 462, y - 60, 720, 200, "When the hook hangs deeper than the water, its weights lie on the bottom and the float lies flat. Then make it shallower, a little at a time, until the float stands up: now the bait just touches the bottom.", 21, Ui.Quiet); break;
             }
         }
 
@@ -145,39 +146,18 @@ namespace Fishing.View
             for (int i = 0; i < tabs.Length; i++) { int k = i; Ui.Press(box, tl, 40 + i * 184, -122, 177, 44, tabs[i], () => { tab = k; note = ""; Draw(); g.Sound.Click(); }, tab == i, true, 19); }
             float x = 40, y = -190; if (note != "") Ui.Label(box, bl, 44, 26, 1200, 30, note, 21, Ui.Gold);
             void Next(float h) { y -= h; if (y < -760) { y = -190; x += 648; } }
-            void Good(string title, string about, float price, Action buy, string word = "Buy", float w = 632, int need = 0)
+            void Good(string id, string title, string about, float price, Action buy, string word)
             {
-                var p = Ui.Panel(box, tl, x, y, w, 62, Ui.Row); Ui.Label(p.transform, tl, 16, -7, w - 170, 28, title, 21, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(p.transform, tl, 16, -33, w - 170, 24, about, 17, Ui.Quiet);
-                if (need > rank) { Ui.Label(p.transform, rm, -14, 0, 190, 50, $"{Units.Money(price)}, for\n{Standing.All[need].Called}", 17, Ui.Gold, TextAnchor.MiddleRight); Next(68); return; }
-                Ui.Press(p.transform, rm, -10, 0, 142, 42, $"{word} {Units.Money(price)}", () => { if (!S.Pay(price)) return; buy(); g.Store(); Draw(); g.Sound.Coin(); }, false, S.Money + 0.001f >= price, 18); Next(68);
+                var p = Ui.Panel(box, tl, x, y, 632, 70, Ui.Row); Goods.Show(p.transform, tl, 4, -4, 93, 62, id); Ui.Label(p.transform, tl, 108, -5, 364, 28, title, 20, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(p.transform, tl, 108, -29, 364, 40, about, 16, Ui.Quiet).lineSpacing = 0.95f;
+                Ui.Press(p.transform, rm, -10, 0, 142, 42, $"{word} {Units.Money(price)}", () => { if (!S.Pay(price)) return; buy(); g.Store(); Draw(); g.Sound.Coin(); }, false, S.Money + 0.001f >= price, 18); Next(76);
             }
             switch (tab)
             {
                 case 0: Sell(); break;
-                case 1:
-                    foreach (var b in Shop.Baits) { var k = b; Good(b.Name, $"{b.Pieces} pieces. You have {S.Has(b.Id)}.", b.Price, () => S.Add(k.Id, k.Pieces)); }
-                    Good("Groundbait", $"{Shop.FeedBalls} balls of crumb, corn and worm. You have {S.Has("feed")}.", Shop.FeedPrice, () => S.Add("feed", Shop.FeedBalls)); x = 688; y = -190;
-                    foreach (var h in Shop.Hooks) { var k = h; Good($"{h.Name}, five", $"Gape {h.Gape:0.#} mm, bends at {Units.Pull(h.Strength)}. You have {S.Has(h.Id)}.", h.Price * 5, () => S.Add(k.Id, 5)); }
-                    break;
-                case 2:
-                    var reel = S.Reels[S.Reel];
-                    foreach (var m in Shop.Lines)
-                    {
-                        var k = m; var p = Ui.Panel(box, tl, x, y, 632, 46, Ui.Row); Ui.Label(p.transform, tl, 16, -2, 340, 24, m.Name, 19, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(p.transform, tl, 16, -24, 340, 20, $"Breaks at {Units.Pull(m.Strength)}. {S.Has(m.Id)} leaders.", 16, Ui.Quiet);
-                        Ui.Press(p.transform, rm, -150, 0, 134, 36, $"Leader {Units.Money(m.LeaderPrice)}", () => { if (!S.Pay(k.LeaderPrice)) return; S.Add(k.Id, 1); g.Store(); Draw(); g.Sound.Coin(); }, false, S.Money >= m.LeaderPrice, 17); Ui.Press(p.transform, rm, -10, 0, 134, 36, $"Spool {Units.Money(m.Price)}", () => { if (!S.Pay(k.Price)) return; reel.FillLine(k); note = $"{k.Name} is on the {reel.Kind.Name}, {Units.Far(reel.LineLeft)}."; g.Store(); Draw(); g.Sound.Coin(); }, false, S.Money >= m.Price && g.Trip.Doing == Doing.Ready, 17); y -= 50;
-                    }
-                    x = 688; y = -190; foreach (var f in Shop.Floats) { var k = f; Good(f.Name, $"{f.Note} You have {S.Has(f.Id)}.", f.Price, () => S.Add(k.Id, 1)); } break;
-                case 3:
-                    foreach (var f in Shop.Lures) { var k = f; Good($"{f.Name}, you have {S.Has(f.Id)}", f.Note, f.Price, () => S.Add(k.Id, 1)); }
-                    if (!S.Rods.Exists(q => q.Kind.Way == Way.Spin)) Ui.Label(box, tl, 44, y - 8, 620, 60, "Lures need a spinning rod, which is under Rods and reels.", 19, Ui.Gold); x = 688; y = -190; foreach (var f in Shop.Sinkers) { var k = f; Good($"{f.Name}, you have {S.Has(f.Id)}", f.Note, f.Price, () => S.Add(k.Id, 1)); }
-                    Ui.Label(box, tl, 692, y - 8, 620, 160, (S.Rods.Exists(q => q.Kind.Way == Way.Bottom) ? "" : "Weights need a bottom rod, which is under Rods and reels.\n") + "One ball of groundbait fills a feeder three times. It opens on the lake bed, right beside the hook.", 19, Ui.Quiet); break;
-                case 4:
-                    foreach (var r in Shop.Rods.Where(q => q.Price > 0).OrderBy(q => q.Way).ThenBy(q => q.Price)) { var k = r; Good($"{r.Name}, {WayWord(r.Way)}", $"{RodWords(r)}.", r.Price, () => { string more = S.Own(k); note = $"{k.Name} is yours. {(more == "" ? "" : more + " ")}Choose it in the tackle box (T)."; }, need: r.Rank); }
-                    x = 688; y = -190; foreach (var r in Shop.Reels) if (r.Price > 0) { var k = r; Good(r.Name, $"Brake {Units.Pull(r.Brake)}, {r.Turn:0} cm a turn. Comes with {Shop.Find(Shop.Lines, r.LineId).Thick:0.00} mm line.", r.Price, () => { var o = new OwnReel { Id = k.Id }; o.FillLine(Shop.Find(Shop.Lines, k.LineId)); S.Reels.Add(o); note = $"{k.Name} is yours. Choose it in the tackle box (T)."; }, need: r.Rank); }
-                    if (rank + 1 < Standing.All.Length) { var next = Standing.All[rank + 1]; Ui.Label(box, tl, 692, y - 14, 620, 34, $"What makes {next.Called}", 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Asks(box, next, 692, y - 52, 600, 21); Ui.Label(box, tl, 692, y - 158, 620, 60, $"Two of the three are enough. It brings: {Small(next.Gives)}.", 19, Ui.Quiet); } break;
+                case 1: case 2: case 3: case 4: Counter(rank); break;
                 case 5:
-                    foreach (var r in S.Rods) { var k = r; if (r.Broken) { Good(r.Kind.Name, "Broken. A new tip section is spliced in.", 4 + r.Kind.Price * 0.35f, () => { k.Broken = false; k.Blank = Mathf.Min(0.95f, k.Blank + 0.15f); }, "Splice"); continue; } Good(r.Kind.Name, $"Blank wear {Wear(r.Blank)}, which cannot be mended. Guides {Wear(r.Guides)}.", r.MendPrice, () => k.Guides = 0, "Mend"); }
-                    x = 688; y = -190; foreach (var r in S.Reels) { var k = r; Good(r.Kind.Name, $"{(r.Broken ? "Broken gears. " : "")}Gears {Wear(r.Gears)}, brake {Wear(r.Brake)}, grease {Wear(r.Grease)}.", r.MendPrice, () => { k.Gears = k.Bearings = k.Brake = k.Grease = 0; k.Broken = false; }, "Service"); } break;
+                    foreach (var r in S.Rods) { var k = r; if (r.Broken) { Good(r.Id, r.Kind.Name, "Broken. A new tip section is spliced in.", 4 + r.Kind.Price * 0.35f, () => { k.Broken = false; k.Blank = Mathf.Min(0.95f, k.Blank + 0.15f); }, "Splice"); continue; } Good(r.Id, r.Kind.Name, $"Blank wear {Wear(r.Blank)}, which cannot be mended. Guides {Wear(r.Guides)}.", r.MendPrice, () => k.Guides = 0, "Mend"); }
+                    x = 688; y = -190; foreach (var r in S.Reels) { var k = r; Good(r.Id, r.Kind.Name, $"{(r.Broken ? "Broken gears. " : "")}Gears {Wear(r.Gears)}, brake {Wear(r.Brake)}, grease {Wear(r.Grease)}.", r.MendPrice, () => { k.Gears = k.Bearings = k.Brake = k.Grease = 0; k.Broken = false; }, "Service"); } break;
                 default:
                     Ui.Label(box, tl, 44, -196, 900, 90, $"It is {Sky.Clock(S.Hours)}. Sleep or wait by the stove, and the {(Lake.High ? "tarn" : "lake")} goes on without you.", 23, Ui.Paper); float hour = (float)Sky.HourOfDay(S.Hours); var until = new[] { ("First light", 5.2f), ("Morning", 8), ("Noon", 12), ("Afternoon", 16), ("Evening", 19.2f), ("Night", 22.5f) };
                     for (int i = 0; i < until.Length; i++) { var (name, h) = until[i]; float wait = Mathf.Repeat(h - hour, 24); if (wait < 0.3f) wait += 24; Ui.Press(box, tl, 44 + i % 3 * 300, -260 - i / 3 * 86, 284, 72, $"{name}, {Sky.Clock(h)}", () => { g.Rest(wait); Draw(); }); }
@@ -188,10 +168,10 @@ namespace Fishing.View
         /// <summary>The way to the other water. The pass is paid once.</summary>
         void Trail()
         {
-            int to = Lake.High ? 0 : 1; bool pays = to == 1 && !S.Pass, friends = g.Company.On, known = Standing.Of(S) >= Standing.ForTrail; var p = Ui.Panel(box, tl, 40, -470, 1280, 236, Ui.Row); Ui.Label(p.transform, tl, 24, -18, 900, 36, to == 1 ? $"The trail to {Lake.Names[1]}" : $"The trail down to {Lake.Names[0]}", 27, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold);
+            int to = Lake.High ? 0 : 1; bool pays = to == 1 && !S.Pass, friends = g.Company.On, known = Standing.Of(S) >= Standing.ForTrail; var p = Ui.Panel(box, tl, 40, -470, 1280, 236, Ui.Row); if (to == 1) Goods.Show(p.transform, tl, 20, -20, 294, 196, "pass"); float left = to == 1 ? 336 : 24; Ui.Label(p.transform, tl, left, -18, 620, 36, to == 1 ? $"The trail to {Lake.Names[1]}" : $"The trail down to {Lake.Names[0]}", 27, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold);
             var there = Species.All.Where(k => k.Water == to).ToList(); int met = there.Count(k => S.Journal.Exists(j => j.Kind == k.Id && j.Caught > 0));
-            Ui.Label(p.transform, tl, 24, -62, 860, 110, to == 1 ? $"A small, clear water high under a mountain wall, two hours on foot. {string.Join(", ", there.Take(there.Count - 1).Select(k => k.Name))} and {there.Last().Name.ToLowerInvariant()} live there, and nowhere else. A packer buys fish and sells tackle, as at the hut." : "Two hours on foot, back to the dock and the hut. What is in your keepnet comes along.", 21, Ui.Paper).lineSpacing = 1.12f;
-            Ui.Label(p.transform, bl, 24, 18, 900, 28, friends ? "Not while you fish with friends. Leave them or close the lake first." : pays && !known ? $"The lodge gives the pass to {Standing.All[Standing.ForTrail].Called}. See Standing in the journal (J)." : $"{met} of the {there.Count} kinds there are in your journal.", 19, friends || pays && !known ? Ui.Gold : Ui.Quiet);
+            Ui.Label(p.transform, tl, left, -60, 610, 120, to == 1 ? $"A small, clear water high under a mountain wall, two hours on foot. {string.Join(", ", there.Take(there.Count - 1).Select(k => k.Name))} and {there.Last().Name.ToLowerInvariant()} live there, and nowhere else. A packer buys fish and sells tackle, as at the hut." : "Two hours on foot, back to the dock and the hut. What is in your keepnet comes along.", 19, Ui.Paper).lineSpacing = 1.12f;
+            Ui.Label(p.transform, bl, left, 14, 620, 46, friends ? "Not while you fish with friends. Leave them or close the lake first." : pays && !known ? $"The lodge gives the pass to {Standing.All[Standing.ForTrail].Called}. See Standing in the journal (J)." : $"{met} of the {there.Count} kinds there are in your journal.", 18, friends || pays && !known ? Ui.Gold : Ui.Quiet, TextAnchor.LowerLeft);
             Ui.Press(p.transform, rm, -24, 0, 300, 60, pays ? $"Buy the trail pass, {Units.Money(Save.PassCosts)}" : to == 1 ? "Walk up" : "Walk down", () => { if (!pays) { g.Hike(to); return; } if (!S.Pay(Save.PassCosts)) return; S.Pass = true; note = "The pass is good for the whole summer."; g.Store(); Draw(); g.Sound.Coin(); }, true, pays ? known && S.Money + 0.001f >= Save.PassCosts : !friends, 21);
         }
 
@@ -201,7 +181,7 @@ namespace Fishing.View
             void Give(IEnumerable<Catch> which) { float sum = 0; int n = 0; foreach (var c in which.OrderBy(c => c.Weight).ToList()) { sum += S.Sell(c); n++; } note = $"{n} fish brought {Units.Money(sum)}."; g.Store(); Draw(); g.Sound.Coin(); }
             var board = g.Company.Board; foreach (var q in groups.Take(board != null ? 5 : 9))
             {
-                var p = Ui.Panel(box, tl, 40, y, 760, 54, Ui.Row); var all = q.ToList(); Ui.Label(p.transform, tl, 16, 0, 330, 54, $"{Species.Find(q.Key).Name}", 21, Ui.Paper, TextAnchor.MiddleLeft, Ui.Bold); Ui.Label(p.transform, tl, 300, 0, 250, 54, $"{all.Count},  {Units.Weight(all.Sum(c => c.Weight))}", 19, Ui.Quiet, TextAnchor.MiddleLeft); Ui.Press(p.transform, rm, -8, 0, 170, 40, $"Sell {Units.Money(all.Sum(c => c.Price))}", () => Give(all), false, true, 18); y -= 60;
+                var p = Ui.Panel(box, tl, 40, y, 760, 54, Ui.Row); var all = q.ToList(); { var swim = new GameObject("fish"); Ui.Place(swim, p.transform, tl, 8, -6, 122, 42); var i = swim.AddComponent<RawImage>(); i.texture = g.Portrait(q.Key); i.raycastTarget = false; } Ui.Label(p.transform, tl, 142, 0, 220, 54, $"{Species.Find(q.Key).Name}", 21, Ui.Paper, TextAnchor.MiddleLeft, Ui.Bold); Ui.Label(p.transform, tl, 366, 0, 200, 54, $"{all.Count},  {Units.Weight(all.Sum(c => c.Weight))}", 19, Ui.Quiet, TextAnchor.MiddleLeft); Ui.Press(p.transform, rm, -8, 0, 170, 40, $"Sell {Units.Money(all.Sum(c => c.Price))}", () => Give(all), false, true, 18); y -= 60;
             }
             if (S.Net.Count > 0) Ui.Press(box, tl, 40, y - 8, 760, 50, $"Sell everything, {Units.Money(S.Net.Sum(c => c.Price))} or more", () => Give(S.Net.ToList()), true);
             if (board != null)
@@ -259,12 +239,12 @@ namespace Fishing.View
         static string Small(string s) => string.IsNullOrEmpty(s) ? s : char.ToLowerInvariant(s[0]) + s.Substring(1);
 
         /// <summary>The three deeds of a step, one below the other, with how far one is.</summary>
-        void Asks(Transform on, Standing s, float x, float y, float w, int size)
+        void Asks(Transform on, Standing s, float x, float y, float w, int size, float right = 165)
         {
             for (int i = 0; i < s.Asks.Length; i++)
             {
                 var d = s.Asks[i](S); bool kg = d.Text.Contains("{0}"); string words = kg ? string.Format(d.Text, Units.Weight(d.Need)) : d.Text, far = d.Done ? "done" : kg ? $"best {Units.Weight(d.Have)}" : $"{d.Have:0} of {d.Need:0}";
-                Ui.Label(on, tl, x, y - i * (size + 9), w - 170, size + 8, words, size, d.Done ? Ui.Good : Ui.Paper); Ui.Label(on, tl, x + w - 165, y - i * (size + 9), 165, size + 8, far, size, d.Done ? Ui.Good : Ui.Quiet, TextAnchor.UpperRight);
+                Ui.Label(on, tl, x, y - i * (size + 9), w - right - 5, size + 8, words, size, d.Done ? Ui.Good : Ui.Paper); Ui.Label(on, tl, x + w - right, y - i * (size + 9), right, size + 8, far, size, d.Done ? Ui.Good : Ui.Quiet, TextAnchor.UpperRight);
             }
         }
 

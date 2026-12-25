@@ -23,7 +23,7 @@ namespace Fishing.View
         readonly GameObject blank, grip, drawn; readonly Transform crank, rotor; readonly Person arms; readonly Mesh blankMesh, line; readonly Transform bobber, hook, lure, sticks, bell; readonly Transform[] lures, stick = new Transform[2], fork = new Transform[2]; readonly GameObject[] baits; readonly Material lineSkin;
         Vector3[] rest, restN, bent, bentN; readonly Vector3[] nodes = new Vector3[Nodes + 1]; readonly Vector3[] ways = new Vector3[Nodes + 1]; readonly List<float> rings = new List<float>();
         readonly List<Vector3> path = new List<Vector3>(), p = new List<Vector3>(); readonly List<Color> c = new List<Color>(); readonly List<int> t = new List<int>();
-        string madeRod, madeFloat; float length, yaw, pitch, turned, pull, cranking, forward, low = 38, sweep; bool fought; Vector3 hang, hangSpeed, up, gripAt, force; bool begun;
+        string painted = "", madeRod, madeFloat; float length, yaw, pitch, turned, pull, cranking, forward, low = 38, sweep; bool fought; Vector3 hang, hangSpeed, up, gripAt, force; bool begun;
 
         /// <summary>A bottom rod that stands on its rest: where the angler stood who put it there.</summary>
         public bool Rested { get; private set; } public Vector3 Stand { get; private set; } public Vector3 RestAt { get; private set; } public Quaternion RestTurn { get; private set; } = Quaternion.identity; float resting, spun;
@@ -114,7 +114,7 @@ namespace Fishing.View
         /// <summary>Holds the rod for this frame. Comes before the model moves on, because it needs the tip.</summary>
         public void Hold(float dt, Walker who, Trip trip, bool raise, float power, bool threw)
         {
-            if (trip.Rod.Id != madeRod) Build(trip.Rod.Kind); if (trip.Way == Way.Bottom) { if (trip.Rig.SinkerId != madeFloat) { madeFloat = trip.Rig.SinkerId; foreach (Transform x in bobber) Object.Destroy(x.gameObject); Rigs.Sinker(trip.Rig.Sinker, bobber); } } else if (trip.Rig.FloatId != madeFloat) BuildFloat(trip.Rig.Float);
+            if (trip.Rod.Id != madeRod) Build(trip.Rod.Kind); if (trip.Rod.Id + trip.Reel.Id != painted) { painted = trip.Rod.Id + trip.Reel.Id; Goods.Paint(grip.transform, blank, trip.Rod.Id, trip.Reel.Id); } if (trip.Way == Way.Bottom) { if (trip.Rig.SinkerId != madeFloat) { madeFloat = trip.Rig.SinkerId; foreach (Transform x in bobber) Object.Destroy(x.gameObject); Rigs.Sinker(trip.Rig.Sinker, bobber); } } else if (trip.Rig.FloatId != madeFloat) BuildFloat(trip.Rig.Float);
             if (!begun) { yaw = who.Yaw; pitch = who.Pitch; }
             yaw = Mathf.LerpAngle(yaw, who.Yaw, 1 - Mathf.Exp(-dt * 11)); pitch = Mathf.Lerp(pitch, who.Pitch, 1 - Mathf.Exp(-dt * 11));
             // A strike goes through to its end, however short the button is pressed. With a fish on, the rod comes down only as fast as the line comes in or the fish takes it, so that the line stays tight.
