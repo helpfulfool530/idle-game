@@ -18,10 +18,12 @@ namespace Fishing.View
         /// <summary>Held here, for only the shaders use them, and Unity clears away what no script holds when the angler walks to the other water. Then the tarn lay without a ripple.</summary>
         readonly Texture2D noise = Art.Noise(), waves = Art.Waves();
         readonly Light light; readonly Transform dome, rain; readonly ParticleSystem drops; readonly ColorAdjustments grade;
-        float seconds, under; Vector2 drift; bool lampOn; readonly RenderTexture clouds; readonly Material draws; Vector3 drawnFor; float drawnCover = -1; int column; const int Columns = 32;
+        float under; Vector2 drift; bool lampOn; readonly RenderTexture clouds; readonly Material draws; Vector3 drawnFor; float drawnCover = -1; int column; const int Columns = 32;
 
         /// <summary>How dark it is, from 0 (day) to 1 (night), and the rain, for the sounds.</summary>
         public float Night, Rain, Wind;
+        /// <summary>How long the waves have run. The boats ask for it, so that they ride the same ones.</summary>
+        public float Seconds { get; private set; }
 
         public SkyView(Camera eye)
         {
@@ -69,7 +71,7 @@ namespace Fishing.View
 
         public void Show(World world, Transform eye, float dt)
         {
-            seconds += dt; var w = world.Weather; Sky.Sun(world.Hours, out float up, out float bearing); float deg = up * Mathf.Rad2Deg;
+            Seconds += dt; var w = world.Weather; Sky.Sun(world.Hours, out float up, out float bearing); float deg = up * Mathf.Rad2Deg;
             Vector3 Dir(float h, float b) => new Vector3(Mathf.Sin(b) * Mathf.Cos(h), Mathf.Sin(h), Mathf.Cos(b) * Mathf.Cos(h));
             Vector3 top = At(zenith, deg), side = At(horizon, deg), sun = At(sunlight, deg), toSun = Dir(up, bearing);
 
@@ -91,7 +93,7 @@ namespace Fishing.View
             Set("_Zenith", top); Set("_Horizon", side); Set("_SunDir", from); Set("_SunDisc", beam); Set("_SunGlow", night ? beam * 0.6f : Vector3.Scale(sun, V(0.5f, 0.33f, 0.2f)) * Mathf.Lerp(1, 0.35f, M.Smooth(5, 40, deg)) * (1 - 0.8f * thick));
             float bounce = Mathf.Clamp01(up) * (1 - thick); Set("_GroundLight", side * 0.16f + Vector3.Scale(beam, V(0.045f, 0.045f, 0.025f)) * bounce);
             Shader.SetGlobalVector("_Air", new Vector4(0.0008f + 0.0035f * w.Rain + 0.0007f * cover, 0.013f * w.Mist, 3.6f, Mathf.Clamp01(w.Rain * 2.5f)));
-            Shader.SetGlobalVector("_WindNow", new Vector4(Mathf.Cos(w.WindAngle), Mathf.Sin(w.WindAngle), Wind, seconds));
+            Shader.SetGlobalVector("_WindNow", new Vector4(Mathf.Cos(w.WindAngle), Mathf.Sin(w.WindAngle), Wind, Seconds));
             Shader.SetGlobalVector("_Clouds", new Vector4(cover, drift.x, drift.y, 1.25f)); Shader.SetGlobalVector("_Stars", new Vector4(M.Smooth(-6, -14, deg) * 0.05f, 0, 0, 0));
             Clouds(from, cover);
             var lamp = eye.position + eye.up * 0.12f; Shader.SetGlobalVector("_LampPos", lamp); Shader.SetGlobalVector("_LampDir", (eye.forward - eye.up * 0.05f).normalized); Set("_LampLight", lampOn ? V(1.6f, 1.45f, 1.15f) * Mathf.Lerp(0.4f, 1, Night) : Vector3.zero);

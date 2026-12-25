@@ -31,19 +31,28 @@ namespace Fishing.View
         /// <summary>A float stands here in this frame. Its mirror picture must not come loose from it, however the water ripples.</summary>
         public void Float(Vector3 at) { if (floating < floats.Length) floats[floating++] = new Vector4(at.x, at.z, 0, 0); }
 
-        readonly Vector4[] trail = new Vector4[16]; int trails;
-        /// <summary>Something swims here and draws two long waves behind it, as an otter does. Strength 0 while it is under water.</summary>
-        public void Wake(Vector3 at, float strength)
+        const int Points = 16, Ways = 3; readonly Vector4[] trail = new Vector4[Points * Ways], boxes = new Vector4[Ways]; readonly int[] trails = new int[Ways];
+        /// <summary>Something swims here and draws two long waves behind it, as an otter does, or a boat. Strength 0 while it is under water. Each of three swimmers has a way of its own: 0 for animals, 1 for the angler's boat, 2 for a friend's.</summary>
+        public void Wake(Vector3 at, float strength, int way = 0)
         {
-            var now = new Vector4(at.x, at.z, 0, strength); if (trails < 2) { for (int i = 0; i < 2; i++) trail[i] = now; trails = 2; return; }
+            if (way < 0) return; int a = way * Points; ref int n = ref trails[way]; var now = new Vector4(at.x, at.z, 0, strength); if (n < 2 || new Vector2(trail[a].x - at.x, trail[a].y - at.z).magnitude > 4) { for (int i = 0; i < 2; i++) trail[a + i] = now; n = 2; return; }
             // The first point goes with it; every half metre one is left behind.
-            trail[0] = now; if (new Vector2(trail[1].x - at.x, trail[1].y - at.z).magnitude < 0.5f) return; for (int i = Mathf.Min(trails, trail.Length - 1); i > 0; i--) trail[i] = trail[i - 1]; trails = Mathf.Min(trails + 1, trail.Length);
+            trail[a] = now; if (new Vector2(trail[a + 1].x - at.x, trail[a + 1].y - at.z).magnitude < 0.5f) return; for (int i = Mathf.Min(n, Points - 1); i > 0; i--) trail[a + i] = trail[a + i - 1]; n = Mathf.Min(n + 1, Points);
         }
+
+        readonly Vector4[] hulls = new Vector4[4], tilts = new Vector4[4]; int boats;
+        /// <summary>A boat lies here in this frame, and there is no water in it.</summary>
+        public void Hull(Core.Boat b) { if (boats >= hulls.Length) return; hulls[boats] = new Vector4(b.At.X, b.At.Y, b.Head, b.Heave); tilts[boats++] = new Vector4(Mathf.Sin(b.Roll), Mathf.Cos(b.Roll), Mathf.Sin(b.Pitch), Mathf.Cos(b.Pitch)); }
 
         void Trails(float dt)
         {
-            for (int i = 1; i < trails; i++) trail[i].z += dt; while (trails > 0 && trail[trails - 1].z > 7) trails--; float most = 0; Vector2 lo = Vector2.one * 1e6f, hi = -lo; for (int i = 0; i < trails; i++) { most = Mathf.Max(most, trail[i].w); lo = Vector2.Min(lo, trail[i]); hi = Vector2.Max(hi, trail[i]); }
-            var mid = (lo + hi) / 2; water.SetVectorArray("_Trail", trail); water.SetInt("_TrailCount", most > 0.01f ? trails : 0); water.SetVector("_TrailBox", new Vector4(mid.x, mid.y, (hi.x - lo.x) / 2 + 3.6f, (hi.y - lo.y) / 2 + 3.6f));
+            var count = Vector4.zero;
+            for (int k = 0; k < Ways; k++)
+            {
+                int a = k * Points; ref int n = ref trails[k]; for (int i = 1; i < n; i++) trail[a + i].z += dt; while (n > 0 && trail[a + n - 1].z > 7) n--; float most = 0; Vector2 lo = Vector2.one * 1e6f, hi = -lo; for (int i = a; i < a + n; i++) { most = Mathf.Max(most, trail[i].w); lo = Vector2.Min(lo, trail[i]); hi = Vector2.Max(hi, trail[i]); }
+                var mid = (lo + hi) / 2; count[k] = most > 0.01f ? n : 0; boxes[k] = new Vector4(mid.x, mid.y, (hi.x - lo.x) / 2 + 3.6f, (hi.y - lo.y) / 2 + 3.6f);
+            }
+            water.SetVectorArray("_Trail", trail); water.SetVectorArray("_TrailBox", boxes); water.SetVector("_TrailCount", count); water.SetVectorArray("_Hulls", hulls); water.SetVectorArray("_Tilts", tilts); water.SetInt("_HullCount", boats); boats = 0;
         }
 
         public void Show(float dt)

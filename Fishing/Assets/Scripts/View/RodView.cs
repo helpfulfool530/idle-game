@@ -27,8 +27,18 @@ namespace Fishing.View
 
         /// <summary>A bottom rod that stands on its rest: where the angler stood who put it there.</summary>
         public bool Rested { get; private set; } public Vector3 Stand { get; private set; } public Vector3 RestAt { get; private set; } public Quaternion RestTurn { get; private set; } = Quaternion.identity; float resting, spun;
+        /// <summary>The boat its angler sits in, or nothing. There the rod stands in a holder on the rail: which one (0 left, 1 right), and its turn in the boat's space.</summary>
+        public BoatView Aboard; int rail = 1; Quaternion stands = BoatView.Stowed; float rowing;
+        /// <summary>The rod is in the hands, and nothing else is.</summary>
+        public bool InHands => rowing <= 0 && resting <= 0;
         /// <summary>Puts the rod on its rest, pointing to where the line goes.</summary>
-        public void Put(Walker who, Vector3 to) { var way = to - who.Feet; way.y = 0; Rested = true; Stand = who.Feet; RestTurn = Quaternion.LookRotation(way.normalized) * Quaternion.Euler(-21, 0, 0); RestAt = who.Feet + RestTurn * Vector3.right * 0.34f + way.normalized * 0.42f + Vector3.up * 0.62f; }
+        public void Put(Walker who, Vector3 to)
+        {
+            if (Aboard != null) { var d = Aboard.Of.In(N(to)) - Boat.Seat; rail = d.X < 0 ? 0 : 1; float yaw = Mathf.Atan2(d.X, d.Z) * Mathf.Rad2Deg; stands = Quaternion.Euler(-24, rail == 1 ? Mathf.Clamp(yaw, 4, 172) : Mathf.Clamp(yaw, -172, -4), 0); Rested = true; Carried(who); return; }
+            var way = to - who.Feet; way.y = 0; Rested = true; Stand = who.Feet; RestTurn = Quaternion.LookRotation(way.normalized) * Quaternion.Euler(-21, 0, 0); RestAt = who.Feet + RestTurn * Vector3.right * 0.34f + way.normalized * 0.42f + Vector3.up * 0.62f;
+        }
+        /// <summary>A rod in a holder goes where the boat goes.</summary>
+        void Carried(Walker who) { var turn = BoatView.Turn(Aboard.Of); Stand = who.Feet; RestAt = U(Aboard.Of.Out(N(BoatView.Holder(rail * 2 - 1)))); RestTurn = turn * stands; }
         public void Take() => Rested = false;
 
         static void Hand(GameObject g) { g.layer = WaterView.HandLayer; foreach (Transform x in g.transform) Hand(x.gameObject); }
@@ -114,6 +124,7 @@ namespace Fishing.View
         /// <summary>Holds the rod for this frame. Comes before the model moves on, because it needs the tip.</summary>
         public void Hold(float dt, Walker who, Trip trip, bool raise, float power, bool threw)
         {
+            if (Aboard != null) { if (!Rested && resting <= 0) { rail = 1; stands = BoatView.Stowed; } Carried(who); } rowing = Aboard != null ? who.Oars : 0;
             if (trip.Rod.Id != madeRod) Build(trip.Rod.Kind); if (trip.Rod.Id + trip.Reel.Id != painted) { painted = trip.Rod.Id + trip.Reel.Id; Goods.Paint(grip.transform, blank, trip.Rod.Id, trip.Reel.Id); } if (trip.Way == Way.Bottom) { if (trip.Rig.SinkerId != madeFloat) { madeFloat = trip.Rig.SinkerId; foreach (Transform x in bobber) Object.Destroy(x.gameObject); Rigs.Sinker(trip.Rig.Sinker, bobber); } } else if (trip.Rig.FloatId != madeFloat) BuildFloat(trip.Rig.Float);
             if (!begun) { yaw = who.Yaw; pitch = who.Pitch; }
             yaw = Mathf.LerpAngle(yaw, who.Yaw, 1 - Mathf.Exp(-dt * 11)); pitch = Mathf.Lerp(pitch, who.Pitch, 1 - Mathf.Exp(-dt * 11));
@@ -123,9 +134,9 @@ namespace Fishing.View
             low = Mathf.MoveTowards(low, fights ? 34 : trip.Doing == Doing.Ready ? 38 : 20, dt * 40); float angle = Mathf.Lerp(low, 74, Mathf.SmoothStep(0, 1, Raised)); angle = Mathf.Lerp(angle, 128, Mathf.SmoothStep(0, 1, Back)); angle = Mathf.Lerp(angle, 8, Mathf.Sin(forward * Mathf.PI) * 0.9f);
             var body = Quaternion.Euler(Mathf.Clamp(pitch, -50, 60) * 0.55f, yaw, 0); var level = Quaternion.Euler(Mathf.Clamp(pitch, -40, 55) * 0.35f, yaw, 0);
             gripAt = who.Eye.transform.position + body * new Vector3(0.20f - 0.03f * Raised + 0.05f * Back, -0.25f + 0.04f * Raised + 0.13f * Back, 0.60f - 0.08f * Raised - 0.22f * Back);
-            var turn = level * Quaternion.Euler(-angle, -2.4f + 4 * Back, 0); resting = Mathf.MoveTowards(resting, Rested ? 1 : 0, dt * 2.6f); if (resting > 0) { float q = Mathf.SmoothStep(0, 1, resting); gripAt = Vector3.Lerp(gripAt, RestAt, q); turn = Quaternion.Slerp(turn, RestTurn, q); } Axis = turn * Vector3.forward; up = turn * Vector3.up; Tip = gripAt + Axis * trip.Rod.Kind.Length;
+            var turn = level * Quaternion.Euler(-angle, -2.4f + 4 * Back, 0); resting = Mathf.MoveTowards(resting, Rested ? 1 : 0, dt * 2.6f); float stowed = Mathf.Max(resting, M.Smooth(0, 0.55f, rowing)); if (stowed > 0) { float q = Mathf.SmoothStep(0, 1, stowed); gripAt = Vector3.Lerp(gripAt, RestAt, q); turn = Quaternion.Slerp(turn, RestTurn, q); } Axis = turn * Vector3.forward; up = turn * Vector3.up; Tip = gripAt + Axis * trip.Rod.Kind.Length;
             // The body stands behind the eyes; only its arms are drawn.
-            arms.Root.SetPositionAndRotation(who.Eye.transform.position - body * new Vector3(0, 1.66f, 0.02f), body); grip.transform.SetPositionAndRotation(gripAt, turn); if (!begun) { begun = true; BentTip = Tip; hang = Tip + Vector3.down * 0.9f; }
+            var trunk = body; if (rowing > 0) trunk = Quaternion.Slerp(body, BoatView.Turn(Aboard.Of) * Quaternion.Euler(who.Lean, 0, 0), M.Smooth(0.2f, 0.9f, rowing)); arms.Root.SetPositionAndRotation(who.Eye.transform.position - trunk * new Vector3(0, 1.66f, 0.02f), trunk); grip.transform.SetPositionAndRotation(gripAt, turn); if (!begun) { begun = true; BentTip = Tip; hang = Tip + Vector3.down * 0.9f; }
         }
 
         /// <summary>Draws everything where the model has put it.</summary>
@@ -151,8 +162,15 @@ namespace Fishing.View
             float slip = trip.Fight?.Slip ?? 0; turned += dt * wind * 640; crank.localRotation = Quaternion.Euler(turned, 0, 0); rotor.localRotation = Quaternion.Euler(0, 0, turned * 5.1f);
             cranking = Mathf.MoveTowards(cranking, trip.Doing == Doing.Waiting || trip.Doing == Doing.Fighting ? 1 : 0, dt * 2); float reach = Mathf.SmoothStep(0, 1, cranking); var knob = crank.TransformPoint(new Vector3(-0.043f, -0.05f, 0));
             // It hangs beside the body until there is something to wind, and for a cast it takes the end of the rod.
-            var root = arms.Root; var away = root.TransformPoint(new Vector3(-0.20f, 1.02f, 0.30f)); var b = arms.Bones; bool free = resting > 0.45f; arms.Seen = !free; Sticks(trip); b.Rest(); b.Solve(); N3 At(Vector3 q) => arms.In(q); var ax = arms.Way(Axis); var top = arms.Way(up); arms.Rod(gripAt, Axis, up);
-            b.Grasp(0, Bones.Knob(At(Vector3.Lerp(away, knob, reach)), ax, top), Bones.Butt(At(gripAt - Axis * 0.345f), ax, top), Mathf.SmoothStep(0, 1, Mathf.Clamp01(Back * 3.5f)), new N3(-0.55f, -1, -0.2f)); arms.Show();
+            var root = arms.Root; var away = root.TransformPoint(new Vector3(-0.20f, 1.02f, 0.30f)); var b = arms.Bones; float oar = M.Smooth(0.4f, 1, rowing); bool free = resting > 0.45f; arms.Seen = !free; Sticks(trip); b.Rest(); b.Solve(); N3 At(Vector3 q) => arms.In(q); var ax = arms.Way(Axis); var top = arms.Way(up); arms.Rod(gripAt, Axis, up);
+            if (oar <= 0) b.Grasp(0, Bones.Knob(At(Vector3.Lerp(away, knob, reach)), ax, top), Bones.Butt(At(gripAt - Axis * 0.345f), ax, top), Mathf.SmoothStep(0, 1, Mathf.Clamp01(Back * 3.5f)), new N3(-0.55f, -1, -0.2f));
+            else
+            {
+                // Both hands go to the oars, and the rod stands in its holder behind.
+                Bones.Bar Handle(int s) { var (at, end) = Aboard.Grip(s); return Bones.Oar(At(at), arms.Way(end), N3.UnitY, N3.UnitZ); }
+                b.Grasp(1, Bones.Seat(At(gripAt), ax, top), Handle(1), oar, new N3(0.55f, -1, -0.25f)); b.Grasp(0, Bones.Knob(At(away), new N3(0, 0.2f, 1), N3.UnitY), Handle(0), oar, new N3(-0.55f, -1, -0.25f));
+            }
+            arms.Show(); if (Aboard != null) { Aboard.Holds = resting > 0 || rowing > 0 ? rail : -1; Aboard.Held = stands; }
 
             Line(dt, trip, eye); lineSkin.renderQueue = 3100;
         }
@@ -160,7 +178,7 @@ namespace Fishing.View
         /// <summary>The two sticks under a rod on its rest, and the bell at its tip.</summary>
         void Sticks(Trip trip)
         {
-            bool on = resting > 0; if (sticks.gameObject.activeSelf != on) sticks.gameObject.SetActive(on); bool rings_ = trip.Way == Way.Bottom; if (bell.gameObject.activeSelf != rings_) bell.gameObject.SetActive(rings_); if (rings_) { int i = Nodes - 3; bell.SetPositionAndRotation(nodes[i] + Vector3.down * 0.006f, Quaternion.Euler(8 * Mathf.Sin(Time.time * 31) * Mathf.Clamp01(Mathf.Abs(trip.Dip) * 12), 0, 0)); }
+            bool on = resting > 0 && Aboard == null; if (sticks.gameObject.activeSelf != on) sticks.gameObject.SetActive(on); bool rings_ = trip.Way == Way.Bottom; if (bell.gameObject.activeSelf != rings_) bell.gameObject.SetActive(rings_); if (rings_) { int i = Nodes - 3; bell.SetPositionAndRotation(nodes[i] + Vector3.down * 0.006f, Quaternion.Euler(8 * Mathf.Sin(Time.time * 31) * Mathf.Clamp01(Mathf.Abs(trip.Dip) * 12), 0, 0)); }
             if (on) Rigs.Stand(sticks, RestAt, RestTurn);
         }
 
@@ -227,8 +245,20 @@ namespace Fishing.View
             for (int i = 1; i <= n; i++) { float q = i / (float)n; var v = Vector3.Lerp(a, b, q) + Vector3.down * (4 * q * (1 - q) * deep); if (v.y < floor) v.y = floor; path.Add(v); }
         }
 
+        /// <summary>A line that would go through the boat lies over its rail instead.</summary>
+        void Clear()
+        {
+            if (Hulls == null) return; foreach (var h in Hulls)
+            {
+                if (h.Lies == Berth.Landed && Lake.High) continue; for (int i = rings.Count / 2 + 2; i < path.Count; i++) { if (path[i].y > 0.9f) continue; var q = h.In(N(path[i])); if (Mathf.Abs(q.Z) > Boat.Long / 2 + 0.02f) continue; float z = Mathf.Clamp(q.Z, -Boat.Long / 2, Boat.Long / 2); if (Mathf.Abs(q.X) > Boat.Half(z) + 0.035f) continue; float over = Boat.Rail(z) + 0.03f; if (q.Y < over) { q.Y = over; path[i] = U(h.Out(q)); } }
+            }
+        }
+        /// <summary>The boats that lie here, whose planks no line goes through.</summary>
+        public List<Boat> Hulls;
+
         void Ribbon(Camera eye, float thick)
         {
+            Clear();
             p.Clear(); c.Clear(); t.Clear(); var at = eye.transform.position; float pixel = 2 * Mathf.Tan(eye.fieldOfView * Mathf.Deg2Rad / 2) / Mathf.Max(200, eye.pixelHeight) * Mathf.Max(1, eye.pixelHeight / 1080f);
             for (int i = 0; i < path.Count; i++)
             {

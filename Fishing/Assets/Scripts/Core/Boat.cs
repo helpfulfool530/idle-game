@@ -122,8 +122,14 @@ namespace Fishing.Core
             for (float r = 0.6f; r < 3.6f; r += 0.3f) for (int i = 0; i < 24; i++) { float a = i * 0.2618f; var q = sits + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * r; if (Lake.Ground(q.X, q.Y) > -0.42f && Beside(q) is > 0.15f and < 1.5f && !Lake.OnDock(q.X, q.Y, 0.3f)) { to = q; return true; } }
             return false;
         }
-        /// <summary>The angler has stepped out: the boat is tied up where it is.</summary>
-        public void Leave() { Still(); Lies = Berth.Landed; rolls -= 0.2f; }
+        /// <summary>The angler has stepped out: the boat is tied up where it is. If that is at the dock, near its own place, it is drawn along to it.</summary>
+        public void Leave() { Still(); Lies = Berth.Landed; rolls -= 0.2f; var place = Place(Number, out _); var side = new Vector2(Lake.DockDir.Y, -Lake.DockDir.X); drawn = Vector2.Distance(place, At) < 6 && Vector2.Dot(place - Lake.DockStart, side) * Vector2.Dot(At - Lake.DockStart, side) > 0; }
+        bool drawn;
+        void Draw(float dt)
+        {
+            var to = Place(Number, out float head); var way = to - At; float turn = (float)Math.IEEERemainder(head - Head, 2 * Math.PI), step = 0.7f * dt; if (way.Length() < step && Math.Abs(turn) < 0.02f) { drawn = false; At = to; Head = head; Lies = Berth.Moored; return; }
+            if (way.Length() > step) At += Vector2.Normalize(way) * step; else At = to; Head += M.Clamp(turn, -0.5f * dt, 0.5f * dt);
+        }
 
         // ---- the anchor ----
 
@@ -183,7 +189,7 @@ namespace Fishing.Core
         public (Vector3 Handle, Vector3 Tip) Oar(int side) => Oar(side, Swing[side], Dip[side]);
         public static (Vector3 Handle, Vector3 Tip) Oar(int side, float swing, float dip)
         {
-            float s = side == 0 ? -1 : 1, down = 0.045f + 0.265f * dip; var way = new Vector3(s * (float)(Math.Cos(swing) * Math.Cos(down)), -(float)Math.Sin(down), (float)(Math.Sin(swing) * Math.Cos(down))); var pin = new Vector3(Pin.X * s, Pin.Y, Pin.Z); return (pin - way * Inside, pin + way * Outside);
+            float s = side == 0 ? -1 : 1, down = 0.045f + 0.315f * dip; var way = new Vector3(s * (float)(Math.Cos(swing) * Math.Cos(down)), -(float)Math.Sin(down), (float)(Math.Sin(swing) * Math.Cos(down))); var pin = new Vector3(Pin.X * s, Pin.Y, Pin.Z); return (pin - way * Inside, pin + way * Outside);
         }
 
         /// <summary>Fish hear a blade go in, and the better the less water there is between.</summary>
@@ -234,7 +240,7 @@ namespace Fishing.Core
         /// <summary>Moves the boat on. <paramref name="line"/> is the pull of a fish on the rod, in newtons.</summary>
         public void Step(float dt, in Swell sea, in Row row = default, Vector3 line = default)
         {
-            Plunged = Touched = false; Bumped = 0; var w = World.Weather; Pull(dt, row); if (Lies == Berth.Afloat) { float bump = 0; left += Math.Min(dt, 0.25f); while (left >= Tick) { left -= Tick; Move(Tick, w, new Vector2(line.X, line.Z)); bump = Math.Max(bump, Bumped); } Bumped = bump; } else { Speed = Vector2.Zero; Spin = 0; line = Vector3.Zero; } Rock(dt, sea, line);
+            Plunged = Touched = false; Bumped = 0; var w = World.Weather; Pull(dt, row); if (Lies == Berth.Afloat) { float bump = 0; left += Math.Min(dt, 0.25f); while (left >= Tick) { left -= Tick; Move(Tick, w, new Vector2(line.X, line.Z)); bump = Math.Max(bump, Bumped); } Bumped = bump; } else { Speed = Vector2.Zero; Spin = 0; line = Vector3.Zero; if (Lies == Berth.Landed && drawn) Draw(dt); } Rock(dt, sea, line);
         }
 
         void Move(float dt, in Weather w, Vector2 line)

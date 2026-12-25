@@ -96,7 +96,7 @@ namespace Fishing.Core
         static readonly Dictionary<(Vector3, float, float, int), Grip> grips = new Dictionary<(Vector3, float, float, int), Grip>();
 
         /// <summary>Finds the grips that fishing needs, before the game begins, because each takes longer than a frame has.</summary>
-        public void Ready() { var x = Vector3.UnitX; var y = Vector3.UnitY; var z = Vector3.UnitZ; foreach (var (s, b) in new[] { (1, Seat(x, z, y)), (0, Knob(x, z, y)), (0, Butt(x, z, y)) }) Close(s, b.Lean, b.Thick, b.Thumb); }
+        public void Ready() { var x = Vector3.UnitX; var y = Vector3.UnitY; var z = Vector3.UnitZ; foreach (var (s, b) in new[] { (1, Seat(x, z, y)), (0, Knob(x, z, y)), (0, Butt(x, z, y)), (0, Oar(x, x, y, z)), (1, Oar(x, -x, y, z)) }) Close(s, b.Lean, b.Thick, b.Thumb); }
 
         /// <summary>
         /// Finds the grip for a bar that leans in the palm: 0 lies straight across it, and more lets the wrist come from behind, as when the bar goes on under the forearm.
@@ -256,6 +256,17 @@ namespace Fishing.Core
             }
         }
 
+        /// <summary>
+        /// Sits on a thwart, whose upper side is y = 0 here, with the feet against a bar. How the back leans ahead and turns to the right, how the head looks down and to the right,
+        /// how far below the seat the floor is, and how far ahead of the hips the feet are.
+        /// </summary>
+        public void Sit(float lean, float right, float down, float side, float floor, float ahead, float planted = 0)
+        {
+            Rest(); var hip = Head[leg[0].A]; Sunk = new Vector3(0, 0.100f - hip.Y, -hip.Z); Back(lean, right); Look(down, side); Solve();
+            float a = planted * MathF.PI / 180, cos = MathF.Cos(a), sin = MathF.Sin(a); Vector3 To(float x, float y, float z) => new Vector3(x * cos + z * sin, y, z * cos - x * sin);
+            for (int s = 0; s < 2; s++) { int q = s == 0 ? -1 : 1; Step(s, To(q * 0.125f, Ankle(s).Y - floor + 0.030f, ahead), q * 7 + planted, -24, To(q * 0.10f, 1, 0.1f)); }
+        }
+
         /// <summary>The right hand around the seat of the rod, the reel's foot between its fingers. The rod points along "axis", and the reel hangs on the other side of "up".</summary>
         public void Rod(Vector3 seat, Vector3 axis, Vector3 up) => Grasp(1, Seat(seat, axis, up), Right(axis, up) * 0.75f - Vector3.UnitY * 0.9f - Vector3.UnitZ * 0.2f);
 
@@ -269,6 +280,9 @@ namespace Fishing.Core
         public static Bar Knob(Vector3 knob, Vector3 axis, Vector3 up) => new Bar { At = knob, Along = Right(axis, up), Into = new Vector3(0, -0.35f, -0.94f), Thick = 0.009f, Lean = 50, Thumb = 2 };
         /// <summary>The end of the rod, which the left hand takes for a cast.</summary>
         public static Bar Butt(Vector3 end, Vector3 axis, Vector3 up) => new Bar { At = end, Along = axis, Into = Vector3.Normalize(Right(axis, up) * 0.9f + up * 0.2f), Thick = 0.0155f, Lean = 30, Thumb = 0 };
+
+        /// <summary>The handle of an oar that is pushed away: the palm comes from behind and a little from above, with the thumb toward the handle's end.</summary>
+        public static Bar Oar(Vector3 at, Vector3 end, Vector3 up, Vector3 ahead) => new Bar { At = at, Along = end, Into = Vector3.Normalize(ahead * 0.85f - up * 0.53f), Thick = 0.0168f, Lean = 14, Thumb = 0 };
 
         /// <summary>The left hand around the rod above the reel, as when it rests.</summary>
         public void Fore(Vector3 place, Vector3 axis, Vector3 up) { var right = Vector3.Normalize(Vector3.Cross(up, axis)); Hold(0, place, axis, Vector3.Normalize(right * 0.55f + up * 0.8f), 0.014f, -right * 0.7f - Vector3.UnitY); Fingers(0, 58, 72, 44, 3, 24, 30, 26); }

@@ -92,7 +92,7 @@ namespace Fishing.View
 
         void Where(string name, out Vector3 at, out float yaw)
         {
-            if (name == "osprey") { var m = animals.Osprey.Now; at = new Vector3(m.At.X, m.At.Y, m.At.Z); yaw = m.Yaw; } else if (name == "deer") { var m = animals.Deer.Now; at = new Vector3(m.At.X, Mathf.Max(0, Lake.Ground(m.At.X, m.At.Y)) + 0.75f, m.At.Y); yaw = m.Yaw; } else { var m = animals.Otter.Now; at = new Vector3(m.At.X, m.At.Y, m.At.Z); yaw = m.Yaw; }
+            if (name == "boat") { at = g.Boat != null ? new Vector3(g.Boat.At.X, 0.3f, g.Boat.At.Y) : g.Walker.Feet; yaw = g.Boat != null ? g.Boat.Head : 0; } else if (name == "sounder") { at = RodView.U(g.Boat.Out(new System.Numerics.Vector3(-0.475f, 0.535f, 0.90f))); yaw = g.Boat.Head; } else if (name == "mate" && g.Company.Boats.Count > 1) { var b = g.Company.Boats; var o = b[b.Count - 1]; at = new Vector3(o.At.X, 0.55f, o.At.Y); yaw = o.Head; } else if (name == "osprey") { var m = animals.Osprey.Now; at = new Vector3(m.At.X, m.At.Y, m.At.Z); yaw = m.Yaw; } else if (name == "deer") { var m = animals.Deer.Now; at = new Vector3(m.At.X, Mathf.Max(0, Lake.Ground(m.At.X, m.At.Y)) + 0.75f, m.At.Y); yaw = m.Yaw; } else { var m = animals.Otter.Now; at = new Vector3(m.At.X, m.At.Y, m.At.Z); yaw = m.Yaw; }
         }
 
         void Watch()

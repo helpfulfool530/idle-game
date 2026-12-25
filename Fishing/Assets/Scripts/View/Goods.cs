@@ -22,7 +22,7 @@ namespace Fishing.View
         /// <summary>Gets one more picture ready, while the title is on the screen. Otherwise the first look at a shelf would halt the game for a fifth of a second.</summary>
         public static void Ready()
         {
-            if (all == null) all = new Queue<string>(new Ware[][] { Shop.Baits, Shop.Hooks, Shop.Lines, Shop.Floats, Shop.Lures, Shop.Sinkers, Shop.Rods, Shop.Reels }.SelectMany(q => q).Select(q => q.Id).Append("feed").Append("pass"));
+            if (all == null) all = new Queue<string>(new Ware[][] { Shop.Baits, Shop.Hooks, Shop.Lines, Shop.Floats, Shop.Lures, Shop.Sinkers, Shop.Rods, Shop.Reels }.SelectMany(q => q).Select(q => q.Id).Append("feed").Append("pass").Append("boat").Append("boat_own").Append("sounder"));
             if (all.Count > 0) Of(all.Dequeue());
         }
         static Queue<string> all;

@@ -9,7 +9,7 @@ namespace Fishing.View
         public Vector2 Move, Look;
         public bool Run, Pull, PullDown, PullUp, Raise, RaiseDown, Fast, Zoom;
         public float Wheel;
-        public bool Net, Feed, Lamp, Tackle, Journal, Map, BackIn, Use, Deeper, Shallower, Escape, Keep, Release, Help;
+        public bool Net, Feed, Lamp, Tackle, Journal, Map, BackIn, Use, Deeper, Shallower, Escape, Keep, Release, Help, Anchor;
 
         public static float Sensitivity = 1;
 
@@ -22,7 +22,7 @@ namespace Fishing.View
             k.Look = m.delta.ReadValue() * (0.055f * Sensitivity); k.Run = k.Fast = b.leftShiftKey.isPressed; k.Zoom = b.vKey.isPressed || m.middleButton.isPressed;
             k.Pull = m.leftButton.isPressed; k.PullDown = m.leftButton.wasPressedThisFrame; k.PullUp = m.leftButton.wasReleasedThisFrame; k.Raise = m.rightButton.isPressed; k.RaiseDown = m.rightButton.wasPressedThisFrame;
             float w = m.scroll.ReadValue().y; k.Wheel = w > 0.01f ? 1 : w < -0.01f ? -1 : 0;
-            k.Net = b.spaceKey.wasPressedThisFrame; k.Feed = b.gKey.wasPressedThisFrame; k.Lamp = b.fKey.wasPressedThisFrame; k.BackIn = b.backspaceKey.wasPressedThisFrame; k.Keep = b.kKey.wasPressedThisFrame || b.enterKey.wasPressedThisFrame; k.Release = b.rKey.wasPressedThisFrame;
+            k.Net = b.spaceKey.wasPressedThisFrame; k.Feed = b.gKey.wasPressedThisFrame; k.Lamp = b.fKey.wasPressedThisFrame; k.BackIn = b.backspaceKey.wasPressedThisFrame; k.Keep = b.kKey.wasPressedThisFrame || b.enterKey.wasPressedThisFrame; k.Release = b.rKey.wasPressedThisFrame; k.Anchor = b.qKey.wasPressedThisFrame;
             k.Deeper = b.equalsKey.wasPressedThisFrame || b.numpadPlusKey.wasPressedThisFrame || b.xKey.wasPressedThisFrame; k.Shallower = b.minusKey.wasPressedThisFrame || b.numpadMinusKey.wasPressedThisFrame || b.zKey.wasPressedThisFrame;
             return k;
         }

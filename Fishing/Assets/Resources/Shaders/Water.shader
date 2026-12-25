@@ -21,8 +21,30 @@ Shader "Fishing/Water"
             float4 _Rings[24]; int _RingCount;
             // Where floats stand in the water.
             float4 _Floats[4]; int _FloatCount;
-            // The way of a swimming animal, the newest point first: xy place, z seconds since, w strength. And the box around it: xy its middle, zw half its size.
-            float4 _Trail[16], _TrailBox; int _TrailCount;
+            // The ways of a swimming animal and of two boats, sixteen points each, the newest first: xy place, z seconds since, w strength. The box around each: xy its middle, zw half its size.
+            float4 _Trail[48], _TrailBox[3], _TrailCount;
+            // The boats: x and z of the middle, the bearing of the bow, metres above the calm water. And the sine and cosine of roll and pitch.
+            float4 _Hulls[4], _Tilts[4]; int _HullCount;
+
+            // Half the width of a hull where the water meets it: the lines of Core/Boat.cs. Below 0 where the water passes under it.
+            float Half(float z, float y)
+            {
+                float t = saturate(z / 3.9 + 0.5), a = max(0, (0.42 - t) / 0.42), b = max(0, (t - 0.42) / 0.58), c = max(0, (t - 0.78) / 0.22), d = max(0, (0.25 - t) / 0.25);
+                float rail = 0.37 + 0.19 * b * b + 0.06 * a * a, keel = -0.17 + 0.62 * pow(c, 2.6) + 0.09 * d * d, q = (rail - y) / (rail - keel);
+                return q >= 1 ? -0.05 : 0.71 * (1 - 0.27 * a * a - pow(b, 2.5)) * (1 - 0.16 * saturate(q)) * pow(1 - pow(saturate(q), 2.4), 0.55);
+            }
+            // Metres from the nearest hull, below 0 inside of it.
+            float Beside(float2 p)
+            {
+                float least = 9;
+                for (int i = 0; i < _HullCount; i++)
+                {
+                    float2 d = p - _Hulls[i].xy; if (dot(d, d) > 9) continue; float s, c; sincos(_Hulls[i].z, s, c); float4 k = _Tilts[i];
+                    float x = d.x * c - d.y * s, z = d.x * s + d.y * c, y = -_Hulls[i].w, y1 = y * k.w - z * k.z; z = z * k.w + y * k.z; float x1 = x * k.y - y1 * k.x; y = y1 * k.y + x * k.x;
+                    least = min(least, max(abs(x1) - Half(clamp(z, -1.94, 1.94), y), abs(z + 0.01) - 1.945));
+                }
+                return least;
+            }
 
             struct V { float4 clip : SV_POSITION; float3 pos : TEXCOORD0; float4 screen : TEXCOORD1; };
             V vert(float4 p : POSITION)
@@ -49,18 +71,18 @@ Shader "Fishing/Water"
                     n += d / max(r * k, 0.02) * ring * min(1, _Rings[i].w) * 0.35;
                 }
                 // Two waves run away from the way of a swimmer to both sides, so that behind it they open like a V.
-                if (_TrailCount > 1 && all(abs(p - _TrailBox.xy) < _TrailBox.zw))
+                for (int k = 0; k < 3; k++) if (_TrailCount[k] > 1 && all(abs(p - _TrailBox[k].xy) < _TrailBox[k].zw))
                 {
-                    float least = 1e6, age = 0, much = 0; float2 off = 0;
-                    for (int j = 0; j < _TrailCount - 1; j++)
+                    float least = 1e6, age = 0, much = 0; float2 off = 0; int last = k * 16 + (int)_TrailCount[k] - 1;
+                    for (int j = k * 16; j < last; j++)
                     {
                         float2 a1 = _Trail[j].xy, ab = _Trail[j + 1].xy - a1; float h = saturate(dot(p - a1, ab) / max(dot(ab, ab), 1e-5)); float2 q = p - a1 - ab * h; float q2 = dot(q, q);
                         if (q2 < least) { least = q2; age = lerp(_Trail[j].z, _Trail[j + 1].z, h); much = lerp(_Trail[j].w, _Trail[j + 1].w, h); off = q; }
                     }
-                    float away = sqrt(least), front2 = 0.06 + age * 0.40, w2 = away - front2;
-                    float wave = sin(w2 * 17 + 0.6) * exp(-abs(w2) * (w2 > 0 ? 9 : 3.6)) * exp(-age * 0.42);
+                    float away = sqrt(least), front2 = (k > 0 ? 0.30 : 0.06) + age * 0.40, w2 = away - front2;
+                    float wave = k > 0 ? sin(w2 * 13 + 0.6) * exp(-abs(w2) * (w2 > 0 ? 8 : 2.6)) * exp(-age * 0.20) : sin(w2 * 17 + 0.6) * exp(-abs(w2) * (w2 > 0 ? 9 : 3.6)) * exp(-age * 0.42);   // A boat's are longer and last longer.
                     // The water between them is stirred in small, so that no large smooth piece of it mirrors the sun.
-                    float2 fine = SAMPLE_TEXTURE2D(_Waves, sampler_Waves, p * 1.3 + age * 0.05).xy * 2 - 1; float inside = smoothstep(0.1, -0.15, w2) * exp(-age * 0.7); churned = saturate((abs(wave) + inside) * 2) * much;
+                    float2 fine = SAMPLE_TEXTURE2D(_Waves, sampler_Waves, p * 1.3 + age * 0.05).xy * 2 - 1; float inside = smoothstep(0.1, -0.15, w2) * exp(-age * 0.7); churned = max(churned, saturate((abs(wave) + inside) * 2) * much);
                     n += (off / max(away, 0.03) * wave * 0.20 * (0.75 + 0.5 * fine.x) + fine * 0.10 * (abs(wave) + inside)) * much;
                 }
                 return n;
@@ -80,6 +102,8 @@ Shader "Fishing/Water"
 
             half4 frag(V i) : SV_Target
             {
+                // A boat keeps the water out: the edge of the hole lies inside its planks. Close to it the mirror picture may not come loose from it.
+                float hull = _HullCount > 0 ? Beside(i.pos.xz) : 9; clip(hull + 0.004); float near = 0.12 + 0.88 * saturate(hull * 1.4);
                 float3 toEye = _WorldSpaceCameraPos - i.pos; float dist = length(toEye); float3 view = toEye / dist;
                 float far = smoothstep(15, 90, dist);
                 float churned; float2 slope = Slope(i.pos.xz, far, churned);
@@ -100,7 +124,7 @@ Shader "Fishing/Water"
                 float3 up = float3(slope.x * 0.6, 1, slope.y * 0.6);
                 float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normalize(up), view)), 5);
                 // The mirror picture was taken left for right.
-                float2 shift = Held(slope * (0.5 + 0.6 * far), uv); float2 m = float2(1 - uv.x - shift.x, uv.y + shift.y);
+                float2 shift = Held(slope * (0.5 + 0.6 * far) * near, uv); float2 m = float2(1 - uv.x - shift.x, uv.y + shift.y);
                 float3 above = SAMPLE_TEXTURE2D(_Mirror, sampler_Mirror, 1 - abs(1 - abs(m))).rgb;   // Beyond its edge the picture goes on turned over, instead of in streaks.
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.pos), i.pos, half4(1, 1, 1, 1));

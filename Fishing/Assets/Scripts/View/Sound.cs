@@ -80,6 +80,7 @@ namespace Fishing.View
         public void Splash(Vector3 at, float size) => At(splash, at, Mathf.Clamp(0.12f + size * 0.6f, 0.1f, 1), Mathf.Clamp(1.5f - size * 0.5f, 0.7f, 1.6f)); public void Plop(Vector3 at, float loud) => At(plops[r.Pick(3)], at, loud, r.Range(0.9f, 1.15f));
         public void Whistle(Vector3 at) => At(whistle, at, 0.75f, r.Range(0.96f, 1.04f), 16); public void Flap(Vector3 at, float loud) => At(flap, at, loud, r.Range(0.8f, 1), 8);
         public void Snort(Vector3 at) => At(snort, at, 1, r.Range(0.92f, 1.05f), 12); public void Hoof(Vector3 at, float loud) => At(loud > 0.6f ? thud : hoof, at, loud, r.Range(0.9f, 1.2f), 4); public void Huff(Vector3 at) => At(huff, at, 0.8f, r.Range(0.9f, 1.1f), 5); public void Crunch(Vector3 at) => At(crunch, at, 0.45f, r.Range(0.85f, 1.15f), 3);
+        public void Blade(Vector3 at, float loud) => At(wades[r.Pick(wades.Length)], at, loud, r.Range(1.05f, 1.35f), 4); public void Lock(Vector3 at, float loud) => At(planks[r.Pick(planks.Length)], at, loud, r.Range(1.5f, 1.9f), 2.5f); public void Knock(Vector3 at, float loud) => At(planks[r.Pick(planks.Length)], at, loud, r.Range(0.62f, 0.75f), 5);
         public void Step(int on) { var set = on == 2 ? planks : on == 3 ? wades : steps; once.PlayOneShot(set[r.Pick(set.Length)], on == 2 ? 0.28f : on == 3 ? 0.3f : 0.2f); }
 
         public void Show(Game g, SkyView sky, float dt, float winding)

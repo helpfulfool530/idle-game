@@ -22,6 +22,7 @@ Shader "Fishing/Thing"
         _Glow ("Light of its own", Color) = (0,0,0,0)
         _Weave ("Cloth: folds, threads and a soft rim", Range(0,2)) = 0
         _Metal ("Polished metal, which mirrors the sky and the shore", Range(0,1)) = 0
+        _Dry ("Dry though it is lower than the lake, as inside a boat", Range(0,1)) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
     SubShader
@@ -35,7 +36,7 @@ Shader "Fishing/Thing"
         TEXTURE2D(_MaskTex); SAMPLER(sampler_MaskTex);
         CBUFFER_START(UnityPerMaterial)
             float4 _MainTex_ST, _Tint, _Glow;
-            float _Bump, _Rough, _Cut, _Thin, _Sway, _Flutter, _Vary, _Fade, _Round, _Fuller, _Paint, _Far, _Weave, _Metal;
+            float _Bump, _Rough, _Cut, _Thin, _Sway, _Flutter, _Vary, _Fade, _Round, _Fuller, _Paint, _Far, _Weave, _Metal, _Dry;
         CBUFFER_END
         struct A { float4 pos : POSITION; float3 n : NORMAL; float4 t : TANGENT; float2 uv : TEXCOORD0; float4 paint : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
         struct V { float4 clip : SV_POSITION; float2 uv : TEXCOORD0; float3 pos : TEXCOORD1; float3 n : TEXCOORD2; float4 t : TEXCOORD3; float vary : TEXCOORD4; float3 paint : TEXCOORD5; float gone : TEXCOORD6; };
@@ -101,7 +102,7 @@ Shader "Fishing/Thing"
                 }
                 float3 mask = SAMPLE_TEXTURE2D(_MaskTex, sampler_MaskTex, i.uv).rgb;
                 float wet = _Air.w * saturate(n.y + 0.4);
-                float3 col = LitBy(i.pos, n, view, c.rgb * (1 - 0.3 * wet), _Rough * mask.g * (1 - 0.5 * wet), mask.r, _Thin) + _Glow.rgb * c.rgb;
+                float3 lit = i.pos; lit.y = lerp(lit.y, max(lit.y, 0.001), _Dry); float3 col = LitBy(lit, n, view, c.rgb * (1 - 0.3 * wet), _Rough * mask.g * (1 - 0.5 * wet), mask.r, _Thin) + _Glow.rgb * c.rgb;
                 if (_Metal > 0)
                 {
                     float3 r = reflect(-view, n), sky = SkyAt(normalize(float3(r.x, max(r.y, 0.04), r.z)), false), shore = _GroundLight.rgb * 0.35;

@@ -57,8 +57,12 @@ namespace Fishing.View
             var f = FishPicture.Find(kind); Bones.Carry(In(middle), Way(ahead), Way(back), metres, t => f != null ? f.Girth(t, plump) : (-0.32f + 0.80f * t, 0, 0.05f + 0.07f * Mathf.Sin(t * 2.4f), 0.02f + 0.04f * Mathf.Sin(t * 2.4f)), shown);
         }
 
+        bool[] gone; int neck;
+        /// <summary>Draws in all that is above the belly, for the angler's own body, of which one sees the legs: the eyes are where the head would be, and the arms are drawn by themselves.</summary>
+        public void Headless() { gone = new bool[joints.Length]; neck = Bones.Of("spine04"); for (int i = 0; i < gone.Length; i++) { string n = joints[i].name; int p = Bones.Parent[i]; gone[i] = p >= 0 && gone[p] || n == "spine03"; if (gone[i]) joints[i].localScale = Vector3.zero; } }
+
         /// <summary>Gives the bones to the body. Comes after everything else in a frame.</summary>
-        public void Show() { for (int i = 0; i < joints.Length; i++) { var q = Bones.Turn[i]; joints[i].localPosition = RodView.U(Bones.At[i]); joints[i].localRotation = new Quaternion(q.X, q.Y, q.Z, q.W); } }
+        public void Show() { for (int i = 0; i < joints.Length; i++) { if (gone != null && gone[i]) { joints[i].localPosition = RodView.U(Bones.At[neck] + N3.Transform(new N3(0, 0.09f, -0.05f), Bones.Turn[neck])); continue; } var q = Bones.Turn[i]; joints[i].localPosition = RodView.U(Bones.At[i]); joints[i].localRotation = new Quaternion(q.X, q.Y, q.Z, q.W); } }
 
         static Model Find(string name)
         {

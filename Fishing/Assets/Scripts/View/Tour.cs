@@ -19,7 +19,7 @@ namespace Fishing.View
         /// <summary>The script itself keeps what it catches, so that no card stops it.</summary>
         public bool Plays => !cards && (fishing > 0 || playing > 0); bool cards;
         /// <summary>A drag with the mouse is being tried, so the game must listen to it.</summary>
-        public bool Drags { get; private set; } float raises; bool winds; float pulls; Camera peek; Vector3 peekAt; string peeked; int clicks; string bite; Vector2 tug, point; int tugs; float walks, every, until; string film; int films, filmed; float playing, played, far, late, most, least, seen, turnedFor, side = 1; string hand; Fight played_; float netting;
+        public bool Drags { get; private set; } float raises; bool winds; float pulls; Camera peek; Vector3 peekAt; string peeked; int clicks; string bite; Vector2 tug, point; int tugs; float walks, rows, every, until; Vector2 oars; bool pulls_; string film; int films, filmed; float playing, played, far, late, most, least, seen, turnedFor, side = 1; string hand; Fight played_; float netting;
 
         Tour(string file, string shots) { this.shots = shots; Directory.CreateDirectory(shots); foreach (var l in File.ReadAllLines(file)) { var t = l.Trim(); if (t.Length > 0 && t[0] != '#') steps.Add(t.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)); } }
 
@@ -45,6 +45,7 @@ namespace Fishing.View
             if (raises > 0) { raises -= real; Keys.Raise = true; Keys.Pull = winds; return dt; }
             if (clicks > 0) { clicks--; Mouse(clicks > 3 && clicks < 7); return dt; }
             if (pulls > 0) { pulls -= real; Keys.Pull = true; return dt; }
+            if (rows > 0) { rows -= dt; Keys.Move = oars; Keys.Run = pulls_; return dt; }
             if (walks > 0) { walks -= real; Keys.Move = new Vector2(0, 1); return dt; }
             if (left > 0) { left -= real; return dt; }
             if (fishing > 0) { fishing -= dt * speed; Fish(g, dt); if (fishing <= 0) { Debug.Log($"TOUR fished: caught {caught}, lost {lost}, keepnet {g.Save.Net.Count}, money {g.Save.Money:0.00}"); speed = 1; Time.timeScale = 1; } return dt; }
@@ -90,6 +91,9 @@ namespace Fishing.View
                 // Animals: goes to the next visit of one ("beast deer 40 1": 40 seconds into it, after one more), lets nobody disturb them ("alone 1"), looks from beside one ("watch otter 1 0.4 1 30": right, up, ahead, angle), turns to it ("aim osprey 17"), stands beside it ("near deer 4 1": right, ahead), and writes down where they are ("beasts").
                 case "beast": { var v = g.Wild.Next((Beast)Enum.Parse(typeof(Beast), s[1], true), (int)F(s, 3)); double to = v.From + F(s, 2) * Core.Sky.HoursPerSecond * g.World.Pace; g.World.Pass((float)(to - g.World.Hours)); g.World.Hours = to; Debug.Log($"TOUR {v.Kind} at {Core.Sky.Clock(to)}"); break; }
                 case "alone": g.Wild.Alone = F(s, 1, 1) > 0; break; case "watch": if (s.Length > 4) g.Wild.Look(s[1], new Vector3(F(s, 2), F(s, 3), F(s, 4)), F(s, 5, 30), false); else g.Wild.Look(null, default, 0, false); break; case "aim": g.Wild.Look(s.Length > 1 ? s[1] : null, default, F(s, 2), true); break; case "near": g.Wild.Stand(s[1], F(s, 2), F(s, 3)); break; case "beasts": Debug.Log("TOUR beasts: " + g.Wild.State()); break;
+                // The boat: "boat in" hires it and steps in, "boat at 10 -20 90" puts it out there with its bow to the east, "boat out", "boat home", "boat state"; "row 1 0 6" ahead for six seconds, "row 0 1 3 1" hard to the right; "anchor"; "windy 4" waits for a day with that much wind.
+                case "boat": Rowing(g, s); break; case "row": oars = new Vector2(F(s, 2), F(s, 1, 1)); rows = F(s, 3, 3); pulls_ = F(s, 4) > 0; break; case "anchor": Keys.Anchor = true; break; case "sounder": g.Save.Sounder = F(s, 1, 1) > 0; break;
+                case "windy": for (int i = 0; i < 24 * 40; i++) { float h = (float)Core.Sky.HourOfDay(g.World.Hours); if (h > 8 && h < 17 && g.World.Weather.Wind >= F(s, 1, 4) && g.World.Weather.Rain < 0.05f) break; g.World.Pass(1); } Debug.Log($"TOUR wind {g.World.Weather.Wind:0.0} m/s, {Core.Sky.Clock(g.World.Hours)}"); break;
                 case "without": g.Land.Without(s[1]); break; case "speed": Time.timeScale = F(s, 1, 1); break; case "brake": g.Save.Brake = F(s, 1, 0.45f); break; case "seed": seed = (int)F(s, 1, 5); break; case "fill": g.Trip.Reel.LineLeft = F(s, 1, g.Trip.Reel.Full); break;
                 // A whole fight in the hands of somebody: "low" never lifts the rod, "plain" looks at the fish and winds, "skilled" turns the look aside by so many degrees against a run and winds in the pauses. "friend" does as "plain", but leaves the net to somebody else.
                 case "play": hand = s[1]; far = F(s, 2, 45); playing = F(s, 3, 400); played = most = late = seen = turnedFor = 0; least = 999; played_ = g.Trip.Fight; break;
@@ -97,6 +101,18 @@ namespace Fishing.View
                 case "old": { var all = g.World.Shoals.All.FindAll(o => o.Old && o.Fish.Count > 0); var one = all[(int)F(s, 1) % all.Count]; g.World.Pass(Mathf.Repeat(one.Hour - (float)Core.Sky.HourOfDay(g.World.Hours), 24)); float want = F(s, 2, 30), best = 999, angle = 0; for (int i = 0; i < 720; i++) { var p = Lake.ShorePoint(i * Mathf.PI / 360); float e = Mathf.Abs(System.Numerics.Vector2.Distance(p, one.At) - want); if (e < best) { best = e; angle = i * Mathf.PI / 360; } } var d = Lake.ShorePoint(angle); d *= 1 + 1 / d.Length(); if (want == 0) d = Lake.DockStart + Lake.DockDir * 13.5f; g.Walker.Put(d.X, d.Y, Mathf.Atan2(one.At.X - d.X, one.At.Y - d.Y) * Mathf.Rad2Deg + F(s, 3), F(s, 4, 3)); g.RollIn = F(s, 5, 0.5f); g.Trip.SetClip = System.Numerics.Vector2.Distance(d, one.At); g.Save.Rig.Depth = Mathf.Min(one.Depth, Lake.Depth(one.At) - 0.05f); Debug.Log($"TOUR old {one.Kind.Id} {one.Fish[0]:0.00} kg {one.Where} at {one.At.X:0} {one.At.Y:0}, hour {one.Hour}, seen from {System.Numerics.Vector2.Distance(d, one.At):0} m, number {all.IndexOf(one)} of {all.Count}"); break; } case "fight": fishing = F(s, 1, 20); break; default: Debug.LogWarning("TOUR does not know " + s[0]); break;
             }
             return dt;
+        }
+
+        void Rowing(Game g, string[] s)
+        {
+            var b = g.Boat; if (b == null) { Debug.Log("TOUR there is no boat here"); return; } switch (s[1])
+            {
+                case "in": { g.Save.BoatDay = Core.Sky.Day(g.World.Hours); var d = Lake.DockStart + Lake.DockDir * (System.Numerics.Vector2.Dot(b.At - Lake.DockStart, Lake.DockDir)); if (b.Lies == Berth.Moored) g.Walker.Put(d.X, d.Y, b.Head * Mathf.Rad2Deg); Keys.Use = true; break; }
+                case "out": Keys.Use = true; break; case "home": g.Home(); break;
+                case "at": b.At = new System.Numerics.Vector2(F(s, 2), F(s, 3)); b.Head = F(s, 4) * Mathf.Deg2Rad; b.Speed = default; break;
+                case "look": g.Walker.Yaw = b.Head * Mathf.Rad2Deg + F(s, 2); g.Walker.Pitch = F(s, 3, 8); break;
+                default: { float worst = 0; foreach (var p in new[] { new Vector3(0.7f, 0.4f, 0.3f), new Vector3(0, 0.5f, 1.7f), new Vector3(-0.5f, -0.1f, -1.9f) }) worst = Mathf.Max(worst, Vector3.Distance(g.Rows.Root.TransformPoint(p), RodView.U(b.Out(RodView.N(p))))); Debug.Log($"TOUR boat {b.Lies} at {b.At.X:0.0} {b.At.Y:0.0}, bow {b.Head * Mathf.Rad2Deg:0}, {b.Speed.Length():0.00} m/s, anchor {b.Anchor}{(b.Bites ? " bites" : "")}, rope {b.Rope:0.0}, over {Lake.Depth(b.At):0.0} m, roll {b.Roll * Mathf.Rad2Deg:0.0}, pitch {b.Pitch * Mathf.Rad2Deg:0.0}, up {b.Heave * 100:0.0} cm; angler aboard {g.Aboard}, oars {g.Walker.Oars:0.0}; picture and model differ by {worst * 1000:0.0} mm"); break; }
+            }
         }
 
         void Mouse(bool down) { var m = UnityEngine.InputSystem.Mouse.current ?? UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Mouse>(); UnityEngine.InputSystem.InputSystem.QueueStateEvent(m, new UnityEngine.InputSystem.LowLevel.MouseState { position = point, buttons = (ushort)(down ? 1 : 0) }); }

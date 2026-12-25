@@ -47,8 +47,9 @@ namespace Fishing.View
             void Learn() { g.Lesson.Begin(); g.CloseMenu(); }
             if (fresh && !pause && !Lake.High) Line("Your first catch, step by step", Learn, true); Line(pause ? "Back to the lake" : S.Journal.Count > 0 ? "Go on fishing" : "Go fishing", () => g.CloseMenu(), !fresh || pause);
             if (lesson) Line("Stop the lesson", () => { g.Lesson.Stop(); g.CloseMenu(); }); else if ((!fresh || pause) && !Lake.High) Line("A first catch, step by step", Learn);
+            if (pause && g.Boat != null && g.Boat.Lies != Berth.Moored) Line("Back to the dock with the boat", () => { g.Home(); g.CloseMenu(); g.Hud.Say("You and the boat are back at the dock."); });
             Line("Fish with friends", () => Open(Page.Friends)); Line("Settings", () => Open(Page.Settings));
-            Ui.Label(box, tl, 46, y - 22, 530, 260, "W A S D   Walk,  Shift to run\nLeft button   Hold and release to cast. Hold to wind in\nRight button   Strike, and raise the rod in a fight\nWheel   Friction brake, or the winding speed of a lure\nX / Z   Hook deeper or shallower      R   Rod rest\nSpace   Landing net      G   Groundbait\nV   Look closer      F   Head lamp\nT   Tackle    J   Journal    M   Depth map    E   Hut", 20, Ui.Quiet).lineSpacing = 1.18f;
+            Ui.Label(box, tl, 46, y - 22, 530, 260, "W A S D   Walk, or row the boat,  Shift faster\nLeft button   Hold and release to cast. Hold to wind in\nRight button   Strike, and raise the rod in a fight\nWheel   Friction brake, or the winding speed of a lure\nX / Z   Hook deeper or shallower      R   Rod rest\nSpace   Landing net      G   Groundbait\nV   Look closer      F   Head lamp\nT   Tackle    J   Journal    M   Depth map\nE   Hut, and into the boat or out of it    Q   Anchor", 20, Ui.Quiet).lineSpacing = 1.18f;
             Ui.Press(box, bl, 44, 40, 532, 48, "Save and leave the game", () => g.Quit());
         }
 
@@ -144,8 +145,8 @@ namespace Fishing.View
 
         void Hut()
         {
-            Sheet(1360, 860, Lake.High ? "The packer's tent" : "The hut", $"{Units.Money(S.Money)} in the tin.  At the lodge you are {Standing.All[Standing.Of(S)].Called}"); Shut(); int rank = Standing.Of(S); string[] tabs = { "Sell fish", "Bait and hooks", "Lines and floats", "Lures and weights", "Rods and reels", "Repairs", "Rest and travel" };
-            for (int i = 0; i < tabs.Length; i++) { int k = i; Ui.Press(box, tl, 40 + i * 184, -122, 177, 44, tabs[i], () => { tab = k; note = ""; Draw(); g.Sound.Click(); }, tab == i, true, 19); }
+            Sheet(1360, 860, Lake.High ? "The packer's tent" : "The hut", $"{Units.Money(S.Money)} in the tin.  At the lodge you are {Standing.All[Standing.Of(S)].Called}"); Shut(); int rank = Standing.Of(S); string[] tabs = { "Sell fish", "Bait and hooks", "Lines and floats", "Lures and weights", "Rods and reels", "Repairs", "Rest and travel", "The boat" }; int many = Lake.High ? 7 : 8; if (tab >= many) tab = 0; float broad = 1288f / many;
+            for (int i = 0; i < many; i++) { int k = i; Ui.Press(box, tl, 40 + i * broad, -122, broad - 7, 44, tabs[i], () => { tab = k; note = ""; Draw(); g.Sound.Click(); }, tab == i, true, many == 8 ? 18 : 19); }
             float x = 40, y = -190; if (note != "") Ui.Label(box, bl, 44, 26, 1200, 30, note, 21, Ui.Gold);
             void Next(float h) { y -= h; if (y < -760) { y = -190; x += 648; } }
             void Good(string id, string title, string about, float price, Action buy, string word)
@@ -161,11 +162,27 @@ namespace Fishing.View
                     foreach (var r in S.Rods) { var k = r; if (r.Broken) { Good(r.Id, r.Kind.Name, "Broken. A new tip section is spliced in.", 4 + r.Kind.Price * 0.35f, () => { k.Broken = false; k.Blank = Mathf.Min(0.95f, k.Blank + 0.15f); }, "Splice"); continue; } Good(r.Id, r.Kind.Name, $"Guides {Wear(r.Guides)}. Blank {Wear(r.Blank)}, for good.", r.MendPrice, () => k.Guides = 0, "Mend"); }
                     // The reels stand beside the rods. When there are more rods than one row down has room for, they follow below them.
                     if (S.Rods.Count <= 8) { x = 688; y = -190; } foreach (var r in S.Reels) { var k = r; Good(r.Id, r.Kind.Name, $"{(r.Broken ? "Broken gears. " : "")}Gears {Wear(r.Gears)}, brake {Wear(r.Brake)}, grease {Wear(r.Grease)}.", r.MendPrice, () => { k.Gears = k.Bearings = k.Brake = k.Grease = 0; k.Broken = false; }, "Service"); } break;
+                case 7: Rowing(rank); break;
                 default:
                     Ui.Label(box, tl, 44, -196, 900, 90, $"It is {Sky.Clock(g.World.Hours)}. Sleep or wait by the stove, and the {(Lake.High ? "tarn" : "lake")} goes on without you.", 23, Ui.Paper); float hour = (float)Sky.HourOfDay(g.World.Hours); var until = new[] { ("First light", 5.2f), ("Morning", 8), ("Noon", 12), ("Afternoon", 16), ("Evening", 19.2f), ("Night", 22.5f) };
                     for (int i = 0; i < until.Length; i++) { var (name, h) = until[i]; float wait = Mathf.Repeat(h - hour, 24); if (wait < 0.3f) wait += 24; Ui.Press(box, tl, 44 + i % 3 * 300, -260 - i / 3 * 86, 284, 72, $"{name}, {Sky.Clock(h)}", () => { g.Rest(wait); Draw(); }); }
                     Trail(); break;
             }
+        }
+
+        /// <summary>The lodge's boats: hired for a day, or bought, and the echo sounder for them.</summary>
+        void Rowing(int rank)
+        {
+            float y = -186; string locked = $"The lodge gives this to {Standing.All[Standing.ForBoat].Called}. See Standing in the journal (J).", hired = "It lies on the left side of the dock. Step in with E."; if (g.Company.On && g.Company.Me > 0) hired = $"Yours lies {(g.Company.Me % 2 == 0 ? "on the left" : "on the right")} side of the dock. Step in with E.";
+            void One(string picture, string title, string about, string state, Color colour, string press, bool can, Func<bool> buy)
+            {
+                var p = Ui.Panel(box, tl, 40, y, 1280, 196, Ui.Row); Goods.Show(p.transform, tl, 14, -14, 252, 168, picture); Ui.Label(p.transform, tl, 290, -16, 640, 36, title, 26, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(p.transform, tl, 290, -54, 630, 100, about, 19, Ui.Paper).lineSpacing = 1.1f; Ui.Label(p.transform, bl, 290, 12, 630, 30, state, 18, colour, TextAnchor.LowerLeft);
+                Ui.Press(p.transform, rm, -24, 0, 300, 58, press, () => { if (!buy()) return; g.Store(); Draw(); g.Sound.Coin(); }, can, can, 21); y -= 206;
+            }
+            bool far = rank < Standing.ForBoat, today = S.BoatDay == Sky.Day(g.World.Hours) && !S.OwnBoat;
+            One("boat", "A rowing boat for today", "Twelve feet of cedar, two oars and an anchor on ten metres of rope. It takes you to deep water that no cast from the bank reaches, and to the old fish that live there. It must be back by midnight.", S.OwnBoat ? "You have a boat of your own." : today ? hired : far ? locked : "Paid by the day.", far && !S.OwnBoat ? Ui.Gold : today ? Ui.Good : Ui.Quiet, S.OwnBoat ? "Not needed" : today ? "Hired until midnight" : $"Hire it, {Units.Money(Save.Hire)}", !far && !today && !S.OwnBoat && S.Money + 0.001f >= Save.Hire, () => S.HireBoat(g.World.Hours));
+            One("boat_own", "A boat of your own", "The same boat, and it is yours on every day of the summer. It has its place at the dock, and no rent is ever due again.", S.OwnBoat ? hired : far ? locked : $"It has paid for itself after {Mathf.CeilToInt(Save.BoatCosts / Save.Hire)} days on the water.", S.OwnBoat ? Ui.Good : far ? Ui.Gold : Ui.Quiet, S.OwnBoat ? "Yours" : $"Buy it, {Units.Money(Save.BoatCosts)}", !far && !S.OwnBoat && S.Money + 0.001f >= Save.BoatCosts, () => S.BuyBoat());
+            One("sounder", "Echo sounder", "A small screen at the bow of the boat, hired or your own. It shows how deep the water under you is, how hard the bed, and the arches of what swims there. It never says which fish they are.", S.Sounder ? "It is fitted whenever you go out." : far ? locked : "", S.Sounder ? Ui.Good : Ui.Gold, S.Sounder ? "Yours" : $"Buy it, {Units.Money(Save.SounderCosts)}", !far && !S.Sounder && S.Money + 0.001f >= Save.SounderCosts, () => S.BuySounder());
         }
 
         /// <summary>The way to the other water. The pass is paid once.</summary>
@@ -288,6 +305,7 @@ namespace Fishing.View
             void Name(string s, float x, float z) { var p = At(x, z); if (wide) p.y = Mathf.Clamp(p.y, -MapHigh / 2f + 22, MapHigh / 2f - 22); if (!In(p, 20)) return; var t = Ui.Shadowed(Ui.Label(m, mid, p.x, p.y, 260, 30, s, 21, Ui.Paper, TextAnchor.MiddleCenter, Ui.Slant)); float room = MapWide / 2f - t.preferredWidth / 2 - 10; t.rectTransform.anchoredPosition = new Vector2(Mathf.Clamp(p.x, -room, room), p.y); }
             if (Lake.High) { void By(string s, float angle, float off) { var p = Lake.ShorePoint(angle); p *= 1 + off / p.Length(); Name(s, p.X, p.Y); } By("The Wall", 1.5f, 5); By("Gravel fan", 3.05f, 5); By("Wet meadow", -0.5f, 5); By("The Granite", -1.35f, 9); Name("Tent", g.Land.Hut.x, g.Land.Hut.z); }
             else { var bay = Lake.ShorePoint(3.14f); var cliff = Lake.ShorePoint(1.45f); var creek = Lake.ShorePoint(0.1f); Name("Lily Bay", bay.X * 1.13f, bay.Y); Name("The Cliffs", cliff.X, cliff.Y * 1.16f); Name("Creek mouth", creek.X * 1.17f, creek.Y); if (wide) Name("Dock", Lake.DockStart.X - 11, Lake.DockStart.Y - 1); Name("Hut", g.Land.Hut.x, g.Land.Hut.z); }
+            if (g.Boat != null && !g.Aboard) { var p = At(g.Boat.At.X, g.Boat.At.Y); if (In(p, 8)) { var hull = Ui.Panel(m, mid, p.x, p.y, 8, 22, new Color(0.62f, 0.42f, 0.22f)); hull.rectTransform.localRotation = Quaternion.Euler(0, 0, -g.Boat.Head * Mathf.Rad2Deg); } }
             foreach (var f in S.Net.Where(f => f.Class >= 2)) { var p = At(f.X, f.Z); if (In(p, 6)) Ui.Panel(m, mid, p.x, p.y, 10, 10, Ui.Gold); }
             if (g.Trip.Doing == Doing.Waiting) { var p = At(g.Trip.Float.X, g.Trip.Float.Z); if (In(p, 8)) { Ui.Panel(m, mid, p.x, p.y, 16, 16, Color.white); Ui.Panel(m, mid, p.x, p.y, 10, 10, Ui.Float); } }
             var here = At(me.X, me.Y); if (In(here, 8)) { var mark = Ui.Panel(m, mid, here.x, here.y, 17, 17, Color.white); Ui.Panel(mark.transform, mid, 0, 0, 11, 11, Ui.Float); var tip = Ui.Panel(mark.transform, new Vector2(0.5f, 0), 0, 9, 5, 24, Color.white, false); tip.rectTransform.pivot = new Vector2(0.5f, 0); mark.rectTransform.localRotation = Quaternion.Euler(0, 0, -g.Walker.Yaw); }

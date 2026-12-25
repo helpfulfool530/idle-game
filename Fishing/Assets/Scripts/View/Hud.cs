@@ -9,7 +9,7 @@ namespace Fishing.View
     /// <summary>What is shown while fishing: the hour and weather, the tackle, the load on its weakest part, and messages.</summary>
     public sealed class Hud
     {
-        public readonly RectTransform Root; readonly Text clock, sky, tackle, keys, say, thought, part, brake, power, state; readonly Image strip, load, loadBack, powerFill, powerBack, brakeFill, brakeBack, dot; readonly RectTransform fight, cast; readonly Queue<(string, Color, float)> waiting = new Queue<(string, Color, float)>(); float left, thoughtLeft, shown; public readonly LossView Loss;
+        public readonly RectTransform Root; readonly Text clock, sky, tackle, keys, say, thought, part, brake, power, state; readonly Image strip, load, loadBack, powerFill, powerBack, brakeFill, brakeBack, dot; readonly RectTransform fight, cast; readonly RectTransform echo; readonly Text depth; readonly Queue<(string, Color, float)> waiting = new Queue<(string, Color, float)>(); float left, thoughtLeft, shown; public readonly LossView Loss;
         static readonly Vector2 tl = new Vector2(0, 1), tr = new Vector2(1, 1), bl = new Vector2(0, 0), br = new Vector2(1, 0), low = new Vector2(0.5f, 0), mid = new Vector2(0.5f, 0.5f);
 
         public Hud()
@@ -24,8 +24,13 @@ namespace Fishing.View
             loadBack = Ui.Panel(fight, low, 0, 62, 560, 20, new Color(0, 0, 0, 0.55f)); load = Ui.Panel(loadBack.transform, new Vector2(0, 0.5f), 3, 0, 0, 14, Ui.Good, false); part = Ui.Shadowed(Ui.Label(fight, low, 0, 86, 560, 28, "", 21, Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold));
             brakeBack = Ui.Panel(fight, low, 0, 34, 560, 10, new Color(0, 0, 0, 0.55f)); brakeFill = Ui.Panel(brakeBack.transform, new Vector2(0, 0.5f), 2, 0, 0, 6, new Color(0.62f, 0.74f, 0.80f), false); brake = Ui.Shadowed(Ui.Label(fight, low, 0, 4, 560, 26, "", 19, Ui.Paper, TextAnchor.MiddleCenter));
 
+            echo = Ui.Place(new GameObject("echo"), r, tr, -34, -30, 344, 294); Ui.Panel(echo, tr, 0, 0, 344, 294, new Color(0.03f, 0.045f, 0.05f, 0.86f)); { var g = new GameObject("echoes"); Ui.Place(g, echo, new Vector2(0.5f, 1), 0, -10, 324, 238); sounds = g.AddComponent<RawImage>(); sounds.raycastTarget = false; } depth = Ui.Label(echo, low, 0, 9, 324, 30, "", 21, Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold); echo.gameObject.SetActive(false);
             Loss = new LossView(r); cast = Ui.Place(new GameObject("cast"), r, mid, 0, -120, 300, 60); powerBack = Ui.Panel(cast, mid, 0, 0, 260, 14, new Color(0, 0, 0, 0.55f)); powerFill = Ui.Panel(powerBack.transform, new Vector2(0, 0.5f), 3, 0, 0, 8, Ui.Float, false); power = Ui.Shadowed(Ui.Label(cast, mid, 0, -24, 260, 26, "", 20, Ui.Paper, TextAnchor.MiddleCenter));
         }
+
+        readonly RawImage sounds;
+        /// <summary>The echo sounder, while the angler sits in the boat.</summary>
+        void Echo(Game g) { bool on = g.Aboard && g.Save.Sounder && !Loss.Open && g.Menu.Now != Page.Catch; if (echo.gameObject.activeSelf != on) echo.gameObject.SetActive(on); if (!on) return; sounds.texture = g.Echoes.Picture; var e = g.Ping; depth.text = e.Deep < 0.45f ? "Too shallow for an echo" : $"{Units.Deep(e.Deep)} deep, {Sounder.Ground(e.Hard)} bed{(e.Plants > 0.5f ? ", plants" : "")}"; }
 
         public void Say(string text, Color? c = null, float seconds = 4) { if (string.IsNullOrEmpty(text) || say.text == text && left > 0) return; waiting.Enqueue((text, c ?? Ui.Paper, seconds)); if (waiting.Count > 3) waiting.Dequeue(); if (left > 1.2f) left = 1.2f; }
         /// <summary>Something that cannot wait for its turn.</summary>
@@ -55,7 +60,7 @@ namespace Fishing.View
                 string rig = t.Way == Way.Spin ? $"{(t.LostHook ? "No lure" : t.Rig.Lure.Name)}, {s.Has(t.Rig.LureId)} more\nWinding speed {s.Winding * 10:0} of 10\n" + (wet && Helps.Words.On ? $"{Runs(t)}, {(t.Down < 0.045f ? "on the surface" : Units.Deep(t.Down) + " deep")}\n" : "") : t.Way == Way.Bottom ? $"{hook}\n{(t.LostFloat ? "No weight" : t.Rig.Sinker.Name)}{(t.Rig.Sinker.Feeds && !wet ? t.Filled ? ", filled" : ", empty" : "")}\n" : $"{hook}\nHook {Units.Deep(s.Rig.Depth)} deep\n";
                 tackle.text = $"{rig}Brake {Mathf.RoundToInt(s.Brake * 100)}%, slips at {Units.Pull(s.Reels[s.Reel].MaxBrake * s.Brake)}\n" + (t.Settled ? $"Lake bed {Units.Deep(Mathf.Round(Lake.Depth(t.Float.X, t.Float.Z) * 13) / 13)} deep here\n" : "") + (t.Doing == Doing.Waiting || t.Doing == Doing.Fighting ? $"Line out {Units.Far(t.LineOut)}" : $"Keepnet {s.Net.Count} of {Save.NetHolds},  {Units.Money(s.Money)}");
                 var board = g.Company.Board; if (board != null) { var best = board.Best; sky.text += best == null ? $"\nHeaviest fish of the day: {Units.Money(board.Prize)}" : $"\nHeaviest today: {(best.Id == g.Company.Me ? "you" : best.Name)}, {Species.All[best.Kind].Name.ToLowerInvariant()}, {Units.Weight(best.Heaviest)}"; } string friend = g.Company.NetFor; if (friend != null && left < 0.5f) Now($"Space   Net {friend}'s fish", Ui.Gold, 0.6f);
-                keys.text = Helps.Keys.On ? List(g) : ""; dot.enabled = t.Doing == Doing.Ready || t.Doing == Doing.Waiting;
+                Echo(g); keys.text = Helps.Keys.On ? List(g) : ""; dot.enabled = t.Doing == Doing.Ready || t.Doing == Doing.Waiting;
             }
             bool on = t.Doing == Doing.Fighting; if (fight.gameObject.activeSelf != on) fight.gameObject.SetActive(on);
             Loss.Step(dt, t.Doing == Doing.Casting || on); if (on)
@@ -81,19 +86,20 @@ namespace Fishing.View
 
         static string List(Game g)
         {
-            var way = g.Trip.Way; if (way == Way.Spin) switch (g.Trip.Doing)
+            if (g.AtOars) return "W / S   Row ahead or back\nA / D   Turn\nShift   Pull hard\nQ   Anchor\nLeft button   Take the rod\nE   Step ashore";
+            var way = g.Trip.Way; string first = g.NearHut ? "E   Enter the hut\n" : g.NearBoat ? "E   Step into the boat\n" : g.Aboard ? $"W A S D   Row    Q   Anchor{(g.Boat.Anchor == Core.Anchor.Up ? "" : " up")}    E   Step ashore\n" : ""; if (way == Way.Spin) switch (g.Trip.Doing)
             {
-                case Doing.Ready: return (g.NearHut ? "E   Enter the hut\n" : "") + "Hold and release left button   Cast\nWheel   Winding speed\nT   Other lures and rods    M   Depth map\nH   Hide these hints";
+                case Doing.Ready: return first + "Hold and release left button   Cast\nWheel   Winding speed\nT   Other lures and rods    M   Depth map\nH   Hide these hints";
                 case Doing.Waiting: return "Wait a little   Let the lure sink\nLeft button   Wind it in, and stop now and then\nRight button   Jerk the lure, and strike at a bite\nWheel   Winding speed    Shift   Fastest";
             }
             if (way == Way.Bottom) switch (g.Trip.Doing)
             {
-                case Doing.Ready: return (g.NearHut ? "E   Enter the hut\n" : "") + "Hold and release left button   Cast\nT   Tackle    M   Depth map    G   Groundbait\nH   Hide these hints";
-                case Doing.Waiting: return "Watch the tip of the rod\nRight button   Strike, when it bends and stays bent\nLeft button   Hold to wind in\nR   Put the rod on its rest, or take it up";
+                case Doing.Ready: return first + "Hold and release left button   Cast\nT   Tackle    M   Depth map    G   Groundbait\nH   Hide these hints";
+                case Doing.Waiting: return "Watch the tip of the rod\nRight button   Strike, when it bends and stays bent\nLeft button   Hold to wind in\nR   Put the rod on its rest, or take it up" + (g.Aboard ? "\nQ   Anchor" : "");
             }
             switch (g.Trip.Doing)
             {
-                case Doing.Ready: return (g.NearHut ? "E   Enter the hut\n" : "") + "Hold and release left button   Cast\nX / Z   Hook deeper / shallower\nT   Tackle    M   Depth map    G   Groundbait\nH   Hide these hints";
+                case Doing.Ready: return first + "Hold and release left button   Cast\nX / Z   Hook deeper / shallower\nT   Tackle    M   Depth map    G   Groundbait\nH   Hide these hints";
                 case Doing.Waiting: return "Right button   Strike, when the float goes under\nLeft button   Hold to wind in, all the way for the next cast\nV   Look closer    M   Depth map";
                 case Doing.Fighting: return "Left button   Wind in, while it rests\nRight button   Raise the rod\nLook to one side   Turn a running fish\nWheel   Tighten or loosen the brake\nSpace   Net, once it is spent";
                 default: return "";

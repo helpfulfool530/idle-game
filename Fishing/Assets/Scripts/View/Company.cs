@@ -58,6 +58,10 @@ namespace Fishing.View
         /// <summary>Where the friends stand.</summary>
         public void Stand(List<System.Numerics.Vector2> all) { if (party == null || party.Now != Party.State.Open) return; foreach (var m in party.Mates) if (m.Now.Kind != 255 || m.Now.Feet != default) all.Add(new System.Numerics.Vector2(m.Now.Feet.X, m.Now.Feet.Z)); }
 
+        readonly List<Boat> boats = new List<Boat>();
+        /// <summary>All boats on this lake, the angler's own first.</summary>
+        public List<Boat> Boats { get { boats.Clear(); if (g.Boat != null) boats.Add(g.Boat); foreach (var v in seen) if (v.Boat != null) boats.Add(v.Boat); return boats; } }
+
         string helper;
         /// <summary>A friend beside whose fish this angler stands with a net.</summary>
         Mate Near() { var me = g.Walker.Feet; return party?.Mates.Find(m => m.Now.Doing == Doing.Fighting && m.Now.Weak && new Vector2(m.Now.Fish.X - me.x, m.Now.Fish.Z - me.z).magnitude < Fight.NetReach); }
@@ -67,13 +71,14 @@ namespace Fishing.View
         public void Step(float dt)
         {
             if (party == null) return; var t = g.Trip; var pose = new Stance { Feet = RodView.N(g.Walker.Feet), Yaw = g.Walker.Yaw, Pitch = g.Walker.Pitch, Raised = g.Rod.Raised, Back = g.Rod.Back, Rod = (byte)System.Array.FindIndex(Shop.Rods, r => r.Id == t.Rod.Id), Bobber = (byte)System.Array.FindIndex(Shop.Floats, f => f.Id == t.Rig.FloatId), Lamp = g.Lamp, Rests = g.Rod.Rested, Stand = RodView.N(g.Rod.RestAt), StandYaw = g.Rod.RestTurn.eulerAngles.y, Doing = t.Doing, Float = t.Float, Dip = t.Dip, Tilt = t.Tilt, LineOut = t.LineOut, Kind = 255 };
+            if (g.Boat != null) { var b = g.Boat; pose.Boat = b.Lies; pose.BoatAt = b.At; pose.BoatHead = b.Head; pose.Oars = new System.Numerics.Vector4(b.Swing[0], b.Dip[0], b.Swing[1], b.Dip[1]); pose.AtOars = g.AtOars; pose.Anchored = b.Anchor != Anchor.Up; pose.AnchorAt = b.AnchorAt; }
             if (t.Doing == Doing.Fighting && t.Fight != null) { pose.Kind = (byte)System.Array.IndexOf(Species.All, t.Fight.Kind); pose.Weight = t.Fight.Weight; pose.Pull = t.Fight.Pull; pose.Fish = t.Fight.At; pose.Weak = t.Fight.Weak; } else if (t.InHand != null) { pose.Kind = (byte)System.Array.IndexOf(Species.All, t.InHand.Species); pose.Weight = t.InHand.Weight; pose.Fish = t.Hook; }
             var was = party.Now; party.Step(dt, pose); while (party.News.Count > 0) g.Hud.Say(party.News.Dequeue(), Ui.Gold, 5); while (party.Due.Count > 0) { g.Save.Money += party.Due.Dequeue(); g.Sound.Coin(); g.Store(); }
             while (party.Nets.Count > 0) { byte id = party.Nets.Dequeue(); var who = party.Mates.Find(m => m.Id == id); if (who != null && t.Helped(who.Now.Feet)) { helper = who.Name; g.Hud.Say($"{who.Name} has netted your fish", Ui.Good); } }
             if (was == Party.State.Joining && party.Now == Party.State.Open) { own = g.World; g.Move(party.World); }
             if (party.Now == Party.State.Closed) { Trouble = party.Trouble; string why = Trouble; Leave(); if (why != null) g.Hud.Say(why, Ui.Bad, 7); return; }
             for (int i = seen.Count - 1; i >= 0; i--) if (!party.Mates.Contains(seen[i].Who)) { seen[i].Gone(); seen.RemoveAt(i); }
-            foreach (var m in party.Mates) if (!seen.Exists(v => v.Who == m)) seen.Add(new MateView(m, labels)); foreach (var v in seen) if (v.Who.Now.Rod < Shop.Rods.Length) v.Show(dt, g.Eye, g.Water, g.Sound);
+            foreach (var m in party.Mates) if (!seen.Exists(v => v.Who == m)) seen.Add(new MateView(m, labels)); foreach (var v in seen) if (v.Who.Now.Rod < Shop.Rods.Length) v.Show(dt, g);
         }
     }
 }
