@@ -14,5 +14,6 @@ rm -rf "$work/build/WebGL"
 nice -n 10 flatpak run --command="$unity" com.unity.UnityHub -batchmode -nographics -quit -projectPath "$work" \
   -buildTarget WebGL -executeMethod BuildScript.BuildWebGL -logFile "$here/build.log" || { grep -E 'error CS|Error|Exception' "$here/build.log" | head -20; exit 1; }
 [ -f "$work/build/WebGL/WebGL/index.html" ] || { echo "No build came out; see $here/build.log"; exit 1; }
+"$repo/Tools/stamp.sh" "$work/build/WebGL/WebGL"
 echo "Built $work/build/WebGL/WebGL"
 [ "${1:-}" = serve ] && exec python3 -m http.server 8765 --bind 127.0.0.1 -d "$work/build/WebGL/WebGL" || true

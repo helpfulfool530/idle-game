@@ -84,6 +84,10 @@ jobs:
     needs: [build, packs]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the revision is the number of commits
+          sparse-checkout: Tools
       - uses: actions/download-artifact@v8
         with:
           name: silvae-webgl
@@ -92,6 +96,9 @@ jobs:
         with:
           name: packs-webgl
           path: site/packs
+      # Written here and not by Unity, because the packet game often comes from the cache.
+      - name: Write the version on both loading pages
+        run: Tools/stamp.sh site site/packs
 
       - uses: actions/configure-pages@v6
         if: github.ref == 'refs/heads/main'
