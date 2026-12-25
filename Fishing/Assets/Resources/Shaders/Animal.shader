@@ -53,7 +53,7 @@ Shader "Fishing/Animal"
             half4 frag(V i, bool front : SV_IsFrontFace) : SV_Target
             {
                 clip(Grain(i.clip.xy) - _Gone * 1.001 + 0.0005 * step(_Gone, 0));
-                float3 view = normalize(_WorldSpaceCameraPos - i.pos), n = normalize(i.n), f = normalize(i.flow + 1e-4); float smooth_ = i.more.x, far = distance(_WorldSpaceCameraPos, i.pos), alpha = 1; float3 c = i.c.rgb; float rough = 0.78;
+                float3 view = normalize(_WorldSpaceCameraPos - i.pos), n = i.n / max(1e-3, length(i.n)), f = normalize(i.flow + 1e-4); float smooth_ = saturate(i.more.x), far = distance(_WorldSpaceCameraPos, i.pos), alpha = 1; float3 c = max(0, i.c.rgb); float rough = 0.78;
                 if (i.more.w > 0.5) { float edge; c = Feather(i, front, edge); if (!front) n = -n; rough = 0.62; c *= 0.85 + 0.3 * Hair(float3(i.rest.x * 0.5, i.rest.y * 0.15 + i.rest.x * 0.3, i.c.b * 7)); }
                 else
                 {
@@ -68,10 +68,11 @@ Shader "Fishing/Animal"
                 }
                 float3 col = LitBy(i.pos, n, view, c, rough, i.more.y, i.more.z * float3(1.5, 0.8, 0.55));
                 // Hair against the light shines at its edge, wet hair and eyes mirror the sky.
-                Light sun = GetMainLight(TransformWorldToShadowCoord(i.pos), i.pos, half4(1, 1, 1, 1)); float rim = pow(1 - saturate(dot(n, view)), 3); float gloss = saturate(smooth_ + _Wet * 0.5);
+                Light sun = GetMainLight(TransformWorldToShadowCoord(i.pos), i.pos, half4(1, 1, 1, 1)); float rim = pow(1 - saturate(dot(n, view)), 3); float gloss = saturate(smooth_ + _Wet * 0.30);
                 if (i.more.w < 0.5) col += c * (sun.color * sun.shadowAttenuation * pow(saturate(dot(-view, sun.direction)), 3) * 0.9 + SkyLight(n) * 0.35) * rim * i.more.y;
-                float3 m = reflect(-view, n); m.y = abs(m.y) + 0.02; float edge2 = 0.03 + 0.6 * pow(1 - saturate(dot(n, view)), 5); if (gloss > 0.01 && i.pos.y > -0.02) { float3 h = normalize(sun.direction + view); col += gloss * (SkyAt(normalize(m), false) * edge2 + sun.color * sun.shadowAttenuation * pow(saturate(dot(n, h)), lerp(90, 900, smooth_)) * lerp(0.35, 3, smooth_)); }
-                return half4(InAir(col, i.pos), alpha);
+                float3 m = reflect(-view, n); m.y = abs(m.y) + 0.02; float edge2 = 0.03 + 0.6 * pow(1 - saturate(dot(n, view)), 5); if (gloss > 0.01 && i.pos.y > -0.02) { float3 h = normalize(sun.direction + view); col += gloss * (SkyAt(normalize(m), false) * edge2 + sun.color * sun.shadowAttenuation * pow(saturate(dot(n, h)), lerp(36, 900, smooth_)) * lerp(0.13, 3, smooth_ * smooth_ * smooth_)); }
+                // At the edge of a thin thing, as a whisker, the numbers between its corners can go astray. One such point would shine as a star.
+                return half4(InAir(min(max(col, 0), 24), i.pos), alpha);
             }
             ENDHLSL
         }

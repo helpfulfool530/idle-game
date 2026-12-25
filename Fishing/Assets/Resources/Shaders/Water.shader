@@ -21,6 +21,8 @@ Shader "Fishing/Water"
             float4 _Rings[24]; int _RingCount;
             // Where floats stand in the water.
             float4 _Floats[4]; int _FloatCount;
+            // The way of a swimming animal, the newest point first: xy place, z seconds since, w strength. And the box around it: xy its middle, zw half its size.
+            float4 _Trail[16], _TrailBox; int _TrailCount;
 
             struct V { float4 clip : SV_POSITION; float3 pos : TEXCOORD0; float4 screen : TEXCOORD1; };
             V vert(float4 p : POSITION)
@@ -28,8 +30,9 @@ Shader "Fishing/Water"
                 V o; o.pos = TransformObjectToWorld(p.xyz); o.clip = TransformWorldToHClip(o.pos); o.screen = ComputeScreenPos(o.clip); return o;
             }
 
-            float2 Slope(float2 p, float far)
+            float2 Slope(float2 p, float far, out float churned)
             {
+                churned = 0;
                 float t = _WindNow.w; float2 w = _WindNow.xy; float s = _WindNow.z;
                 // Calm streaks lie between the ruffled water.
                 float ruffled = smoothstep(0.32, 0.72, SAMPLE_TEXTURE2D(_Noise, sampler_Noise, p * 0.006 + w * t * 0.002).r + s * 0.55 - 0.12);
@@ -44,6 +47,21 @@ Shader "Fishing/Water"
                     if (r > front + 0.4) continue;
                     float ring = sin((r - front) * 21) * exp(-abs(r - front) * 3.2) * exp(-_Rings[i].z * 0.9 / k) / (1 + r * 0.7);
                     n += d / max(r * k, 0.02) * ring * min(1, _Rings[i].w) * 0.35;
+                }
+                // Two waves run away from the way of a swimmer to both sides, so that behind it they open like a V.
+                if (_TrailCount > 1 && all(abs(p - _TrailBox.xy) < _TrailBox.zw))
+                {
+                    float least = 1e6, age = 0, much = 0; float2 off = 0;
+                    for (int j = 0; j < _TrailCount - 1; j++)
+                    {
+                        float2 a1 = _Trail[j].xy, ab = _Trail[j + 1].xy - a1; float h = saturate(dot(p - a1, ab) / max(dot(ab, ab), 1e-5)); float2 q = p - a1 - ab * h; float q2 = dot(q, q);
+                        if (q2 < least) { least = q2; age = lerp(_Trail[j].z, _Trail[j + 1].z, h); much = lerp(_Trail[j].w, _Trail[j + 1].w, h); off = q; }
+                    }
+                    float away = sqrt(least), front2 = 0.06 + age * 0.40, w2 = away - front2;
+                    float wave = sin(w2 * 17 + 0.6) * exp(-abs(w2) * (w2 > 0 ? 9 : 3.6)) * exp(-age * 0.42);
+                    // The water between them is stirred in small, so that no large smooth piece of it mirrors the sun.
+                    float2 fine = SAMPLE_TEXTURE2D(_Waves, sampler_Waves, p * 1.3 + age * 0.05).xy * 2 - 1; float inside = smoothstep(0.1, -0.15, w2) * exp(-age * 0.7); churned = saturate((abs(wave) + inside) * 2) * much;
+                    n += (off / max(away, 0.03) * wave * 0.20 * (0.75 + 0.5 * fine.x) + fine * 0.10 * (abs(wave) + inside)) * much;
                 }
                 return n;
             }
@@ -64,7 +82,7 @@ Shader "Fishing/Water"
             {
                 float3 toEye = _WorldSpaceCameraPos - i.pos; float dist = length(toEye); float3 view = toEye / dist;
                 float far = smoothstep(15, 90, dist);
-                float2 slope = Slope(i.pos.xz, far);
+                float churned; float2 slope = Slope(i.pos.xz, far, churned);
                 float3 n = normalize(float3(slope.x, 1, slope.y));
                 float2 uv = i.screen.xy / i.screen.w; float here = i.screen.w;
 
@@ -87,7 +105,7 @@ Shader "Fishing/Water"
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.pos), i.pos, half4(1, 1, 1, 1));
                 float3 h = normalize(sun.direction + view);
-                float3 glint = sun.color * sun.shadowAttenuation * pow(saturate(dot(n, h)), 900) * 26 * (1 - _Clouds.x * 0.8);
+                float3 glint = sun.color * sun.shadowAttenuation * pow(saturate(dot(n, h)), 900) * 26 * (1 - _Clouds.x * 0.8) * (1 - 0.8 * churned);
                 glint += _LampLight.rgb * pow(saturate(dot(n, normalize(normalize(_LampPos.xyz - i.pos) + view))), 400) * 0.4;
 
                 float3 c = lerp(below, above, fresnel) + glint * (0.05 + fresnel);

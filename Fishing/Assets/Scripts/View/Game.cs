@@ -10,7 +10,7 @@ namespace Fishing.View
     /// <summary>Puts the lake, the angler and the screens together, and runs them.</summary>
     public sealed class Game : MonoBehaviour
     {
-        public Save Save; public World World; public Trip Trip; public Landscape Land; public SkyView Sky; public WaterView Water; public FishView Fish; public RodView Rod; public Walker Walker; public Hud Hud; public Menu Menu; public Sound Sound; public Camera Eye; public Company Company; public Lesson Lesson; public bool Lamp => lamp;
+        public Save Save; public World World; public Trip Trip; public Landscape Land; public SkyView Sky; public WaterView Water; public FishView Fish; public RodView Rod; public Walker Walker; public Hud Hud; public Menu Menu; public Sound Sound; public Camera Eye; public Company Company; public Lesson Lesson; public Wildlife Wild; public bool Lamp => lamp;
         /// <summary>The last catch was the heaviest of its kind, and what the lodge paid for reading its mark.</summary>
         public bool Record; public float Read; public int Look = 1; public Tour Tour;
         public bool NearHut => Vector3.Distance(Walker.Feet, Land.Door) < 3.2f;
@@ -30,7 +30,7 @@ namespace Fishing.View
             foreach (var c in FindObjectsByType<Camera>(FindObjectsSortMode.None)) Destroy(c.gameObject);
             var g = new GameObject("eye") { tag = "MainCamera" }; Eye = g.AddComponent<Camera>(); g.AddComponent<AudioListener>(); Eye.nearClipPlane = 0.06f; Eye.farClipPlane = 2200; Eye.clearFlags = CameraClearFlags.SolidColor; Eye.backgroundColor = Color.black; Eye.allowHDR = true; Eye.allowMSAA = true;
             var more = g.AddComponent<UniversalAdditionalCameraData>(); more.renderPostProcessing = true; more.requiresDepthOption = CameraOverrideOption.On; more.requiresColorOption = CameraOverrideOption.On; more.antialiasing = AntialiasingMode.None; more.dithering = true;
-            Land = new Landscape(); Sky = new SkyView(Eye); Water = new WaterView(Eye); FishMaker.Ready(); foreach (var n in Person.Folk) Person.Ready(n); Fish = new FishView(); Rod = new RodView(); Walker = new Walker(Eye, Land); Sound = new Sound(g.transform); Hud = new Hud(); Company = new Company(this); Menu = new Menu(this); Lesson = new Lesson(this); Drops(); Quality(PlayerPrefs.GetInt("look", 1));
+            Land = new Landscape(); Sky = new SkyView(Eye); Water = new WaterView(Eye); FishMaker.Ready(); foreach (var n in Person.Folk) Person.Ready(n); Fish = new FishView(); Rod = new RodView(); Walker = new Walker(Eye, Land); Sound = new Sound(g.transform); Hud = new Hud(); Company = new Company(this); Menu = new Menu(this); Lesson = new Lesson(this); Wild = new Wildlife(this); Drops(); Quality(PlayerPrefs.GetInt("look", 1));
             ball = Landscape.Still("feed", Grow.Rock(5).Meshes[0], Art.Plain(new Color(0.36f, 0.25f, 0.14f), 0.95f), null); ball.transform.localScale = Vector3.one * 0.035f; ball.SetActive(false);
             if (Tour != null) { Helps.Keep = false; foreach (var h in Helps.All) h.On = true; } if (Tour == null) Menu.Open(Page.Title); Walker.Go(default, 0.01f, false); Cursors();
         }
@@ -100,7 +100,7 @@ namespace Fishing.View
             if (!still) World.Step(dt); int day = Core.Sky.Day(World.Hours); if (day != Save.OrderDay && !Company.Away) { Save.DayBegins(day); World.Shoals.Return(Save.Tags, World.Hours); Hud.Say("A new day. The lodge kitchen has new orders.", Ui.Gold); }
             if (Menu.Now == Page.None) Tidings(dt);
 
-            Walker.Go(k, dt, Trip.Doing == Doing.Fighting); if (Walker.Step > 0) Sound.Step(Walker.Step); if (k.Lamp) { lamp = !lamp; Sky.Lamp(lamp); Sound.Click(); }
+            Walker.Go(k, dt, Trip.Doing == Doing.Fighting); if (Walker.Step > 0) Sound.Step(Walker.Step); Wild.Show(still ? 0 : dt); if (k.Lamp) { lamp = !lamp; Sky.Lamp(lamp); Sound.Click(); }
             if (k.Pull == false) armed = true; k = AtRest(k); bool spin = Trip.Way == Way.Spin;
             if (k.Wheel != 0 && spin && Trip.Doing != Doing.Fighting) { Save.Winding = Mathf.Clamp(Mathf.Round((Save.Winding + k.Wheel * 0.1f) * 10) / 10, 0.1f, 1); Hud.Now($"Winding speed {Save.Winding * 10:0} of 10", Ui.Paper, 1.2f); Sound.Click(); }
             else if (k.Wheel != 0) { Save.Brake = Mathf.Clamp01(Mathf.Round((Save.Brake + k.Wheel * 0.05f) * 20) / 20); Save.Brake = Mathf.Max(0.05f, Save.Brake); Sound.Click(); }
@@ -111,7 +111,7 @@ namespace Fishing.View
             var hands = new Hands { Tip = RodView.N(Rod.Tip), Axis = RodView.N(Rod.Axis), Feet = RodView.N(Rod.Rested ? Rod.Stand : Walker.Feet), Wind = wind, Brake = Save.Brake, Strike = k.RaiseDown && Trip.Doing == Doing.Waiting, Net = k.Net && Trip.Doing == Doing.Fighting }; if (hands.Strike) Sound.Strike();
             if (!still) Trip.Step(dt, hands); if (k.BackIn && Trip.Doing == Doing.Waiting) Trip.BackIn(); Listen(); Feed(k, dt); if (k.Net && Trip.Doing != Doing.Fighting) Company.Net();
 
-            Rod.Show(dt, Trip, Eye, wind); Rings(dt); Fish.Show(Trip, Eye.transform.position, dt); Hold(dt); Sky.Show(World, Eye.transform, dt); if (Trip.Way == Way.Float && (Trip.Doing == Doing.Waiting || Trip.Doing == Doing.Fighting)) Water.Float(Trip.Doing == Doing.Fighting ? Rod.Bob : RodView.U(Trip.Float)); Water.Show(dt); Company.Step(dt); Land.Draw(Eye.transform.position, Sky.Night); Hud.Root.gameObject.SetActive(Menu.Now == Page.None || Menu.Now == Page.Catch); Lesson.Step(dt); Hud.Show(this, dt, casting); Sound.Show(this, Sky, dt, wind);
+            Rod.Show(dt, Trip, Eye, wind); Rings(dt); Fish.Show(Trip, Eye.transform.position, dt); Hold(dt); Sky.Show(World, Eye.transform, dt); if (Trip.Way == Way.Float && (Trip.Doing == Doing.Waiting || Trip.Doing == Doing.Fighting)) Water.Float(Trip.Doing == Doing.Fighting ? Rod.Bob : RodView.U(Trip.Float)); Water.Show(dt); Company.Step(dt); Land.Draw(Eye.transform.position, Sky.Night); Hud.Root.gameObject.SetActive((Menu.Now == Page.None || Menu.Now == Page.Catch) && !Wild.Watched); Lesson.Step(dt); Hud.Show(this, dt, casting); Sound.Show(this, Sky, dt, wind);
             if (Trip.Way == Way.Bottom && Trip.Biting && (ringing -= dt) < 0) { ringing = 0.7f; Sound.Bell(Rod.BentTip, 0.8f); }
             if (Trip.Doing == Doing.Waiting && Trip.Quiet > (spin ? 50 : 30)) { quiet -= dt; if (quiet < 0) { quiet = 45; if (Helps.Thoughts.On && !Lesson.On) Hud.Think(Trip.Clue()); } } else quiet = 0;
             storeIn -= dt; if (storeIn < 0) Store();
@@ -271,11 +271,17 @@ namespace Fishing.View
 
         void Drops()
         {
-            var g = new GameObject("spray"); drops = g.AddComponent<ParticleSystem>(); drops.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); var m = drops.main; m.loop = false; m.playOnAwake = false; m.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.75f); m.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.03f); m.gravityModifier = 1; m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = 400; m.startColor = new Color(1, 1, 1, 0.55f); var e = drops.emission; e.enabled = false;
-            var s = drops.shape; s.shapeType = ParticleSystemShapeType.Cone; s.angle = 24; s.radius = 0.05f; g.transform.rotation = Quaternion.LookRotation(Vector3.up); var l = g.GetComponent<ParticleSystemRenderer>(); l.sharedMaterial = Art.Line(new Color(0.9f, 0.94f, 0.96f, 0.7f)); l.renderMode = ParticleSystemRenderMode.Stretch; l.velocityScale = 0.02f; l.lengthScale = 1; l.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var g = new GameObject("spray"); drops = g.AddComponent<ParticleSystem>(); drops.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); var m = drops.main; m.loop = false; m.playOnAwake = false; m.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.75f); m.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.03f); m.gravityModifier = 1; m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = 700; m.startColor = new Color(1, 1, 1, 0.7f); var e = drops.emission; e.enabled = false;
+            var s = drops.shape; s.shapeType = ParticleSystemShapeType.Cone; s.angle = 24; s.radius = 0.05f; g.transform.rotation = Quaternion.LookRotation(Vector3.up); var l = g.GetComponent<ParticleSystemRenderer>(); l.sharedMaterial = Art.Line(new Color(0.9f, 0.94f, 0.96f, 0.95f)); l.sharedMaterial.SetFloat("_Soft", 1); l.renderMode = ParticleSystemRenderMode.Stretch; l.velocityScale = 0.02f; l.lengthScale = 1; l.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
-        void Spray(Vector3 at, int n, float speed, float large = 1) { drops.transform.position = at; var m = drops.main; m.startSize = new ParticleSystem.MinMaxCurve(0.008f * large, 0.03f * large); m.startSpeed = new ParticleSystem.MinMaxCurve(speed * 0.5f, speed * 1.5f); drops.Emit(n); }
+        public void Spray(Vector3 at, int n, float speed, float large = 1) { drops.transform.position = at; var m = drops.main; m.startSize = new ParticleSystem.MinMaxCurve(0.008f * large, 0.03f * large); m.startSpeed = new ParticleSystem.MinMaxCurve(speed * 0.5f, speed * 1.5f); drops.Emit(n); }
+
+        /// <summary>Something heavy falls into the water: a crown of drops, and white water in the middle of it.</summary>
+        public void Plunge(Vector3 at, float large)
+        {
+            Spray(at, 170, 2.6f, large); Spray(at, 60, 4.4f, large * 0.8f); for (int i = 0; i < 90; i++) { var off = UnityEngine.Random.insideUnitCircle; drops.Emit(new ParticleSystem.EmitParams { position = at + new Vector3(off.x, 0.05f, off.y) * 0.45f, velocity = new Vector3(off.x * 1.5f, UnityEngine.Random.Range(1.2f, 4.2f) * (1.2f - off.magnitude), off.y * 1.5f), startSize = UnityEngine.Random.Range(0.07f, 0.24f), startLifetime = UnityEngine.Random.Range(0.35f, 0.85f), startColor = new Color(1, 1, 1, UnityEngine.Random.Range(0.05f, 0.20f)) }, 1); }
+        }
 
         /// <summary>A picture of one kind of fish for the journal, taken by a small camera high above the lake. The small ones, for lists, are kept, so that several can stand on one page.</summary>
         public Texture Portrait(string kind, bool small = false)

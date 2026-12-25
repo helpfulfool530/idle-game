@@ -55,6 +55,9 @@ namespace Fishing.View
         /// <summary>Gives fish from the keepnet to the common order, the small ones first, until it is filled. Returns how many.</summary>
         public int Give(Save s) { int n = 0; float left = Board == null || Board.Full ? 0 : Board.Wanted - Board.Given; foreach (var c in s.Net.Where(c => Board != null && Board.Takes(c.Kind)).OrderBy(c => c.Weight).ToList()) { if (left <= 0.0005f) break; s.Net.Remove(c); party.Give(c.Species, c.Weight); left -= c.Weight; n++; } if (n > 0) s.Delivered++; return n; }
 
+        /// <summary>Where the friends stand.</summary>
+        public void Stand(List<System.Numerics.Vector2> all) { if (party == null || party.Now != Party.State.Open) return; foreach (var m in party.Mates) if (m.Now.Kind != 255 || m.Now.Feet != default) all.Add(new System.Numerics.Vector2(m.Now.Feet.X, m.Now.Feet.Z)); }
+
         string helper;
         /// <summary>A friend beside whose fish this angler stands with a net.</summary>
         Mate Near() { var me = g.Walker.Feet; return party?.Mates.Find(m => m.Now.Doing == Doing.Fighting && m.Now.Weak && new Vector2(m.Now.Fish.X - me.x, m.Now.Fish.Z - me.z).magnitude < Fight.NetReach); }

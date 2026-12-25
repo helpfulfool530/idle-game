@@ -42,6 +42,9 @@ namespace Fishing.View
             return d * Mathf.Min(1, l.Flat);
         }
 
+        /// <summary>Where the skin is, from a place inside on in this direction: for an eye, which must lie in it and not below it.</summary>
+        public Vector3 Skin(Vector3 from, Vector3 way) { var all = new int[lumps.Count]; for (int i = 0; i < all.Length; i++) all[i] = i; way = way.normalized; float far = 0; for (int k = 0; k < 60; k++) far += Mathf.Max(0.0002f, -Field(from + way * far, all, all.Length) * 0.7f) * (Field(from + way * far, all, all.Length) < 0 ? 1 : 0); return from + way * far; }
+
         float Field(Vector3 q, int[] some, int count)
         {
             float d = 1e3f; for (int i = 0; i < count; i++) { var l = lumps[some[i]]; float e = Far(l, q); if (l.Hole) { float g = Mathf.Max(l.Soft - Mathf.Abs(-d - e), 0) / l.Soft; d = -(Mathf.Min(-d, e) - g * g * l.Soft * 0.25f); continue; } float h = Mathf.Max(l.Soft - Mathf.Abs(d - e), 0) / l.Soft; d = Mathf.Min(d, e) - h * h * l.Soft * 0.25f; }

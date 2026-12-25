@@ -31,8 +31,24 @@ namespace Fishing.View
         /// <summary>A float stands here in this frame. Its mirror picture must not come loose from it, however the water ripples.</summary>
         public void Float(Vector3 at) { if (floating < floats.Length) floats[floating++] = new Vector4(at.x, at.z, 0, 0); }
 
+        readonly Vector4[] trail = new Vector4[16]; int trails;
+        /// <summary>Something swims here and draws two long waves behind it, as an otter does. Strength 0 while it is under water.</summary>
+        public void Wake(Vector3 at, float strength)
+        {
+            var now = new Vector4(at.x, at.z, 0, strength); if (trails < 2) { for (int i = 0; i < 2; i++) trail[i] = now; trails = 2; return; }
+            // The first point goes with it; every half metre one is left behind.
+            trail[0] = now; if (new Vector2(trail[1].x - at.x, trail[1].y - at.z).magnitude < 0.5f) return; for (int i = Mathf.Min(trails, trail.Length - 1); i > 0; i--) trail[i] = trail[i - 1]; trails = Mathf.Min(trails + 1, trail.Length);
+        }
+
+        void Trails(float dt)
+        {
+            for (int i = 1; i < trails; i++) trail[i].z += dt; while (trails > 0 && trail[trails - 1].z > 7) trails--; float most = 0; Vector2 lo = Vector2.one * 1e6f, hi = -lo; for (int i = 0; i < trails; i++) { most = Mathf.Max(most, trail[i].w); lo = Vector2.Min(lo, trail[i]); hi = Vector2.Max(hi, trail[i]); }
+            var mid = (lo + hi) / 2; water.SetVectorArray("_Trail", trail); water.SetInt("_TrailCount", most > 0.01f ? trails : 0); water.SetVector("_TrailBox", new Vector4(mid.x, mid.y, (hi.x - lo.x) / 2 + 3.6f, (hi.y - lo.y) / 2 + 3.6f));
+        }
+
         public void Show(float dt)
         {
+            Trails(dt);
             water.SetVectorArray("_Floats", floats); water.SetInt("_FloatCount", floating); floating = 0;
             for (int i = rings.Count - 1; i >= 0; i--) { var r = rings[i]; r.z += dt; if (r.z > 5 * Mathf.Max(1, r.w)) rings.RemoveAt(i); else rings[i] = r; }
             for (int i = 0; i < rings.Count; i++) sent[i] = rings[i];

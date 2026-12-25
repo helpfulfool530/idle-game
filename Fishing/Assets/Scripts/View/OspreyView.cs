@@ -118,12 +118,12 @@ namespace Fishing.View
             amp = Mathf.Lerp(amp, m.Beat, ease(5)); phase += dt * 6.2832f * (2.2f + .5f * amp + 1.0f * m.Hang); damp = m.Wet > .5f ? 1 : Mathf.MoveTowards(damp, 0, dt * (m.Shake > .1f ? .3f : .02f));
 
             // ---- the body ----
-            float want = Mathf.Lerp(climb * .55f + 3, 47, m.Hang); want = Mathf.Lerp(want, Mathf.Lerp(climb, -18, m.Feet), Mathf.Clamp01(m.Tuck * 1.6f)); want = Mathf.Lerp(want, 14, m.Wet); pitch = Mathf.Lerp(pitch, want, ease(m.Tuck > .1f ? 9 : 3.5f)); var turn = Quaternion.Euler(-pitch, m.Yaw * Mathf.Rad2Deg, -m.Bank * Mathf.Rad2Deg + m.Shake * 26 * Mathf.Sin(time * 58)); float s = Mathf.Sin(phase), c = Mathf.Cos(phase);
+            float want = Mathf.Lerp(climb * .55f + 3, 47, m.Hang); want = Mathf.Lerp(want, Mathf.Lerp(climb, -18, m.Feet), Mathf.Clamp01(m.Tuck * 1.6f)); want = Mathf.Lerp(want, 24, m.Wet); pitch = Mathf.Lerp(pitch, want, ease(m.Tuck > .1f ? 9 : 3.5f)); var turn = Quaternion.Euler(-pitch, m.Yaw * Mathf.Rad2Deg, -m.Bank * Mathf.Rad2Deg + m.Shake * 26 * Mathf.Sin(time * 58)); float s = Mathf.Sin(phase), c = Mathf.Cos(phase);
             body.At.SetPositionAndRotation(V(m.At.X, m.At.Y, m.At.Z) + turn * V(0, -.022f * amp * s, 0), turn); void Put(int bone, Vector3 a, Vector3 b) => body.Set(bone, a, b, Above(b - a));
 
             // ---- the wings: down spread wide, up half closed, the hand always a little late ----
             float calm = 1 - amp, late = Mathf.Sin(phase - .95f), big = amp * Mathf.Lerp(.52f, .78f, m.Hang), f = .13f + amp * .34f * Mathf.Max(0, c); f = Mathf.Lerp(f, .76f, m.Tuck); f = Mathf.Lerp(f, .42f, m.Wet * calm); fold = Mathf.Lerp(fold, f, ease(16));
-            lift = Mathf.Lerp(lift, Mathf.Lerp(.13f * calm + .10f * amp, .34f + .45f * m.Feet, m.Tuck) + .2f * m.Wet, ease(9)); droop = Mathf.Lerp(droop, Mathf.Lerp(-.27f * calm - .06f * amp, -.10f, m.Tuck), ease(9)); Wing(wing, fold, lift + big * s, lift + droop + big * (1.12f * late), -.16f * amp * c, .03f - .42f * amp * c, .10f + .13f * calm * (1 - m.Tuck) - .16f * amp * c);
+            lift = Mathf.Lerp(lift, Mathf.Lerp(.13f * calm + .10f * amp, .34f + .45f * m.Feet, m.Tuck) + .12f * m.Wet, ease(9)); droop = Mathf.Lerp(droop, Mathf.Lerp(-.27f * calm - .06f * amp, -.10f, m.Tuck), ease(9)); Wing(wing, fold, lift + big * s, lift + droop + big * (1.12f * late), -.16f * amp * c, .03f - .42f * amp * c, .10f + .13f * calm * (1 - m.Tuck) - .16f * amp * c);
             for (int i = 0; i < wing.Length; i++) { body.Set(Bone(i, 1), wing[i].A, wing[i].B, wing[i].Up); var w = Of(wing[i], -1); body.Set(Bone(i, -1), w.A, w.B, w.Up); }
 
             // ---- the tail and the head, which stays level and looks down for fish ----
