@@ -895,7 +895,7 @@ namespace LiberSeminum
                         break;
                     case FxKind.Leaves:
                         for (int i = 0; i < 5; i++) near.Toss("leaf_fall", crown, new Vector2(UnityEngine.Random.Range(-120, 120), UnityEngine.Random.Range(-200, 0)), 1.5f, 22, 1, new Color(0.95f, 0.6f, 0.2f));
-                        near.Say(Scribe.Number(fx.Amount) + " laid by", crown, Quill.Gold, 26, 2.4f);
+                        near.Say(Scribe.Number(fx.Amount), crown, Quill.Gold, 26, 2.4f); // laid by, as the words of the season tell
                         break;
                     case FxKind.Scorch:
                         for (int i = 1; i <= 3; i++) near.Puff("glow", at + new Vector2(fx.Amount * i * 130, -40), 0.5f + 0.15f * i, 60, 210, new Color(1, 0.45f, 0.1f, 0.95f));

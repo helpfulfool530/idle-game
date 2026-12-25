@@ -39,16 +39,16 @@ namespace LiberSeminum
             Reach("gold", "Have six gilded trees standing at once.", 6, f => Count(f, p => p.gilt)),
             Reach("guests", "Have helpers living in twelve trees at once.", 12, Guests),
             Reach("crowd", "Drive off 350 creatures.", 350, f => f.S.felled),
-            new Wish { Id = "full", Text = "Fill all twenty-one places before the first great beast comes.", Kept = f => f.S.season == 0 && !f.S.bossOut && Count(f, p => true) == Field.Plots, Broken = f => f.S.season > 0 || f.S.bossOut, Shows = f => Of(Count(f, p => true), Field.Plots) },
+            new Wish { Id = "full", Text = "Fill all places before the first great beast comes.", Kept = f => f.S.season == 0 && !f.S.bossOut && Count(f, p => true) == Field.Plots, Broken = f => f.S.season > 0 || f.S.bossOut, Shows = f => Of(Count(f, p => true), Field.Plots) },
             Reach("shade", "Have five trees standing in shade that like it.", 5, f => { int n = 0; for (int p = 0; p < Field.Plots; p++) if (!f.S.plots[p].Empty && Card.All[f.S.plots[p].card].LovesShade && f.Shaded(p)) n++; return n; }, 0, 1),
             Reach("green", "Have seven evergreen trees standing at once.", 7, f => Count(f, p => Card.All[p.card].Evergreen), 1),
             Keep("nolost", "Come to winter with no more than fourteen trees eaten.", f => f.S.eaten > 14, f => f.S.eaten + " eaten"),
-            Keep("pine", "Come to winter without a single bite out of the First Pine.", f => f.S.pineLow < 0.999),
+            Keep("pine", "Come to winter with the First Pine never bitten.", f => f.S.pineLow < 0.999),
             Keep("alone", "Come to winter with helpers in no more than three trees.", f => Guests(f) > 3, f => Guests(f) + " of 3"),
             Keep("frugal", "Come to winter with no more than " + Frugal + " packets opened.", f => f.S.opened > Frugal, f => f.S.opened + " opened"),
             Keep("noaxe", "Come to winter without felling a tree to make room.", f => f.S.axed > 0),
             new Wish { Id = "swift", Text = "Drive off any great beast within 24 seconds.", Kept = f => f.S.swiftest > 0 && f.S.swiftest <= 24, Shows = f => f.S.swiftest > 0 ? "best so far " + (int)Math.Ceiling(f.S.swiftest) + " seconds" : "none yet" },
-            Reach("elderkinds", "Have two Ancient trees each of seven kinds standing at once.", 7, f => Some(f, 2, 3), 1, 1),
+            Reach("elderkinds", "Have two Ancient trees each of seven kinds at once.", 7, f => Some(f, 2, 3), 1, 1),
         };
 
         static readonly Dictionary<string, string> shorts = new Dictionary<string, string>
@@ -65,7 +65,7 @@ namespace LiberSeminum
             ["shade"] = "trees glad of shade",
             ["green"] = "evergreen trees",
             ["nolost"] = "no more than 14 trees eaten",
-            ["pine"] = "no bite out of the First Pine",
+            ["pine"] = "the First Pine never bitten",
             ["alone"] = "no more than 3 trees with a helper",
             ["frugal"] = "no more than " + Frugal + " packets",
             ["noaxe"] = "no tree felled",
