@@ -27,7 +27,7 @@ namespace Fishing.Core
         {
             if (water < 0 || water >= Names.Length) water = 0; if (water == Water) return; Water = water;
             if (High) { var t = Tarn.Stand(); DockStart = t.Start; DockDir = t.Way; DockLength = t.Long; } else { DockDir = new Vector2(0.12f, 0.9928f); DockStart = ShorePoint(-1.35f) - DockDir * 2.5f; DockLength = 15; }
-            Snags = MakeSnags(); Haunts = MakeHaunts();
+            Snags = MakeSnags(); Trunks = Array.ConvertAll(Snags, TrunkOf); Wood = MakeWood(); Haunts = MakeHaunts();
         }
 
         /// <summary>Side of the square of land that is drawn, with the lake in the middle.</summary>
@@ -43,6 +43,27 @@ namespace Fishing.Core
 
         /// <summary>Drowned trees. Fish hide beside them, and a hooked one will try to reach them.</summary>
         public static Vector3[] Snags { get; private set; }
+
+        /// <summary>How each of them lies: the trunk, from the foot on the side of the bank to the tip, which stands up toward the open water, and its branches.</summary>
+        public struct Trunk { public Vector3 Foot, Mid, Tip; public (Vector3 From, Vector3 To)[] Twigs; }
+        public static Trunk[] Trunks { get; private set; }
+        /// <summary>What of them comes near enough to the surface to stop a boat, as points close to each other.</summary>
+        public static Vector2[] Wood { get; private set; }
+
+        static Trunk TrunkOf(Vector3 s)
+        {
+            var r = new Rand((ulong)(long)(s.X * 1000) ^ (ulong)(long)(s.Z * 7000)); var o = Vector3.Normalize(new Vector3(-s.X, 0, -s.Z)); var side = new Vector3(-o.Z, 0, o.X); var foot = new Vector3(s.X, 0, s.Z) - o * 3; foot.Y = Ground(foot.X, foot.Z) + 0.1f;
+            var tip = new Vector3(s.X, 0, s.Z) + o * 3.4f; tip.Y = Ground(tip.X, tip.Z) + r.Range(0.4f, 1.6f); var t = new Trunk { Foot = foot, Tip = tip, Mid = (foot + tip) / 2 + side * r.Range(-0.4f, 0.4f), Twigs = new (Vector3, Vector3)[7] };
+            for (int i = 0; i < 7; i++) { var p = Vector3.Lerp(foot, tip, r.Range(0.25f, 0.95f)); t.Twigs[i] = (p, p + Vector3.Normalize(side * r.Range(-1, 1) + new Vector3(0, r.Range(0.1f, 1), 0) + o * 0.5f) * r.Range(0.5f, 1.5f)); } return t;
+        }
+
+        static Vector2[] MakeWood()
+        {
+            var list = new List<Vector2>(); void Add(Vector3 a, Vector3 b) { int n = (int)Math.Ceiling(Vector3.Distance(a, b) / 0.12f); for (int i = 0; i <= n; i++) { var p = Vector3.Lerp(a, b, i / (float)n); if (p.Y > -0.3f && p.Y < 0.7f) list.Add(new Vector2(p.X, p.Z)); } }
+            foreach (var t in Trunks) { Add(t.Foot, t.Mid); Add(t.Mid, t.Tip); foreach (var (from, to) in t.Twigs) Add(from, to); }
+            // The outer posts of the dock, whose corners might else come between two planks of a hull.
+            if (!High) foreach (int s in new[] { -1, 1 }) list.Add(DockStart + DockDir * (DockLength + 0.05f) + new Vector2(DockDir.Y, -DockDir.X) * (s * (DockWidth / 2 + 0.08f))); return list.ToArray();
+        }
 
         public static float ShoreRadius(float angle) => High ? Tarn.ShoreRadius(angle) :
             92 + 22 * (float)Math.Cos(2 * angle) + 8 * (float)Math.Sin(3 * angle + 0.6f) + 4.5f * (float)Math.Sin(5 * angle + 1.9f) + 1.6f * (float)Math.Sin(13 * angle);
@@ -137,7 +158,7 @@ namespace Fishing.Core
         /// <summary>A place where a large fish may live, and how anglers would speak of it.</summary>
         public struct Haunt { public Vector2 At; public string Where; }
 
-        /// <summary>The drowned trees, the cliffs, the creek mouth, the lilies of the bay: all within a cast of the shore.</summary>
+        /// <summary>The drowned trees, the cliffs, the creek mouth, the lilies of the bay: all within a cast of the shore. And a few places far out, which only a boat or a heavy lead reaches.</summary>
         public static Haunt[] Haunts { get; private set; }
 
         static Haunt[] MakeHaunts()
@@ -150,8 +171,11 @@ namespace Fishing.Core
             foreach (float a in new[] { 1.15f, 1.45f, 1.75f }) { Off(a, 7, "under the cliffs"); Off(a, 15, "off the cliffs, where it is deep"); }
             Off(0.1f, 9, "at the creek mouth"); Off(-0.02f, 16, "off the creek mouth"); Off(0.24f, 15, "off the creek mouth");
             foreach (float a in new[] { 2.7f, 3.0f, 3.3f, 3.6f }) { Off(a, 12, "in Lily Bay"); Off(a, 19, "at the outer edge of Lily Bay"); }
+            foreach (var (x, z, where) in new[] { (2f, 27f, "far out, off the cliffs"), (32f, 9f, "far out in the east, where the lake bed falls away"), (-33f, 9f, "far out, where Lily Bay drops into the deep"), (0f, 6f, "over the deepest part of the lake"), (9f, -16f, "far out, straight off the dock") }) list.Add(new Haunt { At = new Vector2(x, z), Where = where });
             return list.ToArray();
         }
+        /// <summary>Too far out for an angler on the bank with a float or a lure.</summary>
+        public static bool FarOut(Vector2 p) => FromShore(p.X, p.Y) < -27;
 
         public static Bottom BottomAt(float x, float z)
         {

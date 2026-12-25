@@ -58,6 +58,8 @@ namespace Fishing.Core
         public readonly List<Moment> Log = new List<Moment>(); float logged; public float Grip => grip;
         /// <summary>The brake as it was set last.</summary>
         public float Brake;
+        /// <summary>The angler sits in a boat: a fish may be straight below, and near although it is deep.</summary>
+        public bool Afloat;
 
         Vector3 aim, course; float effort = 1, moodLeft, tick; bool pausing;
         float highest, hardest; bool sawn;
@@ -126,7 +128,7 @@ namespace Fishing.Core
             // The brake holds until its setting is passed. A worn one sticks and lets go in jerks.
             float hold = reel.MaxBrake * brake * G * (1 + reel.Brake * 0.35f * (float)Math.Sin(Seconds * 31));
             // Close to the angler, a hand on the spool gives line long before anything breaks: nobody hoists a fish out by the leader.
-            float beside = LineOut / rod.Kind.Length; if (beside < 3 && At.Y > -2.5f) hold = Math.Min(hold, (0.5f + 0.4f * M.Clamp01((beside - 1.6f) / 1.4f)) * G * Math.Min(Math.Min(leader.Strength * 0.92f, hook.Strength), Math.Min(Math.Min(rod.Load, reel.Load), Math.Min(reel.LineLoad, grip))));
+            float beside = LineOut / rod.Kind.Length; if (Afloat ? LineOut < Math.Max(7, 2.2f * rod.Kind.Length) : beside < 3 && At.Y > -2.5f) hold = Math.Min(hold, (0.5f + 0.4f * M.Clamp01((beside - (Afloat ? 1.1f : 1.6f)) / (Afloat ? 1.1f : 1.4f))) * G * Math.Min(Math.Min(leader.Strength * 0.92f, hook.Strength), Math.Min(Math.Min(rod.Load, reel.Load), Math.Min(reel.LineLoad, grip))));
             if (Pull > hold)
             {
                 float give = Math.Min((Pull - hold) / spring, 14 * dt);
@@ -218,7 +220,7 @@ namespace Fishing.Core
         {
             InPlants = weed > 0.55f && At.Y < -bed + 1.2f && Mood != Mood.Follow;
             moodLeft -= dt;
-            var away = At - angler; away.Y = 0; float near = away.Length(); away /= Math.Max(0.1f, near);
+            var away = At - angler; away.Y = 0; float near = away.Length(); away /= Math.Max(0.1f, near); if (Afloat) near = Vector3.Distance(At, angler);
             // It has seen the angler, and gathers itself once more.
             bool frightened = near < 5.5f && Strength > 0.3f && Breath > 0.4f && pausing;
             if (moodLeft > 0 && !frightened) return;

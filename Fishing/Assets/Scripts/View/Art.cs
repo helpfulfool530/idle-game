@@ -115,15 +115,9 @@ namespace Fishing.View
         /// <summary>A tiling patch of water: its slopes in red and green, its height in alpha.</summary>
         public static Texture2D Waves()
         {
-            const int n = 256; var r = new Core.Rand(12); var height = new float[n * n]; var px = new Color[n * n];
-            for (int k = 0; k < 46; k++)
-            {
-                // Whole numbers of waves to a tile, so that its edges meet.
-                float len = r.Range(1.5f, 13), dir = r.Range(-1.15f, 1.15f); int kx = Mathf.RoundToInt(len * Mathf.Cos(dir)), ky = Mathf.RoundToInt(len * Mathf.Sin(dir));
-                if (kx == 0 && ky == 0) continue;
-                float amp = 1 / Mathf.Pow(kx * kx + ky * ky, 0.55f), ph = r.Range(0, 6.283f), w = 2 * Mathf.PI / n;
-                for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) height[y * n + x] += amp * (1 - 2 * Mathf.Abs(Mathf.Sin((kx * x + ky * y) * w * 0.5f + ph)) * 0.8f + 0.2f * Mathf.Sin((kx * x + ky * y) * w + ph));
-            }
+            const int n = 256; var height = new float[n * n]; var px = new Color[n * n]; const float w = 2 * Mathf.PI / n;
+            // The trains of waves are kept where a boat can ask for them, too.
+            foreach (var q in Core.Swell.All) for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { float a = (q.X * x + q.Y * y) * w; height[y * n + x] += q.High * (1 - 1.6f * Mathf.Abs(Mathf.Sin(a * 0.5f + q.From)) + 0.2f * Mathf.Sin(a + q.From)); }
             float lo = float.MaxValue, hi = float.MinValue; foreach (var h in height) { lo = Mathf.Min(lo, h); hi = Mathf.Max(hi, h); }
             for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
             {

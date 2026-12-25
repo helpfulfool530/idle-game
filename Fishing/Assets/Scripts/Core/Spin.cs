@@ -26,7 +26,7 @@ namespace Fishing.Core
             float was = Speed; Speed += (pulled - Speed) * Math.Min(1, dt * 4); stir = M.Clamp01(stir + Math.Abs(Speed - was) * 0.9f - stir * dt / 1.8f);
             Life = Fouled ? 0 : M.Clamp01((Speed > 0.08f ? lure.Swims * M.Bell(Speed, lure.Pace, lure.Pace * 0.42f) : 0) + lure.Jerks * stir);
             if (lure.Dive > 0) sunk += (lure.Dive * M.Clamp01(Speed / lure.Pace) - sunk) * (Speed > 0.15f ? 0.9f : 0.3f) * dt; else if (lure.Sink > 0) sunk += (lure.Sink - lure.Lift * Speed) * dt; else sunk = 0.02f;
-            HookRests = sunk >= bed - 0.04f; sunk = M.Clamp(Math.Min(sunk, 0.45f * flat), 0.02f, Math.Max(0.03f, bed - 0.03f)); Float.Y = 0; Hook = new Vector3(Float.X, -sunk, Float.Z);
+            HookRests = sunk >= bed - 0.04f; sunk = M.Clamp(Math.Min(sunk, (Afloat ? 1.2f : 0.45f) * flat), 0.02f, Math.Max(0.03f, bed - 0.03f)); Float.Y = 0; if (sunk < 0.5f) Boat?.Aside(ref Float); Hook = new Vector3(Float.X, -sunk, Float.Z);
             if (flat < 1.2f || LineOut < Math.Abs(h.Tip.Y) + 0.6f || Lake.FromShore(Float.X, Float.Z) > -0.3f) { BackIn(); return; }
             if (!Fouled && Speed > 0.1f && bed - sunk < 0.45f && lure.Sink > 0 && Lake.Weed(Hook.X, Hook.Z) > 0.5f && r.Chance(0.06f, dt)) { Fouled = true; Say(What.Weed, "Weed hangs on the lure. Wind it in to clean it.", Float); }
 
@@ -47,7 +47,7 @@ namespace Fishing.Core
                 float far = Vector2.Distance(s.At, here); if (far > 14 || s.Fish.Count == 0) continue;
                 // The larger ones push ahead.
                 int i = OneOf(s); for (int k = 0; k < 2; k++) { int other = r.Pick(s.Fish.Count); if (s.Fish[other] > s.Fish[i]) i = other; }
-                float rate = 0.55f * (float)Math.Pow(s.Fish.Count, 0.4) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 5) * Sees(s) * Tempts(s.Kind, s.Fish[i], s) * Life;
+                float rate = 0.55f * Shy(s) * (float)Math.Pow(s.Fish.Count, 0.4) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 5) * Sees(s) * Tempts(s.Kind, s.Fish[i], s) * Life;
                 if (s.Old) rate *= 0.5f * Core.Shoals.Willing(s, Hours, w);
                 if (!r.Chance(rate, dt)) continue;
                 float a = r.Range(0, 6.283f); var at = Hook + new Vector3((float)Math.Cos(a), 0, (float)Math.Sin(a)) * r.Range(2, 3.5f); at.Y = M.Clamp(-(s.Depth + sunk) / 2, -Lake.Depth(at.X, at.Z) + 0.05f, -0.1f);

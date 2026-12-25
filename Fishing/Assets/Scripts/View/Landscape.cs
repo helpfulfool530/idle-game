@@ -307,12 +307,10 @@ namespace Fishing.View
             crowds.AddRange(reeds); crowds.AddRange(sedges); crowds.Add(weed); crowds.Add(lily);
             // Drowned trees reach from the bank side toward the open water.
             var bark = Art.Thing(Art.Kit.Bark, Art.Kit.BarkNormal, 0.9f); bark.SetColor("_Tint", Art.Kit.Bark != null ? new Color(0.62f, 0.58f, 0.52f) : new Color(0.2f, 0.16f, 0.12f));
-            foreach (var s in Lake.Snags)
+            foreach (var log in Lake.Trunks)
             {
-                var o = new Vector3(-s.X, 0, -s.Z).normalized; var side = new Vector3(-o.z, 0, o.x); var foot = new Vector3(s.X, s.Y, s.Z) - o * 3; foot.y = Lake.Ground(foot.x, foot.z) + 0.1f;
-                var tip = new Vector3(s.X, 0, s.Z) + o * 3.4f; tip.y = Lake.Ground(tip.x, tip.z) + r.Range(0.4f, 1.6f); var shape = new Shape(); Vector3 mid = (foot + tip) / 2 + side * r.Range(-0.4f, 0.4f);
-                shape.Tube(new[] { foot, mid, tip }, new[] { 0.24f, 0.17f, 0.07f }, 9, 2, 0.8f, true);
-                for (int i = 0; i < 7; i++) { float t = r.Range(0.25f, 0.95f); var p = Vector3.Lerp(foot, tip, t); var d = (side * r.Range(-1, 1) + Vector3.up * r.Range(0.1f, 1) + o * 0.5f).normalized; float l = r.Range(0.5f, 1.5f); shape.Tube(new[] { p, p + d * l * 0.6f, p + d * l + Vector3.up * 0.1f }, new[] { 0.05f, 0.03f, 0.008f }, 5, 1, 1); }
+                var shape = new Shape(); shape.Tube(new[] { RodView.U(log.Foot), RodView.U(log.Mid), RodView.U(log.Tip) }, new[] { 0.24f, 0.17f, 0.07f }, 9, 2, 0.8f, true);
+                foreach (var (from, to) in log.Twigs) { Vector3 p = RodView.U(from), d = RodView.U(to) - p; shape.Tube(new[] { p, p + d * 0.6f, p + d + Vector3.up * 0.1f }, new[] { 0.05f, 0.03f, 0.008f }, 5, 1, 1); }
                 Still("drowned tree", shape.Make("snag", true), bark, root);
             }
         }

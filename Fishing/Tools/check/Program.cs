@@ -15,6 +15,7 @@ using Fishing.Core;
 ///   dotnet run --project Tools/check -c Release lives      only the checks of old and marked fish, of lost ones and of the first lesson
 ///   dotnet run --project Tools/check -c Release ways       only spinning and bottom fishing
 ///   dotnet run --project Tools/check -c Release lodge      only the standing at the lodge, its orders, and what the days bring to eat
+///   dotnet run --project Tools/check -c Release boat       only the rowing boat: how it goes, what stops it, fishing from it, friends in theirs
 ///   dotnet run --project Tools/check -c Release days 6     an ordinary player's first days, with money and wear
 ///   dotnet run --project Tools/check -c Release career 20  how money, tackle, kinds and old fish come to a new angler over so many hours of play
 /// </summary>
@@ -189,6 +190,7 @@ static partial class Program
         if (mode == "scale") { Hoist(new Rand(9)); Scale(); Olds(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "lives") { Olds(); Lives(); Losses(); Taught(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "tarn") { Wide = a.Length > 1; Tarn(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
+        if (mode == "boat") { Afloat(a.Length > 1 ? a[1] : ""); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "animals") { Wild(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "ways") { Ways(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "lodge") { Lodge(a.Length > 1 ? a[1] : ""); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }

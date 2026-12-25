@@ -14,7 +14,7 @@ static partial class Program
         Check(found.Count == 6 && none > days / 8 && none < days / 2, $"six things to eat turn up, and {none * 100 / days}% of the days are ordinary: {string.Join(", ", found.Select(f => $"{f.Key} {f.Value.Count}"))}");
         float Hour(List<Tally> l) => l.Sum(t => t.Bites) / (l.Sum(t => t.Seconds) / 3600); float Pay(List<Tally> l) => l.Sum(t => t.Money) / (l.Sum(t => t.Seconds) / 3600);
         // The angler stands where fish of a kind that eats it are within reach, as somebody does who sees the rings.
-        List<Tally> Fish(string rise, bool plain, Bait like, Bait bait, string hook, float up) => found[rise].Take(24).AsParallel().Select((q, i) =>
+        List<Tally> Fish(string rise, bool plain, Bait like, Bait bait, string hook, float up) => found[rise].Take(48).AsParallel().Select((q, i) =>
         {
             var world = new World(q.Seed, q.Day * 24 + q.What.From + 0.4); world.Shoals.Ordinary = plain; world.Shoals.Settle(world.Hours); var near = world.Shoals.All.Where(s => !s.Old && s.Fish.Count > 0 && q.What.Feeds(s.Kind) && s.Kind.Likes[(int)like] >= 0.5f).OrderBy(s => Vector2.Distance(s.At, Lake.ShorePoint((float)Math.Atan2(s.At.Y, s.At.X)))).Skip(i % 4).First(); float a = (float)Math.Atan2(near.At.Y, near.At.X); var spot = near.At; float bed = Lake.Depth(spot);
             if ((int)bait >= Shop.Naturals) { var reel = new OwnReel { Id = "reel_creek" }; reel.FillLine(Shop.Find(Shop.Lines, "line_18")); var lure = Shop.Lures.First(l => l.Kind == bait); return Spin(new Trip(world, i) { Rod = new OwnRod { Id = lure.Grams > 8 ? "rod_cutbank" : "rod_kestrel" }, Reel = reel, Rig = new Rig { LureId = lure.Id, LeaderId = "line_18" } }, Right, null, a - 0.3f, a + 0.3f, 480, new Rand((ulong)i)); }

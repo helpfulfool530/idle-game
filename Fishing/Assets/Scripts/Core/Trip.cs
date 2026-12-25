@@ -170,6 +170,10 @@ namespace Fishing.Core
         public Shoal From { get; private set; }
         /// <summary>How the last fish was lost, for whoever wants to learn from it.</summary>
         public Loss LastLoss;
+        /// <summary>This angler's boat, wherever it lies, or nothing.</summary>
+        public Boat Boat; public bool Afloat => Boat != null && Boat.Lies == Berth.Afloat;
+        /// <summary>What a fish on the line pulls the rod with, in newtons, and with it a boat.</summary>
+        public Vector3 Haul => Doing == Doing.Fighting && Fight != null ? Vector3.Normalize(Fight.At - soft) * Fight.Pull : Vector3.Zero;
         /// <summary>During the first lesson a fish of the right size comes soon, and the hook holds.</summary>
         public bool Teach;
         readonly Rand r; float tilt, dip, sunk, rush, scent, beside; bool settled; Vector3 soft;
@@ -244,6 +248,7 @@ namespace Fishing.Core
             if (t < 1) return;
             float bed = Lake.Depth(Float.X, Float.Z);
             if (bed < 0.15f || Lake.OnDock(Float.X, Float.Z)) { Say(What.OnLand, "That landed out of the water.", Float); BackIn(); return; }
+            if (Boat != null && Boat.Over(new Vector2(Float.X, Float.Z))) { Say(What.OnLand, "That landed in the boat.", Float); BackIn(); return; }
             Doing = Doing.Waiting; Float.Y = 0; Hook = Float; sunk = 0; settled = false; tilt = Way == Way.Float ? 1 : 0; if (Way != Way.Spin) Quiet = 0; rush = 0; scent = 6; LineOut += 0.3f; Speed = 0; stir = 0.2f; Fouled = false;
             Say(What.Splash, null, Float, Math.Min(2, Grams / 10));
             World.Do(new Deed { What = Deed.Kind.Scare, Shoal = -1, At = new Vector2(Float.X, Float.Z), A = Math.Min(7, 2.7f + Grams * 0.35f), B = Way == Way.Spin ? 0.08f + Grams * 0.008f : Math.Min(0.45f, 0.12f + Grams * 0.03f) });
@@ -276,7 +281,7 @@ namespace Fishing.Core
             }
             // The hand on the reel quietly takes up what a strike or the wind has left loose.
             else if (LineOut - far > 0.3f) LineOut -= Math.Min(LineOut - far - 0.3f, 0.8f * dt);
-            Float.Y = 0;
+            Float.Y = 0; if (!low) Boat?.Aside(ref Float);
             // Wound in as far as it goes, the rig hangs from the tip again and is ready for the next cast.
             if (h.Wind > 0 && (Vector2.Distance(new Vector2(Float.X, Float.Z), new Vector2(h.Tip.X, h.Tip.Z)) < 1 || LineOut < Math.Abs(h.Tip.Y) + 0.5f)) { BackIn(); return; }
             var feet = h.Feet; feet.Y = 0;
@@ -331,6 +336,9 @@ namespace Fishing.Core
             for (int more = 0; more < 3; more++) { int o = r.Pick(s.Fish.Count); if (s.Fish[o] > s.Fish[i]) i = o; } return i;
         }
 
+        /// <summary>A boat overhead makes fish careful, most of all in shallow water.</summary>
+        float Shy(Shoal s) => Boat == null || Boat.Lies == Berth.Moored ? 1 : Boat.Quiet(s.Kind, new Vector2(Hook.X, Hook.Z), Lake.Depth(Hook.X, Hook.Z));
+
         void Invite(float dt, in Weather w, float bed)
         {
             if (Teach) { Pupil(); return; }
@@ -345,7 +353,7 @@ namespace Fishing.Core
                 int i = OneOf(s);
                 // One that was let go before knows no fear of hooks yet, and is met again more often than chance would have it.
                 if (Shoals.Marked.Count > 0 && r.Next() < 0.3f) { int m = s.Fish.FindIndex(Shoals.Marked.Contains); if (m >= 0) i = m; }
-                float rate = 0.15f * (float)Math.Pow(s.Fish.Count, 0.55) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 6) * Finds(s) * Tempts(s.Kind, s.Fish[i], s) * (1 + 1.5f * feed);
+                float rate = 0.15f * Shy(s) * (float)Math.Pow(s.Fish.Count, 0.55) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 6) * Finds(s) * Tempts(s.Kind, s.Fish[i], s) * (1 + 1.5f * feed);
                 // An old fish has grown old by taking its time, and hardly feeds outside its hours.
                 if (s.Old) rate *= 0.22f * Core.Shoals.Willing(s, Hours, w);
                 if (!r.Chance(rate, dt)) continue;
@@ -460,7 +468,9 @@ namespace Fishing.Core
             // Wrist and blank give: however quickly the hand goes up, the line never feels more than a firm lift.
             var lift = h.Tip - soft; float way = lift.Length(), most = 3.2f * dt; soft = way > most && way < 12 ? soft + lift / way * most : h.Tip;
             var before = Fight.Mood;
-            Fight.Step(dt, soft, h.Axis, h.Feet, h.Wind, h.Brake);
+            Fight.Afloat = Afloat; Fight.Step(dt, soft, h.Axis, h.Feet, h.Wind, h.Brake);
+            // A fish near the surface swims around the boat, not through it.
+            if (Boat != null && Fight.At.Y > -0.5f && Fight.At.Y < 0.1f) Boat.Aside(ref Fight.At, 0.12f);
             LineOut = Fight.LineOut; Hook = Fight.At;
             // The float slides up the line behind the fish.
             var up = Vector3.Normalize(h.Tip - Fight.At);

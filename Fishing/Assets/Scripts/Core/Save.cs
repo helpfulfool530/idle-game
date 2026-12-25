@@ -38,6 +38,16 @@ namespace Fishing.Core
         /// <summary>How many fish the kitchen got that it had asked for, and the standing that was last told to the player: see <see cref="Fishing.Core.Standing"/>.</summary>
         public int Delivered, Rank;
 
+        /// <summary>The day for which the lodge's rowing boat is hired, whether one has a boat of one's own, and the echo sounder that is clamped to either.</summary>
+        public int BoatDay = -1; public bool OwnBoat, Sounder;
+        /// <summary>What a day with the boat costs, a boat of one's own, and the sounder.</summary>
+        public const float Hire = 16, BoatCosts = 520, SounderCosts = 380;
+        public bool MayRow(double hours) => OwnBoat || BoatDay == Sky.Day(hours);
+        /// <summary>Hires the boat until midnight. False if there is not enough money.</summary>
+        public bool HireBoat(double hours) { if (MayRow(hours)) return true; if (Standing.Of(this) < Standing.ForBoat || !Pay(Hire)) return false; BoatDay = Sky.Day(hours); return true; }
+        public bool BuyBoat() { if (OwnBoat || Standing.Of(this) < Standing.ForBoat || !Pay(BoatCosts)) return false; return OwnBoat = true; }
+        public bool BuySounder() { if (Sounder || Standing.Of(this) < Standing.ForSounder || !Pay(SounderCosts)) return false; return Sounder = true; }
+
         public const int NetHolds = 60;
 
         public static Save New(int seed)
@@ -154,7 +164,10 @@ namespace Fishing.Core
         {
             var w = new World(Seed & 0xFFFF | Water << 16, Hours) { Pace = Pace > 0 ? Pace : 1 }; int moon = Shoals.MoonOf(Hours);
             foreach (int g in Gone) if (g / 256 == moon && !Elders.Exists(e => e.Number == g % 256)) Elders.Add(new Elder { Number = g % 256, Life = 1, Since = moon + 1, Away = moon + 1 }); Gone.Clear();
-            w.Shoals.Know(Elders, Hours); w.Shoals.Return(Tags, Hours); return w;
+            w.Shoals.Know(Elders, Hours); w.Shoals.Return(Tags, Hours);
+            // What was told of a place in these days holds, although an older version of the game may have known fewer places.
+            foreach (var t in Tales) if (t.Lake == w.Seed && t.Moon == moon && !string.IsNullOrEmpty(t.Place) && w.Shoals.All.Find(s => s.Old && s.Number == t.Number && s.Life == t.Life) is Shoal s && s.Where != null) t.Place = s.Where;
+            return w;
         }
 
         /// <summary>The lodge kitchen asks for three things each day, and pays more than the market. Of somebody who has the pass it wants something from the tarn, too.</summary>
