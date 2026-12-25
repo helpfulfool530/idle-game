@@ -14,14 +14,14 @@ namespace Fishing.View
         public bool Record; public float Read; public int Look = 1; public Tour Tour;
         public bool NearHut => Vector3.Distance(Walker.Feet, Land.Door) < 3.2f;
 
-        float casting, busy, quiet, storeIn, ringIn, feedIn, fast = 0.55f; string busyWith; Action after; bool lamp, armed = true, threw; FishBody held; Catch heldFor; ParticleSystem drops; GameObject ball; Vector3 ballFrom, ballTo; float ballAt = -1; string file; RenderTexture portrait; string portraitOf; int hideHints;
+        float casting, busy, quiet, storeIn, ringIn, feedIn, fast = 0.55f; string busyWith; Action after; bool lamp, armed = true, threw; FishBody held; Catch heldFor; ParticleSystem drops; GameObject ball; Vector3 ballFrom, ballTo; float ballAt = -1; string file; Texture2D portrait; string portraitOf; int hideHints;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Begin() { if (FindAnyObjectByType<Game>() == null) new GameObject("Game").AddComponent<Game>(); }
 
         void Awake()
         {
-            Application.targetFrameRate = -1; Tour = Tour.FromCommandLine(); QualitySettings.vSyncCount = Tour != null ? 0 : 1; file = Path.Combine(Tour != null ? Tour.Folder : Application.persistentDataPath, Tour != null ? "tour.json" : "save.json"); if (Tour != null && File.Exists(file)) File.Delete(file);
+            Application.targetFrameRate = -1; Tour = Tour.FromCommandLine(); QualitySettings.vSyncCount = Tour != null ? 0 : 1; file = Path.Combine(Tour != null ? Tour.Folder : Application.persistentDataPath, Tour != null ? "tour.json" : "save.json"); if (Tour != null && File.Exists(file)) File.Delete(file); if (Tour?.Start != null) File.Copy(Tour.Start, file);
             AudioListener.volume = Tour != null ? 0 : PlayerPrefs.GetFloat("volume", 0.8f); Keys.Sensitivity = PlayerPrefs.GetFloat("mouse", 1); Units.Metric = PlayerPrefs.GetInt("metric", 0) == 1;
             Save = Load() ?? Save.New(Tour != null ? 7 : Environment.TickCount & 0xFFFF); Save.DayBegins(Core.Sky.Day(Save.Hours));
             World = Save.Wake(); foreach (var o in Save.Reels) o.LineLeft = Mathf.Min(o.LineLeft, o.Full); Trip = new Trip(World, Environment.TickCount & 0xFFF); Tied();
@@ -246,11 +246,13 @@ namespace Fishing.View
         /// <summary>A picture of one kind of fish for the journal, taken by a small camera high above the lake.</summary>
         public Texture Portrait(string kind)
         {
-            if (portrait == null) portrait = new RenderTexture(1320, 450, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; if (portraitOf == kind) return portrait; portraitOf = kind; var body = Landscape.Still("model", FishMaker.Shape(kind), new Material(FishMaker.Skin(kind)), null, false); var at = new Vector3(0, 900, 0); body.transform.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.left)); body.layer = 31;
-            var c = new GameObject("portrait").AddComponent<Camera>(); c.enabled = false; c.cullingMask = 1 << 31; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(0.10f, 0.13f, 0.135f); c.fieldOfView = 17; c.nearClipPlane = 0.1f; c.farClipPlane = 20; c.targetTexture = portrait; c.transform.SetPositionAndRotation(at + new Vector3(0, 0.05f, -1.32f), Quaternion.Euler(2, 0, 0)); c.gameObject.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = false;
+            if (portrait == null) portrait = new Texture2D(1320, 450, TextureFormat.RGBA32, true); if (portraitOf == kind) return portrait; portraitOf = kind; var drawn = RenderTexture.GetTemporary(1320, 450, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4); var body = Landscape.Still("model", FishMaker.Shape(kind), new Material(FishMaker.Skin(kind)), null, false); var at = new Vector3(0, 900, 0); body.transform.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.left)); body.layer = 31;
+            var c = new GameObject("portrait").AddComponent<Camera>(); c.enabled = false; c.cullingMask = 1 << 31; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(0.10f, 0.13f, 0.135f); c.fieldOfView = 17; c.nearClipPlane = 0.1f; c.farClipPlane = 20; c.targetTexture = drawn; var size = FishMaker.Shape(kind).bounds; float back = Mathf.Max(1.32f, size.size.y * 1.12f / 0.299f); c.transform.SetPositionAndRotation(at + new Vector3(0, size.center.y + back * 0.035f, -back), Quaternion.Euler(2, 0, 0)); c.gameObject.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = false;
             // Steady studio light, whatever the hour is outside.
             var names = new[] { "_Zenith", "_Horizon", "_GroundLight", "_Air", "_LampLight" }; var old = new Vector4[names.Length]; for (int i = 0; i < names.Length; i++) old[i] = Shader.GetGlobalVector(names[i]); Shader.SetGlobalVector("_Zenith", new Vector4(1.1f, 1.12f, 1.15f)); Shader.SetGlobalVector("_Horizon", new Vector4(0.75f, 0.75f, 0.73f)); Shader.SetGlobalVector("_GroundLight", new Vector4(0.35f, 0.34f, 0.32f)); Shader.SetGlobalVector("_Air", Vector4.zero); Shader.SetGlobalVector("_LampLight", Vector4.zero); var sun = RenderSettings.sun; bool lit = sun.enabled; sun.enabled = false;
-            c.Render(); sun.enabled = lit; for (int i = 0; i < names.Length; i++) Shader.SetGlobalVector(names[i], old[i]); DestroyImmediate(c.gameObject); DestroyImmediate(body); return portrait;
+            c.Render(); sun.enabled = lit; for (int i = 0; i < names.Length; i++) Shader.SetGlobalVector(names[i], old[i]);
+            // Copied before the camera goes: with it goes what it has drawn, and the journal showed a black field.
+            var was = RenderTexture.active; RenderTexture.active = drawn; portrait.ReadPixels(new Rect(0, 0, drawn.width, drawn.height), 0, 0); portrait.Apply(true); RenderTexture.active = was; c.targetTexture = null; RenderTexture.ReleaseTemporary(drawn); DestroyImmediate(c.gameObject); DestroyImmediate(body); return portrait;
         }
     }
 }

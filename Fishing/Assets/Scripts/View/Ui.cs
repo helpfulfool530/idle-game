@@ -70,16 +70,18 @@ namespace Fishing.View
     public static class Units
     {
         public static bool Metric;
+        /// <summary>A number and its unit stay on one line.</summary>
+        static string One(string s) => s.Replace(' ', '\u00A0');
 
         public static string Weight(float kg)
         {
-            if (Metric) return kg < 1 ? $"{kg * 1000:0} g" : $"{kg:0.00} kg"; float oz = kg * 35.274f; if (oz < 15.95f) return $"{oz:0.0} oz"; int lb = (int)(oz / 16); int left = (int)Math.Round(oz - lb * 16); if (left == 16) { lb++; left = 0; } return left == 0 ? $"{lb} lb" : $"{lb} lb {left} oz";
+            if (Metric) return One(kg < 1 ? $"{kg * 1000:0} g" : $"{kg:0.00} kg"); float oz = kg * 35.274f; if (oz < 15.95f) return One($"{oz:0.0} oz"); int lb = (int)(oz / 16); int left = (int)Math.Round(oz - lb * 16); if (left == 16) { lb++; left = 0; } return One(left == 0 ? $"{lb} lb" : $"{lb} lb {left} oz");
         }
 
-        public static string Pull(float kg) => Metric ? $"{kg:0.0} kg" : $"{kg * 2.2046f:0.0} lb";
-        public static string Size(float cm) => Metric ? $"{cm:0.0} cm" : $"{cm / 2.54f:0.0} in";
-        public static string Far(float m) => Metric ? $"{m:0} m" : $"{m * 3.2808f:0} ft";
-        public static string Deep(float m) { if (Metric) return $"{m:0.00} m"; int i = Mathf.RoundToInt(m * 39.37f); return i < 12 ? $"{i} in" : i % 12 == 0 ? $"{i / 12} ft" : $"{i / 12} ft {i % 12} in"; }
+        public static string Pull(float kg) => One(Metric ? $"{kg:0.0} kg" : $"{kg * 2.2046f:0.0} lb");
+        public static string Size(float cm) => One(Metric ? $"{cm:0.0} cm" : $"{cm / 2.54f:0.0} in");
+        public static string Far(float m) => One(Metric ? $"{m:0} m" : $"{m * 3.2808f:0} ft");
+        public static string Deep(float m) { if (Metric) return One($"{m:0.00} m"); int i = Mathf.RoundToInt(m * 39.37f); return One(i < 12 ? $"{i} in" : i % 12 == 0 ? $"{i / 12} ft" : $"{i / 12} ft {i % 12} in"); }
         public static string Heat(float c) => Metric ? $"{c:0}°C" : $"{c * 1.8f + 32:0}°F";
         public static string Money(float d) => $"${d:0.00}";
     }

@@ -11,12 +11,13 @@ namespace Fishing.View
     /// Plays the game from a list of steps, for tests without a person: Fishing -tour steps.txt -shots folder. One step a
     /// line, such as "hour 6", "dock 13 0 4" (metres along it, turn, look down), "shore 3.1 2 20 0" (angle around the lake, metres
     /// inland, turn, look down), "stand 0 -60 10 5", "wait 3", "cast 0.8", "fish 120", "open Hut 1", "keep 1", "shot name".
+    /// With -save file it begins from a copy of that save.
     /// </summary>
     public sealed class Tour
     {
         readonly List<string[]> steps = new List<string[]>(); readonly string shots; public string Folder => shots; int at; float left, fishing, zoomed, strikeIn = -1, held; string shotName; int shotIn; public Keys Keys; float speed = 1; float worst, sum; int frames, caught, lost;
         /// <summary>The script itself keeps what it catches, so that no card stops it.</summary>
-        public bool Plays => fishing > 0 || playing > 0;
+        public bool Plays => !cards && (fishing > 0 || playing > 0); bool cards;
         /// <summary>A drag with the mouse is being tried, so the game must listen to it.</summary>
         public bool Drags { get; private set; } float raises; bool winds; float pulls; Camera peek; Vector3 peekAt; string peeked; int clicks; string bite; Vector2 tug, point; int tugs; float walks, every, until; string film; int films, filmed; float playing, played, far, late, most, least, seen, turnedFor, side = 1; string hand; Fight played_;
 
@@ -24,8 +25,11 @@ namespace Fishing.View
 
         public static Tour FromCommandLine()
         {
-            var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-tour"), j = Array.IndexOf(a, "-shots"); if (i < 0 || i + 1 >= a.Length) return null; return new Tour(a[i + 1], j > 0 && j + 1 < a.Length ? a[j + 1] : "shots");
+            var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-tour"), j = Array.IndexOf(a, "-shots"); if (i < 0 || i + 1 >= a.Length) return null; int k = Array.IndexOf(a, "-save"); return new Tour(a[i + 1], j > 0 && j + 1 < a.Length ? a[j + 1] : "shots") { Start = k > 0 && k + 1 < a.Length ? a[k + 1] : null };
         }
+
+        /// <summary>The save to begin from, or nothing for a new one.</summary>
+        public string Start { get; private set; }
 
         static float F(string[] s, int i, float other = 0) => i < s.Length && float.TryParse(s[i], NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : other;
 
@@ -65,6 +69,7 @@ namespace Fishing.View
                 // The lesson, the switches ("helps off"), and pages of the journal about fish that were never met: "tales 6" and "tags 14".
                 case "lesson": if (s.Length > 1) g.Lesson.Stop(); else g.Lesson.Begin(); break; case "helps": foreach (var h in Helps.All) h.On = s[1] != "off"; break;
                 case "tales": { int n = 0; foreach (var o in g.World.Shoals.All) if (o.Old && n < (int)F(s, 1, 6)) { g.Save.Learn(g.World, o, Clue.Place); if (n % 3 > 0) g.Save.Learn(g.World, o, Clue.Hour); if (n % 3 > 1) g.Save.Learn(g.World, o, Clue.Bait); if (n % 4 == 3) { var t = g.Save.About(o, g.World.Seed); t.Hooked = 3; t.Met = 1; t.Last = o.Kind.Trophy * 1.2f; t.When = g.World.Hours - 50; t.Kept = n == 7; } n++; } break; }
+                case "cards": cards = F(s, 1, 1) > 0; break;   // The fish in hand gets its card also while the script fishes, as in the lesson.
                 case "tags": for (int i = 0; i < (int)F(s, 1, 6); i++) { var k = Species.All[1 + i % (Species.All.Length - 1)]; g.Save.Tags.Add(new Tag { Kind = k.Id, Lake = g.World.Seed, First = k.Usual, Weight = k.Usual * (1 + 0.1f * (i % 4)), Free = g.World.Hours - 30 * (i + 1), Begun = 0, Times = 1 + i % 4, X = 5, Z = -40 }); } break;
                 case "again": { var c = g.Trip.InHand; if (c != null) { c.Was = c.Weight * 0.85f; c.Since = c.Hours - 130; g.Read = c.Price * Save.ForReading; if (s.Length > 1) c.Called = string.Join(" ", s, 1, s.Length - 1); g.Menu.Open(Page.Catch); } break; }
                 // Another rod, new or owned, and with it another kind of fishing; the lure or weight on it; the speed of winding; and the rest: "rod rod_kestrel", "lure lure_spoon", "sink sink_60", "winding 0.4", "rest".

@@ -9,7 +9,7 @@ namespace Fishing.View
     {
         enum At { Off, Walk, Depth, Cast, Wait, Play, Net, Choose, End }
         const int Steps = 7;
-        readonly Game g; readonly RectTransform box; readonly Text title, body; At at; float left; string again;
+        readonly Game g; readonly RectTransform box; readonly Text title, body; At at; float left, calm; string again;
 
         public bool On => at != At.Off;
         public string Now => at.ToString();
@@ -29,7 +29,9 @@ namespace Fishing.View
 
         public void Step(float dt)
         {
-            if (at == At.Off) return; var t = g.Trip; var end = Lake.DockStart + Lake.DockDir * (Lake.DockLength - 1); var feet = new System.Numerics.Vector2(g.Walker.Feet.x, g.Walker.Feet.z); t.Teach = at >= At.Cast && at <= At.Net;
+            if (at == At.Off) return; calm -= dt; var t = g.Trip; var end = Lake.DockStart + Lake.DockDir * (Lake.DockLength - 1); var feet = new System.Numerics.Vector2(g.Walker.Feet.x, g.Walker.Feet.z); t.Teach = at >= At.Cast && at <= At.Net;
+            // Who casts without waiting for the steps, and has a fish on, goes on from there.
+            if (at < At.Play && t.Doing == Doing.Fighting) at = At.Play;
             switch (at)
             {
                 case At.Walk: Say("Walk to the end of the dock", "W A S D to walk, the mouse to look around."); if (System.Numerics.Vector2.Distance(feet, end) < 3.5f) at = At.Depth; break;
@@ -55,6 +57,8 @@ namespace Fishing.View
         /// <summary>The fight is over, one way or the other.</summary>
         bool Gone(Trip t) { if (t.Doing == Doing.Fighting) return false; if (t.InHand != null) at = At.Choose; else { again = "It got away. That happens to everybody. "; at = At.Cast; } return true; }
 
-        void Say(string head, string text) { string h = at == At.End ? head : $"{(int)at} of {Steps}   {head}"; if (title.text != h) title.text = h; if (body.text == text) return; body.text = text; box.sizeDelta = new Vector2(680, 66 + Mathf.Max(26, body.preferredHeight)); }
+        void Say(string head, string text) { string h = at == At.End ? head : $"{(int)at} of {Steps}   {head}"; if (body.text == text && title.text == h) return;
+            // In a fight things change faster than one can read. Each word stays for a moment, unless the line is about to break.
+            if (at == At.Play && title.text == h && calm > 0 && !text.StartsWith("Too much")) return; calm = 2.5f; title.text = h; body.text = text; box.sizeDelta = new Vector2(680, 66 + Mathf.Max(26, body.preferredHeight)); }
     }
 }

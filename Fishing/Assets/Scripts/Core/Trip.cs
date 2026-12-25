@@ -470,7 +470,7 @@ namespace Fishing.Core
 
         void Land()
         {
-            InHand = new Catch { Kind = Fight.Kind.Id, Weight = Fight.Weight, Length = Fight.Kind.Length(Fight.Weight), Hours = Hours, Bait = Offer, Depth = Way == Way.Float ? Rig.Depth : sunk, X = CastTo.X, Z = CastTo.Z };
+            InHand = new Catch { Kind = Fight.Kind.Id, Weight = Fight.Weight, Length = Fight.Kind.Length(Fight.Weight), Hours = Hours, Bait = Offer, Depth = Way == Way.Float ? Math.Min(Rig.Depth, Lake.Depth(CastTo.X, CastTo.Z)) : sunk, X = CastTo.X, Z = CastTo.Z };
             Doing = Doing.Landed; Say(What.Landed, null, Fight.At, Fight.Weight);
         }
 
