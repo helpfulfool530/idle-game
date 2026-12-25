@@ -177,36 +177,14 @@ def make(name):
 
     rim = 1e9
     if 'cap' in who: a, p, q, rim = cap(body, w); part('cap', p, q, a, 'cloth', who['cap']); rim = p[:41, 1]
-    sleeves = who.get('only') == 'arms'; names = [b['name'] for b in body.meta['bones']]
+    names = [b['name'] for b in body.meta['bones']]
 
-    def along(p, side):
-        """How far down the forearm, 0 at the elbow and 1 at the wrist, and the way from its middle line."""
-        e, f = body.joint(f'lowerarm01.{side}____head'), body.joint(f'wrist.{side}____head'); t = (p - e) @ (f - e) / ((f - e) @ (f - e)); return t, p - e - t[:, None] * (f - e), e, f
     for piece in who['wears']:
         m, a, p, q = worn(body, w, piece['file']); hidden[a['deleteVerts']] = True
-        if sleeves:
-            # The player's own arms: the sleeves are rolled up, or they would hide the hands from the eyes above them.
-            v, u, uv = faces(a); at = np.zeros(len(p), int); at[v.reshape(-1)] = u.reshape(-1); keep = np.ones(len(p), bool)
-            for side in 'LR':
-                t, off, e, f = along(p, side); near = (p[:, 0] > 0) == (side == 'L'); arm = near & (q[:, [names.index(n + '.' + side) for n in ('lowerarm01', 'lowerarm02', 'wrist')]].sum(axis=1) > 0.3); keep &= ~(arm & (t > 0.36)); band = np.where(arm & (t > 0.2) & (t < 0.45))[0]
-                z = (f - e) / np.linalg.norm(f - e); x = np.cross(z, [0, 0, 1]); x /= np.linalg.norm(x); y = np.cross(z, x); turn = np.arctan2(off[band] @ y, off[band] @ x); far = np.linalg.norm(off[band], axis=1); P2, Q2, U2, F2 = [], [], [], []; n = 28; prof = [(0.27, 0.95), (0.275, 1.10), (0.33, 1.15), (0.39, 1.14), (0.41, 1.07), (0.40, 0.80), (0.36, 0.70)]
-                size = np.array([np.sort(far[np.abs((turn - k * 2 * np.pi / n + np.pi) % (2 * np.pi) - np.pi) < 0.5])[-3:].mean() for k in range(n)]); size = (np.roll(size, 1) + 2 * size + np.roll(size, -1)) / 4
-                for j, (tt, big) in enumerate(prof):
-                    for k in range(n + 1):
-                        c = k * 2 * np.pi / n; g = e + (f - e) * tt + (x * np.cos(c) + y * np.sin(c)) * size[k % n] * big; i = band[np.argmin(((p[band] - g) ** 2).sum(axis=1))]; P2.append(g); Q2.append(q[i]); U2.append(uv[at[band[np.argmax(far)]]] + [0.03 * k / n, 0.006 * j])
-                        if j and k: r0 = (j - 1) * (n + 1) + k; F2.append([r0 + n, r0 + n + 1, r0, r0 - 1])
-                part('cuff', np.array(P2), np.array(Q2), {'faceVerts': np.array(F2).reshape(-1), 'faceUVs': np.array(F2).reshape(-1), 'uvs': np.array(U2, np.float32).reshape(-1)}, 'cloth', piece['picture'])
-                bt, _, _, _ = along(body.p, side); hidden &= ~(((body.p[:, 0] > 0) == (side == 'L')) & (bt > 0.1) & (w[:, [names.index(n + '.' + side) for n in ('lowerarm01', 'lowerarm02', 'wrist')]].sum(axis=1) > 0.5))
-            part(piece['name'], p, q, a, 'cloth', piece['picture'], piece.get('bump', ''), keep=keep); continue
         part(piece['name'], p, q, a, piece.get('kind', 'cloth'), piece['picture'], piece.get('bump', ''), keep=under(p, rim) if piece['name'] == 'hair' else None)
     part('skin', body.p, w, body.a, 'skin', who['skin'], keep=~hidden)
     P, N, U, W, T = [np.concatenate(x) for x in (P, N, U, W, T)]
-    if sleeves:
-        # Of the whole body only the arms are kept.
-        ok = W[:, [i for i, n in enumerate(names) if n.split('0')[0].split('1')[0].rstrip('.LR').startswith(('upperarm', 'lowerarm', 'wrist', 'metacarpal', 'finger'))]].sum(axis=1) > 0.5; new = np.cumsum(ok) - 1; tri = []; first = 0
-        for k in parts: t = T[k['first'] // 3:(k['first'] + k['count']) // 3]; t = t[ok[t].all(axis=1)]; k.update(first=first, count=int(t.size)); first += t.size; tri.append(new[t])
-        T = np.concatenate(tri); P, N, U, W = P[ok], N[ok], U[ok], W[ok]
-    ground = P[:, 1].min() if not sleeves else body.p[:13380, 1].min(); turn = np.array([-0.1, 0.1, 0.1]); at = lambda q: ((q - [0, ground, 0]) * turn).round(5).tolist(); P = ((P - [0, ground, 0]) * turn).astype('<f4'); N = N * [-1, 1, 1]
+    ground = P[:, 1].min(); turn = np.array([-0.1, 0.1, 0.1]); at = lambda q: ((q - [0, ground, 0]) * turn).round(5).tolist(); P = ((P - [0, ground, 0]) * turn).astype('<f4'); N = N * [-1, 1, 1]
     # Bones nobody needs hand their share to the one they hang on.
     bones = body.meta['bones']; id = {b['name']: i for i, b in enumerate(bones)}; used = {b['name'] for b in bones if not any(b['name'].startswith(k) for k in ('breast', 'toe', 'special', 'oris', 'levator', 'risorius', 'temporalis', 'orbicularis', 'oculi', 'tongue', 'jaw', 'neck03', 'eye'))} | {'jaw'}
     order = []

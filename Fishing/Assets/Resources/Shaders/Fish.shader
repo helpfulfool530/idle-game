@@ -9,6 +9,7 @@ Shader "Fishing/Fish"
         _Beat ("Phase of the tail, how wide it beats, the bend of a turn, how far the gills open", Vector) = (0,0.06,0,0)
         _Own ("This one: how fat, how light, how warm, a number of its own", Vector) = (1,1,0,0)
         _Shine ("Shine", Range(0,2)) = 1
+        _Held ("In the hands: up to where they hold it still, toward the tail; 1 when it swims", Float) = 1
     }
     SubShader
     {
@@ -19,17 +20,18 @@ Shader "Fishing/Fish"
         TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
         TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
         CBUFFER_START(UnityPerMaterial)
-            float4 _MainTex_ST, _MainTex_TexelSize, _Beat, _Own; float _Shine, _Bump;
+            float4 _MainTex_ST, _MainTex_TexelSize, _Beat, _Own; float _Shine, _Bump, _Held;
         CBUFFER_END
-        struct A { float4 pos : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; float4 more : TEXCOORD1; };   // more: fin, eye, gill cover (and its side), lower jaw
-        float3 Swim(float3 p, float4 more)
+        struct A { float4 pos : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; float4 more : TEXCOORD1; float3 fold : TEXCOORD2; };   // more: fin, eye, gill cover (and its side), lower jaw; fold: the way of the fins under the belly when hands press them flat
+        float3 Swim(float3 p, float4 more, float3 fold)
         {
+            if (_Held < 0.9) p += fold;
             // The belly and the back are what gets fat, the head and the tail hardly. FishBody.Fat in FishView.cs does the same.
             float fat = 1 + (_Own.x - 1) * lerp(0.30, 1.25, smoothstep(-0.38, -0.12, p.z) * smoothstep(0.42, 0.16, p.z));
             p.x *= fat; p.y *= p.y < 0 ? 1 + (fat - 1) * 1.35 : fat;
             float breath = _Beat.w * (0.5 + 0.5 * sin(_WindNow.w * 2.4 + _Own.w * 40)); p.x += more.z * (0.0015 + 0.0085 * breath); p.y -= more.w * 0.013 * breath; p.z -= abs(more.w) * 0.003 * breath;
             float back = saturate(0.35 - p.z);
-            p.x += sin(_Beat.x + p.z * 5.5) * _Beat.y * back * back * 1.6 + _Beat.z * back * back;
+            p.x += (sin(_Beat.x + p.z * 5.5) * _Beat.y * back * back * 1.6 + _Beat.z * back * back) * (_Held < 0.9 ? smoothstep(_Held, _Held - 0.16, p.z) : 1);
             return p;
         }
         ENDHLSL
@@ -43,7 +45,7 @@ Shader "Fishing/Fish"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             struct V { float4 clip : SV_POSITION; float2 uv : TEXCOORD0; float3 pos : TEXCOORD1; float3 n : TEXCOORD2; float2 kind : TEXCOORD3; float side : TEXCOORD4; };
-            V vert(A i) { V o; o.pos = TransformObjectToWorld(Swim(i.pos.xyz, i.more)); o.n = TransformObjectToWorldNormal(i.n); o.clip = TransformWorldToHClip(o.pos); o.uv = i.uv; o.kind = i.more.xy; o.side = i.pos.x; return o; }
+            V vert(A i) { V o; o.pos = TransformObjectToWorld(Swim(i.pos.xyz, i.more, i.fold)); o.n = TransformObjectToWorldNormal(i.n); o.clip = TransformWorldToHClip(o.pos); o.uv = i.uv; o.kind = i.more.xy; o.side = i.pos.x; return o; }
             // Old scratches: a few short lines on one flank, of some fish only.
             float Scars(float2 uv, float side)
             {
@@ -99,7 +101,7 @@ Shader "Fishing/Fish"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            float4 vert(A i) : SV_POSITION { return ShadowClip(TransformObjectToWorld(Swim(i.pos.xyz, i.more)), TransformObjectToWorldNormal(i.n)); }
+            float4 vert(A i) : SV_POSITION { return ShadowClip(TransformObjectToWorld(Swim(i.pos.xyz, i.more, i.fold)), TransformObjectToWorldNormal(i.n)); }
             half4 frag() : SV_Target { return 0; }
             ENDHLSL
         }
@@ -110,7 +112,7 @@ Shader "Fishing/Fish"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            float4 vert(A i) : SV_POSITION { return TransformObjectToHClip(Swim(i.pos.xyz, i.more)); }
+            float4 vert(A i) : SV_POSITION { return TransformObjectToHClip(Swim(i.pos.xyz, i.more, i.fold)); }
             half4 frag(float4 p : SV_POSITION) : SV_Target { return p.z; }
             ENDHLSL
         }

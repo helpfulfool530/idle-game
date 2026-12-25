@@ -6,6 +6,7 @@
     python3 Tools/art/fetch.py --list       what there is to fetch, without going online
 
 All of it is CC0, from Poly Haven (polyhaven.com) and ambientCG (ambientcg.com). Needs Python 3 and Pillow.
+What has "asked": true is only fetched by its name, and lies outside Assets: the bones and muscles for Tools/art/arms.
 
 Whatever the site calls its files, they end up with the same names here:
     <id>.fbx                                    a model
@@ -108,6 +109,19 @@ def ambientcg(asset, name):
     return textures(name, size, {k: v for k, v in pictures.items() if v})
 
 
+def whole(asset):
+    """One archive, kept as it is, and known by its sha256."""
+    file = OUT.parent.parent / asset["into"]
+    if file.exists() and hashlib.sha256(file.read_bytes()).hexdigest() == asset["sha256"]:
+        return "there"
+    data = get(asset["file"], asset["bytes"])
+    if hashlib.sha256(data).hexdigest() != asset["sha256"]:
+        raise SystemExit(f"{asset['file']}: not the file that it was")
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_bytes(data)
+    return "fetched"
+
+
 def textures(name, size, pictures):
     """Names one set of maps, and puts the cut-out into the color's alpha, where URP looks for it."""
     made = {f"{name}_{kind}_{size}{ending(data)}": data
@@ -161,11 +175,14 @@ def main():
         raise SystemExit("not in assets.json: " + ", ".join(sorted(unknown)))
     for asset in assets:
         name = asset["id"]
-        if asked and name not in asked:
+        if asked and name not in asked or not asked and asset.get("asked") and "--list" not in sys.argv:
             continue
         count = f"{asset['triangles']:,} triangles" if "triangles" in asset else asset["kind"]
         if "--list" in sys.argv:
             print(f"{name:24} {asset['size']}  {count:22} {asset['for']}")
+            continue
+        if asset["source"] == "lifesciencedb":
+            print(f"{name:24} {whole(asset)}")
             continue
         folder = OUT / name
         wanted = {k: asset[k] for k in ("id", "source", "kind", "size", "format") if k in asset} | {"recipe": RECIPE}

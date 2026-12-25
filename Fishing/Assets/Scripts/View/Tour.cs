@@ -17,7 +17,7 @@ namespace Fishing.View
     {
         readonly List<string[]> steps = new List<string[]>(); readonly string shots; public string Folder => shots; int at; float left, fishing, zoomed, strikeIn = -1, held; string shotName; int shotIn; public Keys Keys; float speed = 1; float worst, sum; int frames, caught, lost;
         /// <summary>The script itself keeps what it catches, so that no card stops it.</summary>
-        public bool Plays => !cards && (fishing > 0 || playing > 0); bool cards;
+        public bool Plays => !cards && (fishing > 0 || playing > 0); bool cards, bare;
         /// <summary>A drag with the mouse is being tried, so the game must listen to it.</summary>
         public bool Drags { get; private set; } float raises; bool winds; float pulls; Camera peek; Vector3 peekAt; string peeked; int clicks; string bite; Vector2 tug, point; int tugs; float walks, rows, every, until; Vector2 oars; bool pulls_; string film; int films, filmed; float playing, played, far, late, most, least, seen, turnedFor, side = 1; string hand; Fight played_; float netting;
 
@@ -36,6 +36,7 @@ namespace Fishing.View
         public float Step(Game g, float dt)
         {
             Keys = new Keys(); float real = Time.unscaledDeltaTime; if (Time.frameCount > 30) { frames++; sum += real; worst = Mathf.Max(worst, real); if (real > 0.15f) Debug.Log($"TOUR a slow frame, {1000 * real:0} ms, at step {at}, {left:0.0} s left"); }
+            if (bare) foreach (var c in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None)) c.enabled = false;   // Pictures without the writing.
             if (zoomed > 0) { zoomed -= real; Keys.Zoom = true; }
             if (shotIn > 0) { if (--shotIn == 0) { ScreenCapture.CaptureScreenshot(Path.Combine(shots, shotName + ".png")); left = 0.3f; } return 0.0001f; }
             if (peek != null) { var o = GameObject.Find(peeked.Length > 1 ? peeked : "finger2-2." + peeked); if (o != null) { var h = o.transform.position; var e = g.Walker.Eye.transform; var level = Quaternion.Euler(0, e.eulerAngles.y, 0); peek.transform.position = h + level * peekAt; peek.transform.LookAt(h + level * new Vector3(0.0f, -0.02f, 0)); } }
@@ -79,7 +80,7 @@ namespace Fishing.View
                 // Another rod, new or owned, and with it another kind of fishing; the lure or weight on it; the speed of winding; and the rest: "rod rod_kestrel", "lure lure_spoon", "sink sink_60", "winding 0.4", "rest".
                 case "reel": { if (g.Trip.Doing != Doing.Ready) g.Trip.BackIn(); int i = g.Save.Reels.FindIndex(o => o.Id == s[1]); if (i < 0) { var o = new OwnReel { Id = s[1] }; o.FillLine(Shop.Find(Shop.Lines, o.Kind.LineId)); g.Save.Reels.Add(o); i = g.Save.Reels.Count - 1; } g.Save.Reel = i; g.Tied(); break; }
                 case "rod": { if (g.Trip.Doing != Doing.Ready) g.Trip.BackIn(); int i = g.Save.Rods.FindIndex(o => o.Id == s[1]); if (i < 0) { g.Save.Own(Shop.Find(Shop.Rods, s[1])); i = g.Save.Rods.Count - 1; } g.Save.Rod = i; g.Tied(); break; }
-                case "lure": g.Save.Rig.LureId = s[1]; g.Save.Add(s[1], 9); break; case "sink": g.Save.Rig.SinkerId = s[1]; g.Save.Add(s[1], 9); g.Save.Add("feed", 9); break; case "winding": g.Save.Winding = F(s, 1, 0.5f); break; case "rest": Keys.Release = true; break;
+                case "lure": g.Save.Rig.LureId = s[1]; g.Save.Add(s[1], 9); break; case "sink": g.Save.Rig.SinkerId = s[1]; g.Save.Add(s[1], 9); g.Save.Add("feed", 9); break; case "winding": g.Save.Winding = F(s, 1, 0.5f); break; case "rest": Keys.Release = true; break; case "bare": bare = true; break;
                 // With friends: nets the first tired fish of somebody else within so many seconds, puts so many fish into the keepnet that the common order takes, and goes home.
                 case "net": netting = F(s, 1, 60); break; case "leave": g.Company.Leave(); break;
                 case "order": foreach (var k in Species.All) if (g.Company.Board != null && g.Company.Board.Takes(k.Id)) { for (int i = 0; i < (int)F(s, 1, 3); i++) g.Save.Net.Add(new Catch { Kind = k.Id, Weight = k.Usual, Length = k.Length(k.Usual), Hours = g.World.Hours }); break; } break;

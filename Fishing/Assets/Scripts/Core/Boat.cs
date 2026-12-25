@@ -166,7 +166,7 @@ namespace Fishing.Core
         // ---- the oars ----
 
         /// <summary>How far a blade swings to each side, and the newtons of one oar at the height of a stroke.</summary>
-        const float Reach = 0.62f, Push = 112;
+        public const float Reach = 0.62f; const float Push = 112;
 
         void Pull(float dt, in Row row)
         {

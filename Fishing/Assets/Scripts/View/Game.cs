@@ -261,7 +261,7 @@ namespace Fishing.View
         void Turn(float dt)
         {
             var m = UnityEngine.InputSystem.Mouse.current; if (m == null || Tour != null && !Tour.Drags) return; var over = UnityEngine.EventSystems.EventSystem.current;
-            if (m.leftButton.wasPressedThisFrame) dragged = over == null || !over.IsPointerOverGameObject(); if (!m.leftButton.isPressed) dragged = false; if (dragged) { var d = m.delta.ReadValue(); wantTurned = Mathf.Clamp(wantTurned + d.x * 0.22f, -75, 75); wantTipped = Mathf.Clamp(wantTipped - d.y * 0.22f, -55, 55); }
+            if (m.leftButton.wasPressedThisFrame) dragged = over == null || !over.IsPointerOverGameObject(); if (!m.leftButton.isPressed) dragged = false; if (dragged) { var d = m.delta.ReadValue(); wantTurned = Mathf.Clamp(wantTurned + d.x * 0.22f, Arms.LeastTurn, Arms.MostTurn); wantTipped = Mathf.Clamp(wantTipped - d.y * 0.22f, Arms.LeastTip, Arms.MostTip); }
             float soft = 1 - Mathf.Exp(-dt * 14); Turned = Mathf.Lerp(Turned, wantTurned, soft); Tipped = Mathf.Lerp(Tipped, wantTipped, soft);
         }
 
@@ -269,8 +269,8 @@ namespace Fishing.View
         void Hold(float dt)
         {
             if (Trip.InHand == null) return; Turn(dt); var c = Trip.InHand; var e = Eye.transform; float m = c.Length / 100, far = Away > 0 ? Away : Mathf.Min(0.40f + 0.38f * m + Mathf.Max(0, m - 0.95f) * 0.5f, 0.95f), t = Time.time; if (heldFor != c) { Drop(); heldFor = c; held = new FishBody(c.Kind, c.Weight); }
-            var at = e.position + e.rotation * new Vector3(-0.30f * far + 0.002f * Mathf.Sin(t * 0.7f), (m < Bones.Small ? -0.22f : -0.07f) * far + 0.003f * Mathf.Sin(t * 1.2f), far); var turn = Quaternion.AngleAxis(Turned + 3 * Mathf.Sin(t * 0.5f), Vector3.up); var ahead = turn * -e.right; var back = Quaternion.AngleAxis(Tipped - (m < Bones.Small ? 24 : 0), ahead) * Vector3.up;
-            held.Lie(at, Quaternion.LookRotation(ahead, back), m, t); held.Thing.layer = WaterView.HandLayer; Rod.Present(c.Kind, at, ahead, back, m, held.Plump);
+            var at = e.position + e.rotation * new Vector3(-0.30f * far + 0.002f * Mathf.Sin(t * 0.7f), (m < Arms.Small ? -0.22f : -0.07f) * far + 0.003f * Mathf.Sin(t * 1.2f), far); var turn = Quaternion.AngleAxis(Turned + 3 * Mathf.Sin(t * 0.5f), Vector3.up); var ahead = turn * -e.right; var back = Quaternion.AngleAxis(Tipped - (m < Arms.Small ? 24 : 0), ahead) * Vector3.up;
+            held.Lie(at, Quaternion.LookRotation(ahead, back), m, t, m < Arms.Small ? -0.04f - 0.045f / m : FishPicture.Find(c.Kind) is FishPicture f ? f.Ring(0, 1).ahead : -0.36f); held.Thing.layer = WaterView.HandLayer; Rod.Present(c.Kind, at, ahead, back, m, held.Plump);
         }
 
         void Drop() { if (held != null) Destroy(held.Thing); held = null; heldFor = null; }

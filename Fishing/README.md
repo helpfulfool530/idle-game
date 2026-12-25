@@ -82,11 +82,11 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
 | `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape` (with `Camp`, the packer's tent), `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Helps` (the switches), `Lesson`, `LossView`, `Rigs` (lures, weights and the rod rest), `Menu` (with `Counter`, the shop), `Goods` (the items' pictures, and the colours of rod and reel), `Sound`, `Person`, `MateView` and `Company` (the other anglers), `BoatView` (the boat, made in code from the lines in `Boat`, with oars, ropes and the angler's own legs), `EchoView` (the echo sounder's picture), `Wildlife` with `OspreyView`, `DeerView` and `OtterView` (the animals: `Mould` makes their bodies out of soft shapes when the game starts), `Tour` (plays by itself from a list of steps) |
 | `Assets/Resources/Shaders/` | Sky, ground, water, plants and things, fish, animals (fur and feathers), line. They share `Common.hlsl` |
 | `Assets/Resources/Art/` | Leaves painted by `Tools/art/plants.py`; reeds, water weed and lily pads, made with FLUX and cut out by `Tools/art/cutouts.py`; the mountains, the clouds, the far trees and shrubs, and the boards. Where they come from: `Tools/art/scenery-sources.md` |
-| `Assets/Resources/People/` | The four anglers and the player's own arms, with bones and clothes, made by `Tools/art/person.py` from MakeHuman's free bodies; `person.json` says who they are and what they wear. The player's own hands, which are always near the eye, have a finer skin (`hand_*`), painted by `Tools/art/hands.py` |
+| `Assets/Resources/People/` | The four anglers, with bones and clothes, made by `Tools/art/person.py` from MakeHuman's free bodies; `person.json` says who they are and what they wear. The player's own arms (`arm*`), which are always near the eye, are another matter: `Tools/art/arms` builds them from the inside out, the skin over the bones and muscles of an anatomical scan; how, and from what: `Tools/art/arms/sources.md`. `Core/Arms` moves them, `View/ArmsView` draws them |
 | `Assets/Resources/Fish/` | The 15 fish: for each a tracing (`.json`), its colours, its outline and its scales, made by `Tools/art/fish.py`. Where the pictures come from: `Tools/art/fish-sources.md` |
 | `Assets/Resources/Goods/` | A picture of every item in the shop and the tackle box, painted by FLUX from `Tools/art/goods_prompts.py` and made by `Tools/art/goods.py`. The two boats and the echo sounder are pictures taken in the game |
 | `Assets/Editor/` | `Build` (settings and builds), `KitMaker` (turns the downloaded scenery into game assets) |
-| `Tools/art/` | `assets.json` lists the free models and textures (all CC0), `fetch.py` downloads them, `lighten.py` makes trees light enough to draw, `plants.py`, `cutouts.py`, `fish.py`, `hands.py`, `mountains.py`, `clouds.py`, `trees.py` and `boards.py` make the pictures in `Assets/Resources` |
+| `Tools/art/` | `assets.json` lists the free models and textures (all CC0, but for the bones and muscles, see Credits), `fetch.py` downloads them, `lighten.py` makes trees light enough to draw, `plants.py`, `cutouts.py`, `fish.py`, `mountains.py`, `clouds.py`, `trees.py` and `boards.py` make the pictures in `Assets/Resources`; `arms/arms.sh` builds the player's arms |
 | `Tools/check/` | Simulated anglers, without Unity |
 | `Tools/local/` | Scripts for building and testing on a PC |
 
@@ -111,6 +111,7 @@ dotnet run --project Fishing/Tools/check -c Release tarn     # the second water,
 dotnet run --project Fishing/Tools/check -c Release lodge    # standing, orders and what the days bring to eat; not part of the first line
 dotnet run --project Fishing/Tools/check -c Release animals  # the osprey, the deer and the otter: where they go, how fast, and that two computers agree
 dotnet run --project Fishing/Tools/check -c Release boat     # the rowing boat: rowing, drift, anchor, towing, saves, two players; parts: `row`, `fish`, `lodge`
+dotnet run --project Fishing/Tools/check -c Release hands    # the player's arms: bones against X-rays, joints, skin and bones in every hold, what bends keep of their volume; with `all` also the numbers
 dotnet run --project Fishing/Tools/check -c Release career 18 3  # new anglers over many hours: what they earn, buy and reach
 dotnet run --project Fishing/Tools/check -c Release fights   # who lands how large a fish with which tackle
 dotnet run --project Fishing/Tools/check -c Release days 6   # an ordinary player's first days: money and wear
@@ -132,3 +133,10 @@ address among many homes this cannot work.
 ## What comes next
 
 More waters: a new one needs a number in `Lake.Names`, a shape like `Tarn`, and its kinds at the end of `Species.All`.
+
+## Credits
+
+The player's own arms are built over bones and muscles from BodyParts3D, © The Database Center for Life Science licensed under
+CC Attribution 4.0 International. They were changed: scaled by 1.07, the thumb set into the middle of its flesh, new skin fitted over
+them. The game says so too, under Settings. Everything else that was not made here is CC0 or in the public domain; the
+lists are in `Tools/art/*-sources.md` and `Tools/art/arms/sources.md`.

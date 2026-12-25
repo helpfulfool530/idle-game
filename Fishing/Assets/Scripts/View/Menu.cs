@@ -55,7 +55,7 @@ namespace Fishing.View
 
         void Settings()
         {
-            Sheet(1300, 780, "Settings"); Shut(); float y = -130; Ui.Label(box, tl, 46, y, 530, 30, "Game", 24, Ui.Gold, TextAnchor.UpperLeft, Ui.Bold); y -= 52;
+            Sheet(1300, 780, "Settings"); Shut(); Ui.Label(box, tl, 46, -744, 1200, 22, "The angler's arms are built over bones and muscles from BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.", 14, Ui.Quiet); float y = -130; Ui.Label(box, tl, 46, y, 530, 30, "Game", 24, Ui.Gold, TextAnchor.UpperLeft, Ui.Bold); y -= 52;
             Ui.Slide(box, 46, y, 560, "Sound", AudioListener.volume, 0, 1, v => { AudioListener.volume = v; PlayerPrefs.SetFloat("volume", v); }, v => $"{v * 100:0}%"); y -= 50; Ui.Slide(box, 46, y, 560, "Mouse", Keys.Sensitivity, 0.2f, 3, v => { Keys.Sensitivity = v; PlayerPrefs.SetFloat("mouse", v); }, v => $"{v:0.0}"); y -= 58;
             void Choose(string name, string[] what, int now, Action<int> act) { Ui.Label(box, tl, 46, y - 4, 200, 28, name, 20, Ui.Paper); float w = (360 - 8 * (what.Length - 1)) / (float)what.Length; for (int i = 0; i < what.Length; i++) { int k = i; Ui.Press(box, tl, 246 + i * (w + 8), y, w, 38, what[i], () => { act(k); Draw(); g.Sound.Click(); }, now == k, true, 18); } y -= 54; }
             Choose("Measures", new[] { "Pounds, feet", "Kilograms, metres" }, Units.Metric ? 1 : 0, k => { Units.Metric = k == 1; PlayerPrefs.SetInt("metric", k); }); Choose("Picture", new[] { "Fast", "Good", "Best" }, g.Look, k => g.Quality(k));

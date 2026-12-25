@@ -341,23 +341,5 @@
     0.08
    ]
   }
- },
- "arms": {
-  "sex": "male",
-  "race": "caucasian",
-  "age": 0.42,
-  "weight": 0.2,
-  "muscle": 0.35,
-  "tall": -0.08,
-  "skin": "skin_tom",
-  "only": "arms",
-  "wears": [
-   {
-    "name": "clothes",
-    "file": "outfit_male_casualsuit05",
-    "picture": "jacket_green",
-    "bump": "jacket_bump"
-   }
-  ]
  }
 }

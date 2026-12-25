@@ -142,12 +142,15 @@ namespace Fishing.View
             int k = Mathf.Clamp(Mathf.RoundToInt(t * (n - 1)), 0, n - 1); float deep = bottom[k] - top[k], ahead = (Mathf.Lerp(body0, body1, t) - x0) / whole - 0.5f, fat = FishBody.Fat(ahead, plump), high = (mid - top[k]) / whole * fat, low = (mid - bottom[k]) / whole * (1 + (fat - 1) * 1.35f); return (ahead, (high + low) / 2, (high - low) / 2, wide * most / whole / 2 * Mathf.Pow(deep / most, 0.72f) * fat);
         }
 
+        /// <summary>The same as the body is really built and drawn (see <see cref="Body"/>), for the hands that hold it.</summary>
+        public (float ahead, float axis, float deep, float wide) Ring(float t, float plump) => Arms.Ring(t, top, bottom, x0, x1, body0, body1, wide, z => FishBody.Fat(z, plump));
+
         public Mesh Body()
         {
             int n = top.Length; float whole = x1 - x0, mid = 0, most = 0; for (int i = 0; i < n; i++) { most = Mathf.Max(most, bottom[i] - top[i]); mid += (top[i] + bottom[i]) / 2 / n; }
             float Z(float px) => (px - x0) / whole - 0.5f; float Y(float py) => (mid - py) / whole; Vector2 At(float px, float py) => new Vector2(px / w, 1 - py / h);
             float Read(float[] a, float t) { t = Mathf.Clamp01(t) * (n - 1); int i = Mathf.Min((int)t, n - 2); return Mathf.Lerp(a[i], a[i + 1], t - i); } float Half(float t) { float deep = (Read(bottom, t) - Read(top, t)) / most; return wide * most / whole / 2 * Mathf.Pow(Mathf.Max(0, deep), 0.72f) * Mathf.Lerp(0.45f, 1, M.Smooth(0, 0.55f, t)) * Mathf.Lerp(0.2f, 1, M.Smooth(0, 0.09f, t)); }
-            var s = new Shape(); var fin = new List<Vector4>(); const int rings = 56, around = 32; float gill = pectoral != null && pectoral.Length > 3 ? (pectoral[0] + pectoral[2]) / 2 + w * 0.012f : Mathf.Lerp(body0, body1, 0.76f), lips = (top[n - 1] + bottom[n - 1]) / 2;
+            var s = new Shape(); var fin = new List<Vector4>(); var fold = new List<Vector3>(); const int rings = 56, around = 32; float gill = pectoral != null && pectoral.Length > 3 ? (pectoral[0] + pectoral[2]) / 2 + w * 0.012f : Mathf.Lerp(body0, body1, 0.76f), lips = (top[n - 1] + bottom[n - 1]) / 2;
             for (int i = 0; i <= rings; i++)
             {
                 // More rings toward the head, where the shape turns quickly.
@@ -173,16 +176,22 @@ namespace Fishing.View
             foreach (float px in columns) { float low = h; foreach (var q in pairs) if (px >= q.x && px <= q.y) low = Mathf.Lerp(Read(top, Mathf.InverseLerp(body0, body1, px)), Read(bottom, Mathf.InverseLerp(body0, body1, px)), 0.85f); foreach (float py in new[] { Mathf.Max(low, mid + 1), mid, 0 }) { s.Point(new Vector3(0, Y(py), Z(px)), Vector3.right, At(px, py)); fin.Add(new Vector4(1, 0)); } }   // The middle row lets the sheet grow fat and lean exactly as the body does.
             for (int i = 0; i < last; i++) for (int j = 0; j < 2; j++) { int a = first + i * 3 + j; s.Tri(a, a + 1, a + 3); s.Tri(a + 3, a + 1, a + 4); }
             // The fins that are pairs grow out of the skin on both sides and point outward a little.
-            void Pair(float[] f, float outward)
+            // In the hands the ones under the belly lie folded back along it, as the palm would press them.
+            Vector3 Folded(Vector2 on, float off, int side)
+            {
+                float x = Mathf.Max(on.x - off * 0.95f, body0), t = Mathf.InverseLerp(body0, body1, x), a0 = Read(top, t), b0 = Read(bottom, t), y = Mathf.Min(on.y + off * 0.12f, b0), v = (y - (a0 + b0) / 2) / Mathf.Max(1, (b0 - a0) / 2);
+                return new Vector3(side * (Half(t) * Mathf.Sqrt(Mathf.Max(0, 1 - v * v)) + 0.003f), Y(y), Z(x));
+            }
+            void Pair(float[] f, float outward, bool folds)
             {
                 if (f == null || f.Length < 6) return; int k = f.Length / 2; var a = new Vector2(f[0], f[1]); var b = new Vector2(f[2], f[3]); var hinge = (b - a).normalized; float along = Mathf.Sqrt(1 - outward * outward);
                 foreach (int side in new[] { -1, 1 })
                 {
-                    int start = s.P.Count; for (int i = 0; i < k; i++) { var q = new Vector2(f[2 * i], f[2 * i + 1]); var on = a + hinge * Mathf.Clamp(Vector2.Dot(q - a, hinge), 0, (b - a).magnitude); var off = q - on; var p = on + off * along; s.Point(new Vector3(side * (Skin(on) * 0.94f + off.magnitude / whole * outward), Y(p.y), Z(p.x)), new Vector3(side, 0.2f, 0.3f).normalized, At(q.x, q.y)); fin.Add(new Vector4(1, 0)); }
+                    int start = s.P.Count; for (int i = 0; i < k; i++) { var q = new Vector2(f[2 * i], f[2 * i + 1]); var on = a + hinge * Mathf.Clamp(Vector2.Dot(q - a, hinge), 0, (b - a).magnitude); var off = q - on; var p = on + off * along; s.Point(new Vector3(side * (Skin(on) * 0.94f + off.magnitude / whole * outward), Y(p.y), Z(p.x)), new Vector3(side, 0.2f, 0.3f).normalized, At(q.x, q.y)); fin.Add(new Vector4(1, 0)); if (folds) { while (fold.Count < s.P.Count - 1) fold.Add(Vector3.zero); fold.Add(Folded(on, off.magnitude, side) - s.P[s.P.Count - 1]); } }
                     for (int i = 1; i + 1 < k; i++) if (side > 0 == Vector3.Cross(s.P[start + i] - s.P[start], s.P[start + i + 1] - s.P[start]).x > 0) s.Tri(start, start + i, start + i + 1); else s.Tri(start, start + i + 1, start + i);
                 }
             }
-            Pair(pectoral, 0.45f); if (Hangs(pelvic)) Pair(pelvic, 0.3f);
+            Pair(pectoral, 0.45f, false); if (Hangs(pelvic)) Pair(pelvic, 0.3f, true);
             // The eyes are balls that stand out of the skin a little.
             if (eye != null && eye.Length == 3) foreach (int side in new[] { -1, 1 })
             {
@@ -194,7 +203,7 @@ namespace Fishing.View
                 }
                 for (int i = 0; i < circles; i++) for (int j = 0; j < points; j++) { int a = start + i * (points + 1) + j, b = a + points + 1; if (side > 0) { s.Tri(a, b, a + 1); s.Tri(a + 1, b, b + 1); } else { s.Tri(a, a + 1, b); s.Tri(a + 1, b + 1, b); } }
             }
-            var m = s.Make(id); m.SetUVs(1, fin); return m;
+            while (fold.Count < s.P.Count) fold.Add(Vector3.zero); var m = s.Make(id); m.SetUVs(1, fin); m.SetUVs(2, fold); return m;
         }
 
         static Texture2D Load(string name) { var f = Resources.Load<TextAsset>("Fish/" + name); if (f == null) return null; var t = new Texture2D(2, 2, TextureFormat.RGBA32, false); t.LoadImage(f.bytes); return t; }
@@ -211,7 +220,7 @@ namespace Fishing.View
     /// <summary>One fish that can be seen.</summary>
     public sealed class FishBody
     {
-        public readonly GameObject Thing; public readonly string Kind; readonly Material skin; readonly Transform t; float phase, bend; Vector3 facing = Vector3.forward; static readonly int beat = Shader.PropertyToID("_Beat"), own = Shader.PropertyToID("_Own");
+        public readonly GameObject Thing; public readonly string Kind; readonly Material skin; readonly Transform t; float phase, bend; Vector3 facing = Vector3.forward; static readonly int beat = Shader.PropertyToID("_Beat"), own = Shader.PropertyToID("_Own"), held = Shader.PropertyToID("_Held");
 
         /// <summary>How wide and deep this one is for its length: 1 is normal.</summary>
         public float Plump { get; private set; } = 1;
@@ -234,7 +243,7 @@ namespace Fishing.View
         public void Show(Vector3 at, Vector3 way, float metres, float speed, float dt, float roll = 0, float breath = 0.35f)
         {
             if (!Thing.activeSelf) Thing.SetActive(true);
-            if (way.sqrMagnitude > 1e-5f) { var now = Vector3.Slerp(facing, way.normalized, Mathf.Min(1, dt * 5)); bend = Mathf.Lerp(bend, Mathf.Clamp(Vector3.SignedAngle(facing, way, Vector3.up) / 90, -1, 1) * -0.35f, dt * 6); facing = now; }
+            if (way.sqrMagnitude > 1e-5f) { var now = Vector3.Slerp(facing, way.normalized, Mathf.Min(1, dt * 5)); bend = Mathf.Lerp(bend, Mathf.Clamp(Vector3.SignedAngle(facing, way, Vector3.up) / 90, -1, 1) * -0.35f, dt * 6); facing = now; } skin.SetFloat(held, 1);
             phase += dt * (4 + 15 * Mathf.Min(2.2f, speed / Mathf.Max(0.12f, metres * 1.6f))); t.position = at; t.rotation = Quaternion.LookRotation(facing) * Quaternion.Euler(0, 0, roll); t.localScale = Vector3.one * metres; skin.SetVector(beat, new Vector4(-phase, 0.05f + 0.05f * Mathf.Min(2, speed), bend, breath));
         }
 
@@ -242,9 +251,10 @@ namespace Fishing.View
         public void Face(Vector3 way) => facing = way;
 
         /// <summary>In the hands: it lies where it is held, and only stirs its tail now and then.</summary>
-        public void Lie(Vector3 at, Quaternion turn, float metres, float time)
+        /// <param name="hold">How far toward the tail (-0.5) the hands hold it still.</param>
+        public void Lie(Vector3 at, Quaternion turn, float metres, float time, float hold = 1)
         {
-            if (!Thing.activeSelf) Thing.SetActive(true); float stir = Mathf.Pow(Mathf.Max(0, Mathf.Sin(time * 0.9f) * Mathf.Sin(time * 0.37f + 1)), 3); phase = time * 7; facing = turn * Vector3.forward; t.SetPositionAndRotation(at, turn); t.localScale = Vector3.one * metres; skin.SetVector(beat, new Vector4(-phase, 0.012f + 0.09f * stir, 0.03f * Mathf.Sin(time * 0.6f), 1));
+            if (!Thing.activeSelf) Thing.SetActive(true); float stir = Mathf.Pow(Mathf.Max(0, Mathf.Sin(time * 0.9f) * Mathf.Sin(time * 0.37f + 1)), 3); phase = time * 7; facing = turn * Vector3.forward; t.SetPositionAndRotation(at, turn); t.localScale = Vector3.one * metres; skin.SetFloat(held, hold); skin.SetVector(beat, new Vector4(-phase, 0.012f + 0.09f * stir, 0.03f * Mathf.Sin(time * 0.6f), 1));
         }
 
         public void Hide() { if (Thing.activeSelf) Thing.SetActive(false); }

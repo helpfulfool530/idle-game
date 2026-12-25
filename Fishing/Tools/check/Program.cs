@@ -16,12 +16,14 @@ using Fishing.Core;
 ///   dotnet run --project Tools/check -c Release ways       only spinning and bottom fishing
 ///   dotnet run --project Tools/check -c Release lodge      only the standing at the lodge, its orders, and what the days bring to eat
 ///   dotnet run --project Tools/check -c Release boat       only the rowing boat: how it goes, what stops it, fishing from it, friends in theirs
+///   dotnet run --project Tools/check -c Release hands      the player's arms: bones, joints, flesh, and every hold ("hands all" also says every number)
 ///   dotnet run --project Tools/check -c Release days 6     an ordinary player's first days, with money and wear
 ///   dotnet run --project Tools/check -c Release career 20  how money, tackle, kinds and old fish come to a new angler over so many hours of play
 /// </summary>
 static partial class Program
 {
     static int bad; static bool quick;
+    static int Prove(bool tell) { Anatomy.Prove(Check, tell); Console.WriteLine(bad == 0 ? "All good." : $"{bad} failed."); return bad == 0 ? 0 : 1; }
     static void Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) bad++; }
 
     sealed class Tally { public int Bites, Strikes, Hooked, Landed, Broke, Threw, Tore; public float Kg, Money, Seconds, FightSeconds, FirstTouch; public int Casts, Turned, Weed; public readonly Dictionary<string, int> By = new Dictionary<string, int>(); public readonly List<Catch> Fish = new List<Catch>(); public Dictionary<string, int> Parts = new Dictionary<string, int>(); }
@@ -182,6 +184,7 @@ static partial class Program
 
     static int Main(string[] a)
     {
+        if (a.Length > 0 && a[0] == "hands") return a.Length > 1 && a[1] == "seek" ? Anatomy.Seek() : a.Length > 1 && a[1] == "fish" ? Anatomy.Fishes(a.Length > 2 ? a[2] : null) : a.Length > 1 && a[1] == "oars" ? Anatomy.Oars() : a.Length > 1 && a[1] == "turn" ? Anatomy.Turning() : a.Length > 1 && a[1] == "look" ? Anatomy.Look() : Prove(a.Length > 1);
         string mode = a.Length > 0 ? a[0] : "";
         if (mode == "map") { Map(); return 0; }
         if (mode == "kinds") { Kinds(); return 0; }
