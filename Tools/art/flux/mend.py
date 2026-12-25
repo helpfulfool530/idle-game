@@ -6,11 +6,12 @@
     python3 mend.py paste RENDERS       puts the picked render of each place (column "picked" in mend.csv) back into the game's picture
 
 A place is a square of the picture: x, y and size in its pixels. Only the soft edged ovals in "keep" (centre and half widths, as shares of the
-square, several with a semicolon) come from the new painting. An enlarged piece gives FLUX room for fingers and faces that are tiny in the whole.
+square, several with a semicolon) come from the new painting, or all of it but the rim for "all". Its colours are first shifted to match those of
+the old picture around the ovals. An enlarged piece gives FLUX room for fingers and faces that are tiny in the whole.
 Where FLUX does not understand what is wrong, mend_start/<name>.bytes (a PNG) is given to it in place of the cut, with the right shape roughly drawn in.
 """
 import csv, glob, os, re, sys
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ART = os.path.join(HERE, "..", "..", "..", "Assets", "Resources", "Art")
@@ -71,10 +72,16 @@ def paste(renders):
         file = [f for end in ("png", "jpg") for f in glob.glob(os.path.join(renders, f"{p['name']}_s{p['picked']}.{end}"))][0]
         new = Image.open(file).convert("RGB").resize((size, size), Image.LANCZOS)
         mask = Image.new("L", (size, size), 0)
-        for oval in p["keep"].split(";"):
-            cx, cy, w, h = (float(v) * size for v in oval.split())
+        rim = size * 0.04
+        ovals = [] if p["keep"] == "all" else [[float(v) * size for v in oval.split()] for oval in p["keep"].split(";")]
+        if not ovals:
+            ImageDraw.Draw(mask).rectangle((rim, rim, size - rim, size - rim), fill=255)
+        for cx, cy, w, h in ovals:
             ImageDraw.Draw(mask).ellipse((cx - w, cy - h, cx + w, cy + h), fill=255)
-        old.paste(new, (x0, y0), mask.filter(ImageFilter.GaussianBlur(size * 0.015)))
+        ring = ImageChops.subtract(mask.filter(ImageFilter.MaxFilter(2 * round(rim / 2) + 1)), mask)
+        before, now = (ImageStat.Stat(im, ring).mean for im in (old.crop(box(p)), new))
+        new = Image.merge("RGB", [c.point(lambda v, d=a - b: round(v + d)) for c, a, b in zip(new.split(), before, now)])
+        old.paste(new, (x0, y0), mask.filter(ImageFilter.GaussianBlur(size * 0.012)))
         done[p["picture"]] = old
     for name, im in done.items():
         im.save(os.path.join(ART, name + ".bytes"), "JPEG", quality=90, optimize=True, progressive=False)
