@@ -26,7 +26,7 @@ namespace LiberSilvae
                 Hint = Shortest,
                 Remedies = new[]
                 {
-                    new Remedy { Art = "try_mould", Name = "A Barrow of Leaf Mould", Words = "Black earth from an old wood, dug in around the roots.", Do = w => w.S.places[0].rich += 2, Seen = "Within days the pale leaves turned green, one after another, from the top down." },
+                    new Remedy { Art = "try_mould", Name = "Leaf Mould", Words = "Black earth from an old wood, dug in around the roots.", Do = w => w.S.places[0].rich += 2, Seen = "Within days the pale leaves turned green, one after another, from the top down." },
                     MoreLeaves("Lay ten more pages on the desks.", "Ten more pages lay there unpainted."),
                     Water("Fill the water jugs to the brim.", "The jugs ran over. Water makes no green."),
                 },
@@ -72,12 +72,12 @@ namespace LiberSilvae
                 Healed = "The Weavers' Bargain",
                 Reason = "The threads are a fungus. They reach where no root can, and bring the tree food and water. The tree makes sugar, which no fungus can. Each has what the other lacks.",
                 Met = c => c.S.standing >= Driftingsand && Any(c, Short.Food) || c.S.standing >= Needlebed,
-                Bed = w => { On(w, Site.Drift); w.S.places[0].rich = 1; Plant(w, 0, "birch", 2, 20, 20, 20, 45); },
+                Bed = w => { On(w, Site.Drift); w.S.places[0].rich = 1; Plant(w, 0, "birch", 2, 20, 20, 20, 80); },
                 Clues = new[] { Crown, See(Sign.Fed, "The roots find food for only {0} leaves."), See(Sign.Threads, "Fine white threads hang at their tips, and reach into every crack."), Below, Damp },
                 Hint = "The food is there. It is a question of thinner fingers.",
                 Remedies = new[]
                 {
-                    new Remedy { Art = "try_threads", Name = "Let Them In", Words = "Give the threads a loaf of sugar each day, and see what they bring.", Do = w => w.S.places[0].threads = true, Seen = "The threads ran through the sand to all sides, and food came back along every one of them." },
+                    new Remedy { Art = "try_threads", Name = "Let Them In", Words = "Give them a loaf of sugar a day, and see what they bring.", Do = w => w.S.places[0].threads = true, Seen = "The threads ran through the sand to all sides, and food came back along every one of them." },
                     new Remedy { Art = "try_scrub", Name = "Scrub the Roots", Words = "Brush off the white stuff. A clean root is a strong root.", Do = w => { }, Seen = "The roots were as clean as spoons. They found as little as before." },
                     MoreLeaves("Grow more leaves to pay for the search.", "The new leaves were as pale as the others, and nobody had searched for anything."),
                 },
@@ -104,7 +104,7 @@ namespace LiberSilvae
                 Remedies = new[]
                 {
                     new Remedy { Art = "try_aspen", Name = "An Aspen Root", Words = "One long root under the sand, that puts up trunks of its own.", Do = w => Plant(w, 0, "aspen", 2, 14, 16, 14, 45), Seen = "First there was one shoot, then a row of them, and behind them the sand lay still." },
-                    new Remedy { Art = "try_seeds", Name = "A Whole Sack of Seeds", Words = "One of them will surely stay.", Do = w => { }, Seen = "For a moment the air was full of seeds. Then it was empty, and so was the sack." },
+                    new Remedy { Art = "try_seeds", Name = "A Sack of Seeds", Words = "One of them will surely stay.", Do = w => { }, Seen = "For a moment the air was full of seeds. Then it was empty, and so was the sack." },
                     new Remedy { Art = "try_rake", Name = "A Good Raking", Words = "Make the ground smooth and tidy first.", Do = w => { }, Seen = "It was smooth until the evening. By morning it had moved three steps to the east." },
                 },
                 Opens = "Now aspens can be sown. All aspens drink and eat together, and each spring a grown one sends up a shoot in an empty place beside it, for nothing.",
@@ -123,12 +123,12 @@ namespace LiberSilvae
                 Healed = "Bread and Company",
                 Reason = "Among broad leaves the threshers feel at home, and then they work through the needles as well. It is not the needles that are bad. A wood of only one kind is.",
                 Met = c => c.S.standing >= Needlebed && c.Wood.S.day >= Wood.SeasonDays * 2,
-                Bed = w => { On(w, Site.Needles); w.S.places[0].needles = Wood.NeedlesLock; Plant(w, 0, "pine", 2, 24, 26, 24, 60); },
+                Bed = w => { On(w, Site.Needles); w.S.places[0].needles = Wood.NeedlesLock; Plant(w, 0, "pine", 2, 24, 26, 24, 90); },
                 Clues = new[] { Crown, Hungry, See(Sign.Needles, "{0} more parts of food are locked in old needles."), See(Sign.Kind, "Only conifers have ever stood here."), Damp },
                 Hint = "The needles need not go away. Something is missing beside them.",
                 Remedies = new[]
                 {
-                    new Remedy { Art = "try_mix", Name = "Broad Leaves Among Them", Words = "Let birch leaves fall on the needles.", Do = w => { w.S.places[0].needles -= 4; w.S.places[0].rich += 4; }, Seen = "Under the yellow leaves it began to stir. The needles grew dark, and then they were earth." },
+                    new Remedy { Art = "try_mix", Name = "Birch Among Them", Words = "Let birch leaves fall on the needles.", Do = w => { w.S.places[0].needles -= 4; w.S.places[0].rich += 4; }, Seen = "Under the yellow leaves it began to stir. The needles grew dark, and then they were earth." },
                     new Remedy { Art = "try_rake", Name = "Rake Them Away", Words = "Clear out the barn and start afresh.", Do = w => w.S.places[0].needles = 0, Seen = "The ground was clean, and the harvest of forty years was gone with the needles." },
                     MoreLeaves("Grow more needles, to add to the heap.", "The heap grew higher, and nobody came to thresh it."),
                 },

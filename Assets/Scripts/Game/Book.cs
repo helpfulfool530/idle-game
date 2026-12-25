@@ -408,7 +408,7 @@ namespace LiberSilvae
             if (w.Froze)
             {
                 Lute.Gale();
-                gladePage.Tell(!spring ? "Frost came in the night, and the leaves hang black. Nothing in them could be saved, and each tree has lost a growth of leaves."
+                gladePage.Tell(!spring ? "Frost came in the night, and leaves hang black. Nothing in them could be saved, and their trees have lost a growth of leaves."
                     : w.Buds == 0 ? "A late frost took the young leaves. In two days the spare buds will open." : "A late frost took the young leaves. New ones will not come before the summer.");
             }
             else if (w.Kept) gladePage.Tell("There was frost in the night. The straw kept it away from the trees, once in this year.");

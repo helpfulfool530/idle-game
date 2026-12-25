@@ -109,6 +109,10 @@ namespace LiberSilvae
             account = Quill.Write(right, Quill.Roman, 19, Quill.Ink, TextAnchor.UpperLeft, 16, 10, 316, 124);
             account.lineSpacing = 1.02f;
             boons = Quill.Write(right, Quill.Italic, 18, Quill.FadedInk, TextAnchor.LowerLeft, 16, 128, 316, 68);
+            boons.resizeTextForBestFit = true;
+            boons.resizeTextMinSize = 12;
+            boons.resizeTextMaxSize = 18;
+            boons.verticalOverflow = VerticalWrapMode.Truncate;
             BindSwitches(98, 128, 176, 42, 19);
 
             BindNights(20);
@@ -341,13 +345,13 @@ namespace LiberSilvae
             if (goal) goal.text = aim == null ? "Every wood stands" : aim.Name;
             bool two = want > (Sheet.Tall ? 6 : 12);
             int lines = Sheet.Tall && want > 16 ? 3 : two ? 2 : 1, row = (want + lines - 1) / lines;
-            float size = Sheet.Tall ? want > 12 ? Mathf.Min(15.5f, 126f / row) : two ? 19 : 21 : two ? Mathf.Min(18.5f, 230f / row) : want > 6 ? 18.5f : 25;
+            float size = Sheet.Tall ? want > 12 ? Mathf.Min(15.5f, 126f / row) : two ? 19 : 21 : two ? Mathf.Min(17f, 230f / row) : want > 6 ? 18.5f : 25;
             for (int i = 0; i < pips.Length; i++)
             {
                 pips[i].enabled = aim != null && i < want;
                 if (!pips[i].enabled) continue;
                 pips[i].sprite = Quill.Art(i < have ? "pip_full" : "pip_empty");
-                float x = Sheet.Tall ? 384 + (126 - row * size) / 2 + i % row * size : 904 + (two ? i % row : i) * size, y = Sheet.Tall ? two ? 118 - size * lines / 2 + i / row * size : 108 : two ? 59 + i / row * size : 72 - size / 2;
+                float x = Sheet.Tall ? 384 + (126 - row * size) / 2 + i % row * size : 904 + (two ? i % row : i) * size, y = Sheet.Tall ? two ? 118 - size * lines / 2 + i / row * size : 108 : two ? 55 + i / row * size : 72 - size / 2;
                 Quill.Place(pips[i].rectTransform, x, y, size - 1, size - 1);
             }
         }
@@ -453,6 +457,11 @@ namespace LiberSilvae
             var s = new StringBuilder();
             foreach (int b in p.boons) s.Append(s.Length > 0 ? ", " : "").Append(Boon.All[b].Name);
             boons.text = s.Length > 0 ? s.ToString() : p.Kind.Words;
+            if (!Sheet.Tall) // a tree with many gifts tells of them in smaller letters, below its account
+            {
+                float down = Mathf.Max(100, 14 + account.preferredHeight);
+                Quill.Place(boons.rectTransform, 16, down, 316, 196 - down);
+            }
             if (cutting >= 0) TellCut(w, p, (Part)cutting);
         }
 

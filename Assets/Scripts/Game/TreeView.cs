@@ -207,8 +207,8 @@ namespace LiberSilvae
         void Pale()
         {
             if (pale <= 0.05f || Seedling) return;
-            turned = new Color(0.84f, 0.82f, 0.46f);
-            amount = Mathf.Max(amount, 0.25f + 0.6f * pale);
+            turned = new Color(0.86f, 0.83f, 0.44f, 0.65f); // the alpha says how much lighter they are than the painting
+            amount = pale;
         }
 
         /// <summary>

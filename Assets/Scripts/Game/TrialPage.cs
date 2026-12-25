@@ -348,7 +348,7 @@ namespace LiberSilvae
                 b.Day.color = Quill.Ink;
                 bool any = Trial.PlantOf(Trial.Left).Here, sleeps = any && was.Leaves == 0, hot = Trial.Left.Dry && Trial.Of.Sky == Sky.Heat;
                 Quill.Snug(b.Sugar, Trial.Of.Stands != null ? sugar + " " + Trial.Of.Unit : was.Made + " sugar a day", large);
-                b.Day.text = sleeps ? "It has no leaf open, and makes nothing." : any && Trial.Left.Frozen ? "The ground is frozen. Without water it makes no sugar." : !any ? "Nobody stands in the gap." : (was.Burnt == 0 ? "On such a day it does no work at all." : Small ? "The " + Who(Trial.Left) + " burns " + was.Burnt + " to stay alive."
+                b.Day.text = sleeps ? "It has no leaf open, and makes nothing." : any && Trial.Left.Frozen ? "The ground is frozen. Without water it makes no sugar." : any && Trial.Of.Stands != null ? "It makes " + was.Made + " sugar a day, and burns " + was.Burnt + " to stay alive." : !any ? "Nobody stands in the gap." : (was.Burnt == 0 ? "On such a day it does no work at all." : Small ? "The " + Who(Trial.Left) + " burns " + was.Burnt + " to stay alive."
                     : stand == 1 ? "It burns " + was.Burnt + (was.Burnt <= was.Made && was.Made > 0 ? " of them" : "") + " to stay alive." : "The first tree burns " + was.Burnt + " of them.")
                     + (hot ? Trial.Left.S.narrow ? "\nEach sugar takes one ray and one water." : "\nIn this heat, each sugar takes two water." : "\nEach sugar takes one ray and one water.");
                 return;
@@ -357,7 +357,7 @@ namespace LiberSilvae
             else b.Sugar.text = Trial.Day == 0 ? "No sugar yet" : sugar < 0 ? -sugar + (Sheet.Tall ? " lost" : " sugar lost") : sugar + (Sheet.Tall ? " sugar" : " sugar kept");
             var deed = Trial.DeedOf(w);
             b.Day.color = Quill.FadedInk;
-            b.Day.text = Trial.Day == 0 ? "" : !Trial.PlantOf(w).Here ? "Nobody stands here." : deed.Leaves == 0 ? "No leaf is open on the " + Who(w) + "." : w.Frozen ? "The ground is frozen, and no water comes up."
+            b.Day.text = Trial.Day == 0 ? "" : !Trial.PlantOf(w).Here ? "Nobody stands here." : deed.Leaves == 0 ? "No leaf is open on the " + Who(w) + "." : w.Frozen ? "The ground is frozen. No water comes up."
                 : "The " + Who(w) + " caught " + deed.Caught + " rays and drank " + deed.Drank + ". It made " + deed.Made + " and burnt " + deed.Burnt + ".";
         }
 

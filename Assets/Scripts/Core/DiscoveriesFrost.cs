@@ -24,7 +24,7 @@ namespace LiberSilvae
                 Hint = "The leaves cannot be saved. Something in them can.",
                 Remedies = new[]
                 {
-                    new Remedy { Art = "try_call", Name = "Take Them Down Now", Words = "Pull out the gold thread, and let the rest fall.", Do = w => w.Call(), Seen = "The leaves turned yellow, for the green had gone home. Then they fell, and the frost found nothing." },
+                    new Remedy { Art = "try_call", Name = "Take Them Down", Words = "Pull out the gold thread, and let the rest fall.", Do = w => w.Call(), Seen = "The leaves turned yellow, for the green had gone home. Then they fell, and the frost found nothing." },
                     new Remedy { Art = "many_leaves", Name = "Hang Up More", Words = "Catch what is left of the autumn sun.", Do = w => Add(w, Part.Leaves, 8), Seen = "Now there were thirty-two black leaves on the tree, not twenty-four." },
                     Water("Water the tree well before the winter.", "The leaves were full of water when the frost came. That only made it worse."),
                 },
@@ -44,7 +44,7 @@ namespace LiberSilvae
                 Healed = "Flour to the Ceiling",
                 Reason = "The first leaves of spring are built from last year's sugar. A tree that has filled its store in autumn opens all of its leaves at once, and earns everything back in a few days.",
                 Met = c => c.S.standing >= Frostmeadow && (Any(c, Short.Store) || c.Wood.Year > 1),
-                Bed = w => { On(w, Site.Meadow); w.S.day = 2; Plant(w, 0, "birch", 2, 24, 24, 24, 80); Tree(w).store = 8; },
+                Bed = w => { On(w, Site.Meadow); w.S.day = 2; Plant(w, 0, "birch", 2, 24, 24, 24, 110); Tree(w).store = 8; },
                 Clues = new[] { Sun, See(Sign.Leaves, "There are {0}, and most of them are still in the bud."), See(Sign.Store, "It holds enough to open {0} of them."), Below, Damp },
                 Hint = Shortest,
                 Remedies = new[]
@@ -153,7 +153,7 @@ namespace LiberSilvae
                 {
                     new Remedy { Art = "try_early", Name = "Ride Out Today", Words = "Open on the first day, and keep spare buds ready.", Do = w => w.Buds = 0, Seen = "The frost took the first leaves. By then they had paid for themselves, and the spare buds opened.",
                         Way = "From now on, broad leaves on the high frost open on the first day of spring. If frost takes them, a second set opens two days later." },
-                    new Remedy { Art = "try_late", Name = "Wait for a Safe Road", Words = "Keep the buds tightly shut until the last frost is over.", Do = w => w.Buds = 1, Seen = "The frost came and found every door shut. Then the leaves opened, and lost nothing.",
+                    new Remedy { Art = "try_late", Name = "Wait It Out", Words = "Keep the buds tightly shut until the last frost is over.", Do = w => w.Buds = 1, Seen = "The frost came and found every door shut. Then the leaves opened, and lost nothing.",
                         Way = "From now on, no frost in spring can harm a broad leaf." },
                     new Remedy { Art = "try_store", Name = "Stay at Home", Words = "Put more by in the cellar, and see what happens.", Do = w => { }, Seen = "The cellar was full, and that was good. But the frost took the leaves all the same." },
                 },

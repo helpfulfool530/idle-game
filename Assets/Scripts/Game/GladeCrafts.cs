@@ -127,7 +127,7 @@ namespace LiberSilvae
                 if (Sheet.Tall) PlaceCraft(crafts[i], n++);
                 else PlaceCraftWide(crafts[i], n++, Mathf.Min(165, 825f / all));
             }
-            string For(int cost) => (Sheet.Tall ? "\nfor " : "for ") + cost;
+            string For(int cost) => (Sheet.Tall ? "\nfor " : "for ") + (cost > 0 ? cost.ToString() : "nothing");
             string Said(string name, string words) => Sheet.Tall ? name + words : words.TrimStart();
             crafts[Taps].Words.text = p.tap ? "It draws up to " + Wood.TapDraws(p) + " water from the deep." : "It would draw " + Wood.TapDraws(p) + " water from the deep each day.";
             crafts[Taps].Do.Set(Said("A deep root", p.tap ? "\nis grown" : For(w.TapCost(p))), w.CanTap(at, under));
@@ -141,7 +141,7 @@ namespace LiberSilvae
             crafts[Leans].Other.Choose(Sheet.Tall ? "Lean\nright" : "right", p.lean > 0);
             var place = w.S.places[at];
             bool full = place.rich >= Wood.Richest;
-            crafts[Feeds].Words.text = full ? "The soil here is as rich as it can be." : "The soil feeds " + w.FedAt(at) + " leaves here. " + Wood.RichFeeds * Mathf.Min(Wood.BarrowHolds, Wood.Richest - place.rich) + " more with a barrow.";
+            crafts[Feeds].Words.text = full ? "The soil here is as rich as it can be." : "It feeds " + w.FedAt(at) + " leaves. A barrow feeds " + Wood.RichFeeds * Mathf.Min(Wood.BarrowHolds, Wood.Richest - place.rich) + " more.";
             crafts[Feeds].Do.Set(Said("Leaf mould", full ? "\nis enough" : For(w.BarrowCost)), w.CanFeed(at));
             crafts[Joins].Words.text = place.threads ? "They feed " + w.ThreadsGive + " of its leaves" + (w.Purse == 1 ? ", for nothing." : ", for " + Wood.ThreadsTake + " sugar a day.") : "They would feed " + w.ThreadsGive + " more of its leaves.";
             crafts[Joins].Do.Set(Said("The threads", place.threads ? "\nare joined" : For(w.JoinCost)), w.CanJoin(at, under));
@@ -159,7 +159,8 @@ namespace LiberSilvae
             float w = step - 3, on = w - 14;
             Quill.Place((RectTransform)c.Box.transform, 12 + n * step, 44, w, 150);
             Quill.Place(c.Name.rectTransform, 52, 6, w - 54, 54);
-            c.Name.fontSize = w < 150 ? 17 : 19;
+            c.Name.fontSize = w < 150 ? 15 : 19;
+            c.Do.Size = w < 150 ? 16 : 18;
             Quill.Place(c.Words.rectTransform, 9, 60, w - 14, 46);
             float half = c.Other ? (on - 4) / 2 : on;
             Quill.Place((RectTransform)c.Do.transform, 7, 107, half, 37);
@@ -210,9 +211,9 @@ namespace LiberSilvae
             call.Set(Sheet.Tall ? "Call the\nleaves in" : "Call the leaves in", true);
             if (Sheet.Tall)
             {
-                Quill.Place((RectTransform)nights.transform, 34, below, 652, 96);
-                Quill.Place(nightWords.rectTransform, 18, 0, 452, 95);
-                Quill.Place((RectTransform)call.transform, 480, 10, 160, 75);
+                Quill.Place((RectTransform)nights.transform, 34, below, 652, 106);
+                Quill.Place(nightWords.rectTransform, 18, 0, 456, 105);
+                Quill.Place((RectTransform)call.transform, 480, 14, 160, 76);
             }
             else Quill.Place((RectTransform)nights.transform, 415, below, 770, 64);
         }
