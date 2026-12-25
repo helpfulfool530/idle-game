@@ -62,6 +62,13 @@ Shader "Fishing/Water"
                 float2 b = SAMPLE_TEXTURE2D(_Waves, sampler_Waves, p.yx * 0.17 + float2(w.y, w.x) * t * 0.035).yx * 2 - 1;
                 float2 c = SAMPLE_TEXTURE2D(_Waves, sampler_Waves, p * 0.61 + w * t * 0.11).xy * 2 - 1;
                 float2 n = (a * 0.045 + b * 0.07 * ruffled + c * 0.055 * ruffled * (1 - far)) * (0.10 + 1.35 * s);
+                // In wind small steep waves cover the water. Far away they are only a roughness, near the eye one sees each of them. Two tiles that never meet the same way hide that they repeat.
+                float brisk = s * s * ruffled * pow(1 - far, 3); if (brisk > 0.01)
+                {
+                    float2 q = float2(p.x * 0.84 - p.y * 0.54, p.x * 0.54 + p.y * 0.84), v = float2(w.x * 0.84 - w.y * 0.54, w.x * 0.54 + w.y * 0.84);
+                    float2 d = SAMPLE_TEXTURE2D(_Waves, sampler_Waves, q * 0.93 + v * t * 0.19).xy * 2 - 1, e = SAMPLE_TEXTURE2D(_Waves, sampler_Waves, p.yx * 1.71 + w.yx * t * 0.31).yx * 2 - 1;
+                    d = float2(d.x * 0.84 + d.y * 0.54, d.y * 0.84 - d.x * 0.54); n += (c * 0.08 + d * 0.24 + e * 0.18) * brisk;
+                }
                 n += _Air.w * (SAMPLE_TEXTURE2D(_Waves, sampler_Waves, p * 1.9 + frac(floor(t * 14) * float2(0.37, 0.71))).xy * 2 - 1) * 0.06 * (1 - far);
                 for (int i = 0; i < _RingCount; i++)
                 {
@@ -103,7 +110,7 @@ Shader "Fishing/Water"
             half4 frag(V i) : SV_Target
             {
                 // A boat keeps the water out: the edge of the hole lies inside its planks. Close to it the mirror picture may not come loose from it.
-                float hull = _HullCount > 0 ? Beside(i.pos.xz) : 9; clip(hull + 0.004); float near = 0.12 + 0.88 * saturate(hull * 1.4);
+                float hull = _HullCount > 0 ? Beside(i.pos.xz) : 9; clip(hull + 0.004); float near = 0.12 + 0.88 * saturate(hull * (1.4 + 2.8 * _WindNow.z));
                 float3 toEye = _WorldSpaceCameraPos - i.pos; float dist = length(toEye); float3 view = toEye / dist;
                 float far = smoothstep(15, 90, dist);
                 float churned; float2 slope = Slope(i.pos.xz, far, churned);
@@ -121,7 +128,7 @@ Shader "Fishing/Water"
                 below += glow * (1 - exp(-path * 0.5));
                 below += Lamp(i.pos, float3(0, 1, 0), 1) * float3(0.02, 0.05, 0.04) * (1 - exp(-path * 0.5));
 
-                float3 up = float3(slope.x * 0.6, 1, slope.y * 0.6);
+                float even = 0.6 + 0.4 * _WindNow.z; float3 up = float3(slope.x * even, 1, slope.y * even);
                 float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normalize(up), view)), 5);
                 // The mirror picture was taken left for right.
                 float2 shift = Held(slope * (0.5 + 0.6 * far) * near, uv); float2 m = float2(1 - uv.x - shift.x, uv.y + shift.y);

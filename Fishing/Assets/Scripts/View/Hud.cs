@@ -33,6 +33,8 @@ namespace Fishing.View
         void Echo(Game g) { bool on = g.Aboard && g.Save.Sounder && !Loss.Open && g.Menu.Now != Page.Catch; if (echo.gameObject.activeSelf != on) echo.gameObject.SetActive(on); if (!on) return; sounds.texture = g.Echoes.Picture; var e = g.Ping; depth.text = e.Deep < 0.45f ? "Too shallow for an echo" : $"{Units.Deep(e.Deep)} deep, {Sounder.Ground(e.Hard)} bed{(e.Plants > 0.5f ? ", plants" : "")}"; }
 
         public void Say(string text, Color? c = null, float seconds = 4) { if (string.IsNullOrEmpty(text) || say.text == text && left > 0) return; waiting.Enqueue((text, c ?? Ui.Paper, seconds)); if (waiting.Count > 3) waiting.Dequeue(); if (left > 1.2f) left = 1.2f; }
+        /// <summary>Takes a line away that no longer holds.</summary>
+        public void Unsay(string text) { if (say.text == text) left = 0; }
         /// <summary>Something that cannot wait for its turn.</summary>
         public void Now(string text, Color c, float seconds) { waiting.Clear(); say.text = text; say.color = c; left = seconds; }
         public void Think(string text, float seconds = 8) { thought.text = text; thoughtLeft = seconds; }
@@ -86,21 +88,21 @@ namespace Fishing.View
 
         static string List(Game g)
         {
-            if (g.AtOars) return "W / S   Row ahead or back\nA / D   Turn\nShift   Pull hard\nQ   Anchor\nLeft button   Take the rod\nE   Step ashore";
-            var way = g.Trip.Way; string first = g.NearHut ? "E   Enter the hut\n" : g.NearBoat ? "E   Step into the boat\n" : g.Aboard ? $"W A S D   Row    Q   Anchor{(g.Boat.Anchor == Core.Anchor.Up ? "" : " up")}    E   Step ashore\n" : ""; if (way == Way.Spin) switch (g.Trip.Doing)
+            if (g.AtOars) return "W / S   Row ahead or back\nA / D   Turn\nShift   Pull hard\nQ   Anchor\nLeft button   Take the rod" + (g.NearLand ? "\nE   Step ashore" : "");
+            var way = g.Trip.Way; string first = g.NearHut ? "E   Enter the hut\n" : g.NearBoat ? "E   Step into the boat\n" : g.Aboard ? $"W A S D   Row    Q   Anchor{(g.Boat.Anchor == Core.Anchor.Up ? "" : " up")}{(g.NearLand ? "    E   Step ashore" : "")}\n" : "", boat = g.NearHut ? "" : g.NearBoat ? "E   Step into the boat\n" : g.NearLand ? "E   Step ashore\n" : ""; if (way == Way.Spin) switch (g.Trip.Doing)
             {
                 case Doing.Ready: return first + "Hold and release left button   Cast\nWheel   Winding speed\nT   Other lures and rods    M   Depth map\nH   Hide these hints";
-                case Doing.Waiting: return "Wait a little   Let the lure sink\nLeft button   Wind it in, and stop now and then\nRight button   Jerk the lure, and strike at a bite\nWheel   Winding speed    Shift   Fastest";
+                case Doing.Waiting: return boat + "Wait a little   Let the lure sink\nLeft button   Wind it in, and stop now and then\nRight button   Jerk the lure, and strike at a bite\nWheel   Winding speed    Shift   Fastest";
             }
             if (way == Way.Bottom) switch (g.Trip.Doing)
             {
                 case Doing.Ready: return first + "Hold and release left button   Cast\nT   Tackle    M   Depth map    G   Groundbait\nH   Hide these hints";
-                case Doing.Waiting: return "Watch the tip of the rod\nRight button   Strike, when it bends and stays bent\nLeft button   Hold to wind in\nR   Put the rod on its rest, or take it up" + (g.Aboard ? "\nQ   Anchor" : "");
+                case Doing.Waiting: return boat + "Watch the tip of the rod\nRight button   Strike, when it bends and stays bent\nLeft button   Hold to wind in\nR   Put the rod on its rest, or take it up" + (g.Aboard ? "\nQ   Anchor" : "");
             }
             switch (g.Trip.Doing)
             {
                 case Doing.Ready: return first + "Hold and release left button   Cast\nX / Z   Hook deeper / shallower\nT   Tackle    M   Depth map    G   Groundbait\nH   Hide these hints";
-                case Doing.Waiting: return "Right button   Strike, when the float goes under\nLeft button   Hold to wind in, all the way for the next cast\nV   Look closer    M   Depth map";
+                case Doing.Waiting: return boat + "Right button   Strike, when the float goes under\nLeft button   Hold to wind in, all the way for the next cast\nV   Look closer    M   Depth map";
                 case Doing.Fighting: return "Left button   Wind in, while it rests\nRight button   Raise the rod\nLook to one side   Turn a running fish\nWheel   Tighten or loosen the brake\nSpace   Net, once it is spent";
                 default: return "";
             }

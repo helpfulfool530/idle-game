@@ -136,13 +136,16 @@ namespace Fishing.View
             if (Menu.Now == Page.Catch) { if (k.Keep) Keep(true); else if (k.Release || k.Escape) Keep(false); return; }
             if (k.Escape) { if (Menu.Now == Page.Title) return; if (Menu.Now != Page.None) CloseMenu(); else Open(Page.Pause); return; }
             if (Menu.Now == Page.Title || Menu.Now == Page.Pause || Menu.Now == Page.Friends || Menu.Now == Page.Settings) return; if (Trip.Doing == Doing.Fighting) return;
-            if (k.Tackle) Open(Page.Tackle); else if (k.Journal) Open(Page.Journal); else if (k.Map) Open(Page.Map); else if (k.Use) { if (Menu.Now == Page.Hut) CloseMenu(); else if (Aboard) StepOut(); else if (NearHut) Open(Page.Hut); else if (NearBoat) StepIn(); else Hud.Say(Lake.High ? "The packer's tent stands behind the granite. Go to it to sell, buy, mend and rest." : "The hut stands behind the dock. Go to its door to sell, buy, mend and rest."); } else if (k.Help) Helps.Keys.On = !Helps.Keys.On;
+            if (k.Tackle) Open(Page.Tackle); else if (k.Journal) Open(Page.Journal); else if (k.Map) Open(Page.Map); else if (k.Use) { if (Menu.Now == Page.Hut) CloseMenu(); else if (Aboard) StepOut(); else if (NearHut) Open(Page.Hut); else if (NearBoat) StepIn(); else if (Boat != null && Boat.Lies == Berth.Moored && Save.MayRow(World.Hours) && Lake.OnDock(Walker.Feet.x, Walker.Feet.z, 1)) Hud.Say($"Your boat lies {(System.Numerics.Vector2.Dot(Boat.At - Lake.DockStart, new System.Numerics.Vector2(Lake.DockDir.Y, -Lake.DockDir.X)) < 0 ? "on the left" : "on the right")} side of the dock. Go up to it and press E."); else Hud.Say(Lake.High ? "The packer's tent stands behind the granite. Go to it to sell, buy, mend and rest." : "The hut stands behind the dock. Go to its door to sell, buy, mend and rest."); } else if (k.Help) Helps.Keys.On = !Helps.Keys.On;
         }
 
         // ---- the boat ----
 
         int rowsOn; float rests, noteIn;
         public bool NearBoat => Boat != null && !Aboard && Boat.Reachable(new System.Numerics.Vector2(Walker.Feet.x, Walker.Feet.z));
+
+        /// <summary>Whether E takes the angler out of the boat here and now. It is looked at five times a second.</summary>
+        public bool NearLand { get; private set; } float looks;
 
         /// <summary>Puts the boat of this world into its place at the dock.</summary>
         void Launch()
@@ -153,13 +156,14 @@ namespace Fishing.View
         void StepIn()
         {
             if (!Save.MayRow(World.Hours)) { int rank = Standing.Of(Save); Hud.Say(rank >= Standing.ForBoat ? $"The boat can be hired for the day at the hut, for {Units.Money(Save.Hire)}." : $"The lodge lends its boats to {Standing.All[Standing.ForBoat].Called}. See Standing in the journal (J).", null, 5); return; }
-            if (Rod.Rested) Rod.Take(); if (Trip.Doing != Doing.Ready) Trip.BackIn(); casting = 0; rowsOn = Core.Sky.Day(World.Hours); Boat.Board(); Walker.Sit(Boat); Walker.Oars = 0; rests = 0; Sound.Knock(Walker.Feet, 0.5f); Hud.Say("W A S D   Row, and Shift to pull hard.     Q   Anchor.     E   Step ashore", null, 7);
+            if (Rod.Rested) Rod.Take(); if (Trip.Doing != Doing.Ready) Trip.BackIn(); casting = 0; rowsOn = Core.Sky.Day(World.Hours); Boat.Board(); Walker.Sit(Boat); Walker.Oars = 0; rests = 0; Sound.Knock(Walker.Feet, 0.5f); Hud.Say(HowToRow, null, 7);
         }
 
+        const string HowToRow = "W A S D   Row, and Shift to pull hard.     Q   Anchor.     E   Step ashore";
         void StepOut()
         {
             if (Trip.Doing == Doing.Fighting) return; if (!Boat.Ashore(out var to)) { Hud.Say(Boat.Speed.Length() > 0.8f ? "Let the boat come to rest first." : "Row to the dock or into shallow water to step out."); return; }
-            if (Boat.Anchor != Core.Anchor.Up) { Hud.Say("Haul up the anchor first (Q)."); return; } if (Rod.Rested) Rod.Take(); if (Trip.Doing != Doing.Ready) Trip.BackIn(); casting = 0; Boat.Leave(); Walker.Rise(to.X, to.Y); Walker.Oars = 0; Sound.Step(Lake.OnDock(to.X, to.Y) ? 2 : 3);
+            if (Boat.Anchor != Core.Anchor.Up) { Hud.Say("Haul up the anchor first (Q)."); return; } if (Rod.Rested) Rod.Take(); if (Trip.Doing != Doing.Ready) Trip.BackIn(); casting = 0; Boat.Leave(); Walker.Rise(to.X, to.Y); Walker.Oars = 0; Hud.Unsay(HowToRow); Sound.Step(Lake.OnDock(to.X, to.Y) ? 2 : 3);
         }
 
         /// <summary>Brings the angler and the boat back to the dock, from wherever they are.</summary>
@@ -173,7 +177,7 @@ namespace Fishing.View
         /// <summary>The oars, the anchor, the wind and the waves.</summary>
         void Row(in Keys k, float dt, bool still)
         {
-            if (Boat == null) return; if (Boat.Number != Company.Me) { Boat.Number = Company.Me; if (Boat.Lies == Berth.Moored) Boat.Moor(); } var sea = new Swell(World.Weather, Sky.Seconds + (still ? 0 : dt)); if (still) { Boat.Rock(dt, sea); return; } var row = new Row();
+            if (Boat == null) { NearLand = false; return; } if ((looks -= dt) <= 0) { looks = 0.2f; NearLand = Aboard && Trip.Doing != Doing.Fighting && Boat.Anchor == Core.Anchor.Up && Boat.Ashore(out _); } if (Boat.Number != Company.Me) { Boat.Number = Company.Me; if (Boat.Lies == Berth.Moored) Boat.Moor(); } var sea = new Swell(World.Weather, Sky.Seconds + (still ? 0 : dt)); if (still) { Boat.Rock(dt, sea); return; } var row = new Row();
             if (Aboard)
             {
                 bool wants = k.Move.sqrMagnitude > 0.01f, free = Trip.Doing == Doing.Ready && busy <= 0; if (wants && Trip.Doing == Doing.Waiting) Nag("Bring the line in before you take the oars."); rests = wants && free ? 4 : k.Pull || k.Raise || !free ? 0 : rests - dt; Walker.Oars = Mathf.MoveTowards(Walker.Oars, rests > 0 ? 1 : 0, dt / 0.95f);

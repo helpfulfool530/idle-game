@@ -108,8 +108,11 @@ namespace Fishing.Core
         public void Moor() { At = Place(Number, out Head); Lies = Berth.Moored; Still(); }
         void Still() { Speed = Vector2.Zero; Spin = 0; Anchor = Anchor.Up; Bites = Drags = false; Strain = 0; Rope = 0; stage = Stage.Rest; Effort = 0; Swing[0] = Swing[1] = Dip[0] = Dip[1] = 0; }
 
-        /// <summary>Close enough to step in.</summary>
-        public bool Reachable(Vector2 feet) => Lies != Berth.Afloat && Beside(feet) < 1.5f;
+        /// <summary>Close enough to step in: from the dock over its whole width, beside the boat and two metres before its bow or behind its stern; from the bank within two metres.</summary>
+        public bool Reachable(Vector2 feet)
+        {
+            if (Lies == Berth.Afloat) return false; if (!Lake.OnDock(feet.X, feet.Y, 0.1f)) return Beside(feet) < 2; var d = feet - At; return Math.Abs(Vector2.Dot(d, Bow)) < Long / 2 + 2 && Math.Abs(Vector2.Dot(d, Right)) < Lake.DockWidth + 1.2f;
+        }
 
         /// <summary>The angler steps in, and pushes off from whatever is near.</summary>
         public void Board() { Lies = Berth.Afloat; var n = Room(At, out _, 2.6f); Speed = n * 0.55f; rolls += 0.25f; heaves -= 0.12f; }
@@ -118,7 +121,7 @@ namespace Fishing.Core
         public bool Ashore(out Vector2 to)
         {
             to = At; if (Speed.Length() > 0.8f || Lake.High) return false; var sits = At + Bow * Seat.Z; var d = Lake.DockDir; var side = new Vector2(d.Y, -d.X); var p = sits - Lake.DockStart;
-            var on = Lake.DockStart + d * M.Clamp(Vector2.Dot(p, d), 0.4f, Lake.DockLength - 0.4f) + side * M.Clamp(Vector2.Dot(p, side), -0.7f, 0.7f); if (Beside(on) < 1.5f) { to = on; return true; }
+            var on = Lake.DockStart + d * M.Clamp(Vector2.Dot(p, d), 0.4f, Lake.DockLength - 0.4f) + side * M.Clamp(Vector2.Dot(p, side), -0.7f, 0.7f); if (Beside(on) < 1.9f) { to = on; return true; }
             for (float r = 0.6f; r < 3.6f; r += 0.3f) for (int i = 0; i < 24; i++) { float a = i * 0.2618f; var q = sits + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * r; if (Lake.Ground(q.X, q.Y) > -0.42f && Beside(q) is > 0.15f and < 1.5f && !Lake.OnDock(q.X, q.Y, 0.3f)) { to = q; return true; } }
             return false;
         }

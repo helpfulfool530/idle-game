@@ -58,6 +58,20 @@ static partial class Program
         const float dt = 1 / 60f; double calm = When(1, w => w < 0.8f), windy = When(1, w => w > 3.8f && w < 4.6f); var r = new Rand(3);
         // ---- the dock ----
         Lake.Go(0); for (int i = 0; i < 4; i++) { var b = new Boat(new World(1, calm), i); string s = Stuck(b); var beside = Lake.DockStart + Lake.DockDir * Vector2.Dot(b.At - Lake.DockStart, Lake.DockDir) + (i % 2 == 0 ? -1 : 1) * 0.7f * new Vector2(Lake.DockDir.Y, -Lake.DockDir.X); Check(s == null && b.Reachable(beside), $"place {i + 1} at the dock has {Lake.Depth(b.At):0.00} m of water, {(s ?? "free on all sides")}, and one can step in from the planks ({b.Beside(beside):0.00} m)"); b.Board(); for (int k = 0; k < 90; k++) b.Step(dt, default); Check(Stuck(b) == null && b.Ashore(out var to) && Lake.OnDock(to.X, to.Y), "  pushed off, it is still near enough to step out onto the dock"); }
+        {
+            // Stepping in and out, from everywhere on the dock that is near the boat, and from no place far from it.
+            var d = Lake.DockDir; var side = new Vector2(d.Y, -d.X); int spots = 0, good = 0, far = 0, wrong = 0, tries = 0, outs = 0, back = 0; string bad = "";
+            for (int i = 0; i < 4; i++)
+            {
+                var b = new Boat(new World(1, calm), i); float a = Vector2.Dot(b.At - Lake.DockStart, d);
+                for (float u = 0.1f; u < Lake.DockLength; u += 0.2f) for (float v = -1.05f; v <= 1.06f; v += 0.15f) { bool can = b.Reachable(Lake.DockStart + d * u + side * v); if (Math.Abs(u - a) < Boat.Long / 2 + 1.8f) { spots++; if (can) good++; else bad = $", not at {u:0.0} {v:0.0} from place {i + 1}"; } else if (Math.Abs(u - a) > Boat.Long / 2 + 3) { far++; if (can) wrong++; } }
+                for (int k = 0; k < 60; k++)
+                {
+                    b.Moor(); b.Board(); b.Speed = default; b.At += side * ((i % 2 == 0 ? -1 : 1) * r.Range(0, 1.1f)) + d * r.Range(-1.5f, 1); b.Head += r.Range(-0.5f, 0.5f); if (Stuck(b) != null) continue; tries++; if (!b.Ashore(out var to) || !Lake.OnDock(to.X, to.Y)) continue; outs++; b.Leave(); if (b.Reachable(to)) back++;
+                }
+            }
+            Check(good == spots && wrong == 0 && far > 500, $"one can step in from {good} of {spots} places on the dock beside the boat, over its whole width, and from {wrong} of {far} places far from it{bad}"); Check(tries > 100 && outs == tries && back == outs, $"out onto the dock from {outs} of {tries} boats that lie loose beside it, and into the boat again from {back}");
+        }
         // ---- rowing ----
         {
             var w = new World(1, calm); var b = Out(w, new Vector2(10, -40)); int strokes = 0; float turned; void Row(float s, Row row) { for (float t = 0; t < s; t += dt) { b.Step(dt, default, row); if (b.Caught) strokes++; } } var from = b.At; Row(12, new Row { Ahead = 1 }); float far = Vector2.Distance(from, b.At), quick = Vector2.Dot(b.Speed, b.Bow); int n = strokes; float lo = 9, hi = 0; for (int i = 0; i < 240; i++) { b.Step(dt, default, new Row { Ahead = 1 }); float v = Vector2.Dot(b.Speed, b.Bow); lo = Math.Min(lo, v); hi = Math.Max(hi, v); }
