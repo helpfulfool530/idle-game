@@ -46,7 +46,7 @@ namespace Fishing.Core
     /// </summary>
     public sealed class Party : IDisposable
     {
-        public const int Version = 3, FirstPort = 27180, Ports = 16, Most = 4, KeyBits = 24;
+        public const int Version = 4, FirstPort = 27180, Ports = 16, Most = 4, KeyBits = 24;
         public enum State { Joining, Open, Closed }
         enum Msg : byte { Hello, Welcome, Refuse, Joined, Left, Pose, Lake, Fish, Deed, Say, Ping }
 
@@ -148,18 +148,18 @@ namespace Fishing.Core
 
         static byte[] LakeNow(World w) => Make(Msg.Lake, o =>
         {
-            o.Write(w.Hours); o.Write((byte)w.Shoals.All.Count);
+            o.Write(w.Hours); o.Write(w.Pace); o.Write((byte)w.Shoals.All.Count);
             foreach (var s in w.Shoals.All) { o.Write((short)(s.At.X * 100)); o.Write((short)(s.At.Y * 100)); o.Write((short)(s.Goal.X * 100)); o.Write((short)(s.Goal.Y * 100)); o.Write((ushort)(s.Depth * 1000)); o.Write((byte)M.Clamp(s.Keen * 200, 0, 255)); o.Write((byte)(M.Clamp01(s.Alarm) * 255)); }
             o.Write((byte)w.Shoals.Feeds.Count); foreach (var f in w.Shoals.Feeds) { o.Write((short)(f.At.X * 100)); o.Write((short)(f.At.Y * 100)); o.Write((byte)(M.Clamp(f.Left, 0, 2) * 120)); }
         });
 
         /// <summary>Changes whenever a shoal's fish must be sent again.</summary>
-        static int Mark(Shoal s) => s.Old && s.Fish.Count > 0 ? BitConverter.ToInt32(BitConverter.GetBytes(s.Fish[0]), 0) : s.Fish.Count;
-        static byte[] FishOf(World w, int i) => Make(Msg.Fish, o => { var s = w.Shoals.All[i]; o.Write((byte)i); o.Write((byte)s.Fish.Count); foreach (var kg in s.Fish) o.Write(kg); });
+        static int Mark(Shoal s) => s.Old ? (s.Fish.Count > 0 ? BitConverter.ToInt32(BitConverter.GetBytes(s.Fish[0]), 0) : 0) ^ s.Life << 1 : s.Fish.Count;
+        static byte[] FishOf(World w, int i) => Make(Msg.Fish, o => { var s = w.Shoals.All[i]; o.Write((byte)i); o.Write((byte)s.Life); o.Write((byte)s.Fish.Count); foreach (var kg in s.Fish) o.Write(kg); });
 
         void TakeLake(BinaryReader r, bool first)
         {
-            World.Hours = r.ReadDouble(); int n = r.ReadByte(); for (int i = 0; i < n; i++)
+            World.Hours = r.ReadDouble(); World.Pace = M.Clamp(Stance.One(r, 10), 0.1f, 10); int n = r.ReadByte(); for (int i = 0; i < n; i++)
             {
                 var at = new Vector2(r.ReadInt16(), r.ReadInt16()) / 100; var goal = new Vector2(r.ReadInt16(), r.ReadInt16()) / 100; float depth = r.ReadUInt16() / 1000f, keen = r.ReadByte() / 200f, alarm = r.ReadByte() / 255f; if (i >= World.Shoals.All.Count) continue; var s = World.Shoals.All[i];
                 s.At = first || Vector2.Distance(s.At, at) > 3 ? at : Vector2.Lerp(s.At, at, 0.3f); s.Goal = goal; s.Depth = depth; s.Keen = keen; s.Alarm = alarm;
@@ -167,7 +167,7 @@ namespace Fishing.Core
             n = r.ReadByte(); World.Shoals.Feeds.Clear(); for (int i = 0; i < n; i++) World.Shoals.Feeds.Add(new Feed { At = new Vector2(r.ReadInt16(), r.ReadInt16()) / 100, Left = r.ReadByte() / 120f });
         }
 
-        void TakeFish(BinaryReader r) { int i = r.ReadByte(), n = r.ReadByte(); if (i >= World.Shoals.All.Count) return; var f = World.Shoals.All[i].Fish; f.Clear(); for (int k = 0; k < n; k++) f.Add(M.Clamp(Stance.One(r, 60), 0.001f, 60)); }
+        void TakeFish(BinaryReader r) { int i = r.ReadByte(), life = r.ReadByte(), n = r.ReadByte(); if (i >= World.Shoals.All.Count) return; var s = World.Shoals.All[i]; var f = s.Fish; if (s.Old && s.Life != life) { s.Life = life; World.Shoals.Dress(s, 0); } f.Clear(); for (int k = 0; k < n; k++) f.Add(M.Clamp(Stance.One(r, 60), 0.001f, 60)); }
 
         void Tell(Deed d) { var b = Make(Msg.Deed, w => { w.Write((byte)d.What); w.Write((short)d.Shoal); w.Write(d.At.X); w.Write(d.At.Y); w.Write(d.A); w.Write(d.B); }); if (Hosting) lakeIn = Math.Min(lakeIn, 0.1f); else host?.Send(b); }
 

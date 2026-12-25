@@ -50,6 +50,8 @@ namespace Fishing.Core
     public sealed class Catch
     {
         public string Kind; public float Weight, Length; public double Hours; public int Bait; public float Depth, X, Z;
+        /// <summary>The name of an old fish. And of a marked one: what it weighed when it was let go, and when that was.</summary>
+        public string Called; public float Was; public double Since;
         public Species Species => Fishing.Core.Species.Find(Kind);
         /// <summary>0 young, 1 good, 2 fine, 3 trophy.</summary>
         public int Class { get { var s = Species; return Weight >= s.Trophy ? 3 : Weight >= (s.Usual + s.Trophy) / 2 ? 2 : Weight >= s.Usual * 0.6f ? 1 : 0; } }
@@ -57,8 +59,8 @@ namespace Fishing.Core
         public static readonly string[] Classes = { "Young", "Good", "Fine", "Trophy" };
     }
 
-    /// <summary>One thing that an angler did to the lake: a splash, a frightened shoal, a fish taken out, a ball of feed, a bait whose scent spreads.</summary>
-    public struct Deed { public enum Kind : byte { Scare, Alarm, Take, Feed, Smell, Back } public Kind What; public int Shoal; public Vector2 At; public float A, B; }
+    /// <summary>One thing that an angler did to the lake: a splash, a frightened shoal, a fish taken out, a ball of feed, a bait whose scent spreads, a fish that got away, was kept, or was let go.</summary>
+    public struct Deed { public enum Kind : byte { Scare, Alarm, Take, Feed, Smell, Back, Kept, Freed } public Kind What; public int Shoal; public Vector2 At; public float A, B; }
 
     /// <summary>
     /// What all the anglers on a lake share: the time, the weather and the fish. In co-op the host's copy leads, and the
@@ -77,6 +79,8 @@ namespace Fishing.Core
         public Weather Weather => Sky.At(Hours);
         public float Light => Sky.Light(Hours, Sky.At(Hours));
 
+        /// <summary>How fast the days go by: 1 is a day in an hour.</summary>
+        public float Pace = 1;
         /// <summary>True on a guest's computer: the fish go where the host says.</summary>
         public bool Follows;
         /// <summary>Hears of everything that anglers on this computer do to the lake.</summary>
@@ -100,6 +104,8 @@ namespace Fishing.Core
                     // An old fish that got away goes home. It will not feed again for a while.
                     if (s == null || !s.Old || s.Fish.Count > 0) break;
                     s.Fish.Add(M.Clamp(d.A, 0.001f, 60)); s.Alarm = 1; s.Fed = 1; Shoals.Hooked(s, false); break;
+                case Deed.Kind.Kept: if (s != null) Shoals.Kept(s); break;
+                case Deed.Kind.Freed: if (s != null && !s.Old && s.Fish.Count < 200) s.Fish.Add(M.Clamp(d.A, 0.001f, 60)); break;
                 case Deed.Kind.Feed:
                     var at = d.At; var near = Shoals.Feeds.Find(f => Vector2.Distance(f.At, at) < 2.5f);
                     if (near != null) near.Left = Math.Min(1.5f, near.Left + 0.35f); else if (Shoals.Feeds.Count < 40) Shoals.Feeds.Add(new Feed { At = at, Left = 0.5f });
@@ -110,9 +116,9 @@ namespace Fishing.Core
 
         public void Step(float dt)
         {
-            Hours += dt * Sky.HoursPerSecond;
+            double pass = dt * Sky.HoursPerSecond * Pace; Hours += pass;
             if (Follows) { Shoals.Drift(dt); return; }
-            Shoals.Renew(dt * Sky.HoursPerSecond);
+            Shoals.Renew(pass);
             Shoals.Step(Hours, dt);
         }
 
@@ -147,7 +153,11 @@ namespace Fishing.Core
         public float Quiet;
 
         /// <summary>The shoal that the hooked fish came from.</summary>
-        Shoal from;
+        public Shoal From { get; private set; }
+        /// <summary>How the last fish was lost, for whoever wants to learn from it.</summary>
+        public Loss LastLoss;
+        /// <summary>During the first lesson a fish of the right size comes soon, and the hook holds.</summary>
+        public bool Teach;
         readonly Rand r; float tilt, dip, sunk, rush, scent, beside; bool settled; Vector3 soft;
 
         /// <summary>A fish has the bait in its mouth: the moment to strike.</summary>
@@ -273,21 +283,32 @@ namespace Fishing.Core
         }
 
         /// <summary>How well the bait, hook and line suit a fish, from 0 to 1.</summary>
-        public float Tempts(Species k, float kg)
+        public float Tempts(Species k, float kg, Shoal of = null)
         {
             float mouth = k.MouthMm(kg), size = Math.Max(Shop.BaitSize[Rig.Bait] * 0.8f, Rig.Hook.Gape);
             float fits = 1 - M.Smooth(0.75f, 1.25f, size / mouth);
             float seen = M.Clamp01((Rig.Leader.Thick - 0.1f) / 0.2f) * k.Wary * (0.35f + 0.65f * M.Clamp01(Sky.Light(Hours, Sky.At(Hours)) * 2));
             // A large mouth is not opened for a crumb.
             float worth = kg < k.Trophy * 0.9f ? 1 : 0.12f + 0.88f * M.Smooth(0.08f, 0.2f, size / mouth);
-            return k.Likes[Rig.Bait] * fits * worth * (1 - 0.85f * seen);
+            // Every old fish has one food that it cannot leave alone, and looks twice at everything else.
+            float likes = of != null && of.Old ? ((int)of.Loves == Rig.Bait ? 1 : 0.35f * k.Likes[Rig.Bait]) : k.Likes[Rig.Bait];
+            return likes * fits * worth * (1 - 0.85f * seen);
         }
 
         /// <summary>How well the hook's depth suits a shoal, from 0 to 1.</summary>
         public float Finds(Shoal s) => 0.85f * M.Bell(sunk, s.Depth, s.Kind.Layer == Layer.Bottom ? 0.35f : 0.75f) + 0.15f * M.Bell(sunk, s.Depth, s.Kind.Layer == Layer.Bottom ? 0.9f : 1.8f);
 
+        /// <summary>The lesson's fish: large enough for the net, small enough for the first tackle.</summary>
+        void Pupil()
+        {
+            if (Quiet < 7 || Visitors.Count > 0) return; Shoal best = null; int which = 0; float far = float.MaxValue;
+            foreach (var s in Shoals.All) { if (s.Old) continue; int i = s.Fish.FindIndex(kg => kg > 0.36f && kg < 0.75f); if (i < 0 || (s.Kind.Fights & Fights.Bores) != 0) continue; float d = Vector2.Distance(s.At, new Vector2(Hook.X, Hook.Z)); if (d < far) { far = d; best = s; which = i; } }
+            if (best == null) return; float a = r.Range(0, 6.283f); Visitors.Add(new Visitor { Kind = best.Kind, From = best, Index = which, Weight = best.Fish[which], At = Hook + new Vector3((float)Math.Cos(a), 0, (float)Math.Sin(a)) * 2.4f, Now = Visitor.Step.Coming, Left = 20, Side = a });
+        }
+
         void Invite(float dt, in Weather w, float bed)
         {
+            if (Teach) { Pupil(); return; }
             if (Visitors.Count >= 2) return;
             var here = new Vector2(Hook.X, Hook.Z);
             float feed = 0;
@@ -297,7 +318,9 @@ namespace Fishing.Core
                 float far = Vector2.Distance(s.At, here);
                 if (far > 20 || s.Fish.Count == 0) continue;
                 int i = r.Pick(s.Fish.Count);
-                float rate = 0.15f * (float)Math.Pow(s.Fish.Count, 0.55) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 6) * Finds(s) * Tempts(s.Kind, s.Fish[i]) * (1 + 1.5f * feed);
+                // One that was let go before knows no fear of hooks yet, and is met again more often than chance would have it.
+                if (Shoals.Marked.Count > 0 && r.Next() < 0.3f) { int m = s.Fish.FindIndex(Shoals.Marked.Contains); if (m >= 0) i = m; }
+                float rate = 0.15f * (float)Math.Pow(s.Fish.Count, 0.55) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 6) * Finds(s) * Tempts(s.Kind, s.Fish[i], s) * (1 + 1.5f * feed);
                 // An old fish has grown old by taking its time, and hardly feeds outside its hours.
                 if (s.Old) rate *= 0.22f * Core.Shoals.Willing(s, Hours, w);
                 if (!r.Chance(rate, dt)) continue;
@@ -323,13 +346,13 @@ namespace Fishing.Core
                     {
                         v.Now = Visitor.Step.Looking; v.Left = r.Range(0.5f, 1.5f) + 5 * v.Kind.Wary * r.Next();
                         // The closer it looks, the more it sees: a cautious fish may still turn away.
-                        v.Convinced = r.Next() < 0.55f + 0.45f * Tempts(v.Kind, v.Weight);
+                        v.Convinced = r.Next() < 0.55f + 0.45f * Tempts(v.Kind, v.Weight, v.From);
                     }
                     else if (v.Left < 0) Leave(v);
                     return 0;
                 case Visitor.Step.Looking:
                     if (v.Left > 0) return 0;
-                    if (!v.Convinced) { Leave(v); return 0; }
+                    if (!v.Convinced && !Teach) { Leave(v); return 0; }
                     v.Pecks = v.Kind.Style == Style.Peck ? 2 + r.Pick(5) : v.Kind.Style == Style.Sharp ? r.Pick(2) : 1 + r.Pick(3);
                     v.Now = Visitor.Step.Tasting; v.Left = r.Range(0.2f, 0.7f); Quiet = 0;
                     return 0;
@@ -340,14 +363,14 @@ namespace Fishing.Core
                         if (v.Pecks-- <= 0)
                         {
                             v.Now = Visitor.Step.Holding; v.Swim = 0;
-                            v.Left = v.Kind.Style switch { Style.Peck => r.Range(1.3f, 2.6f), Style.Sharp => r.Range(1.6f, 3.2f), Style.Lift => r.Range(2, 4), Style.Run => r.Range(3, 6), _ => r.Range(4, 9) };
+                            v.Left = v.Kind.Style switch { Style.Peck => r.Range(1.3f, 2.6f), Style.Sharp => r.Range(1.6f, 3.2f), Style.Lift => r.Range(2, 4), Style.Run => r.Range(3, 6), _ => r.Range(4, 9) }; if (Teach) v.Left = 9;
                             Say(What.Taken, null, Float, v.Weight);
                         }
                         else
                         {
                             v.Pulse = 1; v.Left = r.Range(0.25f, 1.3f); Say(What.Touch, null, Float, v.Weight);
                             // Small mouths pick a soft bait to pieces.
-                            if (r.Next() < 0.05f + (Rig.Bait == (int)Bait.Bread ? 0.12f : 0)) { Baited = false; Say(What.BaitGone, null, Float); Leave(v); }
+                            if (!Teach && r.Next() < 0.05f + (Rig.Bait == (int)Bait.Bread ? 0.12f : 0)) { Baited = false; Say(What.BaitGone, null, Float); Leave(v); }
                         }
                     }
                     return v.Pulse * (0.012f + 0.03f * (float)Math.Sqrt(v.Weight)) * (0.5f + Rig.Float.Fine);
@@ -384,14 +407,14 @@ namespace Fishing.Core
             float bites = M.Smooth(0.06f, 0.28f, ratio) * (1 - M.Smooth(0.7f, 1.1f, ratio));
             float slack = M.Clamp01(1.25f - 0.3f * Math.Max(0, LineOut - Vector3.Distance(h.Tip, Float)));
             float chance = (v.Now == Visitor.Step.Holding ? 0.55f + 0.42f * M.Smooth(0.1f, 0.6f, v.Swim) : 0.25f) * (0.35f + 0.65f * bites) * slack;
-            if (r.Next() > chance)
+            if (r.Next() > chance && !(Teach && v.Now == Visitor.Step.Holding))
             {
                 Say(What.Missed, v.Now == Visitor.Step.Tasting ? "Too soon. It had only nibbled." : bites < 0.35f ? (ratio > 0.7f ? "The hook is too large for that mouth." : "The hook is too small to hold in that mouth.") : "It felt the hook and let go.", Float, v.Weight);
                 Alarm(v.From, Math.Min(1, v.From.Alarm + 0.15f + 0.3f * v.Kind.Wary)); Baited = r.Next() < 0.6f; Leave(0.4f);
                 return;
             }
             World.Do(new Deed { What = Deed.Kind.Take, Shoal = Shoals.All.IndexOf(v.From), A = v.Weight });
-            from = v.From; Visitors.Clear(); Doing = Doing.Fighting; Baited = false; Dip = 0; dip = 0;
+            From = v.From; Visitors.Clear(); Doing = Doing.Fighting; Baited = false; Dip = 0; dip = 0;
             soft = h.Tip; Fight = new Fight(v.Kind, v.Weight, Hook, Vector3.Distance(h.Tip, Hook) - 0.15f, Rod, Reel, Rig.Leader, Rig.Hook, r);
             Say(What.Hooked, null, Hook, v.Weight);
         }
@@ -430,7 +453,7 @@ namespace Fishing.Core
 
         void Lose()
         {
-            var f = Fight; string text; if (from != null && from.Old) World.Do(new Deed { What = Deed.Kind.Back, Shoal = Shoals.All.IndexOf(from), A = f.Weight });
+            var f = Fight; string text; if (From != null && From.Old) World.Do(new Deed { What = Deed.Kind.Back, Shoal = Shoals.All.IndexOf(From), A = f.Weight }); LastLoss = Loss.Of(f, Rod, Reel, Rig, Hours);
             switch (f.Over)
             {
                 case Fight.End.ThrewHook: text = "The line went slack and it shook the hook out."; break;

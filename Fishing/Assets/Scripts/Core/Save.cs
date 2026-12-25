@@ -25,8 +25,12 @@ namespace Fishing.Core
         public int OrderDay = -1;
         public List<Best> Journal = new List<Best>();
         public float Brake = 0.45f;
-        /// <summary>The old fish that were caught, see <see cref="Shoals.Gone"/>.</summary>
-        public List<int> Gone = new List<int>();
+        /// <summary>The old fish that were caught, see <see cref="Shoals.Elders"/>, and how older versions of the game wrote that down.</summary>
+        public List<Elder> Elders = new List<Elder>(); public List<int> Gone = new List<int>();
+        /// <summary>What this angler knows of old fish, and the fish that were marked and let go.</summary>
+        public List<Tale> Tales = new List<Tale>(); public List<Tag> Tags = new List<Tag>();
+        /// <summary>How fast the days go by at this lake, and whether the first lesson is over.</summary>
+        public float Pace = 1; public bool Taught;
 
         public const int NetHolds = 60;
 
@@ -64,6 +68,70 @@ namespace Fishing.Core
             var p = Page(c.Kind); p.Caught++;
             if (c.Weight <= p.Heaviest) return false;
             p.Heaviest = c.Weight; return true;
+        }
+
+        /// <summary>The lodge pays this share of a fish's price when it is marked and let go, and this one when a mark is read again.</summary>
+        public const float ForMark = 0.4f, ForReading = 0.75f; public const int MostTags = 24;
+
+        /// <summary>The page about an old fish. A new one is begun if there is none.</summary>
+        public Tale About(Shoal s, int lake)
+        {
+            var t = Tales.Find(x => x.Lake == lake && x.Number == s.Number && x.Life == s.Life);
+            if (t == null) Tales.Add(t = new Tale { Lake = lake, Number = s.Number, Life = s.Life, Name = s.Called, Kind = s.Kind.Id }); return t;
+        }
+
+        /// <summary>Writes down one thing about an old fish. True if it was not known.</summary>
+        public bool Learn(World w, Shoal s, Clue c)
+        {
+            var t = About(s, w.Seed); int moon = Shoals.MoonOf(w.Hours);
+            switch (c)
+            {
+                case Clue.Place: if (t.Moon == moon && !string.IsNullOrEmpty(t.Place)) return false; t.Place = s.Where; t.Moon = moon; return true;
+                case Clue.Hour: if (t.Hour >= 0) return false; t.Hour = s.Hour; return true;
+                default: if (t.Bait >= 0) return false; t.Bait = (int)s.Loves; return true;
+            }
+        }
+
+        /// <summary>An old fish was on the hook: now its place and its hour are known, and its bait if it was the right one.</summary>
+        public void Felt(World w, Shoal s, int bait) { if (s == null || !s.Old) return; Learn(w, s, Clue.Place); Learn(w, s, Clue.Hour); if (bait == (int)s.Loves) Learn(w, s, Clue.Bait); About(s, w.Seed).Hooked++; }
+
+        Tag TagOf(Catch c, World w) => w.Follows ? null : Tags.Find(t => t.Lake == w.Seed && t.Kind == c.Kind && t.Now == c.Weight);
+
+        /// <summary>A fish is in the net. Knows old and marked ones again, and returns what the lodge pays for reading a mark.</summary>
+        public float Landed(Catch c, World w, Shoal from)
+        {
+            if (from != null && from.Old) { c.Called = from.Called; var t = About(from, w.Seed); if (t.Met++ == 0) t.First = c.Weight; else c.Was = t.Last; if (c.Was > 0) c.Since = t.When; t.Last = c.Weight; t.When = w.Hours; }
+            else if (TagOf(c, w) is Tag g) { c.Was = g.Weight; c.Since = g.Free; }
+            if (c.Was <= 0) return 0; float pay = c.Price * ForReading; Money += pay; return pay;
+        }
+
+        /// <summary>What the lodge pays for marking this fish and letting it go. Nothing for the very small ones.</summary>
+        public static float MarkPays(Catch c) => c.Class >= 1 && c.Weight >= 0.05f ? c.Price * ForMark : 0;
+
+        /// <summary>Lets a fish go. Returns what it brought.</summary>
+        public float Release(Catch c, World w, Shoal from)
+        {
+            float pay = MarkPays(c); Money += pay; if (from != null && from.Old) return pay; var t = TagOf(c, w);
+            if (w.Follows || pay <= 0) { if (from != null) w.Do(new Deed { What = Deed.Kind.Freed, Shoal = w.Shoals.All.IndexOf(from), A = c.Weight }); return pay; }
+            if (t == null) { Tags.Add(t = new Tag { Kind = c.Kind, Lake = w.Seed, First = c.Weight, Begun = w.Hours }); if (Tags.Count > MostTags) { var least = t; foreach (var x in Tags) if (x != t && (least == t || Worth(x) < Worth(least))) least = x; Tags.Remove(least); } }
+            t.Weight = c.Weight; t.Now = 0; t.Free = w.Hours; t.X = c.X; t.Z = c.Z; t.Times++; return pay;
+        }
+
+        static float Worth(Tag t) => t.Weight / Species.Find(t.Kind).Usual;
+
+        /// <summary>Puts a fish into the keepnet.</summary>
+        public void Keep(Catch c, World w, Shoal from)
+        {
+            if (TagOf(c, w) is Tag t) Tags.Remove(t); Net.Add(c);
+            if (from != null && from.Old) { About(from, w.Seed).Kept = true; w.Do(new Deed { What = Deed.Kind.Kept, Shoal = w.Shoals.All.IndexOf(from) }); }
+        }
+
+        /// <summary>Makes a lake as this save knows it: with the old ones that were caught and the marked ones that swim in it.</summary>
+        public World Wake()
+        {
+            var w = new World(Seed, Hours) { Pace = Pace > 0 ? Pace : 1 }; int moon = Shoals.MoonOf(Hours);
+            foreach (int g in Gone) if (g / 256 == moon && !Elders.Exists(e => e.Number == g % 256)) Elders.Add(new Elder { Number = g % 256, Life = 1, Since = moon + 1, Away = moon + 1 }); Gone.Clear();
+            w.Shoals.Know(Elders, Hours); w.Shoals.Return(Tags, Hours); return w;
         }
 
         /// <summary>The lodge kitchen asks for three things each day, and pays more than the market.</summary>

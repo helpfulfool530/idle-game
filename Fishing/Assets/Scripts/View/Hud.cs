@@ -9,7 +9,7 @@ namespace Fishing.View
     /// <summary>What is shown while fishing: the hour and weather, the tackle, the load on its weakest part, and messages.</summary>
     public sealed class Hud
     {
-        public readonly RectTransform Root; readonly Text clock, sky, tackle, keys, say, thought, part, brake, power, state; readonly Image strip, load, loadBack, powerFill, powerBack, brakeFill, brakeBack, dot; readonly RectTransform fight, cast; readonly Queue<(string, Color, float)> waiting = new Queue<(string, Color, float)>(); float left, thoughtLeft, shown; public bool Hints = true;
+        public readonly RectTransform Root; readonly Text clock, sky, tackle, keys, say, thought, part, brake, power, state; readonly Image strip, load, loadBack, powerFill, powerBack, brakeFill, brakeBack, dot; readonly RectTransform fight, cast; readonly Queue<(string, Color, float)> waiting = new Queue<(string, Color, float)>(); float left, thoughtLeft, shown; public readonly LossView Loss;
         static readonly Vector2 tl = new Vector2(0, 1), tr = new Vector2(1, 1), bl = new Vector2(0, 0), br = new Vector2(1, 0), low = new Vector2(0.5f, 0), mid = new Vector2(0.5f, 0.5f);
 
         public Hud()
@@ -24,7 +24,7 @@ namespace Fishing.View
             loadBack = Ui.Panel(fight, low, 0, 62, 560, 20, new Color(0, 0, 0, 0.55f)); load = Ui.Panel(loadBack.transform, new Vector2(0, 0.5f), 3, 0, 0, 14, Ui.Good, false); part = Ui.Shadowed(Ui.Label(fight, low, 0, 86, 560, 28, "", 21, Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold));
             brakeBack = Ui.Panel(fight, low, 0, 34, 560, 10, new Color(0, 0, 0, 0.55f)); brakeFill = Ui.Panel(brakeBack.transform, new Vector2(0, 0.5f), 2, 0, 0, 6, new Color(0.62f, 0.74f, 0.80f), false); brake = Ui.Shadowed(Ui.Label(fight, low, 0, 4, 560, 26, "", 19, Ui.Paper, TextAnchor.MiddleCenter));
 
-            cast = Ui.Place(new GameObject("cast"), r, mid, 0, -120, 300, 60); powerBack = Ui.Panel(cast, mid, 0, 0, 260, 14, new Color(0, 0, 0, 0.55f)); powerFill = Ui.Panel(powerBack.transform, new Vector2(0, 0.5f), 3, 0, 0, 8, Ui.Float, false); power = Ui.Shadowed(Ui.Label(cast, mid, 0, -24, 260, 26, "", 20, Ui.Paper, TextAnchor.MiddleCenter));
+            Loss = new LossView(r); cast = Ui.Place(new GameObject("cast"), r, mid, 0, -120, 300, 60); powerBack = Ui.Panel(cast, mid, 0, 0, 260, 14, new Color(0, 0, 0, 0.55f)); powerFill = Ui.Panel(powerBack.transform, new Vector2(0, 0.5f), 3, 0, 0, 8, Ui.Float, false); power = Ui.Shadowed(Ui.Label(cast, mid, 0, -24, 260, 26, "", 20, Ui.Paper, TextAnchor.MiddleCenter));
         }
 
         public void Say(string text, Color? c = null, float seconds = 4) { if (string.IsNullOrEmpty(text) || say.text == text && left > 0) return; waiting.Enqueue((text, c ?? Ui.Paper, seconds)); if (waiting.Count > 3) waiting.Dequeue(); if (left > 1.2f) left = 1.2f; }
@@ -53,11 +53,12 @@ namespace Fishing.View
                 sky.text = $"{WeatherWords(w)}, air {Units.Heat(w.Air)}\n{WindWords(w)}\nPressure {w.Pressure:0}, {trend}\nSurface water {Units.Heat(g.World.Sky.Water(g.World.Hours, 3, 0.3f, w))}";
                 var bait = (Bait)s.Rig.Bait; string name = Array.Find(Shop.Baits, b => b.Bait == bait).Name; string hook = t.LostHook ? "No hook" : t.Baited ? name : "Bare hook";
                 tackle.text = $"{hook}, {s.Has("bait_" + bait)} left\nHook {Units.Deep(s.Rig.Depth)} deep\nBrake {Mathf.RoundToInt(s.Brake * 100)}%, slips at {Units.Pull(s.Reels[s.Reel].MaxBrake * s.Brake)}\n" + (t.Settled ? $"Lake bed {Units.Deep(Mathf.Round(Lake.Depth(t.Float.X, t.Float.Z) * 13) / 13)} deep here\n" : "") + (t.Doing == Doing.Waiting || t.Doing == Doing.Fighting ? $"Line out {Units.Far(t.LineOut)}" : $"Keepnet {s.Net.Count} of {Save.NetHolds},  {Units.Money(s.Money)}");
-                keys.text = Hints ? Help(g) : ""; dot.enabled = t.Doing == Doing.Ready || t.Doing == Doing.Waiting;
+                keys.text = Helps.Keys.On ? List(g) : ""; dot.enabled = t.Doing == Doing.Ready || t.Doing == Doing.Waiting;
             }
             bool on = t.Doing == Doing.Fighting; if (fight.gameObject.activeSelf != on) fight.gameObject.SetActive(on);
-            if (on)
+            Loss.Step(dt, t.Doing == Doing.Casting || on); if (on)
             {
+                bool bar = Helps.Bar.On || g.Lesson.On; if (loadBack.gameObject.activeSelf != bar) { loadBack.gameObject.SetActive(bar); part.gameObject.SetActive(bar); } if (state.gameObject.activeSelf != Helps.Words.On) state.gameObject.SetActive(Helps.Words.On);
                 var f = t.Fight; float q = Mathf.Clamp01(f.Load); load.rectTransform.sizeDelta = new Vector2(554 * q, 14); load.color = q < 0.6f ? Color.Lerp(Ui.Good, Ui.Gold, q / 0.6f) : Color.Lerp(Ui.Gold, Ui.Bad, (q - 0.6f) / 0.3f);
                 // What the hand feels of the fish at the other end.
                 state.text = f.Liftable ? "" : f.Tired ? "It is spent. Lead it to the net" : f.Resting ? "It has to rest. Win line back now" : f.Turning > 0.35f ? "Its head is turning" : f.Strength < 0.5f ? "It is tiring" : f.Strength < 0.8f ? "Its runs get shorter" : "It is fresh and strong"; state.color = f.Tired ? Ui.Good : Ui.Paper;
@@ -70,7 +71,7 @@ namespace Fishing.View
             var fade = say.color; fade.a = Mathf.Clamp01(left * 2); say.color = fade; strip.color = new Color(0.03f, 0.045f, 0.05f, 0.6f * fade.a); strip.rectTransform.sizeDelta = new Vector2(say.preferredWidth + 44, 46); thoughtLeft -= dt; fade = thought.color; fade.a = Mathf.Clamp01(thoughtLeft) * 0.95f; thought.color = fade;
         }
 
-        static string Help(Game g)
+        static string List(Game g)
         {
             switch (g.Trip.Doing)
             {

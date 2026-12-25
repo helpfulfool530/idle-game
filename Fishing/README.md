@@ -17,12 +17,22 @@ Cedar Hollow Lake, a made-up lake in the Cascade foothills, fished with a float.
 - **Large fish have to be found.** Shoals hold nothing of trophy size. Seventeen old fish do, each alone at a drowned tree,
   the cliffs, the creek mouth or the edge of the lilies, for four days at a time. Each feeds at its own hour, wants a big
   bait, shows its back at the surface now and then, and is talked of at the lodge. One that gets away goes home and can be tried again.
+- **They have names.** The journal gathers what is known of each: its place, its hour and the one bait it really likes.
+  Clues come from the talk at the lodge, from seeing it roll, and from having it on the hook. An old fish that is let go
+  or gets away keeps its name, its hour and its bait, and grows; one that is kept makes room for another.
+- **Letting go pays.** From 0.4 of the usual weight up, a fish let go is marked and brings part of its price. It grows
+  in the lake, and catching it again pays for reading the mark.
+- **A lost fish leaves a card:** the pull against the limit over the last seconds, where the brake or the rod should have
+  acted, and why it was lost. It is made from what really happened in the fight.
+- **The first catch** can be taught, one step at a time, with a small fish that is sure to come.
+- **Realism has switches** (Settings): the list of keys, the call at a bite, the load bar, the words in a fight, the
+  thoughts about why nothing bites, the card about a lost fish, and how long a day lasts.
 - **Fish** are always somewhere. Each shoal looks for water of the depth, warmth, light and cover that its kind likes,
   changes place through the day, tires of being frightened and comes to groundbait. A bite depends on where the hook
   hangs, the bait, the size of the hook against the mouth, and how easily the leader is seen.
 - **Bites** differ by kind: pecks, a sharp pull, a lift, a slow run. Striking at a peck pulls the bait away.
 - **When nothing bites**, the angler notices something after a while, and it is always a true reason.
-- **One day lasts one hour.** Weather, wind, pressure and the warmth of the water follow the hour and the day.
+- **One day lasts one hour,** unless the settings say otherwise. Weather, wind, pressure and the warmth of the water follow the hour and the day.
 - **Money** comes from fish: the market pays by kind, weight and class, the lodge kitchen asks for three things a day.
   There is no shop for real money, and there will be none.
 - **Together:** two to four anglers on one lake. One opens the lake and gives the others a code. Everybody keeps their own
@@ -32,8 +42,8 @@ Cedar Hollow Lake, a made-up lake in the Cascade foothills, fished with a float.
 
 | Path | What |
 | --- | --- |
-| `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `World` is what all share), `Chart` (the depth map's picture), `Bones` (how an angler's body bends: hands around a rod, a reel or a fish), `Save`, `Party` and `Router` (fishing together) |
-| `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape`, `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Menu`, `Sound`, `Person`, `MateView` and `Company` (the other anglers), `Tour` (plays by itself from a list of steps) |
+| `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `World` is what all share), `Lore` (names, places, hours and tales of the old fish, marks), `Loss` (why a fish got away), `Chart` (the depth map's picture), `Bones` (how an angler's body bends: hands around a rod, a reel or a fish), `Save`, `Party` and `Router` (fishing together) |
+| `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape`, `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Helps` (the switches), `Lesson`, `LossView`, `Menu`, `Sound`, `Person`, `MateView` and `Company` (the other anglers), `Tour` (plays by itself from a list of steps) |
 | `Assets/Resources/Shaders/` | Sky, ground, water, plants and things, fish, line. They share `Common.hlsl` |
 | `Assets/Resources/Art/` | Leaves painted by `Tools/art/plants.py`; reeds, water weed and lily pads, made with FLUX and cut out by `Tools/art/cutouts.py`; the mountains, the clouds, the far trees and shrubs, and the boards. Where they come from: `Tools/art/scenery-sources.md` |
 | `Assets/Resources/People/` | The four anglers and the player's own arms, with bones and clothes, made by `Tools/art/person.py` from MakeHuman's free bodies; `person.json` says who they are and what they wear. The player's own hands, which are always near the eye, have a finer skin (`hand_*`), painted by `Tools/art/hands.py` |
@@ -58,6 +68,7 @@ Fishing/Tools/local/keep.sh                   # copies a good build to ~/Games/C
 dotnet run --project Fishing/Tools/check -c Release          # bites, fights and the lake, with simulated anglers
 dotnet run --project Fishing/Tools/check -c Release party    # fishing together, over real connections
 dotnet run --project Fishing/Tools/check -c Release scale    # only the checks of large fish, tackle and places
+dotnet run --project Fishing/Tools/check -c Release lives    # only the old fish, marks, lost fish and the lesson
 dotnet run --project Fishing/Tools/check -c Release fights   # who lands how large a fish with which tackle
 dotnet run --project Fishing/Tools/check -c Release days 6   # an ordinary player's first days: money and wear
 ```

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace Fishing.Core
@@ -51,7 +52,15 @@ namespace Fishing.Core
         public enum End { None, Broke, ThrewHook, ToreOut, Spooled }
         public End Over; public Part BrokePart;
 
+        /// <summary>A tenth of a second of the fight: how much of its limit the weakest part carried, the line left on the spool, the metres that hung loose, and the pull as a share of what the mouth bears.</summary>
+        public struct Moment { public float Load, Spool, Loose, Mouth; public bool Snagged; }
+        /// <summary>The last forty seconds.</summary>
+        public readonly List<Moment> Log = new List<Moment>(); float logged; public float Grip => grip;
+        /// <summary>The brake as it was set last.</summary>
+        public float Brake;
+
         Vector3 aim, course; float effort = 1, moodLeft, tick; bool pausing;
+        float highest, hardest; bool sawn;
         /// <summary>Newtons of the fish when fresh, and the seconds that one run at full effort lasts it.</summary>
         readonly float full, breathes;
 
@@ -92,6 +101,9 @@ namespace Fishing.Core
                 if (Load > peak) { peak = Load; part = Weakest; }
             }
             if (peak > 0) { Load = peak; Weakest = part; }
+            Brake = brake; highest = Math.Max(highest, Load); hardest = Math.Max(hardest, Pull / G / grip); sawn |= Snagged;
+            if ((logged += dt) < 0.1f && Over == End.None) return; logged = 0; if (Log.Count >= 400) Log.RemoveAt(0);
+            Log.Add(new Moment { Load = highest, Spool = Spool, Loose = Loose, Mouth = hardest, Snagged = sawn }); highest = hardest = 0; sawn = false;
         }
 
         void Move(float dt, Vector3 tip, Vector3 axis, Vector3 angler, float wind, float brake)

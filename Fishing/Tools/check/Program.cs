@@ -12,6 +12,7 @@ using Fishing.Core;
 ///   dotnet run --project Tools/check -c Release party      three anglers on one lake, over real connections on this computer
 ///   dotnet run --project Tools/check -c Release fights     who lands how large a fish with which tackle
 ///   dotnet run --project Tools/check -c Release scale      only the checks of large fish, tackle and places
+///   dotnet run --project Tools/check -c Release lives      only the checks of old and marked fish, of lost ones and of the first lesson
 ///   dotnet run --project Tools/check -c Release days 6     an ordinary player's first days, with money and wear
 /// </summary>
 static partial class Program
@@ -174,6 +175,7 @@ static partial class Program
         if (mode == "party") { Friends(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "fights") { Table(); return 0; }
         if (mode == "scale") { Hoist(new Rand(9)); Scale(); Olds(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
+        if (mode == "lives") { Olds(); Lives(); Losses(); Taught(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "days") { Days(a.Length > 1 ? int.Parse(a[1]) : 6); return 0; }
 
         // The lake.
@@ -238,7 +240,7 @@ static partial class Program
             Console.WriteLine($"      {k} of {kg} kg, brake {brake}: landed {won * 100 / 60}%, in {secs / Math.Max(1, won):0} s ({string.Join(", ", why.Select(x => x.Key + " " + x.Value))})");
         }
         Hoist(r);
-        Scale(); Olds();
+        Scale(); Olds(); Lives(); Losses(); Taught();
         Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed.");
         return bad;
     }

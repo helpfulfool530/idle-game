@@ -19,7 +19,9 @@ namespace Fishing.Core
         public float Fed;
         internal float Rest;
         /// <summary>An old, very large fish that lives alone at one place: where that is, how people speak of it, and the hour at which it feeds best.</summary>
-        public bool Old; public Vector2 Home; public string Where; public float Hour; internal int Number;
+        public bool Old; public Vector2 Home; public string Where; public float Hour;
+        /// <summary>Its name, the bait that it cannot leave alone, how many lived here before it, and by which number the lake knows it.</summary>
+        public string Called; public Bait Loves; public int Life, Number; internal int Which;
     }
 
     /// <summary>A ball of groundbait on the lake bed.</summary>
@@ -40,8 +42,10 @@ namespace Fishing.Core
         readonly Rand r;
         readonly Sky sky;
         int next, moon = -1; readonly int seed;
-        /// <summary>The old ones that were caught. They belong to the save.</summary>
-        public List<int> Gone = new List<int>();
+        /// <summary>Old ones that were caught at some time. This list belongs to the save.</summary>
+        public List<Elder> Elders = new List<Elder>();
+        /// <summary>The weights of marked fish that swim in this lake.</summary>
+        public readonly HashSet<float> Marked = new HashSet<float>();
         /// <summary>Hours that an old fish stays at its place before others take over.</summary>
         public const double Stay = 96;
 
@@ -59,53 +63,85 @@ namespace Fishing.Core
                     s.At = s.Goal = RandomWater();
                     All.Add(s);
                 }
-            foreach (var kind in Species.All) for (int i = 0; i < kind.Olds; i++) All.Add(new Shoal { Kind = kind, Old = true, Number = All.Count });
+            foreach (var kind in Species.All) for (int i = 0; i < kind.Olds; i++) All.Add(new Shoal { Kind = kind, Old = true, Number = All.Count, Which = i });
         }
 
+        /// <summary>The stretch of days in which the old ones keep their places.</summary>
+        public static int MoonOf(double hours) => (int)(hours / Stay);
+
+        Elder Of(Shoal s) => Elders.Find(e => e.Number == s.Number);
+
         /// <summary>
-        /// Every few days the old ones change their places, and others come of age. All of it follows from the lake's number and the date, so that it is
-        /// the same after a rest, on a friend's computer, and for whoever tells of them at the lodge.
+        /// Every few days the old ones change their places. Where they go, what they weigh and what they like follows from the lake's number, the date and how
+        /// many were caught before them, so that it is the same after a rest, on a friend's computer, and for whoever tells of them at the lodge.
         /// </summary>
         public void Move(double hours, bool fish)
         {
-            int now = (int)(hours / Stay); if (now == moon) return; moon = now; var taken = new List<Vector2>(); var day = new Weather { Air = 20 };
+            int now = MoonOf(hours); if (now == moon) return; moon = now; var taken = new List<Vector2>();
             foreach (var s in All)
             {
-                if (!s.Old) continue; var q = new Rand((ulong)(seed * 131 + now * 7919 + s.Number)); float kg = s.Kind.OldWeight(q), most = -1; int far = 0;
+                if (!s.Old) continue; var e = Of(s); if (fish) s.Life = e?.Life ?? 0; float kg = Dress(s, now - (e?.Since ?? 0)), most = -1; var q = new Rand((ulong)(seed * 131 + now * 7919 + s.Number)); double then = now * Stay + 24 + s.Hour; float light = sky.Light(then, plain);
                 foreach (var h in Lake.Haunts)
                 {
-                    float bed = Lake.Depth(h.At), at = 0, best = 0; if (bed < 0.6f || taken.Exists(t => Vector2.Distance(t, h.At) < 6)) continue;
-                    for (int hour = 0; hour < 24; hour += 2) { double then = now * Stay + 24 + hour; float light = sky.Light(then, day), c = Comfort(s.Kind, bed, SwimDepth(s.Kind, bed, then, day, light), then, day, light); if (c > best) { best = c; at = hour; } }
-                    float v = best * M.Within(bed, s.Kind.Shallow, s.Kind.Deep, 0.8f) * Math.Max(0.1f, 1 + s.Kind.Plants * (Lake.Weed(h.At.X, h.At.Y) * 1.6f - 0.35f) + 0.5f * Lake.Shelter(h.At)) * q.Range(0.4f, 1);
-                    if (v > most) { most = v; s.Home = h.At; s.Where = h.Where; s.Hour = at; }
+                    float bed = Lake.Depth(h.At); if (bed < 0.6f || taken.Exists(t => Vector2.Distance(t, h.At) < 6)) continue;
+                    float v = Comfort(s.Kind, bed, SwimDepth(s.Kind, bed, then, plain, light), then, plain, light) * M.Within(bed, s.Kind.Shallow, s.Kind.Deep, 0.8f) * Math.Max(0.1f, 1 + s.Kind.Plants * (Lake.Weed(h.At.X, h.At.Y) * 1.6f - 0.35f) + 0.5f * Lake.Shelter(h.At)) * q.Range(0.4f, 1);
+                    if (v > most) { most = v; s.Home = h.At; s.Where = h.Where; }
                 }
-                taken.Add(s.Home); if (!fish) continue; s.Fish.Clear(); if (!Gone.Contains(Name(s))) s.Fish.Add(kg); s.At = s.Goal = s.Home; s.Fed = s.Alarm = 0;
+                taken.Add(s.Home); if (!fish) continue; s.Fish.Clear(); if (e == null || e.Away <= now) s.Fish.Add(kg); s.At = s.Goal = s.Home; s.Fed = s.Alarm = 0;
             }
-            if (fish) Gone.RemoveAll(g => g / 256 < now);
+        }
+
+        static readonly Weather plain = new Weather { Air = 20 };
+
+        /// <summary>What belongs to an old fish for all its life: its name, its hour, its favourite bait, and its weight, which grows with the days. Returns the weight.</summary>
+        internal float Dress(Shoal s, int moons)
+        {
+            var q = new Rand((ulong)(seed * 977 + s.Number * 7919 + s.Life * 104729)); var k = s.Kind; float kg = k.OldWeight(q); s.Called = Lore.Name(k, seed, s.Which, s.Life);
+            float bed = M.Lerp(k.Shallow, k.Deep, q.Range(0.25f, 0.6f)), best = -1; for (int h = 0; h < 24; h++) { float light = sky.Light(24 + h, plain), c = Comfort(k, bed, SwimDepth(k, bed, 24 + h, plain, light), 24 + h, plain, light) * q.Range(0.8f, 1); if (c > best) { best = c; s.Hour = h; } }
+            // Nothing small enough for a crumb: an old mouth is large.
+            var likes = new List<int>(); for (int i = 0; i < k.Likes.Length; i++) if (k.Likes[i] >= 0.6f && i != (int)Bait.Maggot) likes.Add(i); s.Loves = (Bait)likes[q.Pick(likes.Count)];
+            return Math.Min(k.Largest * 0.97f, kg * (1 + 0.02f * M.Clamp(moons, 0, 20)));
         }
 
         /// <summary>How willing an old fish is to feed at an hour, from 0 to 1. It has its time of the day, which is longer under a grey sky.</summary>
         public static float Willing(Shoal s, double hours, in Weather w) => 0.04f + 0.96f * M.Bell((float)Math.IEEERemainder(hours - s.Hour, 24), 0, 1.7f + 1.3f * w.Cloud);
 
         /// <summary>Hears from the save which of the old ones were caught already.</summary>
-        public void Know(List<int> gone) { Gone = gone; foreach (var s in All) if (s.Old && gone.Contains(Name(s))) s.Fish.Clear(); gone.RemoveAll(g => g / 256 < moon); }
+        public void Know(List<Elder> elders, double hours) { Elders = elders; moon = -1; Move(hours, true); }
 
-        /// <summary>The number under which an old fish is remembered once it has been caught.</summary>
-        int Name(Shoal s) => moon * 256 + s.Number;
-        /// <summary>An old fish was hooked, or got away and is back at its place.</summary>
-        public void Hooked(Shoal s, bool gone) { if (!s.Old) return; int n = Name(s); Gone.Remove(n); if (gone) Gone.Add(n); }
+        /// <summary>An old fish was hooked, or got away and is back at its place. Whoever is caught stays away until the others move on.</summary>
+        public void Hooked(Shoal s, bool gone) { if (!s.Old) return; var e = Of(s); if (e == null) { if (!gone) return; Elders.Add(e = new Elder { Number = s.Number, Life = s.Life }); } e.Away = gone ? moon + 1 : 0; }
 
-        /// <summary>What anglers tell each other at the lodge on a day: up to three of the large fish that are still there.</summary>
-        public List<string> Talk(double hours, bool follows = false)
+        /// <summary>An old fish was kept. When the others move on, another has come of age and takes its place.</summary>
+        public void Kept(Shoal s) { if (!s.Old) return; Hooked(s, true); var e = Of(s); if (e.Life == s.Life) { e.Life++; e.Since = moon + 1; } }
+
+        /// <summary>What anglers tell each other at the lodge on a day. In each stretch of days they speak of five of the old fish: where one is, when it feeds, what it takes.</summary>
+        public List<Hearsay> Talk(double hours, bool follows = false)
         {
-            if (follows) Move(hours, false); var list = new List<string>(); var left = All.FindAll(s => s.Old && s.Fish.Count > 0 && s.Where != null); var q = new Rand((ulong)(seed * 17 + (int)(hours / 24)));
-            while (list.Count < 3 && left.Count > 0)
-            {
-                var s = left[q.Pick(left.Count)]; left.Remove(s); float h = s.Hour, big = s.Fish[0] / s.Kind.Trophy;
-                string when = h < 4 || h > 22 ? "in the middle of the night" : h < 7 ? "at first light" : h < 11 ? "in the morning" : h < 16 ? "in the middle of the day" : h < 19 ? "late in the afternoon" : "at dusk", name = s.Kind.Name.ToLowerInvariant();
-                list.Add(big > 1.5f ? $"The largest {name} anyone here has seen, {s.Where}, {when}." : $"A very large {name} {s.Where}, seen {when}.");
-            }
+            if (follows) Move(hours, false); int now = MoonOf(hours), day = (int)(hours / 24) % (int)(Stay / 24); var q = new Rand((ulong)(seed * 17 + now * 31)); var olds = All.FindAll(s => s.Old); var all = new List<Hearsay>(); var list = new List<Hearsay>();
+            for (int i = 0; i < 5 && olds.Count > 0; i++) { var s = olds[q.Pick(olds.Count)]; olds.Remove(s); if (s.Where != null) foreach (Clue c in Enum.GetValues(typeof(Clue))) all.Insert(q.Pick(all.Count + 1), new Hearsay { Fish = s, Clue = c, Text = Lore.Tell(s, c, q) }); }
+            for (int i = 0; i < all.Count && list.Count < 3; i++) { var h = all[(day * 3 + i) % all.Count]; if (h.Fish.Fish.Count > 0) list.Add(h); }
             return list;
+        }
+
+        /// <summary>Puts a fish into the nearest shoal of its kind.</summary>
+        public Shoal Put(Species kind, float kg, Vector2 near)
+        {
+            Shoal best = null; float far = float.MaxValue; foreach (var s in All) if (!s.Old && s.Kind == kind) { float d = Vector2.Distance(s.At, near); if (d < far) { far = d; best = s; } }
+            best?.Fish.Add(kg); return best;
+        }
+
+        /// <summary>
+        /// Marked fish swim among the others and grow with the days, up to a trophy and beyond. A day has to pass before one is met again.
+        /// </summary>
+        public void Return(List<Tag> tags, double hours)
+        {
+            Marked.Clear(); foreach (var t in tags)
+            {
+                if (t.Lake != seed) continue; var kind = Species.Find(t.Kind); if (kind == null) continue; if (t.Now > 0) foreach (var s in All) if (s.Kind == kind && !s.Old && s.Fish.Remove(t.Now)) break;
+                double days = (hours - t.Free) / 24; if (days < 1) { t.Now = 0; continue; }
+                t.Now = Math.Max(t.Weight, Math.Min(t.Weight * (1 + 0.012f * (float)Math.Min(days, 60)), kind.Trophy * 1.3f)); Put(kind, t.Now, new Vector2(t.X, t.Z)); Marked.Add(t.Now);
+            }
         }
 
         Vector2 RandomWater()
