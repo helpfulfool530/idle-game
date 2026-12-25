@@ -6,9 +6,9 @@ namespace LiberSeminum
     /// <summary>What the carved boons add up to, in the form the field uses.</summary>
     public sealed class Gifts
     {
-        public int StartSugar = 25, CardsInPacket = 3, GiltOneIn = 25, StartStage, FirstStage, FirstHealth = 30, Cheaper, MixedWood = 1, AlderFeeds, LeafWorth = 10;
-        public bool QuickHelpers, Seasoned, GoldSeed, Pairs, OneWood;
-        public int EverLeaves, OldHealth, OldMend, CheapFirst;
+        public int StartSugar = 25, CardsInPacket = 3, GiltOneIn = 25, StartStage, FirstStage, FirstHealth = 30, Forgets = 2, MixedWood = 1, AlderFeeds, LeafWorth = 50;
+        public bool QuickHelpers, Seasoned, GoldSeed, Pairs, OneWood, LeavesToWood, WinterWood, TwoMakes;
+        public int OldHealth, OldBoughs, CheapFirst;
         public int MoreBreaths, MoreStill, MoreRain, MoreMend;
         public readonly int[] Leaves = new int[Card.All.Count], Power = new int[Card.All.Count], Weight = new int[Card.All.Count];
 
@@ -16,34 +16,34 @@ namespace LiberSeminum
         public Gifts(Func<string, bool> has, bool seasoned, Func<int, int> notes)
         {
             Seasoned = seasoned;
-            if (has("purse")) StartSugar += 40;
+            if (has("purse")) StartSugar += 80;
             if (has("fourth")) CardsInPacket++;
             if (has("fifth")) CardsInPacket++;
             if (has("gild1")) GiltOneIn = 12;
             if (has("gild2")) GiltOneIn = 6;
             if (has("sapling")) StartStage = 1;
             if (has("start2")) FirstStage = 2;
-            if (has("heart1")) FirstHealth += 40;
-            if (has("heart2")) FirstHealth += 150;
-            if (has("price1")) Cheaper = 5;
-            if (has("mixed")) MixedWood = 2;
-            if (has("alder1")) AlderFeeds = 1;
-            if (has("autumn")) LeafWorth = 30;
+            if (has("heart1")) FirstHealth += 80;
+            if (has("heart2")) FirstHealth += 400;
+            if (has("price1")) Forgets = 4;
+            if (has("mixed")) MixedWood = 4;
+            if (has("alder1")) AlderFeeds = 3;
+            LeavesToWood = has("autumn");
             QuickHelpers = has("nests");
             GoldSeed = has("goldseed");
             Pairs = has("pairs");
             OneWood = has("sheltered");
-            if (has("evergreen")) EverLeaves = 5;
-            if (has("elders")) { OldHealth = 300; OldMend = 10; }
+            WinterWood = has("evergreen");
+            if (has("elders")) { OldHealth = 600; OldBoughs = 4; }
             if (has("barns")) CheapFirst = 6;
-            if (has("birch1")) Leaves[Card.Find("birch")] = 2;
-            if (has("beech1")) Leaves[Card.Find("beech")] = 8;
-            if (has("resin1")) Power[Card.Find("pine")] = 1;
-            if (has("hazel1")) Power[Card.Find("hazel")] = 1;
-            if (has("willow1")) Power[Card.Find("willow")] = 4;
-            if (has("oak1")) Power[Card.Find("oak")] = 6;
-            if (has("yew1")) Power[Card.Find("yew")] = 15;
-            if (has("rowan1")) Power[Card.Find("rowan")] = 8;
+            if (has("birch1")) Leaves[Card.Find("birch")] = 5;
+            TwoMakes = has("beech1");
+            if (has("resin1")) Power[Card.Find("pine")] = 3;
+            if (has("hazel1")) Power[Card.Find("hazel")] = 3;
+            if (has("willow1")) Power[Card.Find("willow")] = 25;
+            if (has("oak1")) Power[Card.Find("oak")] = 15;
+            if (has("yew1")) Power[Card.Find("yew")] = 80;
+            if (has("rowan1")) Power[Card.Find("rowan")] = 15;
             for (int c = 0; c < Card.All.Count; c++)
             {
                 int n = notes(c);
@@ -81,7 +81,7 @@ namespace LiberSeminum
         public List<OldTree> old = new List<OldTree>();
         public YearState year;
         public bool inYear, ended, mute;
-        public int novice;           // 0 rests, 1 plants, 2 plants and buys
+        public int novice;           // 0 rests, 1 plants, 2 plants and buys, 3 only feeds trees that stand
 
         // The valley: the wood that is growing now (-1 while one is being chosen), those grown, and the boons kept from them.
         public int wood, woodYears;
@@ -93,6 +93,7 @@ namespace LiberSeminum
         public string[] wishes = new string[0];
         public string wish = "";
         public int wishesKept;
+        public int lost;             // years lost one after another
         public uint dice = 7;
     }
 
@@ -168,6 +169,7 @@ namespace LiberSeminum
             S.woodYears = 0;
             S.woodPlayed = 0;
             S.chapter = 1;
+            S.lost = 0;
             S.rings = 0;
             S.old.Clear();
             for (int b = 0; b < S.boons.Length; b++) S.boons[b] = S.kept[b];
@@ -260,7 +262,7 @@ namespace LiberSeminum
             var y = new YearState
             {
                 chapter = S.chapter, trial = S.woodYears == 0 ? 0 : S.chapter, dice = seed == 0 ? 1 : seed,
-                wood = S.wood, deep = Math.Min(S.grown.Count, Wood.Heart), nature = NatureOf(S.wood, S.woodYears), last = LastYear, wish = S.wish ?? "",
+                wood = S.wood, deep = Math.Min(S.grown.Count, Wood.Heart), nature = NatureOf(S.wood, S.woodYears), last = LastYear, wish = S.wish ?? "", mercy = S.lost,
             };
             for (int i = 0; i < y.plots.Length; i++) y.plots[i] = new Plot();
             S.year = y;
@@ -321,6 +323,7 @@ namespace LiberSeminum
             S.woodPlayed += S.year.time;
             if (S.year.wishKept) S.wishesKept++;
             if (t.Won) S.chapter++;
+            S.lost = t.Won ? 0 : S.lost + 1;
             S.inYear = false;
             if (t.Grown) Finish();
             else Offer();

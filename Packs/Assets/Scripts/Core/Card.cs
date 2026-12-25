@@ -90,7 +90,7 @@ namespace LiberSeminum
                 Third = "One birch can shed a million seeds in a year, each so light that the wind carries it like dust." },
             new Card { Id = "hazel", Name = "Hazel", Latin = "Corylus", Sort = Sort.Tree, Packet = 0, Weight = 5, LovesShade = true,
                 Leaves = new[] { 1, 2, 3, 5 }, Health = new[] { 8, 16, 30, 55 }, Power = new[] { 1, 2, 3, 5 }, Seconds = new[] { 50, 120, 240 },
-                Strike = Strike.Drop, Every = 0.8, Reach = 1.6,
+                Strike = Strike.Drop, Every = 0.8, Reach = 2,
                 Does = "Throws nuts quickly at what comes close. Does best in shade.",
                 Gloss = "Hazel lives under taller trees. It opens its leaves in early spring and makes sugar before the canopy closes above it.",
                 Deed = "creatures driven off",
@@ -119,7 +119,7 @@ namespace LiberSeminum
                 Second = "Alder drops its leaves still green. It has nitrogen to spare, and need not draw it back in as other trees do.",
                 Third = "Alder wood that is kept under water lasts for centuries, so it was used for piles and sluice gates." },
             new Card { Id = "willow", Name = "Willow", Latin = "Salix", Sort = Sort.Tree, Packet = 1, Weight = 5,
-                Leaves = new[] { 2, 3, 6, 10 }, Health = new[] { 14, 32, 65, 130 }, Power = new[] { 1, 3, 6, 11 }, Seconds = new[] { 40, 110, 220 },
+                Leaves = new[] { 2, 3, 6, 10 }, Health = new[] { 14, 32, 65, 130 }, Power = new[] { 3, 8, 16, 30 }, Seconds = new[] { 40, 110, 220 },
                 Strike = Strike.Bitten,
                 Does = "Bitter bark: whatever bites it is hurt.",
                 Gloss = "Willow bark holds bitter salicin, which keeps many creatures from eating it. The tree builds it out of sugar from its leaves.",
@@ -150,7 +150,7 @@ namespace LiberSeminum
                 Second = "Caterpillars often eat an oak's first leaves. It keeps sugar back, and opens a second set around midsummer.",
                 Third = "More than two thousand kinds of animal, fungus and lichen have been found living with the oaks of Britain." },
             new Card { Id = "yew", Name = "Yew", Latin = "Taxus", Sort = Sort.Tree, Packet = 2, Weight = 4, Evergreen = true, LovesShade = true,
-                Leaves = new[] { 1, 2, 5, 9 }, Health = new[] { 16, 45, 110, 240 }, Power = new[] { 4, 9, 20, 40 }, Seconds = new[] { 100, 230, 440 },
+                Leaves = new[] { 1, 2, 5, 9 }, Health = new[] { 16, 45, 110, 240 }, Power = new[] { 10, 25, 50, 100 }, Seconds = new[] { 100, 230, 440 },
                 Strike = Strike.Bitten,
                 Does = "Poison to whatever bites it. Does best in shade, and is green in winter.",
                 Gloss = "Yew needles work in light so dim that most trees would starve. When the leaves above have fallen, winter is one of its good seasons.",
@@ -195,7 +195,7 @@ namespace LiberSeminum
                 Second = "A woodpecker's tongue is so long that it wraps around the back of the skull when it is drawn in.",
                 Third = "Its old nest holes become homes for tits, bats and bees, which cannot dig their own." },
             new Card { Id = "squirrel", Name = "Squirrel", Latin = "Sciurus", Sort = Sort.Helper, Packet = 3, Weight = 2,
-                Power = new[] { 1 }, Strike = Strike.Sow, Every = 30,
+                Power = new[] { 1 }, Strike = Strike.Sow, Every = 45,
                 Does = "Hides seeds: now and then a new seedling comes up, or a tree with fewer than three boughs grows.",
                 Gloss = "Squirrels bury nuts for winter and forget some of them. A buried nut starts life on sugar and fat its parent tree packed inside.",
                 Deed = "seeds hidden",
@@ -212,7 +212,7 @@ namespace LiberSeminum
             // ---------- found by growing the woods of the valley, one from each ----------
             new Card { Id = "bees", Name = "Honey Bees", Latin = "Apis", Sort = Sort.Helper, Packet = 0, Weight = 3, From = "clearing",
                 Power = new[] { 3 }, Strike = Strike.Honey, Every = 4,
-                Does = "Live in a tree, and bring 3 sugar every breath for it and for each other kind beside it. They sleep in winter.",
+                Does = "Live in a tree, and bring as much sugar as its leaves make. They sleep in winter.",
                 Gloss = "Flowers pay bees in nectar, which is sugar and water. A pound of honey takes the nectar of some two million flowers.",
                 Deed = "times they brought honey",
                 Second = "Bees fan the nectar with their wings until most of the water is gone and it is too thick to spoil. That is honey.",
@@ -270,13 +270,13 @@ namespace LiberSeminum
         /// <summary>How much is asked for the second and third note of each card. Found by Tools/check long: about a seventh and a half of what a whole book brings.</summary>
         static readonly Dictionary<string, int[]> asks = new Dictionary<string, int[]>
         {
-            ["pine"] = new[] { 100, 350 }, ["birch"] = new[] { 13, 45 }, ["hazel"] = new[] { 50, 180 }, ["tit"] = new[] { 80, 290 },
+            ["pine"] = new[] { 100, 350 }, ["birch"] = new[] { 13, 45 }, ["hazel"] = new[] { 50, 180 }, ["tit"] = new[] { 70, 250 },
             ["longday"] = new[] { 25, 90 }, ["alder"] = new[] { 16, 60 }, ["willow"] = new[] { 45, 150 }, ["hedgehog"] = new[] { 70, 240 },
             ["rain"] = new[] { 30, 110 }, ["oak"] = new[] { 550, 1950 }, ["yew"] = new[] { 65, 230 }, ["threads"] = new[] { 45, 160 },
-            ["owl"] = new[] { 230, 800 }, ["rowan"] = new[] { 1100, 3900 }, ["beech"] = new[] { 35, 130 }, ["woodpecker"] = new[] { 310, 1100 },
-            ["squirrel"] = new[] { 360, 1250 }, ["knight"] = new[] { 330, 1150 }, ["bees"] = new[] { 500, 1750 }, ["heron"] = new[] { 80, 290 },
-            ["juniper"] = new[] { 120, 450 }, ["fox"] = new[] { 25, 85 }, ["holly"] = new[] { 7, 25 }, ["wind"] = new[] { 7, 25 },
-            ["hart"] = new[] { 130, 450 }, ["greenman"] = new[] { 8, 25 },
+            ["owl"] = new[] { 175, 620 }, ["rowan"] = new[] { 1100, 3900 }, ["beech"] = new[] { 35, 130 }, ["woodpecker"] = new[] { 310, 1100 },
+            ["squirrel"] = new[] { 240, 830 }, ["knight"] = new[] { 265, 930 }, ["bees"] = new[] { 500, 1750 }, ["heron"] = new[] { 80, 290 },
+            ["juniper"] = new[] { 120, 450 }, ["fox"] = new[] { 13, 45 }, ["holly"] = new[] { 7, 25 }, ["wind"] = new[] { 7, 25 },
+            ["hart"] = new[] { 100, 350 }, ["greenman"] = new[] { 6, 21 },
         };
 
         static Card()
@@ -287,7 +287,7 @@ namespace LiberSeminum
                 // Whole numbers that a player can count, a tenth or so of what the card does at its best.
                 if (c.IsTree && c.Strike == Strike.None) { c.NoteLeaves = System.Math.Max(1, c.Leaves[3] / 12); c.Gives = Scribe.Count(c.NoteLeaves, "more leaf", "more leaves") + " at every stage"; }
                 else if (c.IsTree) { c.NotePower = System.Math.Max(1, c.Power[3] / 10); c.Gives = (c.Strike == Strike.Bitten ? "Hurts biters by " : "Strikes ") + c.NotePower + (c.Strike == Strike.Bitten ? " more" : " harder"); }
-                else if (c.Sort == Sort.Helper) { c.NotePower = System.Math.Max(1, c.Power[0] / 4); c.Gives = c.Strike == Strike.Heal ? "Mends " + c.NotePower * 2 + " more" : c.Strike == Strike.Sow ? "One more lies in each sheaf" : c.Strike == Strike.Honey ? c.NotePower + " more sugar for each kind" : "Strikes " + c.NotePower + " harder"; if (c.Strike == Strike.Sow) c.NotePower = 0; }
+                else if (c.Sort == Sort.Helper) { c.NotePower = System.Math.Max(1, c.Power[0] / 4); c.Gives = c.Strike == Strike.Heal ? "Mends " + c.NotePower * 2 + " more" : c.Strike == Strike.Sow ? "One more lies in each sheaf" : c.Strike == Strike.Honey ? "10 more sugar at every breath" : "Strikes " + c.NotePower + " harder"; if (c.Strike == Strike.Sow) c.NotePower = 0; }
                 else c.Gives = c.Id == "longday" ? "One more breath of sugar" : c.Id == "rain" ? "Trees grow for 10 seconds more" : c.Id == "threads" ? "Mend 2 more every breath" : c.Id == "wind" ? "3 seconds more" : "One more lies in each sheaf";
             }
         }

@@ -12,6 +12,7 @@ using LiberSeminum;
 ///     dotnet run -c Release --project Packs/Tools/check tune [games] [rounds]    finds boss numbers for the fights we want
 ///     dotnet run -c Release --project Packs/Tools/check beasts [books] [rounds] [write]    how the beasts of each wood fare, and what life makes them alike
 ///     dotnet run -c Release --project Packs/Tools/check cards [games] [birch oak ...]    what each card is worth
+///     dotnet run -c Release --project Packs/Tools/check study [books] [time first skill cards boons wishes ...]    where the play is slack: see Study.cs
 /// </summary>
 static class Program
 {
@@ -19,6 +20,7 @@ static class Program
     {
         if (args.Length > 0 && args[0] == "long") return Long.Run(args);
         if (args.Length > 0 && args[0] == "rules") return AllRules();
+        if (args.Length > 0 && args[0] == "study") return Study.Run(args);
         if (args.Length > 0 && args[0] == "beasts") return Beasts.Run(args);
         if (args.Length > 0 && args[0] is "bosses" or "tune" or "cards") return Bosses.Run(args);
         int games = args.Length > 0 && int.TryParse(args[0], out int n) ? n : 40;
@@ -68,6 +70,8 @@ static class Program
         Told();
         Tricks();
         Valley();
+        Thrift();
+        Kept();
         Console.WriteLine(failed == 0 ? "everything holds" : "something does not hold");
         return failed;
     }
@@ -180,8 +184,8 @@ static class Program
     static void Guests()
     {
         var f = In(Rule.None); Put(f, 0, "birch", 2); Put(f, 1, "hazel", 1); f.S.plots[0].helper = Id("bees");
-        int honey = f.Honey(0); f.S.season = 3;
-        Must("bees bring 3 sugar for their tree and for each other kind beside it, and none in winter", honey == 6 && f.Honey(0) == 0);
+        int honey = f.Honey(0), leaves = f.Sugar(0); f.S.season = 3;
+        Must("bees bring as much sugar as the leaves of their tree make, and none in winter", honey == leaves && honey > 0 && f.Honey(0) == 0);
 
         f = In(Rule.None); Put(f, 7, "birch", 2); f.S.plots[7].helper = Id("heron"); var near = Meet(f, "stag", 5, 1); var other = Meet(f, "stag", 5, 0);
         Run(f, 3); Must("a heron strikes in its own row only", near.hp < 1000 && other.hp == 1000);
@@ -312,7 +316,7 @@ static class Program
         (f, b) = Face("griffin", (0, "oak", 3), (1, "oak", 3), (7, "oak", 3), (20, "oak", 3)); f.Tick(0.01);
         Must("the gale of the Storm Griffin hurts the trees that stand alone", f.S.plots[0].hp == f.MaxHealth(0) && f.S.plots[20].hp <= f.MaxHealth(20) * 0.76);
 
-        double Bite(double away) { var (g, beast) = Face("boar", (12, "oak", 3)); beast.special = 1e9; beast.away = away; g.Tick(0.05); return g.MaxHealth(12) - g.S.plots[12].hp; }
+        double Bite(double away) { var (g, beast) = Face("boar", (12, "oak", 3)); beast.special = 1e9; beast.away = away; g.S.plots[12].hp = 1e6; g.Tick(0.05); return 1e6 - g.S.plots[12].hp; }
         Must("the King's Boar strikes hard at the end of a charge", Bite(2.5) > 20 * Bite(0));
 
         (f, b) = Face("unicorn"); b.hp = 5e6; Run(f, 5); hp = b.hp; f.S.bossTime = 90; Run(f, 5);
@@ -386,5 +390,91 @@ static class Program
         Must("a new book is not taken for an old one", !new Chronicle().FromBefore);
 
         foreach (var w in Wish.All) Must("the wish '" + w.Id + "' has words for every place it is shown", !string.IsNullOrEmpty(w.Text) && !string.IsNullOrEmpty(w.Short) && w.Shows(In(Rule.None)) != "");
+    }
+
+    /// <summary>What packets cost, what is laid by for the winter, and how a lost year is made good.</summary>
+    static void Thrift()
+    {
+        var f = In(Rule.None); f.S.sugar = 1e6; int one = f.Price(0); f.Buy(0); int two = f.Price(0); f.Buy(0); f.Buy(0);
+        Must("every packet makes the next one dearer, and faster each time", two > one && f.Price(0) - two > two - one);
+
+        f = In(Rule.None); int Twelve(params bool[] open) { var g = new Field(new YearState { plots = f.S.plots }, f.G, open); g.S.sugar = 1e9; for (int i = 0; i < 12; i++) g.Buy(i % open.Count(o => o)); return g.Price(0); }
+        int alone = Twelve(true, false, false, false), turns = Twelve(true, true, true, true);
+        Must($"one kind of packet climbs as fast as four taken in turn ({alone} and {turns})", Math.Abs(alone - turns) < alone / 20);
+
+        f = In(Rule.None, 1); f = new Field(f.S, f.G, new[] { true, true, true, true }); f.G.CardsInPacket = 5; for (int p = 0; p < Field.Plots; p++) Put(f, p, p % 2 == 0 ? "birch" : "beech", 3);
+        double purse = f.S.sugar = 1e7; for (int i = 0; i < 24; i++) { f.Buy(i % 4); f.S.hand.Clear(); f.Unseal(); while (f.S.hand.Count > 0) f.Compost(0); }
+        Must("nobody grows rich by composting what is in the packets", f.S.sugar < purse);
+
+        (Field f, Beast b) End(int season)
+        {
+            var g = In(Rule.None, season); Put(g, 5, "birch", 3); g.S.plots[Field.First].stage = 3; g.S.plots[Field.First].hp = 1e6;
+            var b = Meet(g, BeastKind.Closing(0, 0, season).Id, 4, 1); b.hp = 1; b.still = 9; b.special = 1e9; g.S.bossOut = true;
+            return (g, b);
+        }
+        (f, _) = End(0); f.S.bought[0] = 8; f.S.everBought = 8; int dear = f.Price(0); Run(f, 9); int half = f.S.bought[0];
+        Must("when a season ends half of that is forgotten", f.S.season == 1 && half == 4 && f.Price(0) < dear * 0.6);
+        Field Ten(int deep) { var g = In(Rule.None); g.S.deep = deep; g.S.bought[0] = g.S.everBought = 10; return g; }
+        Must("prices climb more slowly until the first year of the book is won", Ten(0).Price(0) < Ten(1).Price(0) * 0.8);
+        (f, _) = End(0); f.G.Forgets = 4; f.S.bought[0] = 8; f.S.everBought = 8; Run(f, 9);
+        Must("and three quarters for a friend of the seedsman", f.S.season == 1 && f.S.bought[0] == 2);
+        f = In(Rule.None); f.G.CheapFirst = 6; f.S.sugar = 1e6; int cheap = 0; while (f.Price(0) == 5 && cheap < 99) { f.Buy(0); cheap++; }
+        Must("full barns give six packets for 5 sugar, once a year", cheap == 6);
+        f.S.bought[0] = 0; Must("and not again when a season ends", f.Price(0) > 5);
+
+        (f, _) = End(2); int leaves = f.Leaves(5); while (f.S.season == 2) Run(f, 0.05);
+        Must("the bare trees keep what they call home for the winter", f.S.store == leaves * f.G.LeafWorth && f.FromStore > 0);
+        double laid = f.S.store; f.S.sugar = 0; f.S.sugarMade = 0; int breaths = 0;
+        while (f.S.season == 3 && !f.S.bossOut && breaths < 5000) { Run(f, 0.05); breaths++; }
+        Must("and live on it all through the season", f.S.store > 0 && f.S.store < laid * 0.6 && Math.Abs(f.S.sugar - f.S.sugarMade - (laid - f.S.store)) < 1);
+
+        var c = new Chronicle(); c.Begin(5); double full = c.Field.Hardness;
+        void Lose() { c.S.year.over = true; c.End(new int[0], () => ""); c.Begin(6); }
+        Lose(); double once = c.Field.Mercy; Lose();
+        Must("each year lost after another makes the creatures weaker", once < 1 && c.S.lost == 2 && c.Field.Mercy < once && c.Field.Hardness < full);
+        c.S.year.season = 3; c.S.year.over = c.S.year.won = true; c.End(c.MayStay().Take(1), () => "Old"); c.Begin(7);
+        Must("until one is won", c.S.lost == 0 && c.Field.Mercy == 1);
+
+        var before = new ChronicleState { inYear = true, year = new YearState { bought = new[] { 14, 11, 9, 8 }, sugar = 400 } };
+        f = new Chronicle(before).Field;
+        Must($"in a year saved while packets were cheaper there is still one to be paid for ({f.Price(0)})", f.Price(0) <= 400 && f.S.everBought == 42);
+        int now = f.Price(0); f = new Field(f.S, f.G, Enumerable.Range(0, Packet.All.Length).Select(f.Open).ToArray());
+        Must("and opening it again changes nothing", f.Price(0) == now);
+    }
+
+    /// <summary>The boons that change a rule do what their words say, and so do the wishes that count kinds.</summary>
+    static void Kept()
+    {
+        Field f = In(Rule.None); Put(f, 0, "oak", 2); Put(f, 7, "birch", 2); Put(f, 20, "birch", 2); Put(f, 6, "birch", 2); int was = f.Power(0);
+        f.G.OneWood = true; Must("One Wood: 1 harder for every two trees", f.Power(0) == was + f.S.plots.Count(p => !p.Empty) / 2);
+
+        f = In(Rule.None); Put(f, 0, "oak", 2); Put(f, 1, "beech", 3); Put(f, 2, "birch", 2); was = f.Lent(0); bool shade = f.Shaded(2);
+        f.G.TwoMakes = true; Must("Leaves of Two Makes: twice the strength, and no shade", was > 0 && f.Lent(0) == was * 2 && shade && !f.Shaded(2));
+
+        f = In(Rule.None, 3); Put(f, 0, "juniper", 2); Put(f, 5, "oak", 2); int green = f.Power(0); was = f.Power(5);
+        f.G.WinterWood = true; bool twice = f.Power(0) == green * 2 && f.Power(5) == was; f.S.season = 2;
+        Must("Evergreen Wood: twice as hard in winter, and only the evergreens", twice && f.Power(0) == green);
+
+        f = In(Rule.None, 2); f.G.LeavesToWood = true; Put(f, 5, "birch", 3); Put(f, 20, "yew", 3); f.S.plots[Field.First].stage = 3; f.S.plots[Field.First].hp = 1e6;
+        var b = Meet(f, "hareking", 4, 1); b.hp = 1; b.still = 9; f.S.bossOut = true; Run(f, 9);
+        Must("Calling Home: two boughs for every tree that sheds its leaves", f.S.season == 3 && f.S.plots[5].rings == 2 && f.S.plots[20].rings == 0);
+
+        f = In(Rule.None); Put(f, 0, "oak", 3); f.S.plots[0].old = true; was = f.Power(0); int leaves = f.Leaves(0);
+        f.G.OldBoughs = 4; int lent = f.Power(0), given = f.Leaves(0); f.G.OldBoughs = 0; f.S.plots[0].rings = 4;
+        Must("The Elders: an old tree strikes and gives as with four more boughs", lent > was && given > leaves && lent == f.Power(0) && given == f.Leaves(0));
+
+        f = In(Rule.None); f.G.GoldSeed = true; Put(f, 0, "birch", 0); f.S.hand.Clear(); f.S.hand.Add(new Held { card = Id("birch"), gilt = true }); f.Play(0, 0);
+        Must("Golden Seed: three stages at once", f.S.plots[0].stage == 3);
+
+        Wish Of(string id) => Wish.All.First(w => w.Id == id);
+        f = In(Rule.None); string[] five = { "birch", "hazel", "alder", "oak", "yew" };
+        for (int i = 0; i < 14; i++) Put(f, i < 10 ? i : i + 1, five[i % 5], 0);
+        bool early = Of("kinds").Kept(f); Put(f, 20, "yew", 0);
+        Must("three trees each of five kinds are fifteen trees, not fourteen", !early && Of("kinds").Kept(f));
+        f = In(Rule.None); for (int p = 0; p < 3; p++) { Put(f, p, "birch", 1); f.S.plots[p].helper = Id("tit"); }
+        bool fine = !Of("alone").Broken(f); Put(f, 3, "birch", 1); f.S.plots[3].helper = Id("tit");
+        Must("three trees with a helper are allowed, and four are not", fine && Of("alone").Broken(f));
+        f = In(Rule.None); f.S.opened = Wish.Frugal; fine = !Of("frugal").Broken(f); f.S.opened++;
+        Must("a frugal year opens as many packets as its wish says", fine && Of("frugal").Broken(f) && Of("frugal").Text.Contains(Wish.Frugal.ToString()));
     }
 }

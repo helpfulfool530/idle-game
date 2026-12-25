@@ -19,13 +19,14 @@ static class Long
         return 0;
     }
 
-    public static List<Book> Play(int books, int salt)
+    public static List<Book> Play(int books, int salt, Style[] people = null)
     {
-        var all = new Book[books * Player.People.Length];
+        people ??= Player.People;
+        var all = new Book[books * people.Length];
         Parallel.For(0, all.Length, i =>
         {
-            int g = i / Player.People.Length + salt;
-            var b = new Book { Who = Player.People[i % Player.People.Length], C = new Chronicle() };
+            int g = i / people.Length + salt;
+            var b = new Book { Who = people[i % people.Length], C = new Chronicle() };
             var c = b.C;
             c.S.dice = (uint)(g * 48271 + 11);
             while (!c.S.ended && b.Years.Count < 160)

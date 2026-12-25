@@ -12,16 +12,23 @@ namespace LiberSeminum
         public static bool PlayOne(Field f)
         {
             if (f.S.hand.Count == 0) return false;
+            int best = Place(f, f.S.hand[0]);
+            if (best < 0 || !f.Play(0, best)) f.Compost(0);
+            return true;
+        }
+
+        /// <summary>The place where a card does most good, or -1 for the compost.</summary>
+        public static int Place(Field f, Held h)
+        {
+            if (Card.All[h.card].Sort == Sort.Sky) return 0;
             int best = -1;
             double bestScore = 0.01;
             for (int p = 0; p < Field.Plots; p++)
             {
-                double s = Score(f, f.S.hand[0], p);
+                double s = Score(f, h, p);
                 if (s > bestScore) { bestScore = s; best = p; }
             }
-            if (Card.All[f.S.hand[0].card].Sort == Sort.Sky) best = 0;
-            if (best < 0 || !f.Play(0, best)) f.Compost(0);
-            return true;
+            return best;
         }
 
         /// <summary>
@@ -40,7 +47,7 @@ namespace LiberSeminum
             }
             if (best < 0) return -1;
             if (f.S.sugar >= f.Price(best)) return best;
-            if (f.Price(best) < f.S.sugar + f.SugarABreath * 6) return -1;
+            if (f.Price(best) < f.S.sugar + (f.SugarABreath + f.FromStore) * 6) return -1;
             for (int p = all - 1; p >= 0; p--) if (f.Open(p) && f.S.sugar >= f.Price(p)) return p;
             return -1;
         }
@@ -76,7 +83,7 @@ namespace LiberSeminum
             int col = Field.Col(p);
             double edge = Math.Abs(col - 3);        // 1 beside the First Pine, 3 at the margin
             if (c.Sort == Sort.Root) return t.stage + 1 + Field.Beside(p).Length;
-            if (c.Sort == Sort.Helper) return use == Field.Use.Grow ? 10 : use == Field.Use.Replace ? 0 : 4 - edge + (t.first ? 3 : 0) + (c.Strike == Strike.Row && Field.Row(p) != 1 ? 0.5 : 0);
+            if (c.Sort == Sort.Helper) return use == Field.Use.Grow ? 10 : use == Field.Use.Replace ? 0 : 4 - edge + (t.first ? 3 : 0) + (c.Strike == Strike.Row && Field.Row(p) != 1 ? 0.5 : 0) + (c.Strike == Strike.Honey ? f.Leaves(p) * 0.2 : 0);
             if (use == Field.Use.Grow)
             {
                 // Bring young trees on first; after that, thicken the old.

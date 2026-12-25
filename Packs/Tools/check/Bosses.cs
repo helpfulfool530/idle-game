@@ -91,7 +91,8 @@ static class Bosses
                     {
                         // Too many trees lost, or whole years, before the great beast even comes: weaker crowds.
                         double eaten = quiet.Average(y => (double)y.Quiet[s]) + 30.0 * quiet.Count(y => y.FellQuietly && y.Season == s) / quiet.Count;
-                        waves[ch, s] *= Math.Pow((Eaten[s] + 1) / (eaten + 1), strength * 0.5);
+                        // Never so weak that they fall at a touch: that is no crowd, and it helps nobody through the year.
+                        waves[ch, s] = Math.Max(0.6, waves[ch, s] * Math.Pow((Eaten[s] + 1) / (eaten + 1), strength * 0.5));
                     }
                     if (f.Count < 20) continue;
                     // A lost fight counts as a long one, for the player was not getting through.

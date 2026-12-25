@@ -895,7 +895,7 @@ namespace LiberSeminum
                         break;
                     case FxKind.Leaves:
                         for (int i = 0; i < 5; i++) near.Toss("leaf_fall", crown, new Vector2(UnityEngine.Random.Range(-120, 120), UnityEngine.Random.Range(-200, 0)), 1.5f, 22, 1, new Color(0.95f, 0.6f, 0.2f));
-                        near.Say("+" + Scribe.Number(fx.Amount), crown, Quill.Gold, 26, 2);
+                        near.Say(Scribe.Number(fx.Amount) + " laid by", crown, Quill.Gold, 26, 2.4f);
                         break;
                     case FxKind.Scorch:
                         for (int i = 1; i <= 3; i++) near.Puff("glow", at + new Vector2(fx.Amount * i * 130, -40), 0.5f + 0.15f * i, 60, 210, new Color(1, 0.45f, 0.1f, 0.95f));
@@ -941,12 +941,13 @@ namespace LiberSeminum
                         landFade = 1;
                         Banner(Field.SeasonNames[fx.Amount], SeasonWords[fx.Amount]);
                         ForetellBeast();
+                        for (int i = 0; i < Packet.All.Length; i++) if (F.Open(i)) over.Say("cheaper", PacketAt(i) + new Vector2(Sheet.Tall ? 0 : 60, 0), Quill.Green);
                         Folio.Lute.Turn();
                         Folio.Game.Save();
                         break;
                     case FxKind.Boss: Banner(BeastKind.All[fx.Amount].Name, BeastKind.All[fx.Amount].Note); Folio.Lute.Horn(); break;
                     case FxKind.Weather:
-                        Banner(Field.WeatherNames[fx.Amount], (F.G.OneWood ? "Trees with no other beside them " : "Trees with fewer than two others beside them ") + Field.WeatherHarm[fx.Amount] + ".");
+                        Banner(Field.WeatherNames[fx.Amount], "Trees with fewer than two others beside them " + Field.WeatherHarm[fx.Amount] + ".");
                         Folio.Lute.Pluck(1);
                         break;
                     case FxKind.Fire:
@@ -978,9 +979,9 @@ namespace LiberSeminum
         static readonly string[] SeasonWords =
         {
             "",
-            "The sun is high: every leaf makes twice as much sugar.",
-            "The light is going. Drive off the last beast before the leaves fall.",
-            "Bare trees make no sugar. Only the evergreens are still at work.",
+            "The sun is high: every leaf makes twice as much sugar. Packets are cheaper again.",
+            "The light is going, and soon the leaves will fall. Packets are cheaper again.",
+            "Bare trees live on what they have laid by. Only evergreens still make sugar. Packets are cheaper again.",
         };
 
         void Shoot(Fx fx, Vector2 from)
@@ -1031,7 +1032,8 @@ namespace LiberSeminum
             int wish = Wish.Find(S.wish);
             wishPlate.SetActive(wish >= 0 && !staying && !(Sheet.Tall && S.bossOut)); // the great beast's name stands there
             if (wish >= 0) wishText.text = "The wish: " + Wish.All[wish].Short + (Sheet.Tall ? ", " : "\n") + (S.wishKept ? "kept" : S.wishLost ? "lost for this year" : Wish.All[wish].Shows(F));
-            breath.text = "+" + Scribe.Number(F.SugarABreath) + (Sheet.Tall ? " every breath" : "\nevery breath");
+            int laid = F.FromStore; // in winter the bare trees live on what they called home
+            breath.text = "+" + Scribe.Number(F.SugarABreath + laid) + (laid > 0 ? Sheet.Tall ? ", " + Scribe.Number(laid) + " laid by" : " every breath,\n" + Scribe.Number(laid) + " of it laid by" : Sheet.Tall ? " every breath" : "\nevery breath");
             var first = S.plots[Field.First];
             pineLife.text = "The First Pine  " + Math.Max(0, Math.Ceiling(first.hp)) + " of " + F.MaxHealth(Field.First);
             double pine = first.hp / F.MaxHealth(Field.First);
@@ -1123,7 +1125,7 @@ namespace LiberSeminum
         {
             aboutTitle.text = Packet.All[i].Name;
             aboutText.text = "A sealed packet. " + Packet.All[i].From + ".\n" + (!F.Open(i) ? HowOpens(i) + "."
-                : S.sugar < F.Price(i) ? "It costs " + Scribe.Number(F.Price(i)) + " sugar. The next one always costs a little more." : F.Promised(i) ? "The next one holds a card you have never found." : "Press it on the desk to open it.");
+                : S.sugar < F.Price(i) ? "It costs " + Scribe.Number(F.Price(i)) + " sugar. Each one bought makes the next dearer, until the season ends." : F.Promised(i) ? "The next one holds a card you have never found." : "Press it on the desk to open it.");
         }
 
         /// <summary>The role in words, and its badge in the corner.</summary>
@@ -1179,7 +1181,7 @@ namespace LiberSeminum
             var t = Chronicle.Count();
             Folio.Game.Save();
             if (S.won) Folio.Lute.Turn(); else Folio.Lute.Sad();
-            string words = (t.Grown ? "The old trees stand, and the wood has come through its last winter.\n\n" : S.won ? "The wood has come through winter.\n\n" : "The First Pine has fallen in " + Field.SeasonNames[S.season].ToLowerInvariant() + ". Its seed is still in the ground.\n" + F.WhyLost() + "\n\n")
+            string words = (t.Grown ? "The old trees stand, and the wood has come through its last winter.\n\n" : S.won ? "The wood has come through winter.\n\n" : "The First Pine has fallen in " + Field.SeasonNames[S.season].ToLowerInvariant() + ". Its seed is still in the ground.\n" + F.WhyLost() + " The creatures will come a little weaker next year.\n\n")
                 + Row(t.FromFelled, Scribe.Count(t.Felled, "creature") + " driven off")
                 + Row(t.FromSeasons, Scribe.Count(t.Seasons, "season") + " seen through")
                 + Row(t.FromCards, Scribe.Count(t.NewCards, "new card") + " for the herbal")
