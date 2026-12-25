@@ -31,7 +31,7 @@ namespace LiberSilvae
             new Leaf("wary", "Wary Leaves", "Each tree sets its own pores by the day, as the soil allows.", 4, 44),
             new Leaf("almanac", "A Thicker Almanac", "It lies open at three portents, not two.", 4, 50),
             new Leaf("redraw", "A Second Thought", "Once in each wood, send back a hand of gifts and draw anew.", 5, 60, 100),
-            new Leaf("steward", "The Steward", "He grows what a tree lacks most, if thou givest it into his care.", 6, 90),
+            new Leaf("steward", "The Steward", "He saves for the next ring of every tree in his care, and pays for it.", 6, 90),
             new Leaf("hurdle", "The First Litter", $"The ground of a new wood is covered for its first {HurdleDays} days.", 5, 55),
             new Leaf("cart", "The Woodman's Cart", $"A felled tree brings {Wood.CartPays} sugar for each of its rings.", 4, 40),
             new Leaf("memory", "A Long Memory", "The tree that lives on in the next wood keeps all its gifts.", 6, 80),
@@ -172,7 +172,7 @@ namespace LiberSilvae
         public const int RichFrom = 3;
 
         /// <summary>From the second chapter on, a wood that fell feeds the next one on the same ground: a richer part of soil and some sugar, for so many woods at most.</summary>
-        public const int FallenGives = 60, MostFallen = 9;
+        public const int FallenGives = 150, MostFallen = 9;
 
         /// <summary>Black earth that the woods which stand send after every storm.</summary>
         public const int StandingGives = 4;
@@ -194,6 +194,22 @@ namespace LiberSilvae
             S.growing = false;
             Wood = null;
             return earth;
+        }
+
+        // ---------- what is worth saving for ----------
+
+        /// <summary>A ring this many days away is near enough to save for.</summary>
+        public const int NearRing = 2 * Wood.SeasonDays;
+
+        /// <summary>The cheapest ring that this ground can still use, when sugar will be enough for it within a few days if nothing else is bought. The place is -1 when there is none, or when it could be paid for at once.</summary>
+        public (int place, int cost, int days) WorthSaving()
+        {
+            var none = (-1, 0, 0);
+            if (!S.growing || Wood.S.over || Wood.S.offer != 0 || Goal == null || WillStand || S.standing == 0 || !Can(Power.Rings)) return none;
+            int at = Wood.NextRing(S.standing < Goal.PerChapter ? Kind.Ancient : Wood.LastGift);
+            if (at < 0) return none;
+            int cost = Wood.GrowCost(Wood.At(at, false), Part.Trunk), days = Wood.DaysTo(cost);
+            return days > 0 && days <= NearRing ? (at, cost, days) : none;
         }
 
         // ---------- riddles ----------
