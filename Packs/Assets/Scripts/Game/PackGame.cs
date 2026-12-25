@@ -7,7 +7,7 @@ namespace LiberSeminum
 {
     /// <summary>
     /// Runs the game: keeps time, saves and loads, and hands the rules to the folio that shows them.
-    /// Add ?speed=8 to the address to playtest faster, and &amp;rings=60 to start at the trunk; both use their own save.
+    /// Add ?speed=8 to the address to playtest faster, &amp;rings=60 to start at the trunk, and &amp;wood=3 to start at a later wood; all use a save of their own.
     /// </summary>
     public sealed class PackGame : MonoBehaviour
     {
@@ -38,6 +38,9 @@ namespace LiberSeminum
             // For play tests of later years: a new book that opens at the trunk with rings to spend.
             int rings = (int)Asked("rings", 0, 0, 999);
             if (rings > 0 && Chronicle.S.years == 0 && !Chronicle.S.inYear) { Chronicle.S.years = 1; Chronicle.S.rings = rings; }
+            // And for play tests of later woods: ?wood=3 stands at the fourth, with those before it grown.
+            int wood = (int)Asked("wood", 0, 0, Wood.Heart);
+            if (wood > 0 && Chronicle.S.years == 0 && !Chronicle.S.inYear) Chronicle.Pretend(wood);
             folio = gameObject.AddComponent<Folio>();
             folio.Open(this);
         }
