@@ -73,7 +73,7 @@ namespace Fishing.View
             var p = ear.position; float shore = Mathf.Clamp01(1 - Mathf.Max(0, Lake.FromShore(p.x, p.z)) / 22), ease = 1 - Mathf.Exp(-dt * 2); void To(AudioSource s, float v) => s.volume = Mathf.Lerp(s.volume, v, ease);
             To(wind, 0.05f + 0.34f * sky.Wind); To(water, shore * (0.07f + 0.16f * sky.Wind)); To(rain, Mathf.Clamp01(sky.Rain * 1.4f) * 0.4f); To(night, sky.Night * 0.07f * (1 - Mathf.Clamp01(sky.Rain * 3))); wind.pitch = 0.9f + 0.25f * sky.Wind;
             float hour = (float)Sky.HourOfDay(g.World.Hours), dawn = Mathf.Exp(-Mathf.Pow((hour - 5.6f) / 1.7f, 2)) + 0.35f * Mathf.Exp(-Mathf.Pow((hour - 19.8f) / 1.5f, 2)); bird -= dt; if (bird < 0) { bird = r.Range(1.5f, 9) / (0.4f + 2.2f * dawn); if (sky.Night < 0.7f && sky.Rain < 0.2f) At(birds[r.Pick(birds.Length)], p + new Vector3(r.Range(-40, 40), r.Range(6, 18), r.Range(-40, 40)), r.Range(0.25f, 0.6f), r.Range(0.94f, 1.06f)); }
-            frog -= dt; if (frog < 0) { frog = r.Range(0.7f, 5); if (sky.Night > 0.35f) { var b = Lake.ShorePoint(3.14f + r.Range(-0.5f, 0.5f)); At(croak, new Vector3(b.X, 0.2f, b.Y), 0.7f, r.Range(0.85f, 1.15f)); } }
+            frog -= dt; if (frog < 0) { frog = r.Range(0.7f, 5); if (sky.Night > 0.35f && !Lake.High) { var b = Lake.ShorePoint(3.14f + r.Range(-0.5f, 0.5f)); At(croak, new Vector3(b.X, 0.2f, b.Y), 0.7f, r.Range(0.85f, 1.15f)); } }
             float slip = g.Trip.Fight?.Slip ?? 0; brake.volume = Mathf.Lerp(brake.volume, slip > 0.01f ? 0.35f : 0, 1 - Mathf.Exp(-dt * 18)); brake.pitch = Mathf.Clamp(0.5f + slip * 1.5f, 0.5f, 2.4f); tick -= dt * winding; if (winding > 0 && tick <= 0) { tick = 0.075f; once.PlayOneShot(ticks[r.Pick(3)], 0.10f); } lap -= dt;
         }
     }

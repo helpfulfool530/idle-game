@@ -6,6 +6,7 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
 float4 _Zenith, _Horizon, _GroundLight, _SunDir, _SunDisc, _SunGlow;   // colours in linear space
+float _Murk;        // how strongly the water swallows light: 1 in the lake, less in the clear tarn
 float4 _Air;        // x fog per metre, y mist per metre near the water, z height of the mist, w wetness from rain
 float4 _WindNow;    // xy direction, z strength 0..1, w seconds
 float4 _LampPos, _LampDir, _LampLight;
@@ -58,10 +59,10 @@ float3 Sunken(float3 pos)
 {
     float down = max(0, -pos.y);
     if (down <= 0) return 1;
-    float2 p = pos.xz * 0.34; float t = _WindNow.w * 0.045;
+    float deep = down * _Murk; float2 p = pos.xz * 0.34; float t = _WindNow.w * 0.045;
     float a = SAMPLE_TEXTURE2D_LOD(_Waves, sampler_Waves, p * 0.31 + t, 0).a, b = SAMPLE_TEXTURE2D_LOD(_Waves, sampler_Waves, p * 0.37 - t * 0.8 + 0.4, 0).a;
     float lines = pow(saturate(1 - abs(a - b) * 3.2), 6) * 2.2;
-    return exp(-down * float3(0.40, 0.20, 0.26)) * lerp(1, 0.62 + lines, saturate(down * 2) * exp(-down * 0.35));
+    return exp(-deep * float3(0.40, 0.20, 0.26)) * lerp(1, 0.62 + lines, saturate(down * 2) * exp(-down * 0.35));
 }
 
 // Between two distances a tree gives way to its picture, grain by grain: what one leaves out the other fills in.

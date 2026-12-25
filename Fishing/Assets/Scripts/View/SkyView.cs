@@ -95,7 +95,7 @@ namespace Fishing.View
             var lamp = eye.position + eye.up * 0.12f; Shader.SetGlobalVector("_LampPos", lamp); Shader.SetGlobalVector("_LampDir", (eye.forward - eye.up * 0.05f).normalized); Set("_LampLight", lampOn ? V(1.6f, 1.45f, 1.15f) * Mathf.Lerp(0.4f, 1, Night) : Vector3.zero);
 
             // Eyes grow used to the dark, though never quite.
-            under = Mathf.MoveTowards(under, M.Smooth(6, 16, Lake.FromShore(eye.position.x, eye.position.z)), dt * 0.35f); grade.postExposure.value = Mathf.Lerp(0.15f + 0.35f * thick + 0.6f * under, 2.1f, Night);
+            under = Mathf.MoveTowards(under, M.Smooth(6, 16, Lake.FromShore(eye.position.x, eye.position.z)) * (Lake.High ? 0.25f : 1), dt * 0.35f); grade.postExposure.value = Mathf.Lerp(0.15f + 0.35f * thick + 0.6f * under, 2.1f, Night);
             dome.position = eye.position; rain.position = eye.position + Vector3.up * 8;
             var emit = drops.emission; emit.rateOverTime = w.Rain * 4200; var fall = drops.velocityOverLifetime; fall.x = Mathf.Cos(w.WindAngle) * w.Wind * 0.5f; fall.y = -9; fall.z = Mathf.Sin(w.WindAngle) * w.Wind * 0.5f;
         }

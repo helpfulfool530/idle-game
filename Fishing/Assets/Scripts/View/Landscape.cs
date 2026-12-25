@@ -7,8 +7,8 @@ using V2 = System.Numerics.Vector2;
 
 namespace Fishing.View
 {
-    /// <summary>The land, the lake bed, the forest, the dock and the hut.</summary>
-    public sealed class Landscape
+    /// <summary>The land, the lake bed, the forest, the dock and the hut. At the tarn the same with fewer and smaller trees, more rock, and the packer's camp.</summary>
+    public sealed partial class Landscape
     {
         readonly Transform root = new GameObject("Landscape").transform;
         readonly List<Crowd> crowds = new List<Crowd>();
@@ -16,15 +16,21 @@ namespace Fishing.View
         readonly Dictionary<string, List<Prop>> kit = new Dictionary<string, List<Prop>>();
 
         public Vector3 Door, Hut; public Quaternion HutTurn;
-        static readonly Vector3 dock = new Vector3(Lake.DockStart.X, 0, Lake.DockStart.Y), dockDir = new Vector3(Lake.DockDir.X, 0, Lake.DockDir.Y), dockSide = new Vector3(Lake.DockDir.Y, 0, -Lake.DockDir.X);
+        static Vector3 dock, dockDir, dockSide;
+        /// <summary>The water that this is the land of.</summary>
+        public readonly int Water = Lake.Water;
 
         public Landscape()
         {
+            dock = new Vector3(Lake.DockStart.X, 0, Lake.DockStart.Y); dockDir = new Vector3(Lake.DockDir.X, 0, Lake.DockDir.Y); dockSide = new Vector3(Lake.DockDir.Y, 0, -Lake.DockDir.X); Shader.SetGlobalFloat("_Murk", Lake.High ? 0.55f : 1);
             foreach (var p in Art.Kit.Props) { if (!kit.TryGetValue(p.Use, out var l)) kit[p.Use] = l = new List<Prop>(); l.Add(p); }
             Hut = dock - dockDir * 13 + dockSide * 8; Hut.y = Lake.Ground(Hut.x, Hut.z) + 0.25f; HutTurn = Quaternion.LookRotation(dock - dockDir * 4 - new Vector3(Hut.x, 0, Hut.z));
             Door = Hut + HutTurn * new Vector3(0, 0, 2.6f);
-            Land(); Mountains(); Forest(); Shrubs(); Undergrowth(); InTheWater(); Dock(); House();
+            Land(); Mountains(); Forest(); Shrubs(); Undergrowth(); InTheWater(); if (Lake.High) Camp(); else { Dock(); House(); }
         }
+
+        /// <summary>Takes everything away, before another land is made.</summary>
+        public void Drop() { crowds.Clear(); trunks.Clear(); root.gameObject.SetActive(false); Object.Destroy(root.gameObject); }
 
         static float Clearing(float x, float z) => Mathf.Clamp01(1.25f - Vector2.Distance(new Vector2(x, z), new Vector2(dock.x - dockDir.x * 7 + dockSide.x * 4, dock.z - dockDir.z * 7 + dockSide.z * 4)) / 17);
 
@@ -74,14 +80,16 @@ namespace Fishing.View
         {
             var file = Resources.Load<TextAsset>("Art/mountains"); if (file == null) return; var high = file.GetData<ushort>();
             const int around = 1800, outward = 96, sector = 150; const float near = 5200, far = 19500, closer = 1 / 9.3f, steeper = 1.5f; var m = Art.Mountain(Art.Picture("mountains_colour", false, true), Art.Picture("mountains_normal", true, true));
+            // From the tarn one sees another side of them, and stands higher.
+            float round = Lake.High ? 2.2f : 0, lift = Lake.High ? -14 : 6;
             for (int first = 0; first < around; first += sector)
             {
                 var p = new Vector3[(sector + 1) * (outward + 1)]; var uv = new Vector2[p.Length]; var t = new List<int>(sector * outward * 6);
                 for (int i = 0; i <= sector; i++) for (int j = -1; j < outward; j++)
                 {
-                    float a = (first + i) * Mathf.PI * 2 / around, r = near * Mathf.Pow(far / near, Mathf.Max(0, j) / (outward - 1f)) * closer; int v = i * (outward + 1) + j + 1;
+                    float a = (first + i) * Mathf.PI * 2 / around + round, r = near * Mathf.Pow(far / near, Mathf.Max(0, j) / (outward - 1f)) * closer; int v = i * (outward + 1) + j + 1;
                     // The inner rim goes down behind the trees.
-                    p[v] = new Vector3(Mathf.Cos(a) * r, j < 0 ? -30 : high[j * around + (first + i) % around] * 0.25f * closer * steeper + 6, Mathf.Sin(a) * r); uv[v] = new Vector2((first + i) / (float)around, 1 - (Mathf.Max(0, j) + 0.5f) / outward);
+                    p[v] = new Vector3(Mathf.Cos(a) * r, j < 0 ? -30 : high[j * around + (first + i) % around] * 0.25f * closer * steeper + lift, Mathf.Sin(a) * r); uv[v] = new Vector2((first + i) / (float)around, 1 - (Mathf.Max(0, j) + 0.5f) / outward);
                     if (i < sector && j + 1 < outward) { int b = v + outward + 1; t.Add(v); t.Add(v + 1); t.Add(b); t.Add(v + 1); t.Add(b + 1); t.Add(b); }
                 }
                 var mesh = new Mesh { name = "mountains", indexFormat = IndexFormat.UInt16 }; mesh.vertices = p; mesh.uv = uv; mesh.SetTriangles(t, 0); mesh.RecalculateBounds(); Still("mountains", mesh, m, root, false);
@@ -92,7 +100,7 @@ namespace Fishing.View
             if (kinds.Length > 0) for (float d = near * closer + 4; d < 960; d += 6.2f) for (float a = 0; a < around; a += around * 6.2f / (6.2832f * d))
             {
                 float a2 = (a + r2.Range(-0.8f, 0.8f) + around) % around, d2 = d + r2.Range(-3, 3), ring = Mathf.Max(0, Mathf.Log(d2 / closer / near) / Mathf.Log(far / near) * (outward - 1)), h = At(a2, ring), beside = At(a2, ring + 1) - h, metres = near * Mathf.Pow(far / near, ring / (outward - 1)) * 0.0137f; var kind = kinds[r2.Pick(kinds.Length)]; float tall = r2.Range(3.6f, 7.4f);
-                if (h + r2.Range(-90, 90) > 1270 || Mathf.Abs(beside) / metres > 1.05f || r2.Next() < 0.12f) continue; float angle = a2 * Mathf.PI * 2 / around; hills.Add(new Vector3(Mathf.Cos(angle) * d2, h * closer * steeper + 5.6f, Mathf.Sin(angle) * d2), tall, 1.25f, kind, 0.75f, d2);
+                if (h + r2.Range(-90, 90) > 1270 || Mathf.Abs(beside) / metres > 1.05f || r2.Next() < 0.12f) continue; float angle = a2 * Mathf.PI * 2 / around + round; hills.Add(new Vector3(Mathf.Cos(angle) * d2, h * closer * steeper + lift - 0.4f, Mathf.Sin(angle) * d2), tall, 1.25f, kind, 0.75f, d2);
             }
             hills.Show("hill forest", Art.Pictures("trees", 0), root);
         }
@@ -110,6 +118,7 @@ namespace Fishing.View
                 float shore = 1 - M.Smooth(0.15f, 0.55f + 0.4f * patch, y);
                 gravel = shore * (1 - 0.8f * Lake.Bay(x, z)); mud = shore * Lake.Bay(x, z);
                 float open = Mathf.Clamp01(Clearing(x, z) * 1.6f) + 0.35f * M.Smooth(9, 2, Lake.FromShore(x, z));
+                if (Lake.High) { rock = 1.6f * Lake.Stone(x, z); open = Mathf.Max(open, 0.25f + 0.75f * M.Smooth(0.35f, 0.6f, patch)); shore *= 1 - Mathf.Min(1, rock); gravel += 0.25f * (1 - patch); }
                 grass = (1 - shore) * open; moss = (1 - shore) * (1 - Mathf.Min(1, open)) * (0.12f + 0.88f * M.Smooth(0.40f, 0.60f, patch)); needles = (1 - shore) * (1 - Mathf.Min(1, open)) * (1 - 0.85f * M.Smooth(0.42f, 0.62f, patch));
             }
             float steep = M.Smooth(0.82f, 0.62f, up); rock += steep * 2; needles *= 1 - steep; moss *= 1 - 0.6f * steep; grass *= 1 - steep;
@@ -146,7 +155,7 @@ namespace Fishing.View
                 {
                     float px = x + r.Range(-0.45f, 0.45f) * gap, pz = z + r.Range(-0.45f, 0.45f) * gap, off = Lake.FromShore(px, pz), pick = r.Next(), size = r.Range(0.78f, 1.3f), turn = r.Range(0, 360), lot = r.Next(), stretch = r.Range(0.92f, 1.12f);
                     float middle = Mathf.Sqrt(px * px + pz * pz); if (off < 2.2f || middle < from || middle >= to || Clearing(px, pz) > 0.35f) continue;
-                    float thick = M.Fractal(px * 0.02f + 11, pz * 0.02f + 4, 3), y = Lake.Ground(px, pz); if (lot > (off < 9 ? 0.34f : 0.35f + 0.75f * thick)) continue;
+                    float thick = M.Fractal(px * 0.02f + 11, pz * 0.02f + 4, 3), y = Lake.Ground(px, pz); if (lot > (Lake.High ? Sparse(px, pz, off, thick) : off < 9 ? 0.34f : 0.35f + 0.75f * thick)) continue; if (Lake.High) { size *= 0.42f + 0.16f * thick; pick = pick < 0.45f ? 0.3f : 0.5f; }
                     var at = new Vector3(px, y - 0.12f, pz); float open = Mathf.Clamp01(1.1f - off / 26) * 0.9f + 0.1f * r.Next(), rise = Mathf.Max(0.05f, open);
                     bool leaves = off < 8 && pick < 0.4f && broad.Count > 0, sapling = !leaves && pick < 0.2f, pine = !leaves && !sapling && pick < 0.42f;
                     // Old trees stand in groups of their own height.
@@ -165,9 +174,12 @@ namespace Fishing.View
                     }
                 }
             }
-            Grid(0, 300, 5.2f); Grid(300, 640, 8.5f);
+            Grid(0, 300, Lake.High ? 3.6f : 5.2f); Grid(300, 640, 8.5f);
             crowds.AddRange(made.Values); pictures.Show("far forest", Art.Pictures("trees", TreesUntil), root);
         }
+
+        /// <summary>Near the tree line the firs stand in clumps, with meadow and bare rock between them, and hardly any on the wall.</summary>
+        static float Sparse(float x, float z, float off, float thick) => 0.75f * M.Smooth(0.44f, 0.62f, thick) * (1 - 0.92f * Lake.Cliff(x, z)) * (1 - 0.85f * Lake.Valley(x, z)) * M.Smooth(1, 7, off);
 
         /// <summary>Salal, sword ferns, huckleberry and vine maple, on this shore and on the far one.</summary>
         void Shrubs()
@@ -178,7 +190,7 @@ namespace Fishing.View
                 float px = x + r.Range(-0.8f, 0.8f), pz = z + r.Range(-0.8f, 0.8f), off = Lake.FromShore(px, pz), lot = r.Next(), pick = r.Next(), size = r.Range(0.75f, 1.3f), turn = r.Range(0, 360); if (off < 1.1f || off > 75 || Clearing(px, pz) > 0.25f) continue;
                 float damp = M.Fractal(px * 0.045f + 33, pz * 0.045f + 8, 3), other = M.Fractal(px * 0.03f + 90, pz * 0.03f + 60, 3), cliff = Lake.Cliff(px, pz), edge = M.Smooth(9, 2, off);
                 if (lot > (0.16f + 0.75f * M.Smooth(0.40f, 0.62f, damp) + 0.30f * edge) * (1 - 0.75f * cliff)) continue;
-                var of = pick < 0.06f + 0.10f * edge ? maple : pick < 0.20f + 0.12f * edge ? huckle : other + 0.25f * (pick - 0.5f) - 0.1f * edge > 0.49f ? fern : salal; if (of.Length == 0) continue; var plant = of[(int)(turn * 31) % of.Length];
+                if (Lake.High) { if (pick > 0.3f) continue; pick = 0.3f; size *= 0.42f; } var of = pick < 0.06f + 0.10f * edge ? maple : pick < 0.20f + 0.12f * edge || Lake.High ? huckle : other + 0.25f * (pick - 0.5f) - 0.1f * edge > 0.49f ? fern : salal; if (of.Length == 0) continue; var plant = of[(int)(turn * 31) % of.Length];
                 float tall = size * (of == fern ? 1.05f : of == salal ? 0.95f : of == huckle ? 1.6f : 3.0f); if (of == maple && off < 3) continue; if (off < 2.4f) tall *= 0.7f;
                 var at = new Vector3(px, Lake.Ground(px, pz) - 0.05f * tall, pz); if (!made.TryGetValue(plant, out var c)) made[plant] = c = new Crowd(Grow.Shrub(sheet, plant, ShrubsUntil), 12, 26, ShrubsUntil + 1);
                 if (off < Lake.Walk + ShrubsUntil) c.Add(at, Quaternion.Euler(0, turn, 0), Vector3.one * tall); pictures.Add(at, tall, 1, plant, Mathf.Clamp01(1.15f - off / 16), off);
@@ -190,7 +202,7 @@ namespace Fishing.View
         void Shore(List<Prop> rocks)
         {
             var r = new Rand(17); var stones = rocks.Select(p => new Crowd(p, 9, 14, 0.1f, 7, 38)).ToArray();
-            for (int i = 0; i < 15000; i++)
+            for (int i = 0; i < (Lake.High ? 8000 : 15000); i++)
             {
                 float a = r.Range(0, 6.2832f), off = r.Range(-1, 1) + r.Range(-1.3f, 1.3f) + 0.1f, s = Mathf.Pow(r.Next(), 3); var q = Lake.ShorePoint(a); float f = 1 + off / q.Length(), px = q.X * f, pz = q.Y * f; if (Lake.Bay(px, pz) > r.Next() || Lake.OnDock(px, pz, 0.05f)) continue;
                 if (M.Fractal(px * 0.16f + 40, pz * 0.16f + 12, 3) < 0.40f + 0.16f * r.Next()) continue; float size = Mathf.Lerp(0.035f, 0.17f, s);
@@ -198,7 +210,7 @@ namespace Fishing.View
             }
             crowds.AddRange(stones);
             var drift = new[] { Grow.Driftwood(3, 0.036f, true), Grow.Driftwood(9, 0.028f, false), Grow.Driftwood(14, 0.045f, true), Grow.Driftwood(22, 0.022f, false) }.Select(p => new Crowd(p, 30, 60, 260)).ToArray();
-            for (int i = 0; i < 74; i++)
+            for (int i = 0; i < (Lake.High ? 14 : 74); i++)
             {
                 float a = r.Range(0, 6.2832f), off = r.Range(-1.6f, 1.5f), len = Mathf.Lerp(1.2f, 7.5f, Mathf.Pow(r.Next(), 1.7f)); var q = Lake.ShorePoint(a); float f = 1 + off / q.Length(), px = q.X * f, pz = q.Y * f; if (Lake.Bay(px, pz) > 0.6f || Lake.Cliff(px, pz) > 0.5f || Lake.OnDock(px, pz, len * 0.5f + 0.4f) || Clearing(px, pz) > 0.85f) continue;
                 // It lies along the shore as the waves have left it, its end sometimes in the water.
@@ -207,7 +219,7 @@ namespace Fishing.View
             }
             crowds.AddRange(drift);
             var fallen = new[] { Grow.Fallen(5, 0.030f), Grow.Fallen(6, 0.024f), Grow.Fallen(8, 0.036f) }.Select(p => new Crowd(p, 30, 50, 130)).ToArray();
-            for (int i = 0; i < 260; i++)
+            for (int i = 0; i < (Lake.High ? 34 : 260); i++)
             {
                 float a = r.Range(0, 6.2832f), off = r.Range(7, Lake.Walk + 25), len = r.Range(6, 15), turn = r.Range(0, 360); var q = Lake.ShorePoint(a); float f = 1 + off / q.Length(); var at = new Vector3(q.X * f, 0, q.Y * f); if (Clearing(at.x, at.z) > 0.05f) continue; var dir = Quaternion.Euler(0, turn, 0) * Vector3.right; Vector3 one = at - dir * len * 0.4f, two = at + dir * len * 0.4f;
                 if (Clearing(one.x, one.z) > 0.1f || Clearing(two.x, two.z) > 0.1f || Lake.FromShore(one.x, one.z) < 5 || Lake.FromShore(two.x, two.z) < 5) continue; one.y = Lake.Ground(one.x, one.z); two.y = Lake.Ground(two.x, two.z); if (Mathf.Abs(one.y - two.y) > len * 0.3f || Lake.Ground(at.x, at.z) - (one.y + two.y) / 2 < -0.35f) continue;
@@ -245,18 +257,18 @@ namespace Fishing.View
             {
                 float px = x + r.Range(-0.4f, 0.4f), pz = z + r.Range(-0.4f, 0.4f), a = r.Next(), b = r.Next(), off = Lake.FromShore(px, pz);
                 if (off < 0.35f || off > Lake.Walk + 14 || Mathf.Abs(px - Hut.x) < 3.4f && Mathf.Abs(pz - Hut.z) < 3.4f || Lake.OnDock(px, pz, 0.3f)) continue;
-                float damp = M.Fractal(px * 0.06f + 9, pz * 0.06f + 70, 3), open = Clearing(px, pz), cliff = Lake.Cliff(px, pz), edge = M.Smooth(6, 1, off);
+                float damp = M.Fractal(px * 0.06f + 9, pz * 0.06f + 70, 3), open = Clearing(px, pz), cliff = Lake.Cliff(px, pz), edge = M.Smooth(6, 1, off); if (Lake.High) { if (Lake.Stone(px, pz) > 0.35f) continue; open = Mathf.Max(open, 0.6f); }
                 if (a < 0.06f + 0.55f * Mathf.Max(open * 1.2f, edge * 0.8f) * (1 - 0.8f * cliff)) Put(b < 0.72f || dry.Count == 0 ? grass : dry, px, pz, r.Range(1.0f, 1.9f), 8, 0, 0.02f, true, 9, 40);
                 else if (a > 0.90f && damp > 0.5f && open < 0.2f) Put(ferns, px, pz, r.Range(1.0f, 1.9f), 10, 14, 0.03f, true, 16, 55);
                 else if (a > 0.885f && a < 0.9f && open < 0.3f) Put(shrubs, px, pz, r.Range(2.2f, 4), 14, 14, 0.03f, true, 18, 60);
                 else if (a > 0.88f && a < 0.885f) Put(seedlings, px, pz, r.Range(0.7f, 1.6f), 16, 16, 0.02f, false, 14, 70);
                 else if (a > 0.874f && a < 0.88f && open < 0.5f) Put(branches, px, pz, r.Range(0.8f, 1.6f), 16, 10, 0.02f, true, 30, 50);
-                else if (a > 0.86f && a < 0.874f && damp > 0.58f && Lake.Creek(px, pz) > 0.1f) Put(nettles, px, pz, r.Range(3, 5), 14, 0, 0.02f, false, 30);
+                else if (!Lake.High && a > 0.86f && a < 0.874f && damp > 0.58f && Lake.Creek(px, pz) > 0.1f) Put(nettles, px, pz, r.Range(3, 5), 14, 0, 0.02f, false, 30);
             }
             for (int i = 0; i < 2600; i++)
             {
                 float a = r.Range(0, 6.2832f), off = r.Range(-3.2f, 48), n = r.Next(); var q = Lake.ShorePoint(a); float f = 1 + off / q.Length(), px = q.X * f, pz = q.Y * f, cliff = Lake.Cliff(px, pz);
-                if (Clearing(px, pz) > 0.3f || Lake.OnDock(px, pz, 2)) continue;
+                if (Clearing(px, pz) > 0.3f || Lake.OnDock(px, pz, 2)) continue; if (Lake.High) { if (n > 0.85f && r.Next() < 0.8f || off < 1 && Lake.Stone(px, pz) > 0.35f && cliff < 0.3f) continue; n = n < 0.08f ? 0 : n; cliff = Mathf.Min(1, cliff * 1.5f); }
                 if (n < 0.02f + 0.30f * cliff) { float s = r.Range(0.4f, 1.1f); Put(boulders.Count > 0 && r.Next() < 0.5f ? boulders : rocks, px, pz, s, 30, 60, 0.25f * s, true, 25, 60, 220); if (off > 0) Block(new Vector3(px, 0, pz), 0.6f * s); }
                 else if (n < 0.10f + 0.3f * cliff && off < 2.5f) Put(rocks, px, pz, r.Range(0.12f, 0.4f), 24, 30, 0.04f, true, 12, 30, 90);
                 else if (n > 0.96f && off > 5) { Put(stumps, px, pz, r.Range(0.8f, 1.3f), 30, 40, 0.08f, true, 20, 50, 120); Block(new Vector3(px, 0, pz), 0.5f); }
@@ -280,7 +292,7 @@ namespace Fishing.View
                 float px = x + r.Range(-0.3f, 0.3f), pz = z + r.Range(-0.3f, 0.3f), off = Lake.FromShore(px, pz), a = r.Next(), turn = r.Range(0, 360); if (off > 1.4f || off < -60 || Lake.OnDock(px, pz, 1.2f)) continue;
                 float y = Lake.Ground(px, pz), bay = Lake.Bay(px, pz); var q = Quaternion.Euler(0, turn, 0);
                 float stand = M.Smooth(0.5f, 0.62f, M.Fractal(px * 0.07f + 15, pz * 0.07f + 25, 3) + 0.14f * bay) * (1 - Lake.Cliff(px, pz)) * (1 - Mathf.Clamp01(Clearing(px, pz) * 3));
-                if (y > -0.7f && y < 0.12f && a < stand * 0.5f) reeds[(M.Noise(px * 0.09f + 5, pz * 0.09f + 55) + r.Range(-0.12f, 0.12f) > 0.5f ? 2 : 0) + (turn > 180 ? 1 : 0)].Add(new Vector3(px, y - 0.38f, pz), q, new Vector3(1, r.Range(0.95f, 1.4f), 1));
+                if (!Lake.High && y > -0.7f && y < 0.12f && a < stand * 0.5f) reeds[(M.Noise(px * 0.09f + 5, pz * 0.09f + 55) + r.Range(-0.12f, 0.12f) > 0.5f ? 2 : 0) + (turn > 180 ? 1 : 0)].Add(new Vector3(px, y - 0.38f, pz), q, new Vector3(1, r.Range(0.95f, 1.4f), 1));
                 else if (y > -0.03f && y < 0.35f && a < 0.12f + stand * 0.4f) sedges[(int)(turn * 7) % sedges.Length].Add(new Vector3(px, y - 0.03f, pz), q, Vector3.one * r.Range(0.7f, 1.2f));
                 else if (y < -0.35f && a < Lake.Weed(px, pz) * 0.55f) weed.Add(new Vector3(px, y - 0.03f, pz), q, new Vector3(1, Mathf.Min(-y * 0.85f, r.Range(0.5f, 1.5f)), 1));
                 else if (y < -0.3f && a > 0.62f && Lake.Lilies(px, pz) > 0.5f) lily.Add(new Vector3(px, 0.012f + 0.004f * a, pz), q, Vector3.one * r.Range(0.18f, 0.34f));
@@ -330,7 +342,7 @@ namespace Fishing.View
             for (int i = 0; i <= 12; i++) { float t = i / 12f; rope.Add(post + dockDir * (0.11f - 0.5f * t) + dockSide * (0.14f + 0.30f * Mathf.Sin(t * 2.6f)) + Vector3.up * Mathf.Max(top + 0.012f, top + 0.07f - t * 0.25f)); thin.Add(0.011f); }
             int start = s.P.Count; s.Tube(rope, thin, 7, 0.05f, 3, true); s.Paint(start, (v, n) => new Color(1.05f, 0.88f, 0.60f));
             Still("dock", s.Make("dock", true), Art.Boards(), root);
-            void Set(string use, float along, float across, float turnBy) { if (!kit.TryGetValue(use, out var l)) return; var p = l[0]; for (int i = 0; i < p.Meshes[0].subMeshCount && i < p.Materials.Length; i++) { var part = Still(use, One(p.Meshes[0], i), p.Materials[i], root); part.transform.SetPositionAndRotation(dock + dockDir * along + dockSide * across + Vector3.up * (Lake.DockHeight + 0.005f), turn * Quaternion.Euler(0, turnBy, 0)); } }
+            void Set(string use, float along, float across, float turnBy) => this.Set(use, At(along, across, Lake.DockHeight + 0.005f), turnBy);
             Set("crate", 11.2f, 0.72f, 84); Set("bucket", 12.4f, -0.78f, 20); Set("stool", 12.6f, 0.55f, 200); Set("lantern", 14.4f, -0.86f, 0);
         }
 
@@ -428,7 +440,8 @@ namespace Fishing.View
         public void Draw(Vector3 eye, float night)
         {
             foreach (var c in crowds) c.Draw(eye);
-            // Somebody has left a lamp on in the hut.
+            // Somebody has left a lamp on in the hut. The packer has one in his tent, and it shines through the canvas.
+            if (Water == 1) { pane.SetColor("_Glow", new Color(1, 0.55f, 0.22f) * (night * 0.42f)); return; }
             pane.SetColor("_Glow", new Color(1, 0.52f, 0.18f) * (night * 30) + new Color(1.0f, 1.25f, 1.45f) * (1.1f * (1 - night)));
         }
     }

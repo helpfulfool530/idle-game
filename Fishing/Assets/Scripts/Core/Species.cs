@@ -17,6 +17,8 @@ namespace Fishing.Core
     {
         public string Id, Name, Latin, Fact;
         public bool Native;
+        /// <summary>The water it lives in: 0 is the lake, 1 the tarn.</summary>
+        public int Water;
         public float A, B;
         /// <summary>Kilograms: the middle of the range, how widely it spreads, the largest there is, and what counts as a trophy. Shoals hold nothing that large: only the old ones are.</summary>
         public float Usual, Spread, Largest, Trophy;
@@ -130,6 +132,27 @@ namespace Fishing.Core
                 Shallow = 0.8f, Deep = 4, Layer = Layer.Bottom, Plants = 0.6f, Mouth = 0.075f, Lips = 9, Power = 12, Wind = 45, Wary = 0.7f,
                 Style = Style.Run, Fights = Fights.Bores | Fights.Dives | Fights.Rolls, Olds = 4, Shoals = 7, ShoalMin = 1, ShoalMax = 5, Price = 4, Likes = new[] { 0.6f, 0.7f, 0.5f, 1, 0.9f, 0, 0.1f, 1, 0, 0, 0, 0.05f, 0.05f, 0 },
                 Fact = "Carp root through the mud and leave trails of small bubbles. Watch for them before you cast." },
+            // The four of the tarn. New kinds always go to the end: friends' computers and the board speak of a kind by its place here.
+            new Species { Id = "brook", Name = "Brook trout", Latin = "Salvelinus fontinalis", Water = 1, A = 0.0095f, B = 3.04f,
+                Usual = 0.19f, Spread = 0.45f, Largest = 2.8f, Trophy = 0.85f, Temp = 12.5f, TempWidth = 3.4f, Light = -1.1f, LightWidth = 0.9f,
+                Shallow = 0.7f, Deep = 6, Layer = Layer.Middle, Plants = 0.2f, Mouth = 0.115f, Lips = 4, Power = 10, Wind = 13, Wary = 0.35f,
+                Style = Style.Sharp, Fights = Fights.Dives | Fights.Shakes, Olds = 2, Shoals = 4, ShoalMin = 2, ShoalMax = 6, Price = 10, Likes = new[] { 0.9f, 1, 0.7f, 0.1f, 0.05f, 0.9f, 0.7f, 0.05f, 1, 0.7f, 0.45f, 0.5f, 0.6f, 0.2f },
+                Fact = "The brook trout is a char from the east of the continent. It was carried to high lakes in the west more than a hundred years ago." },
+            new Species { Id = "golden", Name = "Golden trout", Latin = "Oncorhynchus aguabonita", Water = 1, A = 0.0098f, B = 3.02f,
+                Usual = 0.22f, Spread = 0.45f, Largest = 3.2f, Trophy = 0.9f, Temp = 11.5f, TempWidth = 3.2f, Light = -0.7f, LightWidth = 0.8f,
+                Shallow = 1.2f, Deep = 7, Layer = Layer.Top, Plants = -0.1f, Mouth = 0.095f, Lips = 3.5f, Power = 12, Wind = 15, Wary = 0.75f,
+                Style = Style.Sharp, Fights = Fights.Jumps | Fights.Shakes, Olds = 2, Shoals = 2, ShoalMin = 1, ShoalMax = 3, Price = 19, Likes = new[] { 0.5f, 0.5f, 0.7f, 0.05f, 0, 1, 0.8f, 0, 0.8f, 0.5f, 0.2f, 0.25f, 0.9f, 0.1f },
+                Fact = "Golden trout come from a few high creeks in California. Many mountain lakes got theirs in milk cans on the backs of mules." },
+            new Species { Id = "grayling", Name = "Grayling", Latin = "Thymallus arcticus", Water = 1, A = 0.0082f, B = 3.03f,
+                Usual = 0.24f, Spread = 0.38f, Largest = 1.9f, Trophy = 0.75f, Temp = 11, TempWidth = 3, Light = -0.4f, LightWidth = 0.7f,
+                Shallow = 0.8f, Deep = 5, Layer = Layer.Top, Plants = -0.2f, Mouth = 0.06f, Lips = 2.2f, Power = 9, Wind = 11, Wary = 0.45f,
+                Style = Style.Sharp, Fights = Fights.Jumps | Fights.Rolls, Olds = 1, Shoals = 2, ShoalMin = 2, ShoalMax = 6, Price = 13, Likes = new[] { 0.5f, 0.2f, 1, 0.05f, 0.05f, 0.9f, 0.5f, 0, 0.45f, 0.1f, 0.05f, 0.2f, 1, 0.05f },
+                Fact = "The Latin name of the grayling comes from thyme, because a fresh one is said to smell of it. Its mouth is small and soft." },
+            new Species { Id = "whitefish", Name = "Mountain whitefish", Latin = "Prosopium williamsoni", Water = 1, Native = true, A = 0.0074f, B = 3.08f,
+                Usual = 0.3f, Spread = 0.38f, Largest = 2.4f, Trophy = 0.95f, Temp = 9.5f, TempWidth = 3.5f, Light = -1.3f, LightWidth = 1,
+                Shallow = 1.8f, Deep = 7.5f, Layer = Layer.Bottom, Plants = -0.3f, Mouth = 0.045f, Lips = 3, Power = 9, Wind = 14, Wary = 0.25f,
+                Style = Style.Peck, Fights = Fights.Bores, Olds = 1, Shoals = 2, ShoalMin = 4, ShoalMax = 9, Price = 8, Likes = new[] { 0.7f, 0.2f, 1, 0.15f, 0.1f, 0.4f, 0.8f, 0.1f, 0.1f, 0.02f, 0, 0.1f, 0.7f, 0 },
+                Fact = "Mountain whitefish pick small insects from the gravel with a little mouth under a pointed snout. Tiny hooks catch them best." },
         };
     }
 }

@@ -24,8 +24,9 @@ namespace Fishing.Core
         public const double HoursPerSecond = 24.0 / 3600;
         const double Latitude = 47.6 * Math.PI / 180, Noon = 13.15;
 
-        readonly float seed;
-        public Sky(int seed) { this.seed = (seed % 997) * 13.7f; }
+        readonly float seed; readonly bool high;
+        /// <param name="high">Up at the tarn. The weather is the same as at the lake, but colder.</param>
+        public Sky(int seed, bool high = false) { this.seed = (seed % 997) * 13.7f; this.high = high; }
 
         public static double HourOfDay(double hours) => hours - Math.Floor(hours / 24) * 24;
         public static int Day(double hours) => (int)Math.Floor(hours / 24);
@@ -60,7 +61,7 @@ namespace Fishing.Core
             float day = M.Smooth(8, 14, h) * (1 - M.Smooth(17, 22, h));
             w.Wind = 0.3f + 4.6f * N(hours / 4, 5) * (0.25f + 0.75f * day) + 2.2f * w.Rain;
             w.WindAngle = 6.283f * (N(hours / 26, 6) * 1.2f);
-            w.Air = 14 + 6.5f * (float)Math.Sin((h - 9.5f) / 24 * 6.283f) - 3 * (w.Cloud - 0.4f) + 5 * (N(hours / 60, 7) - 0.5f);
+            w.Air = 14 + 6.5f * (float)Math.Sin((h - 9.5f) / 24 * 6.283f) - 3 * (w.Cloud - 0.4f) + 5 * (N(hours / 60, 7) - 0.5f) - (high ? 6 : 0);
             w.Mist = M.Smooth(3, 5, h) * (1 - M.Smooth(6.5f, 9, h)) * (1 - M.Smooth(0.8f, 2.2f, w.Wind)) * M.Smooth(0.3f, 0.7f, N(hours / 24, 8));
             return w;
         }
@@ -75,7 +76,7 @@ namespace Fishing.Core
 
         /// <summary>
         /// Water temperature in Celsius. In summer a warm layer lies over cold deep water, and between them, at about
-        /// 5.5 metres, it falls quickly. Shallow water follows the day.
+        /// 5.5 metres, it falls quickly. Shallow water follows the day. The tarn is fed by snow, and the warm layer is thin.
         /// </summary>
         public float Water(double hours, float bed, float depth, in Weather w)
         {
@@ -83,10 +84,11 @@ namespace Fishing.Core
             float top = 17.2f + 0.02f * (float)(hours / 24) + 3 * (N(hours / 70, 9) - 0.5f);
             float swing = (float)Math.Sin((h - 11) / 24 * 6.283f);
             top += swing * (0.7f + 2.6f * (1 - M.Smooth(0.6f, 3, bed))) * (1 - 0.5f * w.Cloud);
+            if (high) { top = 1.3f + 0.66f * top; return 5 + (top - 5) / (1 + (float)Math.Exp((depth - 3.4f) / 0.8f)); }
             return 7 + (top - 7) / (1 + (float)Math.Exp((depth - 5.5f) / 0.9f));
         }
 
-        /// <summary>The share of daylight that reaches a depth in this fairly clear water.</summary>
-        public static float Dim(float depth) => (float)Math.Exp(-0.38f * depth);
+        /// <summary>The share of daylight that reaches a depth. The lake is fairly clear, the tarn very clear.</summary>
+        public static float Dim(float depth) => (float)Math.Exp((Lake.High ? -0.22f : -0.38f) * depth);
     }
 }

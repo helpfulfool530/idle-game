@@ -72,7 +72,7 @@ Shader "Fishing/Water"
                 float2 bent = uv + Held(slope * 0.35 / max(1, here * 0.35), uv);
                 float eye = LinearEyeDepth(SampleSceneDepth(bent), _ZBufferParams);
                 if (eye < here) { bent = uv; eye = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams); }
-                float path = max(0, eye - here) * dist / here;
+                float path = max(0, eye - here) * dist / here * _Murk;
                 float3 below = SampleSceneColor(bent) * exp(-path * float3(0.34, 0.135, 0.17));
                 float3 sunny = GetMainLight(TransformWorldToShadowCoord(i.pos), i.pos, half4(1, 1, 1, 1)).color;
                 float3 glow = (SkyLight(float3(0, 1, 0)) * 0.8 + sunny * 0.35 * saturate(_SunDir.y)) * float3(0.018, 0.046, 0.030);

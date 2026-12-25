@@ -2,6 +2,7 @@
 
 A first-person fishing simulator for the PC, with the realism of Russian Fishing 4 as its measure. The first water is
 Cedar Hollow Lake, a made-up lake in the Cascade foothills, fished with a float, with lures, and on the bottom.
+Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with four kinds of fish of its own.
 
 ## Rules in short
 
@@ -39,6 +40,8 @@ Cedar Hollow Lake, a made-up lake in the Cascade foothills, fished with a float,
   changes place through the day, tires of being frightened and comes to groundbait. A bite depends on where the hook
   hangs, the bait, the size of the hook against the mouth, and how easily the leader is seen.
 - **Bites** differ by kind: pecks, a sharp pull, a lift, a slow run. Striking at a peck pulls the bait away.
+- **The tarn** is reached from the hut, under Rest and travel, once the trail pass is paid. A packer buys and sells there
+  as at the hut. The two waters keep their own old fish, marks and orders. Friends fish together at one water, the host's.
 - **When nothing bites**, the angler notices something after a while, and it is always a true reason.
 - **One day lasts one hour,** unless the settings say otherwise. Weather, wind, pressure and the warmth of the water follow the hour and the day.
 - **Money** comes from fish: the market pays by kind, weight and class, the lodge kitchen asks for three things a day.
@@ -53,8 +56,8 @@ Cedar Hollow Lake, a made-up lake in the Cascade foothills, fished with a float,
 
 | Path | What |
 | --- | --- |
-| `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `Spin` is its half for lures; `World` is what all share), `Lore` (names, places, hours and tales of the old fish, marks), `Loss` (why a fish got away), `Chart` (the depth map's picture), `Bones` (how an angler's body bends: hands around a rod, a reel or a fish), `Save`, `Party`, `Board` (the common order and the prize) and `Router` (fishing together) |
-| `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape`, `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Helps` (the switches), `Lesson`, `LossView`, `Rigs` (lures, weights and the rod rest), `Menu`, `Sound`, `Person`, `MateView` and `Company` (the other anglers), `Tour` (plays by itself from a list of steps) |
+| `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants of the water one is at; `Tarn` is the shape of the second), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `Spin` is its half for lures; `World` is what all share), `Lore` (names, places, hours and tales of the old fish, marks), `Loss` (why a fish got away), `Chart` (the depth map's picture), `Bones` (how an angler's body bends: hands around a rod, a reel or a fish), `Save`, `Party`, `Board` (the common order and the prize) and `Router` (fishing together) |
+| `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape` (with `Camp`, the packer's tent), `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Helps` (the switches), `Lesson`, `LossView`, `Rigs` (lures, weights and the rod rest), `Menu`, `Sound`, `Person`, `MateView` and `Company` (the other anglers), `Tour` (plays by itself from a list of steps) |
 | `Assets/Resources/Shaders/` | Sky, ground, water, plants and things, fish, line. They share `Common.hlsl` |
 | `Assets/Resources/Art/` | Leaves painted by `Tools/art/plants.py`; reeds, water weed and lily pads, made with FLUX and cut out by `Tools/art/cutouts.py`; the mountains, the clouds, the far trees and shrubs, and the boards. Where they come from: `Tools/art/scenery-sources.md` |
 | `Assets/Resources/People/` | The four anglers and the player's own arms, with bones and clothes, made by `Tools/art/person.py` from MakeHuman's free bodies; `person.json` says who they are and what they wear. The player's own hands, which are always near the eye, have a finer skin (`hand_*`), painted by `Tools/art/hands.py` |
@@ -81,6 +84,7 @@ dotnet run --project Fishing/Tools/check -c Release party    # fishing together,
 dotnet run --project Fishing/Tools/check -c Release scale    # only the checks of large fish, tackle and places
 dotnet run --project Fishing/Tools/check -c Release lives    # only the old fish, marks, lost fish and the lesson
 dotnet run --project Fishing/Tools/check -c Release ways     # spinning and bottom fishing: not part of the first line, about a minute
+dotnet run --project Fishing/Tools/check -c Release tarn     # the second water, the way there and its fish; with `wide` it prints a map
 dotnet run --project Fishing/Tools/check -c Release fights   # who lands how large a fish with which tackle
 dotnet run --project Fishing/Tools/check -c Release days 6   # an ordinary player's first days: money and wear
 ```
@@ -95,4 +99,4 @@ address among many homes this cannot work.
 
 ## What comes next
 
-Boats, more waters.
+Boats, and more waters: a new one needs a number in `Lake.Names`, a shape like `Tarn`, and its kinds at the end of `Species.All`.

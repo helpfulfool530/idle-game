@@ -49,6 +49,10 @@ namespace Fishing.Core
             ["pikeminnow"] = new[] { "The Tax Man", "Grindstone", "Hook Nose", "Old Needle" },
             ["bass"] = new[] { "The Landlord", "Trapdoor", "Mossback", "Big Olive", "The Bouncer", "Bucket", "Green Door", "Old Hammer", "Swamp King" },
             ["carp"] = new[] { "Old Copper", "The Deacon", "Granddad", "The Plow", "Bronze Bell", "The Miller", "Cathedral", "Rusty Anchor", "The Judge", "Barrel", "Old Tub", "Goliath" },
+            ["brook"] = new[] { "Marble", "The Quilt", "Old Snowmelt", "Speckle Jack", "The Hermit", "Juniper" },
+            ["golden"] = new[] { "First Light", "The Nugget", "Alpenglow", "Old Sunrise", "The Forty-Niner", "Brass Lamp" },
+            ["grayling"] = new[] { "The Sailmaker", "Blue Fan", "Thyme", "Peacock" },
+            ["whitefish"] = new[] { "The Needle's Eye", "Old Pewter", "Frost", "The Surveyor" },
         };
 
         /// <param name="which">Its place among the old ones of its kind.</param>

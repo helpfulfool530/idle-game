@@ -33,6 +33,8 @@ namespace Fishing.Core
         public float Pace = 1; public bool Taught;
         /// <summary>How fast a lure is wound in, from 0.1 to 1, and how many fillings are left of the last ball of groundbait.</summary>
         public float Winding = 0.5f; public int Packed;
+        /// <summary>The water one is at, see <see cref="Lake.Names"/>, and whether the pass for the trail to the tarn is paid.</summary>
+        public int Water; public bool Pass;
 
         public const int NetHolds = 60;
 
@@ -139,22 +141,28 @@ namespace Fishing.Core
             if (from != null && from.Old) { About(from, w.Seed).Kept = true; w.Do(new Deed { What = Deed.Kind.Kept, Shoal = w.Shoals.All.IndexOf(from) }); }
         }
 
+        /// <summary>What the pass for the trail costs, once, and the hours of walking up to the tarn or down again.</summary>
+        public const float PassCosts = 30, Walk = 2;
+
+        /// <summary>Walks to another water, and gives back what waits there. Nothing happens to what is in the keepnet.</summary>
+        public World Travel(World from, int to) { Hours = from.Hours + Walk; Water = to == 1 ? 1 : 0; return Wake(); }
+
         /// <summary>Makes a lake as this save knows it: with the old ones that were caught and the marked ones that swim in it.</summary>
         public World Wake()
         {
-            var w = new World(Seed, Hours) { Pace = Pace > 0 ? Pace : 1 }; int moon = Shoals.MoonOf(Hours);
+            var w = new World(Seed & 0xFFFF | Water << 16, Hours) { Pace = Pace > 0 ? Pace : 1 }; int moon = Shoals.MoonOf(Hours);
             foreach (int g in Gone) if (g / 256 == moon && !Elders.Exists(e => e.Number == g % 256)) Elders.Add(new Elder { Number = g % 256, Life = 1, Since = moon + 1, Away = moon + 1 }); Gone.Clear();
             w.Shoals.Know(Elders, Hours); w.Shoals.Return(Tags, Hours); return w;
         }
 
-        /// <summary>The lodge kitchen asks for three things each day, and pays more than the market.</summary>
+        /// <summary>The lodge kitchen asks for three things each day, and pays more than the market. Of somebody who has the pass it wants something from the tarn, too.</summary>
         public void DayBegins(int day)
         {
             if (day == OrderDay) return;
             OrderDay = day; Orders.Clear(); var r = new Rand((ulong)(Seed * 1000 + day));
             while (Orders.Count < 3)
             {
-                var k = Species.All[r.Pick(Species.All.Length)];
+                int from = Pass && Orders.Count == 2 ? 1 : 0; var kinds = Array.FindAll(Species.All, q => q.Water == from); var k = kinds[r.Pick(kinds.Length)];
                 if (k.Id == "shiner" || Orders.Exists(o => o.Kind == k.Id)) continue;
                 float at = (float)Math.Round(k.Usual * r.Range(0.6f, 1.5f), 2); int n = k.Usual < 0.25f ? 2 + r.Pick(3) : 1 + r.Pick(2);
                 Orders.Add(new Order { Kind = k.Id, AtLeast = at, Count = n, Pays = (float)Math.Round(4 + k.Price * at * 2.4f) });

@@ -44,8 +44,23 @@ namespace Fishing.View
         void OnApplicationQuit() { Store(); Company.Quit(); }
         public void Quit() { Store(); PlayerPrefs.Save(); Application.Quit(); }
 
-        /// <summary>Goes to another lake: a friend's, or back to one's own.</summary>
-        public void Move(World to) { if (Menu.Now == Page.Catch) Keep(true); World = to; var was = Trip; Trip = new Trip(World, Environment.TickCount & 0xFFF); Trip.Like(was); Tied(); }
+        /// <summary>Goes to another lake: a friend's, or back to one's own, or up to the tarn. If the land is another, too, it is made first, which takes a moment.</summary>
+        public void Move(World to)
+        {
+            if (Menu.Now == Page.Catch) Keep(true); if (Rod.Rested) Rod.Take(); World = to; Lake.Go(to.Water); var was = Trip; Trip = new Trip(World, Environment.TickCount & 0xFFF); Trip.Like(was); Tied();
+            if (Land.Water != Lake.Water) { Land.Drop(); Land = new Landscape(); Walker.Arrive(Land); casting = 0; Resources.UnloadUnusedAssets(); }
+        }
+
+        bool walking;
+        /// <summary>Takes the trail to the other water, if there is no friend here who would be left behind.</summary>
+        public void Hike(int water) { if (walking || Company.On || World.Water == water) return; if (Trip.Doing != Doing.Ready) Trip.BackIn(); CloseMenu(); StartCoroutine(Trail(water)); }
+
+        System.Collections.IEnumerator Trail(int water)
+        {
+            walking = true; var veil = Ui.Screen("trail", 60); var mid = new Vector2(0.5f, 0.5f); Ui.Panel(veil, mid, 0, 0, 6000, 3000, new Color(0.02f, 0.03f, 0.032f), false); Ui.Label(veil, mid, 0, 20, 900, 60, water == 1 ? $"Up the trail to {Lake.Names[water]}" : $"Down the trail to {Lake.Names[water]}", 40, Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold); Ui.Label(veil, mid, 0, -36, 900, 40, "Two hours on foot", 24, Ui.Quiet, TextAnchor.MiddleCenter);
+            yield return null; yield return null; Move(Save.Travel(World, water)); Save.DayBegins(Core.Sky.Day(World.Hours)); Store(); yield return null; yield return null; yield return null;
+            Destroy(veil.gameObject); walking = false; Hud.Say($"{Lake.Name}, {Core.Sky.Clock(World.Hours)}", null, 5);
+        }
 
         /// <summary>Tells the trip what is tied on now.</summary>
         public void Tied() { Trip.Rig = Save.Rig; Trip.Rod = Save.Rods[Save.Rod]; Trip.Reel = Save.Reels[Save.Reel]; }
@@ -107,7 +122,7 @@ namespace Fishing.View
             if (Menu.Now == Page.Catch) { if (k.Keep) Keep(true); else if (k.Release || k.Escape) Keep(false); return; }
             if (k.Escape) { if (Menu.Now == Page.Title) return; if (Menu.Now != Page.None) CloseMenu(); else Open(Page.Pause); return; }
             if (Menu.Now == Page.Title || Menu.Now == Page.Pause || Menu.Now == Page.Friends || Menu.Now == Page.Settings) return; if (Trip.Doing == Doing.Fighting) return;
-            if (k.Tackle) Open(Page.Tackle); else if (k.Journal) Open(Page.Journal); else if (k.Map) Open(Page.Map); else if (k.Use) { if (Menu.Now == Page.Hut) CloseMenu(); else if (NearHut) Open(Page.Hut); else Hud.Say("The hut stands behind the dock. Go to its door to sell, buy, mend and rest."); } else if (k.Help) Helps.Keys.On = !Helps.Keys.On;
+            if (k.Tackle) Open(Page.Tackle); else if (k.Journal) Open(Page.Journal); else if (k.Map) Open(Page.Map); else if (k.Use) { if (Menu.Now == Page.Hut) CloseMenu(); else if (NearHut) Open(Page.Hut); else Hud.Say(Lake.High ? "The packer's tent stands behind the granite. Go to it to sell, buy, mend and rest." : "The hut stands behind the dock. Go to its door to sell, buy, mend and rest."); } else if (k.Help) Helps.Keys.On = !Helps.Keys.On;
         }
 
         /// <summary>Puts on a new hook, float or bait when the old one is gone.</summary>

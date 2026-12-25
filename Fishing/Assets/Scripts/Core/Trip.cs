@@ -72,12 +72,15 @@ namespace Fishing.Core
     /// </summary>
     public sealed class World
     {
+        /// <summary>The number of the summer in the lower 16 bits, and above them which water this is.</summary>
         public readonly int Seed; public readonly Sky Sky; public readonly Shoals Shoals;
+        public int Water => WaterOf(Seed);
+        public static int WaterOf(int seed) => seed >> 16 == 1 ? 1 : 0;
         public double Hours;
 
         public World(int seed, double hours)
         {
-            Seed = seed; Sky = new Sky(seed); Shoals = new Shoals(seed, Sky); Hours = hours; Shoals.Settle(hours);
+            Seed = seed; Lake.Go(Water); Sky = new Sky(seed & 0xFFFF, Water == 1); Shoals = new Shoals(seed, Sky); Hours = hours; Shoals.Settle(hours);
         }
 
         public Weather Weather => Sky.At(Hours);

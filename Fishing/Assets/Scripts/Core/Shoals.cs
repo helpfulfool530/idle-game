@@ -52,7 +52,8 @@ namespace Fishing.Core
         public Shoals(int seed, Sky sky)
         {
             r = new Rand((ulong)seed + 11); this.sky = sky; this.seed = seed;
-            foreach (var kind in Species.All)
+            int water = World.WaterOf(seed); var kinds = Array.FindAll(Species.All, k => k.Water == water);
+            foreach (var kind in kinds)
                 for (int i = 0; i < kind.Shoals; i++)
                 {
                     var s = new Shoal { Kind = kind };
@@ -63,7 +64,7 @@ namespace Fishing.Core
                     s.At = s.Goal = RandomWater();
                     All.Add(s);
                 }
-            foreach (var kind in Species.All) for (int i = 0; i < kind.Olds; i++) All.Add(new Shoal { Kind = kind, Old = true, Number = All.Count, Which = i });
+            foreach (var kind in kinds) for (int i = 0; i < kind.Olds; i++) All.Add(new Shoal { Kind = kind, Old = true, Number = All.Count + 1000 * water, Which = i });
         }
 
         /// <summary>The stretch of days in which the old ones keep their places.</summary>

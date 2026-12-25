@@ -55,7 +55,7 @@ namespace Fishing.View
             {
                 case "hour": { float h = F(s, 1), now = (float)Core.Sky.HourOfDay(g.World.Hours); g.World.Pass(Mathf.Repeat(h - now, 24)); break; } case "days": g.World.Pass(24 * F(s, 1)); break;
                 case "stand": g.Walker.Put(F(s, 1), F(s, 2), F(s, 3), F(s, 4, 4)); break; case "wait": left = F(s, 1, 1); break; case "shot": shotName = s[1]; shotIn = 4; break;
-                case "dock": { var d = Lake.DockStart + Lake.DockDir * F(s, 1, 13); g.Walker.Put(d.X, d.Y, Mathf.Atan2(Lake.DockDir.X, Lake.DockDir.Y) * Mathf.Rad2Deg + F(s, 2), F(s, 3, 4)); break; }
+                case "dock": { var d = Lake.DockStart + Lake.DockDir * Mathf.Min(F(s, 1, 13), Lake.DockLength - 0.3f); g.Walker.Put(d.X, d.Y, Mathf.Atan2(Lake.DockDir.X, Lake.DockDir.Y) * Mathf.Rad2Deg + F(s, 2), F(s, 3, 4)); break; }
                 case "shore": { float a = F(s, 1); var d = Lake.ShorePoint(a); d *= 1 + F(s, 2, 1) / d.Length(); g.Walker.Put(d.X, d.Y, Mathf.Atan2(-d.X, -d.Y) * Mathf.Rad2Deg + F(s, 3), F(s, 4, 4)); break; }
                 case "cast": held = Mathf.Max(0.05f, F(s, 1, 0.8f) * 1.25f); Keys.Pull = true; break; case "open": g.Menu.Open((Page)Enum.Parse(typeof(Page), s[1]), (int)F(s, 2)); break; case "close": g.Menu.Close(); break;
                 case "fish": fishing = F(s, 1, 60); caught = lost = 0; break; case "depth": g.Save.Rig.Depth = F(s, 1, 1.2f); break; case "bait": g.Save.Rig.Bait = (int)(Bait)Enum.Parse(typeof(Bait), s[1]); g.Trip.Baited = true; break; case "money": g.Save.Money = F(s, 1); break;
@@ -69,6 +69,7 @@ namespace Fishing.View
                 // The lesson, the switches ("helps off"), and pages of the journal about fish that were never met: "tales 6" and "tags 14".
                 case "lesson": if (s.Length > 1) g.Lesson.Stop(); else g.Lesson.Begin(); break; case "helps": foreach (var h in Helps.All) h.On = s[1] != "off"; break;
                 case "tales": { int n = 0; foreach (var o in g.World.Shoals.All) if (o.Old && n < (int)F(s, 1, 6)) { g.Save.Learn(g.World, o, Clue.Place); if (n % 3 > 0) g.Save.Learn(g.World, o, Clue.Hour); if (n % 3 > 1) g.Save.Learn(g.World, o, Clue.Bait); if (n % 4 == 3) { var t = g.Save.About(o, g.World.Seed); t.Hooked = 3; t.Met = 1; t.Last = o.Kind.Trophy * 1.2f; t.When = g.World.Hours - 50; t.Kept = n == 7; } n++; } break; }
+                case "water": g.Save.Pass = true; g.Move(g.Save.Travel(g.World, (int)F(s, 1, 1))); break;   // 0 is the lake, 1 the tarn.
                 case "cards": cards = F(s, 1, 1) > 0; break;   // The fish in hand gets its card also while the script fishes, as in the lesson.
                 case "tags": for (int i = 0; i < (int)F(s, 1, 6); i++) { var k = Species.All[1 + i % (Species.All.Length - 1)]; g.Save.Tags.Add(new Tag { Kind = k.Id, Lake = g.World.Seed, First = k.Usual, Weight = k.Usual * (1 + 0.1f * (i % 4)), Free = g.World.Hours - 30 * (i + 1), Begun = 0, Times = 1 + i % 4, X = 5, Z = -40 }); } break;
                 case "again": { var c = g.Trip.InHand; if (c != null) { c.Was = c.Weight * 0.85f; c.Since = c.Hours - 130; g.Read = c.Price * Save.ForReading; if (s.Length > 1) c.Called = string.Join(" ", s, 1, s.Length - 1); g.Menu.Open(Page.Catch); } break; }

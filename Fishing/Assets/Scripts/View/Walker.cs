@@ -6,14 +6,20 @@ namespace Fishing.View
     /// <summary>The angler's body: walks, looks, and breathes a little.</summary>
     public sealed class Walker
     {
-        public readonly Camera Eye; readonly Landscape land; public Vector3 Feet; public float Yaw, Pitch; Vector3 speed; float height, stride, fov = Wide, breath;
+        public readonly Camera Eye; Landscape land; public Vector3 Feet; public float Yaw, Pitch; Vector3 speed; float height, stride, fov = Wide, breath;
         public const float Wide = 58, Narrow = 17;
         /// <summary>One footstep was just taken, and on what: 0 for none, 1 ground, 2 planks, 3 water.</summary>
         public int Step;
 
         public Walker(Camera eye, Landscape land)
         {
-            Eye = eye; this.land = land; var d = Lake.DockStart + Lake.DockDir * 2; Put(d.X, d.Y, Mathf.Atan2(Lake.DockDir.X, Lake.DockDir.Y) * Mathf.Rad2Deg);
+            Eye = eye; Arrive(land);
+        }
+
+        /// <summary>Stands at the beginning of the dock, or of the granite, of this land.</summary>
+        public void Arrive(Landscape land)
+        {
+            this.land = land; var d = Lake.DockStart + Lake.DockDir * 2; Put(d.X, d.Y, Mathf.Atan2(Lake.DockDir.X, Lake.DockDir.Y) * Mathf.Rad2Deg);
         }
 
         public void Put(float x, float z, float yaw, float pitch = 4) { Feet = new Vector3(x, Landscape.Floor(x, z), z); height = Feet.y; Yaw = yaw; Pitch = pitch; speed = Vector3.zero; }

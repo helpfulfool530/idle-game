@@ -129,9 +129,12 @@ namespace Fishing.View
 
         static readonly Dictionary<string, FishPicture> all = new Dictionary<string, FishPicture>(); string id;
 
+        /// <summary>Whose picture a kind wears as long as it has none of its own.</summary>
+        static readonly Dictionary<string, string> standIn = new Dictionary<string, string> { ["brook"] = "cutthroat", ["golden"] = "rainbow", ["grayling"] = "peamouth", ["whitefish"] = "peamouth" };
+
         public static FishPicture Find(string id)
         {
-            if (all.TryGetValue(id, out var f)) return f; var t = Resources.Load<TextAsset>("Fish/" + id); f = t == null ? null : JsonUtility.FromJson<FishPicture>(t.text); if (f != null) f.id = id; if (f?.top == null || f.top.Length < 4 || f.bottom.Length != f.top.Length) f = null; return all[id] = f;
+            if (all.TryGetValue(id, out var f)) return f; string asked = id; if (Resources.Load<TextAsset>("Fish/" + id) == null && standIn.TryGetValue(id, out string other)) id = other; var t = Resources.Load<TextAsset>("Fish/" + id); f = t == null ? null : JsonUtility.FromJson<FishPicture>(t.text); if (f != null) f.id = id; if (f?.top == null || f.top.Length < 4 || f.bottom.Length != f.top.Length) f = null; return all[asked] = f;
         }
 
         /// <summary>The body at one place between the root of the tail (0) and the snout (1), as shares of the whole length: how far ahead of the middle, how high its axis lies, half its depth and half its width.</summary>
