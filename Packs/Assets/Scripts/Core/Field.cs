@@ -446,7 +446,7 @@ namespace LiberSeminum
             int before = SugarABreath;
             var was = S.plots[p];
             S.plots[p] = use == Use.Grow
-                ? new Plot { card = was.card, stage = Math.Min(3, was.stage + 1), rings = was.rings + (was.stage == 3 ? 1 : 0), gilt = was.gilt || h.gilt, first = was.first, threads = was.threads }
+                ? new Plot { card = was.card, stage = Math.Min(3, was.stage + 1), rings = was.rings + (was.stage == 3 ? 1 : 0), gilt = was.gilt || h.gilt, first = was.first, old = was.old, threads = was.threads, helper = was.helper, helperRank = was.helperRank, helperGilt = was.helperGilt }
                 : new Plot { card = h.card, stage = G.StartStage, gilt = h.gilt };
             int after = SugarABreath;
             S.plots[p] = was;

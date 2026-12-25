@@ -187,6 +187,11 @@ static class Program
         int honey = f.Honey(0), leaves = f.Sugar(0); f.S.season = 3;
         Must("bees bring as much sugar as the leaves of their tree make, and none in winter", honey == leaves && honey > 0 && f.Honey(0) == 0);
 
+        f = In(Rule.None, 1); Put(f, 0, "birch", 3); Put(f, 1, "oak", 3); f.S.plots[0].helper = Id("bees"); f.S.plots[0].helperRank = 4;
+        f.S.hand.Clear(); f.S.hand.Add(new Held { card = Id("birch") });
+        int said = f.Gain(f.S.hand[0], 0), had = f.SugarABreath; f.Play(0, 0);
+        Must("what a card is said to bring is what it brings, bees and all", said > 0 && f.SugarABreath - had == said);
+
         f = In(Rule.None); Put(f, 7, "birch", 2); f.S.plots[7].helper = Id("heron"); var near = Meet(f, "stag", 5, 1); var other = Meet(f, "stag", 5, 0);
         Run(f, 3); Must("a heron strikes in its own row only", near.hp < 1000 && other.hp == 1000);
 
