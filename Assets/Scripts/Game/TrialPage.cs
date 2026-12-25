@@ -31,6 +31,8 @@ namespace LiberSilvae
             public readonly Text[] Counts = new Text[5];
             public Text Name, Sugar, Day, Rising;
             public float X, Y, W, H, Level, Rise = 1;
+            /// <summary>What was counted here yesterday, in a riddle that is not about sugar.</summary>
+            public int Stood;
             public GameObject All;
         }
 
@@ -52,6 +54,8 @@ namespace LiberSilvae
         readonly bool[] given = new bool[5];
 
         Trial Trial => Book.Trial;
+        /// <summary>On the high frost each trial has its own season. All others are in summer.</summary>
+        bool High => Trial != null && Trial.Left.Cold;
 
         public TrialPage(Book book) : base(book, "TrialPage", "book_plain")
         {
@@ -163,8 +167,8 @@ namespace LiberSilvae
             var site = Trial != null ? Trial.Left.Site : Site.Glade;
             foreach (var b in beds)
             {
-                b.Land.sprite = Quill.Art(Glade.LandOf(site, dark ? Season.Autumn : Season.Summer));
-                b.Earth.sprite = Quill.Art(Glade.EarthOf(site, false));
+                b.Land.sprite = Quill.Art(Glade.LandOf(site, dark ? Season.Autumn : High ? Trial.Left.Season : Season.Summer));
+                b.Earth.sprite = Quill.Art(Glade.EarthOf(site, High && Trial.Left.Season == Season.Winter));
                 b.Dusk.color = dark ? new Color(0.08f, 0.1f, 0.24f, 0.34f) : site == Site.Cleft ? new Color(0.06f, 0.1f, 0.2f, 0.3f) : Color.clear;
                 b.Level = 0;
             }
@@ -266,12 +270,14 @@ namespace LiberSilvae
             {
                 verdict.text = tried ? "Both beds have the same sky, and the same days." : Book.Helped.Count > 0
                     ? "The beds are as they were. Try what is left, or take again what helped." : Book.Failed.Count == 0
-                    ? "Choose one thing to change in the first bed. The second is left alone. After six days, see which has kept more sugar." : "The beds are as they were. Choose something else to try.";
+                    ? "Choose one thing to change in the first bed. The second is left alone. After six days, see which " + (d.Stands == null ? "has kept more sugar." : "has more " + d.Unit + ".") : "The beds are as they were. Choose something else to try.";
                 aside.Label.text = "Back to the wood";
                 return;
             }
             string kept = Trial.ChangedSugar == Trial.LeftSugar ? "Both beds " + Kept(Trial.LeftSugar) + ". "
                 : d.Of + " " + Red(Kept(Trial.ChangedSugar)) + ", and the one left alone " + Kept(Trial.LeftSugar) + ". ";
+            if (d.Stands != null) kept = Trial.ChangedSugar == Trial.LeftSugar ? "Both beds have " + Trial.LeftSugar + " " + d.Unit + ". "
+                : d.Of + " has " + Red(Trial.ChangedSugar + " " + d.Unit) + ", and the one left alone " + Trial.LeftSugar + ". ";
             if (d.Of == "Each bed") kept = kept.Replace("Each bed ", "It ").Replace("the one left", "the bed left");
             var r = d.Remedies[Trial.Tried];
             bool choice = Trial.Found && !Solved;
@@ -297,6 +303,8 @@ namespace LiberSilvae
 
         void Show(Bed b, Wood w, int sugar, string name)
         {
+            int large = Sheet.Tall ? 38 : 34;
+            if (Trial.Of.Stands != null && Trial.Day == 0) b.Stood = sugar;
             float turf = b.H * 0.7f, scale = turf / 372;
             int stand = Stands(places => places[1].tree) ? 2 : 1;
             bool beneath = Stands(places => places[0].under);
@@ -309,7 +317,7 @@ namespace LiberSilvae
             {
                 var p = w.S.places[t].tree;
                 float x = b.W * (beneath ? 0.40f : stand == 1 ? 0.5f : t == 0 ? 0.28f : 0.73f), size = (stand == 1 ? 1 : 0.86f) * scale * near * more;
-                b.Trees[t].Show(p, 1.5f, false, size);
+                b.Trees[t].Show(w, t, false, High ? (int)w.Season + 0.5f : 1.5f, size);
                 b.Trees[t].Root.anchoredPosition = new Vector2(x, -turf - 5);
                 ShowRoots(b, b.Roots[t], p, x, turf, scale * (0.4f + 0.7f * near), b.W * 0.9f / stand);
             }
@@ -338,17 +346,18 @@ namespace LiberSilvae
             {
                 var was = Trial.Yesterday;
                 b.Day.color = Quill.Ink;
-                bool any = Trial.PlantOf(Trial.Left).Here, hot = Trial.Left.Dry && Trial.Of.Sky == Sky.Heat;
-                b.Sugar.text = was.Made + " sugar a day";
-                b.Day.text = !any ? "Nobody stands in the gap." : (was.Burnt == 0 ? "On such a day it does no work at all." : Small ? "The " + Who(Trial.Left) + " burns " + was.Burnt + " to stay alive."
+                bool any = Trial.PlantOf(Trial.Left).Here, sleeps = any && was.Leaves == 0, hot = Trial.Left.Dry && Trial.Of.Sky == Sky.Heat;
+                Quill.Snug(b.Sugar, Trial.Of.Stands != null ? sugar + " " + Trial.Of.Unit : was.Made + " sugar a day", large);
+                b.Day.text = sleeps ? "It has no leaf open, and makes nothing." : any && Trial.Left.Frozen ? "The ground is frozen. Without water it makes no sugar." : !any ? "Nobody stands in the gap." : (was.Burnt == 0 ? "On such a day it does no work at all." : Small ? "The " + Who(Trial.Left) + " burns " + was.Burnt + " to stay alive."
                     : stand == 1 ? "It burns " + was.Burnt + (was.Burnt <= was.Made && was.Made > 0 ? " of them" : "") + " to stay alive." : "The first tree burns " + was.Burnt + " of them.")
                     + (hot ? Trial.Left.S.narrow ? "\nEach sugar takes one ray and one water." : "\nIn this heat, each sugar takes two water." : "\nEach sugar takes one ray and one water.");
                 return;
             }
-            b.Sugar.text = Trial.Day == 0 ? "No sugar yet" : sugar < 0 ? -sugar + (Sheet.Tall ? " lost" : " sugar lost") : sugar + (Sheet.Tall ? " sugar" : " sugar kept");
+            if (Trial.Of.Stands != null) Quill.Snug(b.Sugar, sugar + " " + Trial.Of.Unit, large);
+            else b.Sugar.text = Trial.Day == 0 ? "No sugar yet" : sugar < 0 ? -sugar + (Sheet.Tall ? " lost" : " sugar lost") : sugar + (Sheet.Tall ? " sugar" : " sugar kept");
             var deed = Trial.DeedOf(w);
             b.Day.color = Quill.FadedInk;
-            b.Day.text = Trial.Day == 0 ? "" : !Trial.PlantOf(w).Here ? "Nobody stands here."
+            b.Day.text = Trial.Day == 0 ? "" : !Trial.PlantOf(w).Here ? "Nobody stands here." : deed.Leaves == 0 ? "No leaf is open on the " + Who(w) + "." : w.Frozen ? "The ground is frozen, and no water comes up."
                 : "The " + Who(w) + " caught " + deed.Caught + " rays and drank " + deed.Drank + ". It made " + deed.Made + " and burnt " + deed.Burnt + ".";
         }
 
@@ -405,7 +414,13 @@ namespace LiberSilvae
         void Rise(Bed b, Wood w)
         {
             int kept = Trial.Of.Weighs(w);
-            b.Rising.text = (kept < 0 ? "\u2013" : "+") + Mathf.Abs(kept);
+            if (Trial.Of.Stands != null)
+            {
+                int stands = Trial.Of.Stands(w);
+                kept = stands - b.Stood;
+                b.Stood = stands;
+            }
+            b.Rising.text = kept == 0 && Trial.Of.Stands != null ? "" : (kept < 0 ? "\u2013" : "+") + Mathf.Abs(kept);
             b.Rise = 0;
         }
 

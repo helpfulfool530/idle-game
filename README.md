@@ -10,15 +10,15 @@ Add `?speed=20` to the address (up to 200) to run the days faster. That uses its
 
 ## How it plays
 
-These are the first three of eight chapters. In simulation each takes about an hour, or longer for whoever reads along.
+These are the first five of eight chapters. In simulation each takes about an hour, or longer for whoever reads along.
 
 - **Everything is counted in whole numbers.** Each day the sun sends the same rays down on every place. A leaf with a ray and a drink of water makes one sugar.
 - **Riddles open the game.** When the wood runs into something, such as leaves that bring no more sugar, a riddle appears. In the trial garden two beds are alike. You change one thing in the first, six days pass, and the sugar each bed keeps shows whether it helped. A wrong try costs nothing. Each riddle is told as a scene in which everything stands for a part of the tree, such as bakers (leaves) who wait for water bearers (roots), and all that is needed to work out the answer is counted out beside the bed.
-- **Two riddles have two right answers** (how to live through a drought, and who fills a gap). You take one of them, and it gives a lasting advantage of its own.
+- **Some riddles have two right answers**, such as how to live through a drought, or who fills a gap. You take one of them, and it gives a lasting advantage of its own.
 - **Four parts grow with sugar.** Leaves catch rays, branches reach them, roots draw water, and the trunk carries the water up. The scarcest one holds the tree back.
 - **The trunk grows by rings**, five at most. Each ring carries more water, and the first four bring a new age or a gift, chosen from three cards.
 - **Cutting back** takes two growths off a part, once a season for each tree. What is cut off pays for a part of the next ring, or covers the ground so that the sun takes no water from it.
-- **Nine grounds**, three in each chapter, one after another. Each has a rule of its own and asks for a number of rings. A wood that has them stands through the storm for good, and from then on sends black earth after every storm.
+- **Fifteen grounds**, three in each chapter, one after another. Each has a rule of its own. The first nine ask for a number of rings, the later ones for trees of four rings in a certain company. A wood that has them stands through the storm for good, and from then on sends black earth after every storm.
 - **Other woods fall.** The black earth they leave writes lasting help into the book. From the second chapter on, a fallen wood also feeds the next one on the same ground, and that one begins under a sign of the almanac: a blessing with a price, chosen from two (`Portents.cs`).
 - **»** beside the pace lets the days hurry by, eight times as fast, until something new can be bought, a riddle or a gift waits, or the storm is ten days off. With two bars pressed as well, the wood can be played one decision at a time.
 - **The valley** is a map in bare ink, which takes on colour as chapters are reached. A press on a chapter shows its grounds, and a press on a wood that stands tells its story again.
@@ -31,8 +31,12 @@ These are the first three of eight chapters. In simulation each takes about an h
 | 1. The Seed | What a tree is made of | roots, the sign of what a tree lacks, branches, rings, cutting back, company and birch, rich soil |
 | 2. The Thirsty Hill | Water: how it leaves a tree, and how a tree comes by it | narrow pores, covered ground, deep roots, juniper, wax, nurse trees and rowan |
 | 3. The Dark Valley | Light: who has it, and who does without | hazel beneath trees, shade leaves, leaning, gaps, raised crowns, beech |
+| 4. The Poor Sand | Food in the soil, and who brings it back | leaf mould, alder, fungus threads, aspen, old needles, a bargain with the threads |
+| 5. The High Frost | Winter: when leaves come and go | calling the leaves in, winter stores, spruce, the signs of frost, larch, early or late buds |
 
-The rules for four more kinds of tree and for the friends of the wood are still in the code, closed until later chapters open them (`Power` in `Discoveries.cs`).
+On sand, a leaf stays green only as far as the soil can feed it (`FedAt` in `Wood.cs`). On the high frost, the player chooses each autumn on which day the trees drop their leaves (`Call`): each day more brings sugar, but a frost takes what is in the leaves, which would have filled the store for spring.
+
+The rules for three more kinds of tree and for the friends of the wood are still in the code, closed until later chapters open them (`Power` in `Discoveries.cs`).
 
 ## Changing it
 
@@ -43,7 +47,7 @@ The rules for four more kinds of tree and for the friends of the wood are still 
 | What each ground asks for, the scribe's story, and the chapters on the map | `Assets/Scripts/Core/Grounds.cs` |
 | What carries over between woods, and its prices | `Assets/Scripts/Core/Codex.cs` |
 | The signs of the almanac | `Assets/Scripts/Core/Portents.cs` |
-| The riddles, trials and the pages about them | `Assets/Scripts/Core/Discoveries.cs`, `DiscoveriesHill.cs`, `DiscoveriesValley.cs` |
+| The riddles, trials and the pages about them | `Assets/Scripts/Core/Discoveries.cs`, `DiscoveriesHill.cs`, `DiscoveriesValley.cs`, `DiscoveriesSand.cs`, `DiscoveriesFrost.cs` |
 | The wide picture | `Assets/Scripts/Game/Glade.cs`, `TreeView.cs`, and `Assets/Resources/Shaders/Leaves.shader` for the turning leaves |
 | The pages and their wording | `Assets/Scripts/Game/GladePage.cs`, `GladeCrafts.cs`, `Map.cs`, `TrialPage.cs`, `TrialClues.cs`, `PagesPage.cs`, `DiscoveriesPage.cs`, `Cards.cs`, `Book.cs` |
 | The upright pages for phones | `GladePageTall.cs`, `TrialPageTall.cs`, `PagesPageTall.cs`, and `Sheet` in `Quill.cs`, which chooses between wide and upright |

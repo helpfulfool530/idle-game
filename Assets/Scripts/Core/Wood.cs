@@ -185,6 +185,10 @@ namespace LiberSilvae
         /// <summary>Whether frost took leaves last night, or snow broke boughs.</summary>
         public bool Froze { get; private set; }
         public bool Snapped { get; private set; }
+        /// <summary>Whether today the wind took soil from bare ground, needles dried out over the frozen ground, or straw kept a frost away.</summary>
+        public bool Blown { get; private set; }
+        public bool Browned { get; private set; }
+        public bool Kept { get; private set; }
 
         public Wood(WoodState s) { S = s; Fit(); }
 
@@ -348,7 +352,7 @@ namespace LiberSilvae
             var sky = Now;
             MadeToday = BurntToday = Dried = Skin = 0;
             Limb = -1;
-            Froze = Snapped = false;
+            Froze = Snapped = Blown = Browned = Kept = false;
             if (sky == Sky.Rain) S.deep = Math.Min(MostDeep, S.deep + Seeps);
 
             for (int i = 0; i < n; i++)
@@ -892,7 +896,15 @@ namespace LiberSilvae
         }
 
         /// <summary>Before summer the wind takes a rich part of soil from every place that nothing covers.</summary>
-        void Drift() { foreach (var p in S.places) if (p.cover == 0 && !p.under.Here && p.rich > 0) p.rich--; }
+        void Drift()
+        {
+            foreach (var p in S.places)
+            {
+                if (p.cover > 0 || p.under.Here || p.rich == 0) continue;
+                p.rich--;
+                Blown |= p.tree.Here;
+            }
+        }
 
         /// <summary>Broad leaves among the needles bring the worms and the mushrooms back, which unlock the food in both.</summary>
         void Mull()
@@ -968,7 +980,7 @@ namespace LiberSilvae
             bool any = false;
             foreach (var place in S.places) any |= Tender(place.tree) || Tender(place.under);
             if (!any) return;
-            if (Straw && S.straw != Year + 1) { S.straw = Year + 1; return; }
+            if (Straw && S.straw != Year + 1) { S.straw = Year + 1; Kept = true; return; }
             foreach (var place in S.places)
                 foreach (var p in new[] { place.tree, place.under })
                 {
@@ -1030,10 +1042,12 @@ namespace LiberSilvae
         }
         public const int Unfolds = 1;
 
+        /// <summary>Whether a tree sleeps or wakes with less in its store than its leaves need, so that filling it would help.</summary>
+        public bool NeedsStore(Plant p) => p.Here && Cold && Can(Power.Store) && !p.Kind.Evergreen && p.Kind.Nature != Nature.Golden && !(Season == Season.Autumn && InLeaf(p)) && p.store < LeavesOf(p);
+
         /// <summary>Sugar that fills the store of a tree, so that all of its leaves can open next spring: one for every leaf.</summary>
         public int StoreCost(Plant p) => Math.Max(0, LeavesOf(p) - p.store);
-        public bool CanStore(int place, bool under) => Free(place, under, Power.Store) && Cold && !At(place, under).Kind.Evergreen && At(place, under).Kind.Nature != Nature.Golden
-            && !(Season == Season.Autumn && InLeaf(At(place, under))) && At(place, under).store < LeavesOf(At(place, under)) && S.sugar >= StoreCost(At(place, under));
+        public bool CanStore(int place, bool under) => Free(place, under, Power.Store) && NeedsStore(At(place, under)) && S.sugar >= StoreCost(At(place, under));
         public bool Store(int place, bool under)
         {
             if (!CanStore(place, under)) return false;
@@ -1067,6 +1081,7 @@ namespace LiberSilvae
                     p.size[0] -= Loss(p, Part.Leaves, 1);
                     p.parts[0]--;
                     S.browned++;
+                    Browned = true;
                 }
         }
 

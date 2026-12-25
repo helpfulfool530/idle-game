@@ -34,7 +34,7 @@ namespace LiberSilvae
         {
             public TreeView Tree, Under;
             public RectTransform Roots, UnderRoots;
-            public Image RootsLook, UnderRootsLook, Humus, Beam, Shade, Log, Mark, Tap, Cover, Wild;
+            public Image RootsLook, UnderRootsLook, Humus, Beam, Shade, Log, Mark, Tap, Cover, Needles, Wild;
             public Text Name, UnderName;
             public PlateButton Clear;
             public Image Need, NeedLook, UnderNeed, UnderNeedLook;
@@ -186,6 +186,8 @@ namespace LiberSilvae
                 }
                 s.Cover = Quill.Fill(ground, new Color(0.34f, 0.28f, 0.12f, 0.9f), Step * i - 6, Turf - 10, Step + 12, 26);
                 if (Quill.Has("thing_cover")) { s.Cover.sprite = Quill.Art("thing_cover"); s.Cover.color = Color.white; }
+                s.Needles = Quill.Fill(ground, new Color(0.42f, 0.24f, 0.12f, 0.9f), Step * i - 6, Turf - 6, Step + 12, 26);
+                if (Quill.Has("thing_needles")) { s.Needles.sprite = Quill.Art("thing_needles"); s.Needles.color = Color.white; }
                 s.Shade = Quill.Picture(ground, "shade", Middle(i) - 60, FootY(i) - 9, 120, 20);
                 s.Log = Quill.Picture(ground, "thing_log", Middle(i) - 90, Turf - 31, 108, 44);
                 s.Log.material = frost;
@@ -300,9 +302,27 @@ namespace LiberSilvae
             }
         }
 
-        static void Threads(InkMesh m)
+        /// <summary>Which places are joined to the threads. A friend of the wood joins them all.</summary>
+        readonly bool[] joined = new bool[Wood.Places];
+
+        void Join(Wood w)
         {
-            // From the bottom left. Fine white threads that wander from root to root all along the wood.
+            bool all = w.S.friends.Contains(Friend.Fungus), any = false, changed = false;
+            for (int i = 0; i < joined.Length; i++)
+            {
+                bool now = all || w.S.places[i].threads;
+                changed |= now != joined[i];
+                any |= joined[i] = now;
+            }
+            threads.enabled = any;
+            if (changed) threads.SetVerticesDirty();
+        }
+
+        void Threads(InkMesh m)
+        {
+            // From the bottom left. Fine white threads that wander from root to root, wherever a tree is joined to them, and one or two in between.
+            int first = Array.IndexOf(joined, true), last = Array.LastIndexOf(joined, true);
+            if (first < 0) return;
             for (int k = 0; k < 5; k++)
             {
                 var line = new List<Pt>();
@@ -312,11 +332,13 @@ namespace LiberSilvae
                     float x = W * i / 84f;
                     line.Add(new Pt(x, y + 6 * Mathf.Sin(x * 0.021f + k * 1.9f) + 3 * Mathf.Sin(x * 0.057f + k * 4.1f)));
                 }
-                m.Stroke(line.ToArray(), s => 0.6f, new Ink(0xF6F0E0, 0.32f));
-                for (int i = 3 + k; i < 84; i += 7)
+                for (int p = first; p <= last; p++) // twelve steps to each place
+                    if (joined[p] || k < 2) m.Stroke(line.GetRange(p * 12, 13).ToArray(), s => joined[p] ? 0.8f : 0.6f, new Ink(0xF6F0E0, joined[p] ? 0.5f : 0.3f));
+                for (int i = 3 + k; i < 84; i += joined[i / 12] ? 4 : 7)
                 {
+                    if (!joined[i / 12]) continue;
                     var at = line[i];
-                    m.Line(at, at + new Pt(7 + k % 3 * 4, i % 2 == 0 ? 7 : -7), 0.8f, new Ink(0xF6F0E0, 0.26f));
+                    m.Line(at, at + new Pt(7 + k % 3 * 4, i % 2 == 0 ? 7 : -7), 0.8f, new Ink(0xF6F0E0, 0.4f));
                 }
             }
         }
@@ -437,10 +459,12 @@ namespace LiberSilvae
         public static string LandOf(Site site, Season season) => Own("glade_", site, Seasons[(int)season]);
         public static string EarthOf(Site site, bool winter) => Own("earth_", site, Seasons[winter ? 3 : 1]);
 
+        static string Country(Site site) => site < Site.Slope ? site.ToString().ToLowerInvariant() : site < Site.Roof ? "hill" : site < Site.Raked ? "valley" : site < Site.Meadow ? "sand" : "frost";
+
         /// <summary>The three grounds of a later chapter lie in one country, and share its pictures.</summary>
         static string Own(string kind, Site site, string season)
         {
-            string land = site == Site.Glade ? null : site < Site.Slope ? site.ToString().ToLowerInvariant() : site < Site.Roof ? "hill" : "valley";
+            string land = site == Site.Glade ? null : Country(site);
             string own = kind + land + "_" + season;
             return land != null && Quill.Has(own) ? own : kind + season;
         }
@@ -477,6 +501,9 @@ namespace LiberSilvae
                 case Short.Trunk: return "icon_trunk";
                 case Short.Air: return Quill.Has("icon_air") ? "icon_air" : "cloud";
                 case Short.Shelter: return Quill.Has("icon_shelter") ? "icon_shelter" : "weather_heat";
+                case Short.Food: return Quill.Either("icon_food", "thing_worms");
+                case Short.Store: return "mote";
+                case Short.Frost: return Quill.Either("icon_frost", "cloud");
                 default: return null;
             }
         }
@@ -492,12 +519,13 @@ namespace LiberSilvae
         {
             var p = w.At(place, under);
             var what = under ? w.UnderDeeds[place].Short : w.TreeDeeds[place].Short;
-            string art = w.Can(Power.Lack) && p.Here && w.InLeaf(p) && !w.Waits(place, under) ? NeedArt(what) : null;
+            if (w.NeedsStore(p)) what = Short.Store;
+            string art = w.Can(Power.Lack) && p.Here && (w.InLeaf(p) || what == Short.Store || what == Short.Frost) && !(what == Short.Frost && w.Season == Season.Winter) && !w.Waits(place, under) ? NeedArt(what) : null;
             badge.gameObject.SetActive(art != null);
             badge.rectTransform.localScale = Vector3.one;
             if (art == null) return;
             look.sprite = Quill.Art(art);
-            bool can = PartOf(what, out var part) && w.CanGrow(place, under, part);
+            bool can = PartOf(what, out var part) ? w.CanGrow(place, under, part) : what == Short.Food ? w.CanFeed(place) || w.CanJoin(place, under) : what == Short.Store && w.CanStore(place, under);
             badge.sprite = Quill.Art(can ? "badge_gold" : "badge");
             badge.color = new Color(1, 1, 1, can ? 1 : 0.72f);
             badge.rectTransform.localScale = Vector3.one * (can ? 1.08f : 0.86f);
@@ -527,8 +555,8 @@ namespace LiberSilvae
                 float scale = (Back(i) ? 0.95f : 1.02f) * (1 + 0.045f * Mathf.Sin(i * 2.1f));
                 // The cards lie over the wood, so a tree that has come of age waits with its new shape until one is chosen.
                 bool waits = w.S.offer == 1 && w.S.offerPlace == i;
-                if (!(waits && !w.S.offerUnder && s.Tree.Here)) s.Tree.Show(p.tree, season, p.tree.Here && !w.InLeaf(p.tree), scale);
-                if (!(waits && w.S.offerUnder && s.Under.Here)) s.Under.Show(p.under, season, p.under.Here && !w.InLeaf(p.under), 0.8f);
+                if (!(waits && !w.S.offerUnder && s.Tree.Here)) s.Tree.Show(w, i, false, season, scale);
+                if (!(waits && w.S.offerUnder && s.Under.Here)) s.Under.Show(w, i, true, season, 0.8f);
                 Stand(s.Tree, homes[i], Middle(i), FootY(i) + 3);
                 Stand(s.Under, beneath, UnderX(i), Turf + 12);
                 ShowRoots(s.RootsLook, s.Roots, p.tree, Middle(i), FootY(i) + 2, 1);
@@ -541,6 +569,8 @@ namespace LiberSilvae
                 s.Humus.color = new Color(1, 1, 1, 0.12f + 0.11f * p.rich);
                 s.Tap.enabled = p.tree.tap;
                 s.Cover.enabled = p.cover > 0;
+                s.Needles.enabled = p.needles > 0;
+                if (p.needles > 0) { var c = s.Needles.color; c.a = 0.35f + 0.65f * p.needles / Wood.NeedlesLock; s.Needles.color = c; }
                 bool giant = w.Dark && !p.open && !p.tree.Here; // the trees that nobody planted
                 if (giant)
                 {
@@ -570,7 +600,7 @@ namespace LiberSilvae
                 s.Mark.rectTransform.anchoredPosition = new Vector2(Middle(i), -Foot + 5 * Small);
             }
             PlaceFriends(w);
-            threads.enabled = w.S.friends.Contains(Friend.Fungus);
+            Join(w);
         }
 
         /// <summary>A tree stands behind the grass. A seedling would be lost in it, so it stands in front.</summary>

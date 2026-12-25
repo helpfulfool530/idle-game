@@ -74,6 +74,9 @@ namespace LiberSilvae
         }
 
         /// <summary>Whether there is a picture of this name.</summary>
+        /// <summary>A picture, or the one that stands in for it until it is painted.</summary>
+        public static string Either(string name, string instead) => Has(name) ? name : instead;
+
         public static bool Has(string name)
         {
             if (sprites.TryGetValue(name, out var s) && s || known.Contains(name)) return true;

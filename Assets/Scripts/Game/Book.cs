@@ -389,6 +389,7 @@ namespace LiberSilvae
                 string tree = w.S.places[w.Limb].tree.Kind.Name.ToLowerInvariant();
                 gladePage.Tell(w.Site == Site.Windy ? "The autumn gale has broken branches and leaves from the great " + tree + "." : "A gale has broken a great limb from the " + tree + ". Left to lie, it feeds the soil.");
             }
+            Weather(w);
             if (Codex.Meet())
             {
                 Game.Save();
@@ -398,6 +399,23 @@ namespace LiberSilvae
                 Say(d.Scene, d.Story, "To the trial garden", () => Turn(Ribbon.Garden), Quill.Has(art) ? art : "riddle");
             }
             Refresh();
+        }
+
+        /// <summary>What wind, frost and snow have done in the night, told in the morning.</summary>
+        void Weather(Wood w)
+        {
+            bool spring = (w.S.day - 1) % Wood.YearDays < Wood.SeasonDays;
+            if (w.Froze)
+            {
+                Lute.Gale();
+                gladePage.Tell(!spring ? "Frost came in the night, and the leaves hang black. Nothing in them could be saved, and each tree has lost a growth of leaves."
+                    : w.Buds == 0 ? "A late frost took the young leaves. In two days the spare buds will open." : "A late frost took the young leaves. New ones will not come before the summer.");
+            }
+            else if (w.Kept) gladePage.Tell("There was frost in the night. The straw kept it away from the trees, once in this year.");
+            else if (w.Snapped) { Lute.Snip(); gladePage.Tell("Wet snow has broken boughs of every tree that keeps its needles. Only from a spruce it slides off."); }
+            else if (w.Browned) gladePage.Tell("Over the frozen ground the needles dried out. Every tree that kept them without a coat of wax has lost a growth.");
+            else if (w.Blown) gladePage.Tell("The spring wind has blown rich soil away from every place that nothing covered.");
+            else if (w.Site == Site.Raked && w.Season == Season.Winter && w.DayOfSeason == 0 && w.Year < 2) gladePage.Tell("The men came with their rakes, and carried every fallen leaf down to the village.");
         }
 
         /// <summary>The storm: the wood falls, or stands for good, and is counted.</summary>

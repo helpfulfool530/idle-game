@@ -26,10 +26,11 @@ namespace LiberSilvae
             new Vector2(0.80f, 0.17f), new Vector2(0.58f, 0.45f), new Vector2(0.62f, 0.54f), new Vector2(0.51f, 0.67f), new Vector2(0.57f, 0.77f),
             new Vector2(0.80f, 0.90f), new Vector2(0.54f, 0.60f), new Vector2(0.74f, 0.71f), new Vector2(0.75f, 0.56f),
             new Vector2(0.66f, 0.30f), new Vector2(0.86f, 0.70f), new Vector2(0.62f, 0.965f), new Vector2(0.62f, 0.38f), new Vector2(0.80f, 0.66f), new Vector2(0.93f, 0.52f),
+            new Vector2(0.30f, 0.80f), new Vector2(0.20f, 0.24f), new Vector2(0.44f, 0.80f), new Vector2(0.34f, 0.735f), new Vector2(0.26f, 0.715f), new Vector2(0.49f, 0.72f), new Vector2(0.88f, 0.08f), new Vector2(0.62f, 0.30f), new Vector2(0.84f, 0.80f),
         };
-        static readonly string[] ClueNames = { "Light", "Leaves", "Branches", "Trunk", "Roots", "Water", "Burnt", "Soil", "Kind", "Heat", "Bare ground", "The deep", "Skin", "Below", "Next door" };
-        static readonly string[] ClueIcons = { "weather_clear", "icon_leaf", "icon_branch", "icon_trunk", "icon_root", "drop", "mote", "thing_worms", "tree_pine_young", "weather_heat", "sun_face", "drop", "icon_leaf", "mote", "weather_clear" };
-        static readonly string[] ClueMarks = { "mote", "icon_leaf", "icon_leaf", "drop", "drop", "drop", "mote", "pip_full", null, "drop", "drop", "drop", "drop", "mote", "mote" };
+        static readonly string[] ClueNames = { "Light", "Leaves", "Branches", "Trunk", "Roots", "Water", "Burnt", "Soil", "Kind", "Heat", "Bare ground", "The deep", "Skin", "Below", "Next door", "Food", "The air", "White threads", "The sand", "Old needles", "The store", "The nights", "The snow", "The ground" };
+        static readonly string[] ClueIcons = { "weather_clear", "icon_leaf", "icon_branch", "icon_trunk", "icon_root", "drop", "mote", "thing_worms", "tree_pine_young", "weather_heat", "sun_face", "drop", "icon_leaf", "mote", "weather_clear", "icon_food", "cloud", "thing_fungus", "weather_heat", "thing_needles", "mote", "icon_frost", "icon_frost", "icon_frost" };
+        static readonly string[] ClueMarks = { "mote", "icon_leaf", "icon_leaf", "drop", "drop", "drop", "mote", "pip_full", null, "drop", "drop", "drop", "drop", "mote", "mote", "icon_leaf", null, null, null, "pip_full", "icon_leaf", null, null, null };
         static readonly Color Ember = new Color(0.86f, 0.36f, 0.26f);
 
         readonly ClueRow[] clues = new ClueRow[MostClues];
@@ -90,11 +91,13 @@ namespace LiberSilvae
         float Icon => clueSize * 1.7f;
         float NameTall => clueSize * 1.35f;
 
+        bool Asks(Sign sign) => System.Array.Exists(Trial.Of.Clues, c => c.Sign == sign);
+
         void ShowClue(ClueRow c, Clue clue, float y)
         {
             int sign = (int)clue.Sign, count = Trial.Count(clue.Sign);
             float x = clueBox.x, left = x + Icon + 8, w = clueBox.width - Icon - 8;
-            c.Icon.sprite = Quill.Art(ClueIcons[sign]);
+            c.Icon.sprite = Quill.Art(Quill.Either(ClueIcons[sign], sign == (int)Sign.Fed || sign == (int)Sign.Needles ? "thing_worms" : "cloud"));
             c.Icon.color = clue.Sign == Sign.Burnt ? Ember : Color.white;
             Quill.Place(c.Icon.rectTransform, x, y, Icon, Icon);
             c.Name.text = ClueNames[sign];
@@ -105,14 +108,16 @@ namespace LiberSilvae
             string mark = ClueMarks[sign];
             float step = clueBox.width / MostMarks, size = step + 1.5f, down = y + NameTall + 1 + c.Words.preferredHeight;
             int all = mark == null ? 0 : clue.Sign == Sign.Rich ? 8 : clue.Sign == Sign.Burnt ? Trial.Yesterday.Made : count;
+            // Leaves that the soil cannot feed, or that the store cannot open, are pale in the row as well.
+            int good = clue.Sign != Sign.Leaves ? all : Asks(Sign.Fed) ? Trial.Count(Sign.Fed) : Asks(Sign.Store) ? Trial.Count(Sign.Store) : all;
             for (int k = 0; k < MostMarks; k++)
             {
                 var m = c.Marks[k];
                 m.enabled = k < all;
                 if (k >= all) continue;
                 m.sprite = Quill.Art(clue.Sign == Sign.Rich && k >= count ? "pip_empty" : mark);
-                var colour = clue.Sign == Sign.Burnt && k < count ? Ember : Color.white;
-                colour.a = all > MostMarks ? Mathf.Clamp01((MostMarks - k) / 5f) : 1;
+                var colour = clue.Sign == Sign.Burnt && k < count ? Ember : k >= good ? new Color(0.95f, 0.88f, 0.55f, 0.6f) : Color.white;
+                if (all > MostMarks) colour.a *= Mathf.Clamp01((MostMarks - k) / 5f);
                 m.color = colour;
                 Quill.Place(m.rectTransform, x + k * step, down, size, size);
             }

@@ -41,7 +41,7 @@ namespace LiberSilvae
 
             Quill.Write(Leaf, Quill.Uncial, 38, Quill.Rubric, TextAnchor.MiddleLeft, X, 42, 340, 50, "Discoveries");
             met = Quill.Write(Leaf, Quill.Italic, 21, Quill.Ink, TextAnchor.MiddleRight, X + 250, 46, W - 262, 44);
-            for (int i = 0; i < chapters.Length; i++) chapters[i] = BindChapter(Leaf, i, X + i * 212, 94, 208, 36, 18);
+            for (int i = 0; i < chapters.Length; i++) chapters[i] = BindChapter(Leaf, i, X + i * (W + 4) / chapters.Length, 94, (W + 4) / chapters.Length - 4, 36, 16);
             for (int i = 0; i < list.Length; i++)
             {
                 int n = i;
@@ -68,7 +68,7 @@ namespace LiberSilvae
             listBox = Quill.Box(Leaf, "List", 0, 0, Sheet.W, Sheet.H).gameObject;
             Quill.Write(listBox.transform, Quill.Uncial, 40, Quill.Rubric, TextAnchor.MiddleLeft, 26, 16, 400, 54, "Discoveries");
             met = Quill.Write(listBox.transform, Quill.Italic, 25, Quill.FadedInk, TextAnchor.MiddleLeft, 28, 70, 664, 34);
-            for (int i = 0; i < chapters.Length; i++) chapters[i] = BindChapter(listBox.transform, i, 20 + i * 228, 112, 224, 60, 23);
+            for (int i = 0; i < chapters.Length; i++) chapters[i] = BindChapter(listBox.transform, i, 20 + i * 684f / chapters.Length, 112, 684f / chapters.Length - 4, 62, 21);
             var on = Quill.Scroll(listBox.transform, 20, 184, 676, foot - 184, list.Length * 92);
             for (int i = 0; i < list.Length; i++)
             {
@@ -148,7 +148,7 @@ namespace LiberSilvae
             int reached = Mathf.Max(Codex.Chapter, Discovery.ChapterOf(found));
             for (int i = 0; i < chapters.Length; i++)
             {
-                chapters[i].Choose(i <= reached ? Chapter.All[i].Name : "not yet reached", i == chapter);
+                chapters[i].Choose(i <= reached ? Chapter.All[i].Name.Replace("The ", Sheet.Tall ? "The\n" : "") : "not yet", i == chapter);
                 chapters[i].Button.interactable = i <= reached;
                 chapters[i].Label.color = i <= reached ? Quill.Ink : Quill.FadedInk;
             }

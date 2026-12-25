@@ -6,8 +6,8 @@ namespace LiberSilvae
     /// <summary>What lasts from wood to wood: the map of the valley with the grounds to be won on the left page, and lasting help on the right.</summary>
     public sealed partial class PagesPage : Page
     {
-        static readonly string[] GroundArt = { "wood_field", "wood_bank", "wood_corner", "wood_slope", "wood_rock", "wood_summer", "wood_roof", "wood_cleft", "wood_hollow" };
-        const int MostRings = 16, Shelved = 8;
+        static readonly string[] GroundArt = { "wood_field", "wood_bank", "wood_corner", "wood_slope", "wood_rock", "wood_summer", "wood_roof", "wood_cleft", "wood_hollow", "wood_raked", "wood_drift", "wood_needles", "wood_meadow", "wood_saddle", "wood_ridge" };
+        const int MostRings = 28, Shelved = 8;
         static readonly Color Line = new Color(0.3f, 0.18f, 0.08f, 0.22f), Unseen = new Color(0.35f, 0.28f, 0.2f, 0.45f);
 
         /// <summary>A piece of ground: what must grow there, and whether it stands.</summary>
@@ -16,6 +16,7 @@ namespace LiberSilvae
             public Image Picture;
             public Text Name, Words, State;
             public int Size; // of its name
+            public float Left, Room, Down; // where its pips lie
             public readonly Image[] Pips = new Image[MostRings];
         }
 
@@ -29,7 +30,7 @@ namespace LiberSilvae
 
         /// <summary>The grounds of the chapter that is chosen on the map.</summary>
         readonly Ground[] grounds = new Ground[Goal.PerChapter];
-        readonly PlateButton[] helpTabs = new PlateButton[2];
+        readonly PlateButton[] helpTabs = new PlateButton[3];
         readonly Map map;
         Text heading;
         int chapter, told = -1, helps;
@@ -73,10 +74,10 @@ namespace LiberSilvae
                 r.Buy = Quill.Button(on, 1384, y + 9, 118, 44, 20, () => { if (Codex.WriteLeaf(l)) Wrote(); });
                 Quill.Fill(on, Line, 858, y + 63, 644, 1.2f);
             }
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < helpTabs.Length; i++)
             {
                 int n = i;
-                helpTabs[i] = Quill.Button(Leaf, 858 + i * 326, 646, 318, 40, 19, () => { helps = n; Refresh(); });
+                helpTabs[i] = Quill.Button(Leaf, 858 + i * 216, 646, 212, 40, 18, () => { helps = n; Refresh(); });
             }
             tally = Quill.Write(Leaf, Quill.Italic, 20, Quill.FadedInk, TextAnchor.MiddleLeft, 858, 688, 644, 58);
             go = Quill.Button(Leaf, 970, 748, 418, 64, 24, Go);
@@ -97,8 +98,10 @@ namespace LiberSilvae
             g.Words.resizeTextMinSize = 18;
             g.Words.resizeTextMaxSize = words - 2;
             g.Words.verticalOverflow = VerticalWrapMode.Truncate;
-            float pip = Mathf.Min(28, room / MostRings);
-            for (int p = 0; p < MostRings; p++) g.Pips[p] = Quill.Picture(plate, "pip_empty", left + p * pip, h - 38, pip - 2, pip - 2);
+            g.Left = left;
+            g.Room = room;
+            g.Down = h - 38;
+            for (int p = 0; p < MostRings; p++) g.Pips[p] = Quill.Picture(plate, "pip_empty", 0, 0, 10, 10);
             Quill.Touch(plate, 0, 0, w, h, () => Tell(i));
             return g;
         }
@@ -118,7 +121,9 @@ namespace LiberSilvae
             g.Words.resizeTextMinSize = 12;
             g.Words.resizeTextMaxSize = 17;
             g.Words.verticalOverflow = VerticalWrapMode.Truncate;
-            for (int p = 0; p < MostRings; p++) g.Pips[p] = Quill.Picture(plate, "pip_empty", w - 12 - (MostRings - p) * 17, 9, 16, 16);
+            g.Left = w - 12 - 16 * 17;
+            g.Room = 16 * 17;
+            for (int p = 0; p < MostRings; p++) g.Pips[p] = Quill.Picture(plate, "pip_empty", 0, 0, 10, 10);
             Quill.Touch(plate, 0, 0, w, h, () => Tell(i));
             return g;
         }
@@ -180,11 +185,11 @@ namespace LiberSilvae
             map.Show(Codex.Chapter, chapter, s.standing);
             var own = Chapter.All[chapter];
             heading.text = own.Heading + ": " + own.Name;
-            bool more = s.standing >= Goal.PerChapter; // the second shelf belongs to the later chapters
-            if (!more) helps = 0;
+            int shelves = s.standing < Goal.PerChapter ? 1 : s.standing < 3 * Goal.PerChapter ? 2 : 3; // the later shelves belong to the later chapters
+            helps = Mathf.Min(helps, shelves - 1);
             for (int i = 0; i < helpTabs.Length; i++)
             {
-                helpTabs[i].gameObject.SetActive(more);
+                helpTabs[i].gameObject.SetActive(shelves > 1 && i < shelves);
                 helpTabs[i].Choose(HelpNames[i], i == helps);
             }
             for (int i = 0; i < grounds.Length; i++)
@@ -206,9 +211,12 @@ namespace LiberSilvae
                 for (int p = 0; p < MostRings; p++)
                 {
                     // In the low rows the pips have the place of the words that say how far it has come.
-                    g.Pips[p].enabled = Sheet.Tall ? (stands || now) && p < want : grows && have < want && p >= MostRings - want;
-                    if (!Sheet.Tall) { g.Pips[p].sprite = Quill.Art(p - (MostRings - want) < have ? "pip_full" : "pip_empty"); continue; }
+                    g.Pips[p].enabled = p < want && (Sheet.Tall ? stands || now : grows && have < want);
+                    if (!g.Pips[p].enabled) continue;
                     g.Pips[p].sprite = Quill.Art(p < have ? "pip_full" : "pip_empty");
+                    int row = Sheet.Tall || want <= 16 ? want : (want + 1) / 2;
+                    float size = Mathf.Min(Sheet.Tall ? 28 : want > 16 ? 13 : 17, g.Room / row), from = Sheet.Tall ? g.Left : g.Left + g.Room - row * size;
+                    Quill.Place(g.Pips[p].rectTransform, from + p % row * size, Sheet.Tall ? g.Down : (want > 16 ? 5 : 9) + p / row * size, size - 1, size - 1);
                 }
             }
             for (int l = 0; l < leaves.Length; l++)
@@ -243,7 +251,7 @@ namespace LiberSilvae
             sound.Set(s.mute ? "Sound is off" : "Sound is on", true);
         }
 
-        static readonly string[] Numbers = { "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine" }, HelpNames = { "More of everything", "New ways to help" };
+        static readonly string[] Numbers = { "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen" }, HelpNames = { "More of everything", "New ways to help", "For sand and frost" };
         static readonly Wood empty = Wood.Begin(1, 1);
     }
 }

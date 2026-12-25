@@ -35,10 +35,10 @@ namespace LiberSilvae
             sound = Quill.Button(on, 41, below + 70, 240, 64, 25, Book.Hush);
             anew = Quill.Button(on, 291, below + 70, 340, 64, 25, Anew);
 
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < helpTabs.Length; i++)
             {
                 int n = i;
-                helpTabs[i] = Quill.Button(shelves[1].transform, 20 + i * 343, top, 333, 54, 24, () => { helps = n; Refresh(); });
+                helpTabs[i] = Quill.Button(shelves[1].transform, 20 + i * 228, top, 224, 54, 22, () => { helps = n; Refresh(); });
             }
             var help = helpBox = Quill.Scroll(shelves[1].transform, 20, top + 64, 676, tall - 64, Shelved * HelpH);
             for (int i = 0; i < leaves.Length; i++)

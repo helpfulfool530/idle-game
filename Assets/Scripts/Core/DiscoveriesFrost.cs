@@ -70,7 +70,7 @@ namespace LiberSilvae
                 Reason = "The spruce does not carry the snow. Its boughs are short and hang down, and when the load grows heavy, they give way a little, and it slides off.",
                 Met = c => c.S.standing >= Snowsaddle && (c.Wood.S.snowed > 0 || c.Wood.Year > 0),
                 Bed = w => { On(w, Site.Saddle); w.S.day = 3 * Wood.SeasonDays; Plant(w, 0, "pine", 2, 28, 30, 28, 80); },
-                Stands = w => w.BranchesOf(Tree(w)), Unit = "rays its boughs still reach",
+                Stands = w => w.BranchesOf(Tree(w)), Unit = "rays within reach",
                 Clues = new[] { See(Sign.Branches, "They reach far out, for {0} rays, and snow lies on all of them."), See(Sign.Snow, "It is wet and heavy, and falls all night."), See(Sign.Trunk, "It is sound. It is the boughs that break.") },
                 Hint = "Nobody can stop the snow. But it need not stay where it falls.",
                 Remedies = new[]
@@ -121,7 +121,7 @@ namespace LiberSilvae
                 Reason = "The larch sends its needles away in autumn, before the well freezes. A tree without needles hardly loses any water. It sleeps through the thirsty months, and puts out new ones in spring.",
                 Met = c => c.S.standing >= Bareridge && (c.Wood.S.browned > 0 || c.Wood.Year > 0),
                 Bed = w => { On(w, Site.Ridge); w.S.day = 3 * Wood.SeasonDays; Plant(w, 0, "pine", 2, 24, 24, 24, 65); },
-                Stands = w => w.LeavesOf(Tree(w)), Unit = "needles it has in spring",
+                Stands = w => w.LeavesOf(Tree(w)), Unit = "needles left",
                 Clues = new[] { See(Sign.Leaves, "{0} needles stay out in the sun and the wind, and lose water."), See(Sign.Roots, "They could draw {0} water, if there were any to draw."), See(Sign.Frozen, "It is as hard as stone. No water comes up before spring.") },
                 Hint = "There is no way to bring up water. So who needs to be there at all?",
                 Remedies = new[]

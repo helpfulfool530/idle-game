@@ -41,6 +41,7 @@ namespace LiberSilvae
             net = Quill.Write(Leaf, Quill.Italic, 23, Quill.Ink, TextAnchor.MiddleLeft, 546, 56, 166, 28);
 
             for (int i = 0; i < days.Length; i++) days[i] = Quill.Picture(Leaf, "weather_clear", i == 0 ? 20 : 30 + i * 42, i == 0 ? 92 : 97, i == 0 ? 50 : 40, i == 0 ? 50 : 40);
+            BindFrosts();
             omen = Quill.Write(Leaf, Quill.Italic, 24, Quill.Rubric, TextAnchor.MiddleLeft, 248, 92, 150, 50);
             for (int i = 0; i < pips.Length; i++) pips[i] = Quill.Picture(Leaf, "pip_empty", 0, 0, 23, 23);
             Quill.Touch(Leaf, 380, 88, 130, 60, () => { Book.Shelf = 0; Book.Turn(Book.Ribbon.Pages); });
@@ -83,6 +84,7 @@ namespace LiberSilvae
             soil = Quill.Write(on, Quill.Roman, 24, Quill.Ink, TextAnchor.MiddleLeft, 16, BelowH - 46, 330, 34);
             water = new Gauge(on, new Color32(0x4F, 0x86, 0xC8, 255), 356, BelowH - 42, 306, 26);
             covered = Quill.Edged(Quill.Write(on, Quill.Italic, 20, Quill.Cream, TextAnchor.MiddleCenter, 356, BelowH - 43, 306, 26), 0.7f);
+            BindNights(24);
             BindNotice(25);
         }
 
@@ -145,6 +147,7 @@ namespace LiberSilvae
             Quill.Place((RectTransform)notice.transform, 34, PictureY + 12, 652, tall);
             Quill.Place((RectTransform)pores.transform, Edge + 12, PictureY + 12 + tall + 8, 214, 54);
             Quill.Place(noticeWords.rectTransform, 18, 0, 616, tall - 1);
+            ShowNights(Wood, PictureY + 12 + tall + 6);
         }
 
         void StripTall(Plant p, bool cleared)

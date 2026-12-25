@@ -18,6 +18,7 @@ namespace LiberSilvae
         public bool Ends(Wood w)
         {
             if (w.S.over || w.S.offer != 0 || w.S.years * Wood.YearDays - w.S.day == BeforeStorm) return true;
+            if (w.CanCall) return true; // each day of autumn on the high frost is a choice of its own
             var now = w.Offers();
             foreach (int thing in now) if (!had.Contains(thing)) return true;
             // What could be bought from the start is no news. But while it waits, the days hurry no further than the next season.
