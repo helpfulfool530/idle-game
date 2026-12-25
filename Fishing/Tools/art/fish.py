@@ -46,8 +46,19 @@ def level(k, folder):
     return np.asarray(im).astype(np.float32) / 255
 
 
+def grab(rgb):
+    """The fish on a studio background that is dark, though not black, and brighter below: its back is hardly lighter than what is behind it."""
+    h, w = rgb.shape[:2]; behind = np.zeros((h, w), bool); e = max(4, h // 40); behind[:e] = behind[-e:] = True; behind[:, :e] = behind[:, -e:] = True
+    for _ in range(4):
+        m = behind.astype(np.float32); s = h * 0.12; sheet = blur(rgb * m[..., None], s) / np.maximum(blur(m, s), 1e-3)[..., None]; sheet = np.where((blur(m, s) > 0.01)[..., None], sheet, rgb[behind].mean(axis=0)); d = (blur(rgb, 1.0) - sheet).max(axis=2); behind = d < 0.035
+    seed = np.full((h, w), cv2.GC_PR_BGD, np.uint8); far = cv2.morphologyEx((d > 0.05).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)); seed[filled(largest(far > 0))] = cv2.GC_PR_FGD; seed[d > 0.16] = cv2.GC_FGD; seed[:e] = seed[-e:] = cv2.GC_BGD; seed[:, :e] = seed[:, -e:] = cv2.GC_BGD
+    # What is darker than the background is the shadow of the fish. Darkness is stretched, so that the difference between a dark back and the background counts.
+    cv2.setRNGSeed(1); cv2.grabCut((np.clip(rgb, 0, 1) ** 0.5 * 255).astype(np.uint8), seed, None, np.zeros((1, 65)), np.zeros((1, 65)), 6, cv2.GC_INIT_WITH_MASK); return filled(largest((seed == cv2.GC_FGD) | (seed == cv2.GC_PR_FGD)))
+
+
 def matte(rgb, k):
     """How far each pixel differs from the background: 0 is background, 1 is surely fish."""
+    if k.get('grab'): return blur(grab(rgb).astype(np.float32), 1.2)
     dark = sum(k.get('back', [0, 0, 0])) < 300
     lo, hi = k.get('key', [0.035, 0.12])
     if dark:

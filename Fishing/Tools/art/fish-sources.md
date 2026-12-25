@@ -1,6 +1,6 @@
 # Where the fish come from
 
-Every picture here is in the public domain or CC0. The licences were read on the page of each picture at Wikimedia Commons on 23 December 2026, and where it names one, the origin is given too. Nothing is used that is only free to look at.
+Every picture here is in the public domain or CC0. The licences were read on the page of each picture at Wikimedia Commons on 23 December 2026, and where it names one, the origin is given too. Those of the four fish of the tarn were read on 25 December 2026. Nothing is used that is only free to look at.
 
 `fish.py` turns the pictures into the files in `Assets/Resources/Fish`; `fish.json` holds the tracings.
 
@@ -28,6 +28,10 @@ No free photograph shows these fish from the side with their fins spread. FLUX, 
 | cutthroat (coastal cutthroat trout) | the rainbow trout above, whose body is nearly the same, checked against the [engraving of the coastal form, U.S. Fish Commission](https://commons.wikimedia.org/wiki/File:Oncorhynchus_clarkii_clarkii.jpg), public domain | [Bonneville cutthroat, Clint Wirick, USFWS](https://commons.wikimedia.org/wiki/File:Bonneville_cutthroat_trout.png), public domain |
 | bullhead (brown bullhead) | [Painting by Duane Raver, USFWS](https://commons.wikimedia.org/wiki/File:Brown_bullhead_fish_ameiurus_nebulosus_(white_background).jpg), public domain | [Black bullhead, Sam Stukel, USFWS](https://commons.wikimedia.org/wiki/File:Black_bullhead_(49624102742).jpg), public domain |
 | carp (common carp) | [Common carp (51222524751), Sam Stukel, USFWS](https://commons.wikimedia.org/wiki/File:Common_Carp_(Cyprinus_carpio)_(2)_(51222524751)_(cropped).jpg), public domain; its folded back fin and torn tail are spread | the same |
+| brook (brook trout) | the rainbow trout above | [Brook trout, U.S. Fish and Wildlife Service](https://commons.wikimedia.org/wiki/File:Brook_trout_01_(cropped).jpg), public domain |
+| golden (California golden trout) | the rainbow trout above | [Photograph by Rayfound](https://commons.wikimedia.org/wiki/File:Goldentroutwiki.jpg), released into the public domain by its author |
+| grayling (Arctic grayling) | [Plate by A. Hoen and Co. in Evermann and Goldsborough, 1907](https://commons.wikimedia.org/wiki/File:Arctic_Grayling_Thymallus_arcticus_arcticus.jpg), public domain | [Its fin, U.S. Fish and Wildlife Service](https://commons.wikimedia.org/wiki/File:Arctic_grayling_showing_iridescent_dorsal_fin.jpg), and [the fish in the hand, Phil Coleman, USFWS](https://commons.wikimedia.org/wiki/File:ArcticGraylingUSFWS.jpg), both public domain |
+| whitefish (mountain whitefish) | [Engraving, D. S. Jordan, Fishes, 1907](https://commons.wikimedia.org/wiki/File:FMIB_51755_Rocky_Mountain_Whitefish,_Coregonus_williamsoni_Girard.jpeg), public domain | [Photograph by Woostermike](https://commons.wikimedia.org/wiki/File:Prosopium_williamsoni.jpg), released into the public domain by its author |
 
 ## Not fish
 

@@ -12,7 +12,7 @@ namespace Fishing.View
     public sealed class Wildlife
     {
         readonly Game g; readonly Queue<(string What, Task<Mould> Made)> making = new Queue<(string, Task<Mould>)>(); Animals animals; Landscape on; OspreyView osprey; DeerView doe, buck; OtterView otter; readonly List<System.Numerics.Vector2> people = new List<System.Numerics.Vector2>(); readonly Rand r = new Rand(5);
-        float callIn = 4, flapIn, wetIn, bubbleIn, told = -999; bool ran;
+        float callIn = 4, flapIn, wetIn, bubbleIn, told = -999, dripIn; bool ran; int drawn;
 
         public Wildlife(Game game)
         {
@@ -38,6 +38,7 @@ namespace Fishing.View
             if (making.Count > 0 && making.Peek().Made.IsCompleted) Finish(); if (animals == null || animals.Of != g.World || on != g.Land) { on = g.Land; animals = new Animals(g.World, Push); osprey?.Hide(); doe?.Hide(); buck?.Hide(); otter?.Hide(); }
             people.Clear(); if (!Alone) { people.Add(new System.Numerics.Vector2(g.Walker.Feet.x, g.Walker.Feet.z)); g.Company.Stand(people); } animals.Step(dt, people); float time = Time.time; Watch();
             if (osprey != null) Fly(dt, time); if (doe != null && buck != null) Walk(dt, time); if (otter != null) Swim(dt, time);
+            if (making.Count == 0 && drawn < 5) { drawn++; osprey?.Rehearse(g.Eye); doe?.Rehearse(g.Eye); buck?.Rehearse(g.Eye); otter?.Rehearse(g.Eye); }
         }
 
         System.Numerics.Vector2 Push(System.Numerics.Vector2 from, System.Numerics.Vector2 to) { var p = on.Push(new Vector3(from.X, 0, from.Y), new Vector3(to.X, 0, to.Y)); return new System.Numerics.Vector2(p.x, p.z); }
@@ -57,7 +58,7 @@ namespace Fishing.View
             var o = animals.Osprey; if (!o.Here) { osprey.Hide(); callIn = 4; return; } osprey.Show(o, dt, g.Eye, time); var at = osprey.At; var on0 = new Vector3(at.x, 0, at.z);
             if (o.Struck) { var hit = new Vector3(o.Dive.X, 0, o.Dive.Z); g.Water.Ring(hit, 2.2f); g.Plunge(hit, Large(hit)); g.Sound.Splash(hit, 1); wetIn = 0.3f; }
             else if (o.Now.Wet > 0.5f && (wetIn -= dt) < 0) { wetIn = r.Range(0.28f, 0.42f); g.Water.Ring(on0 + new Vector3(r.Range(-0.5f, 0.5f), 0, r.Range(-0.5f, 0.5f)), 0.7f); g.Spray(on0 + new Vector3(r.Range(-0.5f, 0.5f), 0, r.Range(-0.5f, 0.5f)), 14, 1.6f, Large(at)); if (Far(at) < 90) g.Sound.Flap(at, 0.5f); }
-            if (o.Now.Shake > 0.3f && dt > 0) g.Spray(at, 3, 1.2f, Large(at)); if (o.Now.Beat > 0.6f && o.Now.Wet < 0.5f && Far(at) < 30 && (flapIn -= dt) < 0) { flapIn = 0.36f; g.Sound.Flap(at, 0.25f); }
+            if (o.Now.Shake > 0.3f && (dripIn -= dt) < 0) { dripIn = 0.09f; g.Spray(at, 3, 0.9f, Mathf.Min(Large(at), 1.5f)); } if (o.Now.Beat > 0.6f && o.Now.Wet < 0.5f && Far(at) < 30 && (flapIn -= dt) < 0) { flapIn = 0.36f; g.Sound.Flap(at, 0.25f); }
             // It calls while it circles, and when it leaves with a fish.
             bool talks = o.Time < o.DiveAt - 8 || o.Lucky && o.Time > o.DiveAt + 9; if (talks && Far(at) < 150 && (callIn -= dt) < 0) { callIn = r.Range(9, 21); g.Sound.Whistle(at); }
         }

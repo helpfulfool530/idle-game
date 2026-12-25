@@ -171,11 +171,14 @@ namespace Fishing.View
         public void Set(int bone, Vector3 a, Vector3 b, Vector3 up) { bones[bone].localPosition = a; bones[bone].localRotation = Mould.Turn(b - a, up); }
         public Vector3 Rest(int bone) => rest[bone].A; public Vector3 End(int bone) => rest[bone].B; public Transform this[int bone] => bones[bone];
 
+        /// <summary>Drawn before its first visit, smaller than a grain of sand, so that the picture does not stand still when the animal appears.</summary>
+        public void Rehearse(Camera eye) { if (Thing.activeSelf) return; Thing.SetActive(true); At.position = eye.transform.position + eye.transform.forward * 2; Dress(eye, 0, 0); At.localScale = Vector3.one * 0.0005f; }
+
         bool full;
         /// <param name="missing">0 there, 1 not there: in between, grain by grain.</param>
         public void Dress(Camera eye, float missing, float damp)
         {
-            bool near = furry.Length > 1 && Vector3.Distance(eye.transform.position, At.position) < 24 * Walker.Wide / eye.fieldOfView; if (near != full) { full = near; skin.sharedMaterials = near ? furry : bare; } foreach (var m in near ? furry : bare) { m.SetFloat(gone, missing); m.SetFloat(wet, damp); }
+            At.localScale = Vector3.one; bool near = furry.Length > 1 && Vector3.Distance(eye.transform.position, At.position) < 24 * Walker.Wide / eye.fieldOfView; if (near != full) { full = near; skin.sharedMaterials = near ? furry : bare; } foreach (var m in near ? furry : bare) { m.SetFloat(gone, missing); m.SetFloat(wet, damp); }
         }
     }
 }

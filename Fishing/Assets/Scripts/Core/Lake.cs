@@ -106,6 +106,8 @@ namespace Fishing.Core
         public static float Depth(float x, float z) => Math.Max(0, -Ground(x, z));
         public static float Depth(Vector2 p) => Depth(p.X, p.Y);
 
+        /// <summary>How thick the plants of the edge stand, from 0 to 1: reeds at the lake, sedge at the tarn.</summary>
+        public static float Reeds(float x, float z) => M.Smooth(0.5f, 0.62f, M.Fractal(x * 0.07f + 15, z * 0.07f + 25, 3) + 0.14f * Bay(x, z)) * (1 - Cliff(x, z));
         /// <summary>Water plants, from 0 (bare) to 1 (a thick bed). They need light, so they stop at about 3.5 metres.</summary>
         public static float Weed(float x, float z)
         {

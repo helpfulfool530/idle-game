@@ -200,13 +200,20 @@ namespace Fishing.Core
             n.Yaw += M.Clamp(Animals.Turn(n.Yaw, (float)Math.Atan2(to.X, to.Y)), -5.5f * dt, 5.5f * dt); n.Speed += (8.2f - n.Speed) * (1 - (float)Math.Exp(-dt * 3.5f)); n.At += new Vector2((float)Math.Sin(n.Yaw), (float)Math.Cos(n.Yaw)) * n.Speed * dt; n.Does = Doing.Walk; Now = n; Here = Lake.FromShore(n.At.X, n.At.Y) < 85 && run < 25;
         }
 
+        /// <summary>Whether reeds stand between the water and whoever drinks there: nobody would see it from the lake or the dock.</summary>
+        public static bool Hidden(Vector2 edge)
+        {
+            if (Lake.High) return false; var out0 = -Vector2.Normalize(edge); var dock = Vector2.Normalize(Lake.DockStart + Lake.DockDir * Lake.DockLength - edge); float most = 0;
+            foreach (var w in new[] { out0, dock, Vector2.Normalize(out0 + dock) }) for (float s = -1; s < 7; s += 0.8f) { var p = edge + w * s; if (Lake.Ground(p.X, p.Y) > -0.8f) most = Math.Max(most, Lake.Reeds(p.X, p.Y)); } return most > 0.25f;
+        }
+
         void Make(Func<Vector2, Vector2, Vector2> push)
         {
             const float dt = Animals.Every; way.Clear(); blocked = true; var r = new Rand(visit.Seed + 9);
-            for (int tries = 0; tries < 40; tries++)
+            for (int tries = 0; tries < 90; tries++)
             {
                 // More often than not on the shore beside the dock, in sight of it; never at the cliffs.
-                float angle = r.Next() < 0.6f ? -1.35f + (r.Next() < 0.5f ? -1 : 1) * r.Range(0.42f, 0.85f) : r.Range(0, 6.283f); var edge = Lake.ShorePoint(angle); if (Lake.Cliff(edge.X, edge.Y) > 0.25f) continue; float inland = r.Range(31, 37), aside = r.Range(-0.12f, 0.12f), back = r.Range(-0.16f, 0.16f); var up = Vector2.Normalize(edge);
+                float angle = r.Next() < 0.6f ? -1.35f + (r.Next() < 0.5f ? -1 : 1) * r.Range(0.42f, 0.85f) : r.Range(0, 6.283f); var edge = Lake.ShorePoint(angle); if (Lake.Cliff(edge.X, edge.Y) > 0.25f || tries < 60 && Hidden(edge)) continue; float inland = r.Range(31, 37), aside = r.Range(-0.12f, 0.12f), back = r.Range(-0.16f, 0.16f); var up = Vector2.Normalize(edge);
                 var stand = edge + up * 0.62f; var from = Lake.ShorePoint(angle + aside); from += Vector2.Normalize(from) * inland; var home = Lake.ShorePoint(angle + back); home += Vector2.Normalize(home) * inland; if (Vector2.Distance(from, Lake.DockStart) < 24) continue;
                 way.Clear(); var at = from; float yaw = (float)Math.Atan2(edge.X - from.X, edge.Y - from.Y), speed = 0; bool stuck = false;
                 void Stay(Doing d, float seconds) { for (float t = 0; t < seconds; t += dt) { speed = Math.Max(0, speed - 1.6f * dt); at += new Vector2((float)Math.Sin(yaw), (float)Math.Cos(yaw)) * speed * dt; way.Add(new Moment { At = at, Yaw = yaw, Speed = speed, Does = d }); } }

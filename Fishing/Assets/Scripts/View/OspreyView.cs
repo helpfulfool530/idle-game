@@ -109,6 +109,7 @@ namespace Fishing.View
         public Vector3 At => body.At.position;
 
         public OspreyView(Mould m) { body = new Body("osprey", m, .006f, 0); }
+        public void Rehearse(Camera eye) => body.Rehearse(eye);
         public void Hide() { if (body.Thing.activeSelf) body.Thing.SetActive(false); fish?.Hide(); fresh = true; }
 
         public void Show(OspreyWay way, float dt, Camera eye, float time)

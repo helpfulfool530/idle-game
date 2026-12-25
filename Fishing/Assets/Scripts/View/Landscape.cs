@@ -297,8 +297,8 @@ namespace Fishing.View
             for (float x = -130; x < 130; x += 0.55f) for (float z = -95; z < 95; z += 0.55f)
             {
                 float px = x + r.Range(-0.3f, 0.3f), pz = z + r.Range(-0.3f, 0.3f), off = Lake.FromShore(px, pz), a = r.Next(), turn = r.Range(0, 360); if (off > 1.4f || off < -60 || Lake.OnDock(px, pz, 1.2f)) continue;
-                float y = Lake.Ground(px, pz), bay = Lake.Bay(px, pz); var q = Quaternion.Euler(0, turn, 0);
-                float stand = M.Smooth(0.5f, 0.62f, M.Fractal(px * 0.07f + 15, pz * 0.07f + 25, 3) + 0.14f * bay) * (1 - Lake.Cliff(px, pz)) * (1 - Mathf.Clamp01(Clearing(px, pz) * 3));
+                float y = Lake.Ground(px, pz); var q = Quaternion.Euler(0, turn, 0);
+                float stand = Lake.Reeds(px, pz) * (1 - Mathf.Clamp01(Clearing(px, pz) * 3));
                 if (!Lake.High && y > -0.7f && y < 0.12f && a < stand * 0.5f) reeds[(M.Noise(px * 0.09f + 5, pz * 0.09f + 55) + r.Range(-0.12f, 0.12f) > 0.5f ? 2 : 0) + (turn > 180 ? 1 : 0)].Add(new Vector3(px, y - 0.38f, pz), q, new Vector3(1, r.Range(0.95f, 1.4f), 1));
                 else if (y > -0.03f && y < 0.35f && a < 0.12f + stand * 0.4f && (!Lake.High || Lake.Stone(px, pz) < 0.2f)) sedges[(int)(turn * 7) % sedges.Length].Add(new Vector3(px, y - 0.03f, pz), q, Vector3.one * r.Range(0.7f, 1.2f));
                 else if (y < -0.35f && a < Lake.Weed(px, pz) * 0.55f) weed.Add(new Vector3(px, y - 0.03f, pz), q, new Vector3(1, Mathf.Min(-y * 0.85f, r.Range(0.5f, 1.5f)), 1));

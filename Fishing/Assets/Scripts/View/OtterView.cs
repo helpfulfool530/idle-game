@@ -59,6 +59,7 @@ namespace Fishing.View
         public Vector3 At { get; private set; } public int Crunches { get; private set; }
 
         public OtterView(Mould m) { body = new Body("otter", m, .008f, 4); }
+        public void Rehearse(Camera eye) => body.Rehearse(eye);
         public void Hide() { if (body.Thing.activeSelf) body.Thing.SetActive(false); fish?.Hide(); }
 
         /// <summary>The places behind the head on the way it has come, so many metres of it apart.</summary>

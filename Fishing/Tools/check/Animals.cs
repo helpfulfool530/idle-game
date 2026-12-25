@@ -21,7 +21,8 @@ static partial class Program
             Lake.Go(water); var trunks = new List<Vector3>(); var q = new Rand(4); while (trunks.Count < 900) { var p = new Vector2(q.Range(-175, 175), q.Range(-140, 140)); float off = Lake.FromShore(p.X, p.Y); if (off > 2.5f && off < 60) trunks.Add(new Vector3(p.X, 0.25f, p.Y)); }
             Vector2 Push(Vector2 a, Vector2 b) { foreach (var t in trunks) { var d = b - new Vector2(t.X, t.Z); float far = d.Length(), least = t.Y + 0.28f; if (far < least && far > 0.001f) b = new Vector2(t.X, t.Z) + d / far * least; } return Lake.Ground(b.X, b.Y) > -0.65f ? b : a; }
             var none = new List<Vector2>(); string at = water == 0 ? "lake" : "tarn"; double worst = 0; float apart = 0; int seen = 0, blocked = 0, lucky = 0;
-            float quick = 0, jerk = 0, low = 99, deepest = 99, dive = 0; int dives = 0, struck = 0; float gait = 0, wet = 99, drink = 99, dry = 0, trunk = 99, turn = 0; int drinks = 0; float shallow = 99, swim = 0, pier = 99, under = 0, over = 0; int ups = 0, downs = 0, meals = 0; string whereLow = "";
+            ulong drank = 0;
+            float quick = 0, jerk = 0, low = 99, deepest = 99, dive = 0; int dives = 0, struck = 0; float gait = 0, wet = 99, drink = 99, dry = 0, trunk = 99, turn = 0; int drinks = 0, bouts = 0, open = 0, close = 0; float shallow = 99, swim = 0, pier = 99, under = 0, over = 0; int ups = 0, downs = 0, meals = 0; string whereLow = "";
             for (int n = 0; n < 60; n++)
             {
                 var kind = (Beast)(n % 3); int seed = 3 + n + (water << 16); var a = new World(seed, 24); var b = new World(seed, 24); var one = new Animals(a, Push); var two = new Animals(b, Push); var v = one.Next(kind); a.Hours = b.Hours = v.From - 0.5 * Sky.HoursPerSecond; b.Follows = true; Vector3 was = default, speed = default; bool had = false; float yaw = 0; var watch = new Stopwatch(); bool here = false, eats = false; float time = 0;
@@ -37,7 +38,7 @@ static partial class Program
                     else if (kind == Beast.Deer)
                     {
                         var d = one.Deer; if (!d.Here) { had = false; continue; } here = true; if (f % 2 == 1) apart = Math.Max(apart, Vector2.Distance(d.Now.At, two.Deer.Now.At)); var m = d.Now; var p = new Vector3(m.At.X, 0, m.At.Y); if (had) { gait = Math.Max(gait, Vector3.Distance(p, was) * 60); turn = Math.Max(turn, Math.Abs(Animals.Turn(yaw, m.Yaw)) * 60); } was = p; yaw = m.Yaw; had = true; wet = Math.Min(wet, Lake.Ground(m.At.X, m.At.Y)); foreach (var t in trunks) trunk = Math.Min(trunk, Vector2.Distance(m.At, new Vector2(t.X, t.Z)) - t.Y);
-                        if (m.Does == DeerWay.Doing.Drink) { drinks++; var nose = m.At + new Vector2((float)Math.Sin(m.Yaw), (float)Math.Cos(m.Yaw)) * 0.86f; drink = Math.Min(drink, Lake.FromShore(nose.X, nose.Y)); dry = Math.Max(dry, Lake.FromShore(nose.X, nose.Y)); }
+                        if (m.Does == DeerWay.Doing.Drink) { if (drank != v.Seed) { drank = v.Seed; bouts++; if (!DeerWay.Hidden(m.At - Vector2.Normalize(m.At) * 0.62f)) open++; if (Vector2.Distance(m.At, Lake.DockStart + Lake.DockDir * Lake.DockLength) < 60) close++; } drinks++; var nose = m.At + new Vector2((float)Math.Sin(m.Yaw), (float)Math.Cos(m.Yaw)) * 0.86f; drink = Math.Min(drink, Lake.FromShore(nose.X, nose.Y)); dry = Math.Max(dry, Lake.FromShore(nose.X, nose.Y)); }
                     }
                     else
                     {
@@ -50,7 +51,7 @@ static partial class Program
             Lake.Go(water); Console.WriteLine($"      {at}: {seen} visits seen, {blocked} without an animal, the longest frame {worst:0.0} ms");
             Check(seen >= 54, $"{at}: nearly every visit brings its animal"); Check(apart < 0.4f, $"{at}: two computers agree within {apart:0.00} m");
             Check(quick < 24 && jerk < 75 && dives == 20 && struck == dives && deepest > 1.1f, $"{at}: the osprey flies at most {quick:0} m/s, hits the water at {dive:0} m/s, always once, never over less than {deepest:0.0} m of water, and gets a fish {lucky} times of {dives} (hardest change {jerk:0} m/s2)"); Check(low > 14, $"{at}: over the land it is at least {low:0} m above the ground, {whereLow}");
-            Check(gait < 1.4f && turn < 1.2f && wet > -0.12f && trunk > 0.12f, $"{at}: the deer walks at most {gait:0.0} m/s, turns at most {turn * 57:0} degrees a second, goes in to {-wet:0.00} m, passes trunks at {trunk:0.00} m"); Check(drinks > 0 && drink > -0.5f && dry < 0.05f, $"{at}: where it drinks its mouth is over water, {-dry:0.00} to {-drink:0.00} m from the edge");
+            Check(gait < 1.4f && turn < 1.2f && wet > -0.12f && trunk > 0.12f, $"{at}: the deer walks at most {gait:0.0} m/s, turns at most {turn * 57:0} degrees a second, goes in to {-wet:0.00} m, passes trunks at {trunk:0.00} m"); Check(drinks > 0 && drink > -0.5f && dry < 0.05f, $"{at}: where it drinks its mouth is over water, {-dry:0.00} to {-drink:0.00} m from the edge"); Check(open >= bouts * 0.9f, $"{at}: {open} of {bouts} deer drink where no reeds hide them, {close} of them within 60 m of the dock");
             Check(swim < 2.4f && shallow > 0.3f && pier > 1.6f && under > 0.3f * over && under < 2 * over && ups >= 60 && Math.Abs(ups - downs) < 25 && meals > 6, $"{at}: the otter swims at most {swim:0.0} m/s, over at least {shallow:0.0} m, {pier:0.0} m from the dock's middle, {100 * under / (under + over):0}% of the time under water, {downs / 20f:0.0} dives a visit, {meals / 20f:0.0} meals");
         }
 

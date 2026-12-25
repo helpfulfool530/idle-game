@@ -117,6 +117,7 @@ namespace Fishing.View
         public Vector3? Stepped; public Vector3? Landed; public Vector3 At { get; private set; }
 
         public DeerView(Mould m) { body = new Body("deer", m, 0.011f, 7); }
+        public void Rehearse(Camera eye) => body.Rehearse(eye);
         public void Hide() { if (body.Thing.activeSelf) body.Thing.SetActive(false); fresh = true; }
 
         static Vector3 Swing(Vector3 v, float a) => V(v.x, v.y * Mathf.Cos(a) + v.z * Mathf.Sin(a), -v.y * Mathf.Sin(a) + v.z * Mathf.Cos(a));
