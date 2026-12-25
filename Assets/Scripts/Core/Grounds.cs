@@ -48,14 +48,14 @@ namespace LiberSilvae
         }
 
         /// <summary>The rings of so many trees, among which there must be so many kinds. The greatest of each kind is counted first.</summary>
-        static int Mixed(Wood w, int trees, int kinds, int most)
+        static int Mixed(Wood w, int trees, int kinds, int most, Func<Place, bool> counts = null)
         {
             var greatest = new Dictionary<int, int>();
             var all = new List<int>();
             foreach (var p in w.S.places)
             {
                 int rings = Rings(p.tree, most);
-                if (rings == 0) continue;
+                if (rings == 0 || counts != null && !counts(p)) continue;
                 all.Add(rings);
                 greatest[p.tree.kind] = greatest.TryGetValue(p.tree.kind, out int had) ? Math.Max(had, rings) : rings;
             }
@@ -69,6 +69,21 @@ namespace LiberSilvae
             return sum;
         }
 
+        /// <summary>The rings of the best so many places side by side.</summary>
+        static int Row(Wood w, int trees, int most, Func<Place, bool> counts)
+        {
+            int best = 0;
+            for (int i = 0; i + trees <= w.S.places.Count; i++)
+            {
+                int sum = 0;
+                for (int k = i; k < i + trees; k++) sum += counts(w.S.places[k]) ? Rings(w.S.places[k].tree, most) : 0;
+                best = Math.Max(best, sum);
+            }
+            return best;
+        }
+
+        static bool Is(Place p, string kind) => p.tree.Here && p.tree.kind == Kind.Find(kind);
+
         static bool InShadow(Wood w, Place p) => w.S.places.IndexOf(p) < Wood.CliffPlaces;
 
         /// <summary>The greatest tree of one kind, and so many others.</summary>
@@ -79,6 +94,26 @@ namespace LiberSilvae
             foreach (var p in w.S.places) if (p.tree.kind == k && Rings(p.tree, most) > (its == null ? 0 : Rings(its.tree, most))) its = p;
             return (its == null ? 0 : Rings(its.tree, most)) + Best(w, others, p => p == its ? 0 : Rings(p.tree, most));
         }
+
+        public const int RichEnough = 5;
+
+        /// <summary>On the frost meadow, one tree more: the greatest that is not among the three with falling leaves.</summary>
+        static int Rest(Wood w)
+        {
+            var three = Leaders(w, 3, p => p.tree.Here && !p.tree.Kind.Evergreen);
+            return Best(w, 1, p => three.Contains(p) ? 0 : Rings(p.tree, 4));
+        }
+
+        /// <summary>The places with the greatest trees among those that count.</summary>
+        static List<Place> Leaders(Wood w, int trees, Func<Place, bool> counts)
+        {
+            var all = w.S.places.FindAll(p => counts(p));
+            all.Sort((a, b) => Rings(a.tree) != Rings(b.tree) ? Rings(b.tree) - Rings(a.tree) : w.S.places.IndexOf(a) - w.S.places.IndexOf(b));
+            return all.GetRange(0, Math.Min(trees, all.Count));
+        }
+
+        /// <summary>On the bare ridge, every tree but the greatest larch and the greatest spruce.</summary>
+        static bool Others(Wood w, Place p) => !Leaders(w, 1, q => Is(q, "larch")).Contains(p) && !Leaders(w, 1, q => Is(q, "spruce")).Contains(p);
 
         public static readonly IReadOnlyList<Goal> All = new[]
         {
@@ -102,6 +137,20 @@ namespace LiberSilvae
                 Story = "On the cliff someone has scratched a row of short lines, one for each winter, and there are sixty-one of them. Below the last one stands a letter A. Brother Anselm was silent when he heard of it." },
             new Goal { Name = "The Hollow", Site = Site.Giant, Years = 4, Land = "One very old beech stands in the middle, and shades everything around it.", Words = "three trees of four rings of thine own, one of them a beech", Count = w => (With(w, "beech", 2, 4), 12),
                 Story = "Brother Anselm let himself be carried down on a chair. “Sixty-one winters ago I picked up a seed here,” he said, “and I never dared to sow it, in case it failed. Then thou camest, and wast not afraid.”" },
+
+            new Goal { Name = "The Raked Heath", Site = Site.Raked, Years = 3, Land = "The soil can feed only a few leaves in each place. In autumn all that falls is raked up and carried away.", Words = "five trees of four rings, each on soil of five rich parts", Count = w => (Best(w, 5, p => p.rich >= RichEnough ? Rings(p.tree, 4) : 0), 20),
+                Story = "In autumn the reeve came with twelve men and twelve rakes, as every year. He took up a handful of the black soil under the trees, smelled it, and put it in his pocket. Then he sent the men home." },
+            new Goal { Name = "The Drifting Sand", Site = Site.Drift, Years = 3, Land = "Seeds cost three times as much here. The wind blows fallen leaves away, and each spring takes a rich part of soil wherever nothing covers it.", Words = "five trees side by side, each of four rings, on soil of three rich parts", Count = w => (Row(w, 5, 4, p => p.rich >= 3), 20),
+                Story = "The baker of the village sent a loaf up to the abbey, with greetings from his whole street. It was the first loaf in living memory that did not crunch between the teeth." },
+            new Goal { Name = "The Needle Bed", Site = Site.Needles, Years = 3, Land = "The food of forty years lies locked in old needles, six parts in each place.", Words = "seven trees of four rings, of five kinds, all joined to the threads", Count = w => (Mixed(w, 7, 5, 4, p => p.threads), 28),
+                Story = "A letter lay in Brother Anselm's old herbal. It was from the village, sixty years old, and it asked him to come home. He had never answered it. “I will answer it now,” he said, and dictated the whole afternoon." },
+
+            new Goal { Name = "The Frost Meadow", Site = Site.Meadow, Years = 3, Land = "The light is strong up here. Broad leaves hang until thou callest them in, or until the frost takes them. In winter the ground is frozen.", Words = "four trees of four rings, three of them with leaves that fall", Count = w => (Best(w, 3, p => p.tree.Here && !p.tree.Kind.Evergreen ? Rings(p.tree, 4) : 0) + Rest(w), 16),
+                Story = "The meadow was red and gold for nine days, and people walked up from three villages to see it. Brother Anselm had his bed moved to the window. He said that he had never had time for it before." },
+            new Goal { Name = "The Snow Saddle", Site = Site.Saddle, Years = 4, Land = "Frost, as on the meadow. And each winter, snow breaks boughs of every tree that keeps its needles.", Words = "five trees of four rings, two of them spruces", Count = w => (Best(w, 2, p => Is(p, "spruce") ? Rings(p.tree, 4) : 0) + Best(w, 3, p => Is(p, "spruce") ? 0 : Rings(p.tree, 4)), 20),
+                Story = "A carter was caught by the snow on the pass, and lived, because he had crept in under the lowest boughs of a spruce. It was dry there, he said, and almost warm, and somebody had been there before him. It was a hare." },
+            new Goal { Name = "The Bare Ridge", Site = Site.Ridge, Years = 3, Land = "Frost, as on the meadow. And each winter, needles without a coat of wax dry out and fall.", Words = "five trees of four rings, among them a larch and a spruce", Count = w => (Best(w, 1, p => Is(p, "larch") ? Rings(p.tree, 4) : 0) + Best(w, 1, p => Is(p, "spruce") ? Rings(p.tree, 4) : 0) + Best(w, 3, p => Others(w, p) ? Rings(p.tree, 4) : 0), 20),
+                Story = "From up here one sees all fifteen woods at once. The novice drew them on the back of a letter, and carried it down through the first snow, to show it to Brother Anselm before the evening." },
         };
     }
 
@@ -117,7 +166,7 @@ namespace LiberSilvae
         public string Opens, Ends;
 
         /// <summary>Chapters that can be played.</summary>
-        public const int Written = 3;
+        public const int Written = 5;
 
         public static readonly IReadOnlyList<Chapter> All = new[]
         {
@@ -131,8 +180,14 @@ namespace LiberSilvae
                 Opens = "Down here the forest was never cut. The trees are so old that nobody has named them, and it is dark at noon. Wherever one of them stands, nothing else gets enough light to grow.\n\n"
                     + "“Then how does a forest have children?” asks the novice. Brother Anselm smiles. “Go and see.”",
                 Ends = "So that is where the first seed came from. Brother Anselm sleeps now for most of the day, and the novice writes the book alone. On the map there are five places left without any colour." },
-            new Chapter { Name = "The Poor Sand", Land = new[] { 0.06f, 0.49f, 0.48f, 0.70f } },
-            new Chapter { Name = "The High Frost", Land = new[] { 0.06f, 0.01f, 0.45f, 0.28f } },
+            new Chapter { Name = "The Poor Sand", Heading = "The Fourth Chapter", Art = "wood_sand", Land = new[] { 0.06f, 0.49f, 0.48f, 0.70f },
+                Opens = "Between the abbey and the village lies a stretch of bare sand. A forest stood there too. Nobody cut it down. But every autumn, for three hundred years, the village raked up all its leaves, as beds for the cows, and carried them away.\n\n"
+                    + "“I was a boy in that village,” says Brother Anselm. “I had a rake of my own. I was very proud of it.”",
+                Ends = "The rakes hang in the barn now, and the village has asked for seedlings. Brother Anselm has had an answer to his letter. It came with a small wooden rake, just long enough for a child, and he keeps it beside his bed. Above the woods, the first snow lies on the mountains." },
+            new Chapter { Name = "The High Frost", Heading = "The Fifth Chapter", Art = "wood_frost", Land = new[] { 0.06f, 0.01f, 0.45f, 0.28f },
+                Opens = "The path up to the mountains is steep, and Brother Anselm will not see it again. He is ninety, and his hands are cold even in the sun.\n\n"
+                    + "“Go up there in autumn,” he tells the novice, “and watch the trees when the first frost is coming. They cannot keep everything. See what they save first. I should like to know whether I have done it right.”",
+                Ends = "Brother Anselm died in the night of the first snow. On his table lay everything he knew about trees, written out fair, ninety-one pages of it, and on top a note for the novice. “I have called my leaves in,” it said. “It was time, and nothing is lost. The last page is about the inside of a leaf. I never got further than the door.”" },
             new Chapter { Name = "Inside the Leaf", Land = new[] { 0.58f, 0.50f, 0.94f, 0.73f } },
             new Chapter { Name = "The Living Wood", Land = new[] { 0.58f, 0.32f, 0.94f, 0.50f } },
             new Chapter { Name = "Old Growth", Land = new[] { 0.50f, 0.02f, 0.95f, 0.32f } },

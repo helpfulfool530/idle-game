@@ -9,11 +9,13 @@ namespace LiberSilvae
         Roots, Lack, Branches, Rings, Prune, Company, Soil,
         Pores, Cover, Deep, Juniper, Wax, Nurse,
         Beneath, Shade, Lean, Gap, Raise, Beech,
+        Food, Alder, Threads, Aspen, Mull, Purse,
+        Fall, Store, Spruce, Signs, Larch, Buds,
         Friends
     }
 
     /// <summary>What can be seen of a bed in the trial garden before anything is tried.</summary>
-    public enum Sign { Light, Leaves, Branches, Trunk, Roots, Soil, Burnt, Rich, Kind, Thirst, Dries, Deep, Skin, Floor, Beside }
+    public enum Sign { Light, Leaves, Branches, Trunk, Roots, Soil, Burnt, Rich, Kind, Thirst, Dries, Deep, Skin, Floor, Beside, Fed, Air, Threads, Sand, Needles, Store, Night, Snow, Frozen }
 
     /// <summary>One line of what the bed shows. {0} stands for what is counted there.</summary>
     public sealed class Clue
@@ -65,6 +67,9 @@ namespace LiberSilvae
         public int Right = 1;
         /// <summary>What is weighed in the garden, when it is not the sugar of the whole bed.</summary>
         public Func<Wood, int> Weighs = w => w.MadeToday - w.BurntToday;
+        /// <summary>What is counted at the end instead, when the riddle is not about sugar, and what to call it.</summary>
+        public Func<Wood, int> Stands;
+        public string Unit = "sugar";
         /// <summary>What is weighed, in words, and the plant that the beds are about: beneath the first tree, or the first tree itself.</summary>
         public string Of = "Each bed";
         public bool Small;
@@ -270,7 +275,7 @@ namespace LiberSilvae
     public sealed partial class Discovery
     {
         /// <summary>Every riddle, in the order in which the chapters set them.</summary>
-        public static IReadOnlyList<Discovery> All => all ?? (all = Join(Seed(), Hill(), Valley()));
+        public static IReadOnlyList<Discovery> All => all ?? (all = Join(Seed(), Hill(), Valley(), Sand(), Frost()));
         static Discovery[] all;
         static int[] firsts;
 
@@ -336,7 +341,8 @@ namespace LiberSilvae
         public void Again()
         {
             Changed = Bed(); Left = Bed();
-            ChangedSugar = LeftSugar = Day = 0;
+            Day = 0;
+            ChangedSugar = LeftSugar = Of.Stands?.Invoke(Left) ?? 0;
             Tried = -1;
             before = Bed();
             before.Day();
@@ -371,6 +377,9 @@ namespace LiberSilvae
                 case Sign.Deep: return bed.S.deep;
                 case Sign.Skin: return bed.SkinOf(q);
                 case Sign.Beside: return before.Ground[1];
+                case Sign.Fed: return bed.FedAt(0);
+                case Sign.Needles: return p.needles;
+                case Sign.Store: return Math.Min(q.store, bed.LeavesOf(q));
                 default: return 0;
             }
         }
@@ -380,6 +389,7 @@ namespace LiberSilvae
             if (Tried >= 0) return;
             Tried = remedy;
             Of.Remedies[remedy].Do(Changed);
+            if (Of.Stands != null) ChangedSugar = Of.Stands(Changed);
         }
 
         public void Pass()
@@ -387,8 +397,8 @@ namespace LiberSilvae
             if (Tried < 0 || Over) return;
             Changed.Day();
             Left.Day();
-            ChangedSugar += Of.Weighs(Changed);
-            LeftSugar += Of.Weighs(Left);
+            ChangedSugar = Of.Stands?.Invoke(Changed) ?? ChangedSugar + Of.Weighs(Changed);
+            LeftSugar = Of.Stands?.Invoke(Left) ?? LeftSugar + Of.Weighs(Left);
             Day++;
         }
     }

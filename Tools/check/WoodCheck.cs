@@ -27,7 +27,7 @@ static class WoodCheck
         var rng = new Random(seed);
         var g = new Game();
         double t = 0;
-        while (c.S.standing < Goal.All.Count && c.S.woods < 90)
+        while (c.S.standing < Goal.All.Count && c.S.woods < 200)
         {
             c.Begin(9000 + 100 * seed + c.S.woods);
             var w = c.Wood;
@@ -88,7 +88,7 @@ static class WoodCheck
     }
 
     /// <summary>As many trees as each goal seems to ask for, and one to spare.</summary>
-    static readonly int[] Aims = { 2, 3, 3, 4, 4, 4, 4, 4, 4 }, Wants = { 2, 3, 5, 5, 5, 5, 3, 4, 4 };
+    static readonly int[] Aims = { 2, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 }, Wants = { 2, 3, 5, 5, 5, 5, 3, 4, 4, 5, 5, 7, 4, 5, 5 };
 
     static bool Press(Codex c, Random rng)
     {
@@ -104,6 +104,12 @@ static class WoodCheck
             var kinds = Enumerable.Range(0, Kind.All.Count).Where(k => c.Knows(k) && !Kind.All[k].UnderOnly).ToList();
             if (c.S.standing < 3) kinds.Reverse();
             else kinds = kinds.OrderBy(k => trees.Count(i => w.S.places[i].tree.kind == k && !w.S.places[i].tree.old) + rng.NextDouble()).ToList();
+            // Some grounds ask for certain kinds by name.
+            int Stand(string kind) => trees.Count(i => w.S.places[i].tree.kind == Kind.Find(kind) && !w.S.places[i].tree.old);
+            void First(string kind, int many) { int k = Kind.Find(kind); if (kinds.Remove(k) && Stand(kind) < many) kinds.Insert(0, k); }
+            if (w.Site == Site.Saddle) First("spruce", 2);
+            if (w.Site == Site.Ridge) { First("larch", 1); First("spruce", 1); }
+            if (w.Site == Site.Meadow && trees.Count(i => w.S.places[i].tree.Kind.Evergreen) > 0) kinds.RemoveAll(k => Kind.All[k].Evergreen);
             for (int i = 0; i < w.S.places.Count; i++)
                 foreach (int k in kinds)
                 {
@@ -168,7 +174,7 @@ static class WoodCheck
             if (dry && w.CanPour && Now(0.5)) w.Pour(i);
             if (w.CanTap(i, false) && (dry || w.Site == Site.Rock) && Now(0.3)) w.Tap(i, false);
             if (w.CanWax(i, false) && w.SkinOf(p) >= 4 && Now(0.2)) w.Wax(i, false);
-            if (w.Dry && c.Can(Power.Cover) && c.Can(Power.Prune))
+            if ((w.Dry || w.Site == Site.Drift && place.rich > 0 && !place.under.Here && w.Season != Season.Summer) && c.Can(Power.Cover) && c.Can(Power.Prune))
             {
                 if (!w.S.toGround && place.cover == 0 && Now(0.5)) w.S.toGround = true;
                 var most = new[] { Part.Leaves, Part.Branches, Part.Roots }.OrderByDescending(x => p.size[(int)x]).First();
@@ -180,7 +186,20 @@ static class WoodCheck
             if (place.under.Here && w.Raises(p, Part.Branches) && w.UnderDeeds[i].Light < 10 && w.CanPrune(i, false, Part.Branches) && Now(0.1)) w.Prune(i, false, Part.Branches);
             if (p.old && w.Year >= 3 && w.DayOfSeason == 0 && Now(0.15)) w.Fell(i, false);
             if (w.Steward && !p.tended && Now(0.3)) w.Tend(i, false);
+            if (w.Hungry && w.TreeDeeds[i].Short == Short.Food)
+            {
+                if (w.CanJoin(i, false) && Now(0.3)) w.Join(i, false);
+                else if (w.CanFeed(i) && Now(0.4)) w.Feed(i);
+            }
+            // The goals of the poor sand ask for rich soil, and for threads.
+            if (w.Site == Site.Raked && p.Rings > 2 && !p.old && place.rich < Goal.RichEnough && w.CanFeed(i) && Now(0.3)) w.Feed(i);
+            if (w.Site == Site.Drift && p.Rings > 1 && !p.old && place.rich < 3 && w.CanFeed(i) && Now(0.3)) w.Feed(i);
+            if (w.Site == Site.Needles && p.Rings > 2 && !p.old && w.CanJoin(i, false) && Now(0.4)) w.Join(i, false);
+            if (w.CanStore(i, false) && (w.Season == Season.Winter || w.TreeDeeds[i].Short == Short.Store) && Now(0.5)) w.Store(i, false);
+            if (w.Site == Site.Ridge && w.Season == Season.Winter && p.Kind.Evergreen && w.CanWax(i, false) && Now(0.5)) w.Wax(i, false);
         }
+        // Calls the leaves in when frost is near: by the signs, or by a feeling.
+        if (w.CanCall && Now(c.Can(Power.Signs) ? w.FrostOn(w.S.day) ? 0.9 : 0 : w.DayOfSeason >= 2 ? 0.5 : 0.1)) w.Call();
         return took;
     }
 

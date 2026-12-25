@@ -14,7 +14,7 @@ namespace LiberSilvae
         Leaf(string id, string name, string words, int needs, params int[] prices) { Id = id; Name = name; Words = words; Needs = needs; Prices = prices; }
 
         public const int Seedbag = 0, Dew = 1, Green = 2, Peace = 3, Saw = 4, Glade = 5, Survivor = 6, Cards = 7,
-            Barrel = 8, Wary = 9, Almanac = 10, Redraw = 11, Steward = 12, Hurdle = 13, Cart = 14, Memory = 15;
+            Barrel = 8, Wary = 9, Almanac = 10, Redraw = 11, Steward = 12, Hurdle = 13, Cart = 14, Memory = 15, Barrow = 16, Threads = 17, Cellar = 18, Straw = 19;
         public const int BagHolds = 25, DewGives = 2, HurdleDays = 20;
 
         public static readonly IReadOnlyList<Leaf> All = new[]
@@ -35,6 +35,10 @@ namespace LiberSilvae
             new Leaf("hurdle", "The First Litter", $"The ground of a new wood is covered for its first {HurdleDays} days.", 5, 55),
             new Leaf("cart", "The Woodman's Cart", $"A felled tree brings {Wood.CartPays} sugar for each of its rings.", 4, 40),
             new Leaf("memory", "A Long Memory", "The tree that lives on in the next wood keeps all its gifts.", 6, 80),
+            new Leaf("barrow", "The Abbey's Barrow", "The first barrow of leaf mould in each year costs nothing.", 10, 70),
+            new Leaf("threads", "Old Threads", "In a new wood, the three places in the middle are joined to the threads.", 11, 90),
+            new Leaf("cellar", "A Deeper Cellar", "On the high frost, a third of every store is safe from frost. Trees whose leaves were called in time fill it to the brim.", 13, 90),
+            new Leaf("straw", "Straw Around the Stem", "Once in each year, a night of frost does no harm.", 14, 110),
         };
     }
 
@@ -60,7 +64,7 @@ namespace LiberSilvae
         /// <summary>Whether the player has let the days hurry by at least once, and whether the sound is off.</summary>
         public bool skipped, mute;
         /// <summary>How many chapters have been opened, how often this ground has been tried, and the way taken where a riddle had two answers, counted from one.</summary>
-        public int told, tries, siege, race;
+        public int told, tries, siege, race, purse, buds;
     }
 
     /// <summary>What passes from one wood to the next: black earth, what has been found out, the woods that stand, and lasting help.</summary>
@@ -94,6 +98,10 @@ namespace LiberSilvae
                 case "rowan": return Can(Power.Nurse);
                 case "hazel": return Can(Power.Beneath);
                 case "beech": return Can(Power.Beech);
+                case "alder": return Can(Power.Alder);
+                case "aspen": return Can(Power.Aspen);
+                case "spruce": return Can(Power.Spruce);
+                case "larch": return Can(Power.Larch);
                 default: return false;
             }
         }
@@ -110,11 +118,22 @@ namespace LiberSilvae
             w.Wary = Times(Leaf.Wary) > 0;
             w.Steward = Times(Leaf.Steward) > 0;
             w.Cart = Times(Leaf.Cart) > 0;
+            w.Barrow = Times(Leaf.Barrow) > 0;
+            w.Cellar = Times(Leaf.Cellar) > 0;
+            w.Straw = Times(Leaf.Straw) > 0;
             w.Portents = 2 + Times(Leaf.Almanac);
             w.Redraws = Times(Leaf.Redraw);
+            Choose(w);
+            Wood = w;
+        }
+
+        /// <summary>The ways that the player took where a riddle had two right answers.</summary>
+        void Choose(Wood w)
+        {
             w.Siege = S.siege - 1;
             w.Race = S.race - 1;
-            Wood = w;
+            w.Purse = S.purse - 1;
+            w.Buds = S.buds - 1;
         }
 
         /// <summary>What must grow on the ground that is being sown now, or null when every wood of the chapter stands.</summary>
@@ -137,7 +156,9 @@ namespace LiberSilvae
             w.S.sugar += Leaf.BagHolds * Times(Leaf.Seedbag);
             int fallen = ground == null || S.standing < Goal.PerChapter ? 0 : Math.Min(S.tries, MostFallen);
             w.S.sugar += FallenGives * fallen;
-            if (Can(Power.Soil)) foreach (var p in w.S.places) p.rich = Math.Min(Wood.Richest, RichFrom + fallen);
+            if (Can(Power.Soil)) foreach (var p in w.S.places) p.rich = Math.Min(Wood.Richest, (w.Hungry ? 0 : RichFrom) + fallen);
+            if (w.Site == Site.Needles) foreach (var p in w.S.places) p.needles = Wood.NeedlesLock;
+            if (Times(Leaf.Threads) > 0) for (int i = Wood.Places / 2 - 1; i <= Wood.Places / 2 + 1; i++) w.S.places[i].threads = true;
             if (Times(Leaf.Hurdle) > 0) foreach (var p in w.S.places) p.cover = Leaf.HurdleDays;
             Take(w);
             if (Times(Leaf.Survivor) > 0 && S.survivor >= 0) w.Plant(S.survivor, Times(Leaf.Memory) > 0 ? S.survivorGifts : null);
@@ -194,9 +215,11 @@ namespace LiberSilvae
             if (!trial.Found) { S.wrong++; return false; }
             if (trial.Of.Power == Power.Juniper) S.siege = trial.Tried + 1;
             if (trial.Of.Power == Power.Beech) S.race = trial.Tried + 1;
+            if (trial.Of.Power == Power.Purse) S.purse = trial.Tried + 1;
+            if (trial.Of.Power == Power.Buds) S.buds = trial.Tried + 1;
             S.found++;
             S.riddle = false;
-            if (S.growing) { Wood.Siege = S.siege - 1; Wood.Race = S.race - 1; }
+            if (S.growing) Choose(Wood);
             if (S.growing) Wood.S.vain = false;
             return true;
         }

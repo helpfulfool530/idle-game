@@ -8,7 +8,7 @@ namespace LiberSilvae
     /// <summary>What the almanac says of a year.</summary>
     public enum Omen { Fair, Dry, Wet, Mild, Late }
     /// <summary>What a plant was short of today.</summary>
-    public enum Short { Nothing, Light, Water, Leaves, Branches, Roots, Trunk, Air, Shelter }
+    public enum Short { Nothing, Light, Water, Leaves, Branches, Roots, Trunk, Air, Shelter, Food, Store, Frost }
 
     [Serializable]
     public class Plant
@@ -29,6 +29,10 @@ namespace LiberSilvae
         public int lean, raised;
         /// <summary>Until this day it grows for half the sugar, because the tree above it has fallen.</summary>
         public int eager;
+        /// <summary>On the high frost: how many of its leaves its store can open in spring, and the day until which it has none because the frost took them.</summary>
+        public int store = SeedStore, bare;
+        /// <summary>A seed brings a full store of its own.</summary>
+        public const int SeedStore = 99;
         /// <summary>It stood here before the player came. And whether the steward grows it.</summary>
         public bool old, tended;
 
@@ -46,7 +50,7 @@ namespace LiberSilvae
         public void Copy(Plant p)
         {
             kind = p.kind; age = p.age; water = p.water; laid = p.laid; cut = p.cut;
-            tap = p.tap; wax = p.wax; shade = p.shade; lean = p.lean; raised = p.raised; eager = p.eager; old = p.old; tended = p.tended;
+            tap = p.tap; wax = p.wax; shade = p.shade; lean = p.lean; raised = p.raised; eager = p.eager; store = p.store; bare = p.bare; old = p.old; tended = p.tended;
             parts = (int[])p.parts.Clone(); size = (int[])p.size.Clone(); boons = new List<int>(p.boons);
         }
     }
@@ -61,10 +65,13 @@ namespace LiberSilvae
         public int water = 40, rich, logs;
         /// <summary>Days for which leaves and cut boughs still cover the ground.</summary>
         public int cover;
+        /// <summary>Whether its roots are joined to the fungus threads, and food that is locked in old needles.</summary>
+        public bool threads;
+        public int needles;
     }
 
     /// <summary>What a piece of ground is like. Each asks for another kind of wood. There are three for each chapter.</summary>
-    public enum Site { Glade, Stony, Windy, Slope, Rock, Drought, Roof, Cleft, Giant }
+    public enum Site { Glade, Stony, Windy, Slope, Rock, Drought, Roof, Cleft, Giant, Raked, Drift, Needles, Meadow, Saddle, Ridge }
 
     /// <summary>What one plant did today, for the picture to show.</summary>
     [Serializable]
@@ -77,6 +84,8 @@ namespace LiberSilvae
         /// <summary>Whether it kept its pores narrow, and the water that was lost through the skin of its leaves.</summary>
         public bool Narrow;
         public int Skin;
+        /// <summary>On hungry soil: leaves that the soil can feed.</summary>
+        public int Fed;
     }
 
     [Serializable]
@@ -103,6 +112,10 @@ namespace LiberSilvae
         public int portent;
         /// <summary>The season in which the rain barrel was last emptied, counted from one, and how often a hand of gifts has been sent back.</summary>
         public int barrel, redrawn;
+        /// <summary>Barrows of leaf mould brought so far, and the year of the last one that cost nothing, counted from one.</summary>
+        public int barrows, freeBarrow;
+        /// <summary>The year in which the leaves were called in before the frost, and the year in which straw kept a frost away, counted from one. And how often frost, snow or a frozen winter has done harm.</summary>
+        public int called, callDay, straw, frosted, snowed, browned;
         /// <summary>A choice that waits: 0 none, 1 a boon for the plant at (offerPlace, offerUnder), 2 a friend, 3 a portent.</summary>
         public int offer, offerPlace;
         public bool offerUnder;
@@ -119,7 +132,7 @@ namespace LiberSilvae
     {
         public const int SeasonDays = 5, YearDays = 4 * SeasonDays;
         /// <summary>Water that the soil of each ground can hold.</summary>
-        static readonly int[] Holds = { BaseHold, 45, BaseHold, 50, 30, 60, 90, 80, 90 };
+        static readonly int[] Holds = { BaseHold, 45, BaseHold, 50, 30, 60, 90, 80, 90, 55, 45, 60, 80, 80, 65 };
         public const int BaseHold = 80, RichHold = 8, Richest = 8, MostLiving = 24, MostRings = 5;
         /// <summary>Water that a trunk can carry up in a day, by its rings. Leaves beyond that wilt, however wet the soil is.</summary>
         static readonly int[] Pipes = { 9, 15, 23, 32, 42, 54 };
@@ -132,22 +145,30 @@ namespace LiberSilvae
         public int MoreSugar, MoreDew, Choices = 3;
         public bool CheapClearing;
         /// <summary>More lasting help: leaves that mind their own pores, a barrel of rain for each season, a steward, a cart that sells felled trees, and hands of gifts that can be sent back in each wood.</summary>
-        public bool Wary, Barrel, Steward, Cart;
+        public bool Wary, Barrel, Steward, Cart, Barrow, Cellar, Straw;
         public int Redraws, Portents = 2;
         /// <summary>The way the player took where a riddle had two right answers, or -1: through a drought, pine's or juniper's, and into a gap, birch's or beech's.</summary>
         public int Siege = -1, Race = -1;
+        /// <summary>The same for food on hungry soil, by fine roots or by well paid threads, and for opening in spring, early or late.</summary>
+        public int Purse = -1, Buds = -1;
         public Func<int, bool> Known = k => k == 0;
         /// <summary>What the player has found out how to do.</summary>
         public Func<Power, bool> Can = p => true;
         /// <summary>For a trial: the same sky every day, whatever the almanac says.</summary>
         public Sky? Always;
+        /// <summary>For a trial: the only night of frost.</summary>
+        public int FrostNight = -1;
         /// <summary>A season that does not end, for the trial garden, whose days are more than a season has.</summary>
         public Season? Held;
         public Site Site => (Site)S.site;
         /// <summary>The thirsty hill: the sun dries bare ground, and on hot days leaves lose twice the water.</summary>
         public bool Dry => Site >= Site.Slope && Site <= Site.Drought;
         /// <summary>The dark valley: few rays come down, and the old trees on wild ground take light from the places beside them.</summary>
-        public bool Dark => Site >= Site.Roof;
+        public bool Dark => Site >= Site.Roof && Site <= Site.Giant;
+        /// <summary>The poor sand: the soil can feed only so many leaves, and the others stay pale.</summary>
+        public bool Hungry => Site >= Site.Raked && Site <= Site.Needles;
+        /// <summary>The high frost: leaves hang until they are called in or the frost takes them, spring opens only what was stored, and in winter the ground is frozen.</summary>
+        public bool Cold => Site >= Site.Meadow;
         bool Fated(int portent) => S.portent == portent + 1;
 
         public Deed[] TreeDeeds => S.treeDeeds;
@@ -161,6 +182,9 @@ namespace LiberSilvae
         /// <summary>The most water that the sun took from one place today, and that went out through the skin of one tree's leaves.</summary>
         public int Dried { get; private set; }
         public int Skin { get; private set; }
+        /// <summary>Whether frost took leaves last night, or snow broke boughs.</summary>
+        public bool Froze { get; private set; }
+        public bool Snapped { get; private set; }
 
         public Wood(WoodState s) { S = s; Fit(); }
 
@@ -192,7 +216,7 @@ namespace LiberSilvae
         public Season Season => Held ?? (Season)(DayOfYear / SeasonDays);
         public int DayOfSeason => DayOfYear % SeasonDays;
         /// <summary>Broad leaves are not yet open on the first two days of spring, or four when the frost stays late.</summary>
-        public bool EarlySpring => Season == Season.Spring && DayOfSeason < (Omen == Omen.Late ? 4 : 2);
+        public bool EarlySpring => Season == Season.Spring && (Held.HasValue ? S.day : DayOfSeason) < (Omen == Omen.Late ? 4 : 2);
         public Sky Now => Always ?? SkyOn(S.day);
         public Omen Omen => OmenOf(Year);
         /// <summary>The first two years are fair, so that a new wood can take hold.</summary>
@@ -205,6 +229,7 @@ namespace LiberSilvae
         public Sky SkyOn(int day)
         {
             int roll = Roll(day, 1, 100);
+            if (Cold && FrostOn(day)) return Sky.Clear; // the coldest nights are the clear ones
             var omen = OmenOf(day / YearDays);
             if (omen == Omen.Dry) roll = Math.Min(99, roll + 22);
             if (omen == Omen.Wet) roll = Math.Max(0, roll - 22);
@@ -251,7 +276,7 @@ namespace LiberSilvae
         /// <summary>Sugar it burns each day to stay alive. A tree without leaves sleeps.</summary>
         public int BurnOf(Plant p)
         {
-            if (!p.Here || p.Has(Boon.SlowHeart) || !InLeaf(p)) return 0;
+            if (!p.Here || p.Has(Boon.SlowHeart) || !InLeaf(p) || Frozen) return 0;
             int burn = ((p.shade ? LeavesOf(p) / 2 : LeavesOf(p)) + BranchesOf(p) + RootsOf(p)) / (p.Kind.Frugal ? 18 : 9);
             return Math.Max(0, burn - (p.age > Kind.Sapling && Friendly(Friend.Woodpecker) ? 1 : 0));
         }
@@ -263,11 +288,21 @@ namespace LiberSilvae
 
         public bool InLeaf(Plant p)
         {
+            if (p.bare > S.day) return false;
             if (p.Kind.Evergreen) return true;
             if (Season == Season.Winter) return false;
+            if (Cold)
+            {
+                if (Season == Season.Autumn) return !Called || S.day == S.callDay;
+                if (Buds == 0) return true;
+            }
             if (p.Has(Boon.EarlyLeaves) || p.Kind.Nature == Nature.EarlyLeaf && Season == Season.Spring) return true;
             return !EarlySpring && !(Season == Season.Autumn && DayOfSeason >= 3);
         }
+
+        /// <summary>Leaves that are open today. On the high frost, spring opens only those that the store can pay for, and a few more each day from what the open ones earn.</summary>
+        public int OpenOf(Plant p) => !p.Here || !InLeaf(p) ? 0 : StoreBound(p) ? Math.Min(LeavesOf(p), p.store) : LeavesOf(p);
+        bool StoreBound(Plant p) => Cold && Season < Season.Autumn && !p.Kind.Evergreen && p.Kind.Nature != Nature.Golden;
 
         /// <summary>The most a grown tree can take from above each lower neighbour.</summary>
         int OverhangOf(Plant p) => !p.Here || p.age < Kind.Mature || !InLeaf(p) ? 0
@@ -278,14 +313,16 @@ namespace LiberSilvae
 
         // ---------- a day ----------
 
-        public int Rays(Sky sky) => Math.Max(1, SunBySeason[(int)Season] + (Omen == Omen.Mild && Season == Season.Winter ? 8 : 0) + (sky == Sky.Cloud ? -6 : sky == Sky.Rain ? -8 : sky == Sky.Heat ? 4 : 0)
+        public int Rays(Sky sky) => Math.Max(1, SunBySeason[(int)Season] + (!Cold ? 0 : Season != Season.Autumn ? ThinAir : ThinAir - DaysShorten * (Held.HasValue ? 0 : DayOfSeason)) + (Omen == Omen.Mild && Season == Season.Winter ? 8 : 0) + (sky == Sky.Cloud ? -6 : sky == Sky.Rain ? -8 : sky == Sky.Heat ? 4 : 0)
             + (Dark ? -6 : 0) + (Fated(Portent.BrightYears) ? 4 : Fated(Portent.WetYears) ? -3 : 0));
         /// <summary>In the cleft, the shadow of the cliff lies on the places at the left.</summary>
         public int RaysAt(int place, Sky sky) => Math.Max(1, Rays(sky) - (Site == Site.Cleft && place < CliffPlaces ? CliffTakes : 0));
+        /// <summary>High up the air is thin and clear, and lets more light through. But each day of autumn is shorter there than the last.</summary>
+        public const int ThinAir = 10, DaysShorten = 5;
         public const int CliffTakes = 10, CliffPlaces = 3, WildTakes = 7;
 
         /// <summary>Water that each place gathers in a day without rain.</summary>
-        public int Dew => 9 + MoreDew + (Fated(Portent.WetYears) ? 6 : Fated(Portent.BrightYears) ? -3 : 0);
+        public int Dew => 9 + MoreDew + (Fated(Portent.WetYears) ? 6 : Fated(Portent.BrightYears) || Fated(Portent.MushroomYear) ? -3 : 0);
         /// <summary>What the sun takes from bare ground at the end of a day, and what heat takes from any.</summary>
         public const int SunDries = 6, HeatDries = 8;
         int DriesFrom(Place p, Sky sky) => p.cover > 0 ? 0 : (Dry && Season != Season.Winter ? SunDries : 0) + (sky == Sky.Heat ? HeatDries : 0);
@@ -311,6 +348,7 @@ namespace LiberSilvae
             var sky = Now;
             MadeToday = BurntToday = Dried = Skin = 0;
             Limb = -1;
+            Froze = Snapped = false;
             if (sky == Sky.Rain) S.deep = Math.Min(MostDeep, S.deep + Seeps);
 
             for (int i = 0; i < n; i++)
@@ -330,7 +368,7 @@ namespace LiberSilvae
             foreach (int i in order)
             {
                 var big = S.places[i].tree;
-                int spare = Math.Min(LeavesOf(big), BranchesOf(big)) - Math.Max(0, Sun[i] - Overhung[i] - LetsOf(big));
+                int spare = Math.Min(OpenOf(big), BranchesOf(big)) - Math.Max(0, Sun[i] - Overhung[i] - LetsOf(big));
                 foreach (int j in Next(i))
                 {
                     if (spare <= 0) break;
@@ -347,17 +385,20 @@ namespace LiberSilvae
                 TreeDeeds[i] = UnderDeeds[i] = default;
                 if (p.tree.Here)
                 {
-                    int open = InLeaf(p.tree) && !Scorches(i, sky) ? LeavesOf(p.tree) : 0, light = open > 0 ? Math.Max(0, left - LetsOf(p.tree)) : 0;
+                    int open = !Scorches(i, sky) ? OpenOf(p.tree) : 0, light = open > 0 ? Math.Max(0, left - LetsOf(p.tree)) : 0;
+                    int side = open > 0 && p.tree.Kind.Nature == Nature.Spire && Season != Season.Summer ? Kind.LowSun : 0; // comes in low, and is taken from nobody
+                    above[i] += side;
                     int reached = Math.Min(light + above[i], BranchesOf(p.tree)), caught = Math.Min(open, reached);
                     left -= Math.Max(0, Math.Min(light, caught - above[i]));
                     if (p.tree.Kind.Nature == Nature.RainLover && open > 0) { light += Math.Max(0, RaysAt(i, Sky.Clear) - Sun[i]); reached = Math.Min(light + above[i], BranchesOf(p.tree)); caught = Math.Min(open, reached); }
                     TreeDeeds[i] = Work(i, p.tree, light + above[i], reached, open, caught, Overhung[i] > 0);
-                    if (open == 0 && InLeaf(p.tree)) TreeDeeds[i].Short = Short.Shelter;
+                    if (open == 0 && Cold && Season != Season.Winter && p.tree.bare > S.day) TreeDeeds[i].Short = Short.Frost;
+                    else if (open == 0 && InLeaf(p.tree)) TreeDeeds[i].Short = Cold ? Short.Store : Short.Shelter;
                 }
                 if (p.under.Here)
                 {
                     left = Math.Min(Sun[i], left + RaiseLets * p.tree.raised);
-                    int open = InLeaf(p.under) ? LeavesOf(p.under) : 0, reached = Math.Min(left, BranchesOf(p.under)), caught = Math.Min(open, reached);
+                    int open = OpenOf(p.under), reached = Math.Min(left, BranchesOf(p.under)), caught = Math.Min(open, reached);
                     UnderDeeds[i] = Work(i, p.under, left, reached, open, caught, p.tree.Here);
                     left -= caught;
                 }
@@ -381,6 +422,11 @@ namespace LiberSilvae
             if (Steward) Tend();
             if (Season == Season.Autumn && DayOfSeason == 2 && (Windy ? Year >= 1 : Year >= GaleYear && !S.gale)) Gale();
             if (Season == Season.Autumn && DayOfSeason == SeasonDays - 1) LeafFall();
+            if (Site == Site.Drift && Season == Season.Spring && DayOfSeason == SeasonDays - 1) Drift();
+            if (Season == Season.Winter && DayOfSeason == SnowDay && (Site == Site.Saddle || Fated(Portent.DeepSnow))) Snow();
+            if (Site == Site.Ridge && Season == Season.Winter && DayOfSeason == SeasonDays - 1) Brown();
+            if (Cold && FrostOn(S.day)) Frost();
+            foreach (var p in S.places) { Unfold(p.tree); Unfold(p.under); }
             S.day++;
             if (Year >= S.years) { S.over = true; return; }
             if (DayOfYear == 0) NewYear();
@@ -414,7 +460,10 @@ namespace LiberSilvae
         Deed Work(int i, Plant p, int light, int reached, int open, int caught, bool shaded)
         {
             if (p.shade) caught = Math.Min(caught, ShadeMost);
-            var d = new Deed { Light = light, Reached = reached, Leaves = open, Caught = caught, Burnt = open == 0 ? 0 : BurnOf(p) };
+            int fed = !Hungry ? int.MaxValue : ReferenceEquals(p, S.places[i].tree) ? FedAt(i) : Math.Max(LeastFed, FedAt(i) - (S.places[i].tree.Here ? LeavesOf(S.places[i].tree) : 0));
+            bool pale = fed < caught; // a leaf without food for its green cannot use the light it has
+            caught = Math.Min(caught, fed);
+            var d = new Deed { Light = light, Reached = reached, Leaves = open, Caught = caught, Burnt = open == 0 ? 0 : BurnOf(p), Fed = Hungry ? fed : 0 };
             // Wide pores let a leaf use every ray, for one water each. Narrow ones use half the rays, for a quarter of the water.
             int wide = Costs(p, false), needWide = Need(caught, wide);
             d.Narrow = Wary ? S.places[i].water < Math.Min(needWide, Math.Min(RootsOf(p), PipeOf(p))) : S.narrow;
@@ -439,10 +488,14 @@ namespace LiberSilvae
                 if (ReferenceEquals(p, S.places[i].under) && S.places[i].tree.Has(Boon.HighBranches)) made += Boon.BelowGives;
             }
             d.Made = made;
+            if (Hungry && Threaded(i) && open > 0 && Purse != 1 && ReferenceEquals(p, S.places[i].tree)) d.Burnt += ThreadsTake;
             d.Short = open == 0 ? Short.Nothing
+                : Frozen ? Short.Frost
                 : works < most ? (draw < need && d.Drank >= draw ? PipeOf(p) < RootsOf(p) ? Short.Trunk : Short.Roots : Short.Water)
                 : d.Narrow && caught > most ? S.places[i].water >= needWide ? Short.Air : Short.Water
+                : pale ? Short.Food
                 : light <= Math.Min(open, BranchesOf(p)) ? Short.Light
+                : open < LeavesOf(p) && open <= BranchesOf(p) ? Short.Store
                 : open <= BranchesOf(p) ? Short.Leaves : Short.Branches;
             MadeToday += made;
             if (Siege == 0 && d.Narrow && p.kind == 0 || Race == 1 && Waits(i, ReferenceEquals(p, S.places[i].under))) d.Burnt = 0;
@@ -474,7 +527,10 @@ namespace LiberSilvae
 
         int Drink(int i, Plant p, int draw, int need)
         {
+            if (Frozen) return 0;
             int got = Sip(S.places[i], draw);
+            if (got < draw && p.Kind.Nature == Nature.OneRoot) for (int j = 0; j < S.places.Count && got < draw; j++) if (S.places[j].tree.kind == p.kind) got += Sip(S.places[j], draw - got);
+            if (got < draw && Threaded(i)) for (int j = 0; j < S.places.Count && got < draw; j++) if (Threaded(j)) got += Sip(S.places[j], draw - got);
             if (got < draw && p.Has(Boon.WideRoots)) foreach (int j in Next(i)) got += Sip(S.places[j], draw - got);
             if (got < draw && Friendly(Friend.Fungus))
                 for (int j = 0; j < S.places.Count && got < draw; j++) got += Sip(S.places[j], draw - got);
@@ -504,9 +560,12 @@ namespace LiberSilvae
 
         // ---------- the turning year ----------
 
+        /// <summary>Whether what falls in autumn stays where it falls. On the heath it is raked up and carried off, and from the open sand the wind blows it away.</summary>
+        public bool LitterStays => Site != Site.Raked && Site != Site.Drift;
+
         void LeafFall()
         {
-            for (int i = 0; i < S.places.Count; i++)
+            for (int i = 0; i < S.places.Count && LitterStays; i++)
             {
                 var t = S.places[i].tree;
                 if (!t.Here) continue;
@@ -518,9 +577,11 @@ namespace LiberSilvae
                 if (Friendly(Friend.Worms) && !t.Kind.Evergreen && t.age >= Kind.Young) Enrich(i);
                 if (Can(Power.Cover) && !t.Kind.Evergreen && t.age >= Kind.Young) S.places[i].cover = Math.Max(S.places[i].cover, LitterDays);
             }
+            if (Can(Power.Mull) && LitterStays) Mull();
             for (int i = 0; i < S.places.Count; i++)
                 foreach (var p in new[] { S.places[i].tree, S.places[i].under })
                 {
+                    if (Cold && p.Here && !p.Kind.Evergreen && p.bare <= S.day) p.store = Math.Max(p.store, Saves(p)); // no frost came in time
                     if (p.Has(Boon.FarSeeds)) Sprout(p.kind);
                     if (p.Here && p.age >= Kind.Mature && p.Kind.Nature == Nature.Berries) Sprout(-1);
                 }
@@ -578,6 +639,8 @@ namespace LiberSilvae
 
         void NewYear()
         {
+            for (int i = 0; i < S.places.Count; i++)
+                if (S.places[i].tree.Here && S.places[i].tree.Kind.Nature == Nature.OneRoot && S.places[i].tree.age >= Kind.Young) Shoot(i);
             if (Friendly(Friend.Bees)) S.freeSapling = true;
             if (Can(Power.Friends)) OfferFriend();
         }
@@ -668,7 +731,9 @@ namespace LiberSilvae
         public Plant At(int place, bool under) => under ? S.places[place].under : S.places[place].tree;
 
         /// <summary>Whatever befalls, one seed is always left.</summary>
-        public int SowCost(int kind) => S.freeSapling || Count == 0 || Fated(Portent.Hares) ? 0 : (int)(Base * (Kind.All[kind].Price + 6 * Count));
+        public int SowCost(int kind) => S.freeSapling || Count == 0 || Fated(Portent.Hares) ? 0 : (int)(Base * (Kind.All[kind].Price + 6 * Count)) * (Site == Site.Drift ? SandBuries : 1);
+        /// <summary>On the drifting sand, only one seed in three is not buried or blown away.</summary>
+        public const int SandBuries = 3;
 
         public bool CanSow(int kind, int place, bool under)
             => !S.over && S.places[place].open && Known(kind) && !At(place, under).Here && (under ? Can(Power.Beneath) && S.places[place].tree.Here : !Kind.All[kind].UnderOnly) && S.sugar >= SowCost(kind);
@@ -758,6 +823,253 @@ namespace LiberSilvae
             return true;
         }
 
+        // ---------- hungry soil ----------
+
+        /// <summary>Leaves that the soil feeds by itself, and for each rich part, and what the threads add and take for it. What grows beneath a tree is always fed a little.</summary>
+        public const int SoilFeeds = 8, RichFeeds = 3, ThreadsFeed = 8, ThreadsTake = 2, LeastFed = 4;
+        public int ThreadsGive => ThreadsFeed + (Purse == 1 ? WagesFeed : 0);
+        public const int WagesFeed = 4, RootsForOne = 4;
+        bool Threaded(int i) => S.places[i].threads && S.places[i].tree.Here;
+
+        /// <summary>Leaves that the soil of a place can feed without the help of others.</summary>
+        int SoilAt(int i) => SoilFeeds + RichFeeds * S.places[i].rich + (Fated(Portent.KindReeve) ? ReeveFeeds : 0);
+        public const int ReeveFeeds = 8;
+
+        /// <summary>The same with all that the tree and its neighbours do for it, but before joined trees share.</summary>
+        int OwnFed(int i)
+        {
+            var t = S.places[i].tree;
+            int fed = SoilAt(i);
+            if (t.Here && t.Kind.Nature == Nature.OneRoot) for (int j = 0; j < S.places.Count; j++) if (S.places[j].tree.kind == t.kind) fed = Math.Max(fed, SoilAt(j));
+            foreach (int j in Next(i)) if (S.places[j].tree.Here && S.places[j].tree.Kind.Nature == Nature.Nitrogen) fed += Kind.AlderFeeds(S.places[j].tree.age);
+            if (Threaded(i)) fed += ThreadsGive;
+            if (t.Has(Boon.Thrift)) fed += Boon.Thrifts;
+            if (Purse == 0) fed += RootsOf(t) / RootsForOne;
+            return fed;
+        }
+
+        /// <summary>Leaves of the tree here that are fed today. An alder feeds itself, and joined trees pass on what they do not need.</summary>
+        public int FedAt(int place)
+        {
+            var t = S.places[place].tree;
+            int fed = OwnFed(place);
+            if (t.Here && t.Kind.Nature == Nature.Nitrogen) return Math.Max(fed, LeavesOf(t));
+            if (!Threaded(place)) return fed;
+            int spare = 0;
+            for (int i = 0; i < S.places.Count; i++)
+                if (Threaded(i)) spare += Math.Max(0, OwnFed(i) - (S.places[i].tree.Kind.Nature == Nature.Nitrogen ? 0 : LeavesOf(S.places[i].tree)));
+            for (int i = 0; i <= place; i++)
+            {
+                if (!Threaded(i) || S.places[i].tree.Kind.Nature == Nature.Nitrogen) continue;
+                int lacks = Math.Min(spare, Math.Max(0, LeavesOf(S.places[i].tree) - OwnFed(i)));
+                if (i == place) return fed + lacks;
+                spare -= lacks;
+            }
+            return fed;
+        }
+
+        /// <summary>Sugar for a barrow of leaf mould, which makes the soil of one place two parts richer. Each barrow costs more than the last.</summary>
+        public int BarrowCost => Barrow && S.freeBarrow != Year + 1 ? 0 : (int)(Base * (BarrowFirst + BarrowMore * S.barrows)) * (Fated(Portent.KindReeve) ? 2 : 1);
+        public const int BarrowFirst = 20, BarrowMore = 20, BarrowHolds = 2;
+        public bool CanFeed(int place) => !S.over && S.offer == 0 && Can(Power.Food) && S.places[place].open && S.places[place].rich < Richest && S.sugar >= BarrowCost;
+        public bool Feed(int place)
+        {
+            if (!CanFeed(place)) return false;
+            S.sugar -= BarrowCost;
+            if (Barrow && S.freeBarrow != Year + 1) S.freeBarrow = Year + 1; else S.barrows++;
+            for (int k = 0; k < BarrowHolds; k++) Enrich(place);
+            return true;
+        }
+
+        /// <summary>Sugar with which the bargain with the threads is sealed.</summary>
+        public int JoinCost { get { int n = 0; foreach (var p in S.places) n += p.threads ? 1 : 0; return (int)(Base * (20 + 10 * n)); } }
+        public bool CanJoin(int place, bool under) => Free(place, under, Power.Threads) && !under && !S.places[place].threads && S.sugar >= JoinCost;
+        public bool Join(int place, bool under)
+        {
+            if (!CanJoin(place, under)) return false;
+            S.sugar -= JoinCost;
+            return S.places[place].threads = true;
+        }
+
+        /// <summary>Before summer the wind takes a rich part of soil from every place that nothing covers.</summary>
+        void Drift() { foreach (var p in S.places) if (p.cover == 0 && !p.under.Here && p.rich > 0) p.rich--; }
+
+        /// <summary>Broad leaves among the needles bring the worms and the mushrooms back, which unlock the food in both.</summary>
+        void Mull()
+        {
+            for (int i = 0; i < S.places.Count; i++)
+            {
+                var t = S.places[i].tree;
+                if (!t.Here || t.age < Kind.Young) continue;
+                bool mixed = S.places[i].under.Here && S.places[i].under.Kind.Evergreen != t.Kind.Evergreen;
+                foreach (int j in Next(i))
+                {
+                    var q = S.places[j].tree;
+                    mixed |= q.Here && q.age >= Kind.Young && q.Kind.Evergreen != t.Kind.Evergreen;
+                    if (!t.Kind.Evergreen) Unlock(j, 1);
+                }
+                if (!t.Kind.Evergreen) Unlock(i, 1);
+                if (mixed) Enrich(i);
+            }
+        }
+        void Unlock(int i, int parts)
+        {
+            for (var p = S.places[i]; parts > 0 && p.needles > 0; parts--) { p.needles--; Enrich(i); }
+        }
+        public const int NeedlesLock = 6;
+
+        /// <summary>A grown aspen sends up a shoot from its root, beside it, where nothing stands.</summary>
+        void Shoot(int from)
+        {
+            foreach (int j in Next(from))
+            {
+                var p = S.places[j];
+                if (!p.open || p.tree.Here) continue;
+                p.tree.Set(S.places[from].tree.kind);
+                p.tree.eager = S.day + 1 + YearDays;
+                return;
+            }
+        }
+
+        // ---------- the high frost ----------
+
+        /// <summary>In winter the ground is hard as stone up here, and no root can drink.</summary>
+        public bool Frozen => Cold && Season == Season.Winter && !Fated(Portent.DeepSnow);
+        /// <summary>In how many years out of a hundred there is frost on each night of spring and of autumn.</summary>
+        static readonly int[] SpringFrost = { 40, 30, 20, 10, 0 }, AutumnFrost = { 5, 15, 35, 60, 100 };
+        const int SnowDay = 1;
+
+        /// <summary>Whether there is frost in the night after this day. It is settled long before, and those who can read the signs see it coming.</summary>
+        public bool FrostOn(int day)
+        {
+            if (Always.HasValue) return day == FrostNight;
+            if (!Cold) return false;
+            var season = (Season)(day % YearDays / SeasonDays);
+            int at = day % SeasonDays;
+            int chance = FrostChance(season, at);
+            return chance > 0 && Roll(day, 31, 100) < chance;
+        }
+        /// <summary>The same as a chance in a hundred, for whoever cannot read the signs yet.</summary>
+        public int FrostChance(Season season, int at) => !Cold ? 0
+            : season == Season.Spring ? Math.Min(90, SpringFrost[at] * (Fated(Portent.LongAutumn) ? 2 : 1))
+            : season == Season.Autumn ? Fated(Portent.LongAutumn) && at < SeasonDays - 1 ? 0 : AutumnFrost[at] : 0;
+        public int FrostChanceTonight => FrostChance(Season, DayOfSeason);
+        /// <summary>For how many nights ahead the signs can be read.</summary>
+        public const int SignsShow = 3;
+
+        /// <summary>Whether frost could take the leaves of this plant tonight.</summary>
+        public bool Tender(Plant p) => p.Here && !p.Kind.Evergreen && InLeaf(p) && !(Called && Season == Season.Autumn) && !p.Has(Boon.SweetSap) && !(Season == Season.Spring && Buds == 1);
+
+        /// <summary>Growths of leaves that a tree loses for good when the frost catches it in autumn.</summary>
+        public const int FrostTakes = 1;
+
+        void Frost()
+        {
+            bool any = false;
+            foreach (var place in S.places) any |= Tender(place.tree) || Tender(place.under);
+            if (!any) return;
+            if (Straw && S.straw != Year + 1) { S.straw = Year + 1; return; }
+            foreach (var place in S.places)
+                foreach (var p in new[] { place.tree, place.under })
+                {
+                    if (!Tender(p)) continue;
+                    if (Season == Season.Autumn)
+                    {
+                        // Nothing could be taken back, and what hung there is lost with all that was in it.
+                        p.bare = S.day + YearDays - DayOfYear;
+                        p.store = Cellar ? LeavesOf(p) / 3 : 0;
+                        int lost = Math.Min(FrostTakes, p.parts[0]);
+                        p.size[0] -= Loss(p, Part.Leaves, lost);
+                        p.parts[0] -= lost;
+                    }
+                    else if (Buds == 0) p.bare = S.day + 3;
+                    else
+                    {
+                        // The second set opens in summer, from what is left.
+                        p.bare = S.day - DayOfYear + SeasonDays + 1;
+                        p.store = LeavesOf(p) / 2;
+                    }
+                }
+            Froze = true;
+            S.frosted++;
+        }
+
+        /// <summary>Of its leaves, how many a tree can open next spring from what it takes back out of them when it is called in time.</summary>
+        int Saves(Plant p) => Cellar ? LeavesOf(p) : LeavesOf(p) * 2 / 3;
+
+        /// <summary>Lets all leaves fall now, before the frost, once the trees have taken back what is worth keeping.</summary>
+        public bool CanCall
+        {
+            get
+            {
+                if (S.over || S.offer != 0 || !Cold || !Can(Power.Fall) || Season != Season.Autumn || Called) return false;
+                foreach (var p in S.places) if (Falls(p.tree) || Falls(p.under)) return true;
+                return false;
+            }
+        }
+        bool Falls(Plant p) => p.Here && !p.Kind.Evergreen && InLeaf(p);
+        public bool Call()
+        {
+            if (!CanCall) return false;
+            foreach (var place in S.places)
+                foreach (var p in new[] { place.tree, place.under })
+                    if (Falls(p)) p.store = Math.Max(p.store, Saves(p));
+            S.called = Year + 1;
+            S.callDay = S.day;
+            return true;
+        }
+        /// <summary>Whether the leaves were called in this autumn. They fall in the evening, and work until then.</summary>
+        public bool Called => S.called == Year + 1;
+
+        /// <summary>A tree that is in leaf opens a few more leaves each day, until all are open. By autumn its store is used up.</summary>
+        void Unfold(Plant p)
+        {
+            if (!p.Here || !StoreBound(p)) return;
+            if (InLeaf(p)) p.store = Math.Min(Math.Max(p.store, LeavesOf(p)), p.store + Unfolds);
+            if (Season == Season.Summer && DayOfSeason == SeasonDays - 1 && !Held.HasValue) p.store = 0;
+        }
+        public const int Unfolds = 1;
+
+        /// <summary>Sugar that fills the store of a tree, so that all of its leaves can open next spring: one for every leaf.</summary>
+        public int StoreCost(Plant p) => Math.Max(0, LeavesOf(p) - p.store);
+        public bool CanStore(int place, bool under) => Free(place, under, Power.Store) && Cold && !At(place, under).Kind.Evergreen && At(place, under).Kind.Nature != Nature.Golden
+            && !(Season == Season.Autumn && InLeaf(At(place, under))) && At(place, under).store < LeavesOf(At(place, under)) && S.sugar >= StoreCost(At(place, under));
+        public bool Store(int place, bool under)
+        {
+            if (!CanStore(place, under)) return false;
+            var p = At(place, under);
+            S.sugar -= StoreCost(p);
+            p.store = LeavesOf(p);
+            return true;
+        }
+
+        /// <summary>Wet snow breaks the boughs of trees that keep their needles. The spruce lets it slide.</summary>
+        void Snow()
+        {
+            foreach (var place in S.places)
+            {
+                var t = place.tree;
+                if (!t.Here || t.age < Kind.Young || t.Kind.Nature == Nature.Spire || !t.Kind.Evergreen && !Fated(Portent.DeepSnow) || t.parts[1] == 0) continue;
+                t.size[1] -= Loss(t, Part.Branches, 1);
+                t.parts[1]--;
+                Snapped = true;
+                S.snowed++;
+            }
+        }
+
+        /// <summary>On the bare ridge the sun and the wind draw water from needles all winter, and none comes up from the frozen ground.</summary>
+        void Brown()
+        {
+            foreach (var place in S.places)
+                foreach (var p in new[] { place.tree, place.under })
+                {
+                    if (!p.Here || !p.Kind.Evergreen || p.wax || p.Kind.Nature == Nature.Hardy || p.parts[0] == 0) continue;
+                    p.size[0] -= Loss(p, Part.Leaves, 1);
+                    p.parts[0]--;
+                    S.browned++;
+                }
+        }
+
         bool Free(int place, bool under, Power power) => !S.over && S.offer == 0 && Can(power) && At(place, under).Here;
 
         /// <summary>Water that the rain barrel holds, once for every season.</summary>
@@ -783,12 +1095,15 @@ namespace LiberSilvae
             for (int i = 0; i < S.places.Count; i++)
             {
                 if (CanOpen(i)) can.Add(i * 100 + Ground);
+                if (Hungry && CanFeed(i)) can.Add(i * 100 + Ground - 1);
                 foreach (bool under in new[] { false, true })
                 {
                     int own = i * 100 + (under ? Under : 0);
                     for (int part = 0; part < 4; part++) if (CanGrow(i, under, (Part)part)) can.Add(own + part);
                     if (CanTap(i, under)) can.Add(own + 4);
-                    if (Dry && CanWax(i, under)) can.Add(own + 5);
+                    if ((Dry || Site == Site.Ridge) && CanWax(i, under)) can.Add(own + 5);
+                    if (CanStore(i, under)) can.Add(own + 6);
+                    if (Hungry && CanJoin(i, under)) can.Add(own + 7);
                     for (int k = 0; k < Kind.All.Count; k++) if (CanSow(k, i, under)) can.Add(i * 100 + Seeds + 2 * k + (under ? 1 : 0));
                 }
             }
@@ -822,6 +1137,7 @@ namespace LiberSilvae
             var p = At(place, under);
             S.sugar -= GrowCost(p, part);
             S.before = MadeToday;
+            if (part == Part.Leaves && p.store < LiberSilvae.Plant.SeedStore) p.store += GainOf(p, part); // new leaves are paid for
             if (part != Part.Trunk) p.size[(int)part] += GainOf(p, part);
             p.parts[(int)part]++;
             if (part != Part.Trunk) return true;
@@ -858,7 +1174,7 @@ namespace LiberSilvae
         public void OfferPortents()
         {
             var all = new List<int>();
-            for (int i = 0; i < Portent.All.Count; i++) if (Can(Portent.All[i].Needs)) all.Add(i);
+            for (int i = 0; i < Portent.All.Count; i++) if (Can(Portent.All[i].Needs) && Portent.All[i].Fits(this)) all.Add(i);
             Offer(3, all);
         }
 
@@ -871,6 +1187,7 @@ namespace LiberSilvae
                 case Portent.LateBell: S.years += 2; break;
                 case Portent.OldClearing: int more = 2; foreach (int i in Outward) if (more > 0 && !S.places[i].open) { S.places[i].open = true; more--; } break;
                 case Portent.BlackSoil: S.sugar = 0; foreach (var p in S.places) p.rich = Math.Min(Richest, p.rich + 3); break;
+                case Portent.MushroomYear: foreach (var p in S.places) p.threads = true; break;
             }
         }
         public const int LastGift = 4;
@@ -886,6 +1203,8 @@ namespace LiberSilvae
                 case Boon.WideBranches: return !under;
                 case Boon.TallTrunk: return !under && Can(Power.Company);
                 case Boon.WideRoots: case Boon.FarSeeds: return Can(Power.Company);
+                case Boon.Thrift: return Hungry && p.Kind.Nature != Nature.Nitrogen;
+                case Boon.SweetSap: return Cold && !p.Kind.Evergreen;
                 default: return true;
             }
         }
