@@ -170,12 +170,14 @@ namespace Fishing.View
 
         void Drop() { if (held != null) Destroy(held.Thing); held = null; heldFor = null; }
 
-        float rollIn = 12;
+        public float RollIn = 12; float breaks, big; Vector3 rolls;
         /// <summary>At its hour an old fish rolls at the surface now and then. That can be heard and seen from far along the shore.</summary>
         void Roll(float dt)
         {
-            if ((rollIn -= dt) > 0) return; rollIn = UnityEngine.Random.Range(14f, 34f); var near = World.Shoals.All.FindAll(s => s.Old && s.Fish.Count > 0 && s.Alarm < 0.3f && Core.Shoals.Willing(s, World.Hours, World.Weather) > 0.35f && Vector3.Distance(new Vector3(s.At.X, 0, s.At.Y), Walker.Feet) < 95); if (near.Count == 0) return;
-            var f = near[UnityEngine.Random.Range(0, near.Count)]; var at = new Vector3(f.At.X + UnityEngine.Random.Range(-1.5f, 1.5f), 0, f.At.Y + UnityEngine.Random.Range(-1.5f, 1.5f)); float size = Mathf.Clamp(0.5f + 0.12f * f.Fish[0], 0.5f, 1.6f); Water.Ring(at, 0.9f + size); Spray(at, (int)(12 + 14 * size), 1 + 0.6f * size); Sound.Splash(at, 0.25f + 0.4f * size);
+            if (breaks > 0 && (breaks -= dt) <= 0) { Water.Ring(rolls, 0.9f + big); Spray(rolls, (int)(40 + 55 * big), 1.4f + 0.8f * big, 1.2f * Mathf.Max(1, Vector3.Distance(rolls, Walker.Feet) / 24)); Sound.Splash(rolls, 0.25f + 0.4f * big); }
+            if ((RollIn -= dt) > 0) return; RollIn = UnityEngine.Random.Range(25f, 55f); var near = World.Shoals.All.FindAll(s => s.Old && s.Fish.Count > 0 && s.Alarm < 0.3f && Core.Shoals.Willing(s, World.Hours, World.Weather) > 0.35f && Vector3.Distance(new Vector3(s.At.X, 0, s.At.Y), Walker.Feet) < 95); if (near.Count == 0) return;
+            var f = near[UnityEngine.Random.Range(0, near.Count)]; rolls = new Vector3(f.At.X + UnityEngine.Random.Range(-0.6f, 0.6f), 0, f.At.Y + UnityEngine.Random.Range(-0.6f, 0.6f)); big = Mathf.Clamp(0.5f + 0.12f * f.Fish[0], 0.5f, 1.6f); breaks = 0.5f; Fish.Roll(f, rolls);
+            if (Tour != null) Debug.Log($"TOUR rolls {f.Kind.Id} {f.Fish[0]:0.0} kg, {Vector3.Distance(rolls, Walker.Feet):0} m away, next in {RollIn:0} s");
         }
 
         void Rings(float dt)
@@ -208,7 +210,7 @@ namespace Fishing.View
             var s = drops.shape; s.shapeType = ParticleSystemShapeType.Cone; s.angle = 24; s.radius = 0.05f; g.transform.rotation = Quaternion.LookRotation(Vector3.up); var l = g.GetComponent<ParticleSystemRenderer>(); l.sharedMaterial = Art.Line(new Color(0.9f, 0.94f, 0.96f, 0.7f)); l.renderMode = ParticleSystemRenderMode.Stretch; l.velocityScale = 0.02f; l.lengthScale = 1; l.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
-        void Spray(Vector3 at, int n, float speed) { drops.transform.position = at; var m = drops.main; m.startSpeed = new ParticleSystem.MinMaxCurve(speed * 0.5f, speed * 1.5f); drops.Emit(n); }
+        void Spray(Vector3 at, int n, float speed, float large = 1) { drops.transform.position = at; var m = drops.main; m.startSize = new ParticleSystem.MinMaxCurve(0.008f * large, 0.03f * large); m.startSpeed = new ParticleSystem.MinMaxCurve(speed * 0.5f, speed * 1.5f); drops.Emit(n); }
 
         /// <summary>A picture of one kind of fish for the journal, taken by a small camera high above the lake.</summary>
         public Texture Portrait(string kind)

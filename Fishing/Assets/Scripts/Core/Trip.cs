@@ -396,6 +396,9 @@ namespace Fishing.Core
             Say(What.Hooked, null, Hook, v.Weight);
         }
 
+        /// <summary>The hand takes the rod to a place at once, for tests that begin in the middle of a fight.</summary>
+        public void Tight(Vector3 tip) => soft = tip;
+
         void Play(float dt, in Hands h)
         {
             // Wrist and blank give: however quickly the hand goes up, the line never feels more than a firm lift.
@@ -413,7 +416,7 @@ namespace Fishing.Core
             // Wound in as far as it goes, a tired fish is netted without another key.
             beside = h.Wind > 0 && Fight.Nettable(h.Feet) && Fight.LineOut < Fight.Least(soft) + 0.35f ? beside + dt : 0;
             if (close || beside > 0.5f || h.Net && Fight.Nettable(h.Feet)) Land();
-            else if (h.Net) Say(What.Missed, Fight.Strength >= 0.4f ? "It is still too strong for the net." : "Bring it closer to the net.");
+            else if (h.Net) Say(What.Missed, !Fight.Tired ? "It is still too strong for the net." : "Bring it closer to the net.");
         }
 
         void Land()
@@ -432,7 +435,7 @@ namespace Fishing.Core
             {
                 case Fight.End.ThrewHook: text = "The line went slack and it shook the hook out."; break;
                 case Fight.End.ToreOut: text = $"The hook tore out. {(f.Kind.Lips < 2 ? "This kind has a thin mouth." : "The pull was too hard for its mouth.")}"; break;
-                case Fight.End.Spooled: text = "It took all the line and broke off."; Reel.LineLeft = 20; LostHook = LostFloat = true; break;
+                case Fight.End.Spooled: text = "It took all the line and broke off. New line is wound on at the hut."; Reel.LineLeft = 20; LostHook = LostFloat = true; break;
                 default:
                     switch (f.BrokePart)
                     {

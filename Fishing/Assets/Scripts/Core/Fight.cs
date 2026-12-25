@@ -34,6 +34,8 @@ namespace Fishing.Core
         public float Turning;
         /// <summary>Metres of line still on the spool.</summary>
         public float Spool => Math.Max(0, reel.LineLeft - LineOut);
+        /// <summary>Out of breath: it pauses until it has enough for the next run.</summary>
+        public bool Resting => pausing;
         public Mood Mood = Mood.Run;
         public bool InPlants, Snagged, Airborne;
         /// <summary>Metres a second at which the brake is giving line.</summary>

@@ -20,7 +20,7 @@ namespace Fishing.View
             strip = Ui.Panel(r, low, 0, 232, 100, 46, new Color(0.03f, 0.045f, 0.05f, 0.6f)); say = Ui.Shadowed(Ui.Label(r, low, 0, 236, 1100, 40, "", 27, Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold)); thought = Ui.Shadowed(Ui.Label(r, low, 0, 196, 1100, 34, "", 23, Ui.Paper, TextAnchor.MiddleCenter, Ui.Slant));
             dot = Ui.Panel(r, mid, 0, 0, 5, 5, new Color(1, 1, 1, 0.5f));
 
-            fight = Ui.Place(new GameObject("fight"), r, low, 0, 34, 640, 150); state = Ui.Shadowed(Ui.Label(fight, low, 0, 113, 620, 28, "", 21, Ui.Paper, TextAnchor.MiddleCenter, Ui.Slant));
+            fight = Ui.Place(new GameObject("fight"), r, low, 0, 34, 640, 150); Ui.Panel(fight, low, 0, -6, 616, 152, new Color(0.03f, 0.045f, 0.05f, 0.86f)); state = Ui.Shadowed(Ui.Label(fight, low, 0, 113, 620, 28, "", 21, Ui.Paper, TextAnchor.MiddleCenter, Ui.Slant));
             loadBack = Ui.Panel(fight, low, 0, 62, 560, 20, new Color(0, 0, 0, 0.55f)); load = Ui.Panel(loadBack.transform, new Vector2(0, 0.5f), 3, 0, 0, 14, Ui.Good, false); part = Ui.Shadowed(Ui.Label(fight, low, 0, 86, 560, 28, "", 21, Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold));
             brakeBack = Ui.Panel(fight, low, 0, 34, 560, 10, new Color(0, 0, 0, 0.55f)); brakeFill = Ui.Panel(brakeBack.transform, new Vector2(0, 0.5f), 2, 0, 0, 6, new Color(0.62f, 0.74f, 0.80f), false); brake = Ui.Shadowed(Ui.Label(fight, low, 0, 4, 560, 26, "", 19, Ui.Paper, TextAnchor.MiddleCenter));
 
@@ -60,7 +60,7 @@ namespace Fishing.View
             {
                 var f = t.Fight; float q = Mathf.Clamp01(f.Load); load.rectTransform.sizeDelta = new Vector2(554 * q, 14); load.color = q < 0.6f ? Color.Lerp(Ui.Good, Ui.Gold, q / 0.6f) : Color.Lerp(Ui.Gold, Ui.Bad, (q - 0.6f) / 0.3f);
                 // What the hand feels of the fish at the other end.
-                state.text = f.Liftable ? "" : f.Tired ? "It is spent. Lead it to the net" : f.Strength < 0.5f ? "It is tiring" : f.Turning > 0.35f ? "Its head is turning" : f.Breath < 0.15f ? "It has to rest. Win line back now" : f.Strength < 0.8f ? "Its runs get shorter" : "It is fresh and strong"; state.color = f.Tired ? Ui.Good : Ui.Paper;
+                state.text = f.Liftable ? "" : f.Tired ? "It is spent. Lead it to the net" : f.Resting ? "It has to rest. Win line back now" : f.Turning > 0.35f ? "Its head is turning" : f.Strength < 0.5f ? "It is tiring" : f.Strength < 0.8f ? "Its runs get shorter" : "It is fresh and strong"; state.color = f.Tired ? Ui.Good : Ui.Paper;
                 string[] names = { "", "Rod", "Reel", "Main line", "Leader", "Hook", "Hook hold" }; part.text = f.Snagged ? "Caught on a drowned tree" : f.InPlants ? "In the plants" : $"{names[(int)f.Weakest]}: {Mathf.RoundToInt(f.Load * 100)}% of what it can take"; part.color = q > 0.85f ? Ui.Bad : Ui.Paper;
                 brakeFill.rectTransform.sizeDelta = new Vector2(556 * s.Brake, 6); bool goes = f.Slip > 0.02f; brake.color = f.Spool < 15 ? Ui.Bad : f.Spool < 30 ? Ui.Gold : Ui.Paper; brake.text = goes || f.Spool < 15 ? $"{(goes ? "The brake is giving line, " : "")}{Units.Far(f.Spool)} left on the spool" : f.Nettable(RodView.N(g.Walker.Feet)) ? "Close enough for the net: press Space" : $"Brake {Mathf.RoundToInt(s.Brake * 100)}%";
             }

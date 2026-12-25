@@ -34,7 +34,7 @@ namespace Fishing.View
         public void Show(float dt)
         {
             water.SetVectorArray("_Floats", floats); water.SetInt("_FloatCount", floating); floating = 0;
-            for (int i = rings.Count - 1; i >= 0; i--) { var r = rings[i]; r.z += dt; if (r.z > 5) rings.RemoveAt(i); else rings[i] = r; }
+            for (int i = rings.Count - 1; i >= 0; i--) { var r = rings[i]; r.z += dt; if (r.z > 5 * Mathf.Max(1, r.w)) rings.RemoveAt(i); else rings[i] = r; }
             for (int i = 0; i < rings.Count; i++) sent[i] = rings[i];
             water.SetVectorArray("_Rings", sent); water.SetInt("_RingCount", rings.Count);
 

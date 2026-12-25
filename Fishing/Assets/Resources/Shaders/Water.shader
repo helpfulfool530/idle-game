@@ -17,7 +17,7 @@ Shader "Fishing/Water"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
             TEXTURE2D(_Mirror); SAMPLER(sampler_Mirror);
-            // Rings from floats, feet and fish: xy place, z seconds since, w strength.
+            // Rings from floats, feet and fish: xy place, z seconds since, w strength. Above 1 they do not grow steeper, but wider, and last longer.
             float4 _Rings[24]; int _RingCount;
             // Where floats stand in the water.
             float4 _Floats[4]; int _FloatCount;
@@ -40,10 +40,10 @@ Shader "Fishing/Water"
                 n += _Air.w * (SAMPLE_TEXTURE2D(_Waves, sampler_Waves, p * 1.9 + frac(floor(t * 14) * float2(0.37, 0.71))).xy * 2 - 1) * 0.06 * (1 - far);
                 for (int i = 0; i < _RingCount; i++)
                 {
-                    float2 d = p - _Rings[i].xy; float r = length(d), front = _Rings[i].z * 0.42;
+                    float2 d = p - _Rings[i].xy; float k = max(1, _Rings[i].w), r = length(d) / k, front = _Rings[i].z * 0.42;
                     if (r > front + 0.4) continue;
-                    float ring = sin((r - front) * 21) * exp(-abs(r - front) * 3.2) * exp(-_Rings[i].z * 0.9) / (1 + r * 0.7);
-                    n += d / max(r, 0.02) * ring * _Rings[i].w * 0.35;
+                    float ring = sin((r - front) * 21) * exp(-abs(r - front) * 3.2) * exp(-_Rings[i].z * 0.9 / k) / (1 + r * 0.7);
+                    n += d / max(r * k, 0.02) * ring * min(1, _Rings[i].w) * 0.35;
                 }
                 return n;
             }

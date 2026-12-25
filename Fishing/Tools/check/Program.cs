@@ -207,7 +207,8 @@ static partial class Program
         Check(wrongPerHour < perHour * 0.3f, $"with the wrong hook, bait and depth it is {wrongPerHour:0}");
         Check(sum.Average(t => t.FirstTouch) < 150, $"the first touch comes after {sum.Average(t => t.FirstTouch):0} seconds");
         float kept = sum.Sum(t => t.Landed) / (float)Math.Max(1, sum.Sum(t => t.Hooked));
-        Check(kept > 0.6f && kept < 0.97f, $"{kept * 100:0}% of the hooked fish are landed with the brake at a sensible setting");
+        // Ordinary fish are meant to be easy, so there is no upper limit here: Scale checks that the large ones are lost without skill.
+        Check(kept > 0.85f, $"{kept * 100:0}% of the hooked fish are landed with the brake at a sensible setting");
         quick = true; var fast = new List<Tally>(); for (int seed = 1; seed <= 6; seed++) fast.Add(Go(Trip(seed, 30.5, "rod_alder", "reel_pebble", "line_16", "line_12", "hook_14", "float_quill", Bait.RedWorm, 1.2f), ByDock, 900, 0.45f, 0.45f, r)); quick = false; foreach (var t in fast) Console.WriteLine("      " + Say(t));
         float held = fast.Sum(t => t.Landed) / (float)Math.Max(1, fast.Sum(t => t.Hooked)); Check(held > 0.6f, $"{held * 100:0}% are landed by somebody who whips the rod up, with the first rig as it is");
         // Somebody new, who casts off the dock at noon with the first rig and never touches the depth, and one who set it far too shallow.

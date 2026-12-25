@@ -168,7 +168,7 @@ namespace Fishing.View
             Ui.Label(box, tl, 850, -190, 470, 30, "The lodge kitchen wants today", 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); y = -232;
             foreach (var o in S.Orders) { var p = Ui.Panel(box, tl, 846, y, 474, 88, Ui.Row); Ui.Label(p.transform, tl, 16, -10, 440, 28, $"{o.Count} {Species.Find(o.Kind).Name.ToLowerInvariant()}", 21, o.Done >= o.Count ? Ui.Good : Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(p.transform, tl, 16, -38, 440, 50, $"{Units.Weight(o.AtLeast)} or heavier, {Units.Money(o.Pays)} each\n{(o.Done >= o.Count ? "Delivered" : $"{o.Done} of {o.Count} delivered")}", 18, Ui.Quiet); y -= 96; }
             Ui.Label(box, tl, 850, y - 6, 470, 80, "Fish that fit an order are taken for it when you sell them.", 18, Ui.Quiet);
-            y -= 62; Ui.Label(box, tl, 850, y, 470, 30, "Talk at the lodge", 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); y -= 36; foreach (var t in g.World.Shoals.Talk(g.World.Hours, g.World.Follows)) { Ui.Label(box, tl, 850, y, 474, 50, t, 18, Ui.Quiet); y -= 54; }
+            y -= 62; Ui.Label(box, tl, 850, y, 470, 30, "Talk at the lodge", 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); y -= 36; foreach (var t in g.World.Shoals.Talk(g.World.Hours, g.World.Follows)) { var said = Ui.Label(box, tl, 850, y, 474, 50, t, 18, Ui.Quiet); y -= Mathf.Max(50, said.preferredHeight + 7); }
         }
 
         // ---- journal, map, catch ----

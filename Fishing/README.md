@@ -16,7 +16,7 @@ Cedar Hollow Lake, a made-up lake in the Cascade foothills, fished with a float.
   skilled angler lands one twice as heavy.
 - **Large fish have to be found.** Shoals hold nothing of trophy size. Seventeen old fish do, each alone at a drowned tree,
   the cliffs, the creek mouth or the edge of the lilies, for four days at a time. Each feeds at its own hour, wants a big
-  bait, rolls at the surface now and then, and is talked of at the lodge. One that gets away goes home and can be tried again.
+  bait, shows its back at the surface now and then, and is talked of at the lodge. One that gets away goes home and can be tried again.
 - **Fish** are always somewhere. Each shoal looks for water of the depth, warmth, light and cover that its kind likes,
   changes place through the day, tires of being frightened and comes to groundbait. A bite depends on where the hook
   hangs, the bait, the size of the hook against the mouth, and how easily the leader is seen.

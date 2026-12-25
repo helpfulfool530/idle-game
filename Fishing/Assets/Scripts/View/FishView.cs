@@ -237,6 +237,9 @@ namespace Fishing.View
             phase += dt * (4 + 15 * Mathf.Min(2.2f, speed / Mathf.Max(0.12f, metres * 1.6f))); t.position = at; t.rotation = Quaternion.LookRotation(facing) * Quaternion.Euler(0, 0, roll); t.localScale = Vector3.one * metres; skin.SetVector(beat, new Vector4(-phase, 0.05f + 0.05f * Mathf.Min(2, speed), bend, breath));
         }
 
+        /// <summary>Turns it at once, without swimming around.</summary>
+        public void Face(Vector3 way) => facing = way;
+
         /// <summary>In the hands: it lies where it is held, and only stirs its tail now and then.</summary>
         public void Lie(Vector3 at, Quaternion turn, float metres, float time)
         {
@@ -259,14 +262,24 @@ namespace Fishing.View
 
         static Vector3 U(System.Numerics.Vector3 v) => new Vector3(v.X, v.Y, v.Z);
 
+        const float Rolls = 1.15f; readonly object roller = new object(); Shoal rolling; float rolled; Vector3 rollAt, rollWay;
+        /// <summary>An old fish comes up, shows its back, and goes down again.</summary>
+        public void Roll(Shoal s, Vector3 at) { rolling = s; rolled = 0; rollAt = at; float a = UnityEngine.Random.value * 6.28f; rollWay = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); }
+
         public void Show(Trip trip, Vector3 eye, float dt)
         {
             time += dt; now.Clear();
             foreach (var v in trip.Visitors) Body(v, v.Kind.Id, v.Weight).Show(U(v.At) - U(v.Heading).normalized * v.Kind.Length(v.Weight) * 0.005f, U(v.Heading), v.Kind.Length(v.Weight) / 100, v.Now == Visitor.Step.Coming || v.Now == Visitor.Step.Leaving ? 0.5f : 0.08f, dt);
             var f = trip.Fight;
             if (f != null) { var pull = U(f.Speed); float cm = f.Kind.Length(f.Weight); Body(f, f.Kind.Id, f.Weight).Show(U(f.At), pull.magnitude > 0.1f ? pull : Vector3.zero, cm / 100, pull.magnitude * (0.4f + f.Strength), dt, f.Strength < 0.15f ? 65 : 0); }
+            if (rolling != null)
+            {
+                rolled += dt; if (rolled > Rolls || rolling.Fish.Count == 0) rolling = null;
+                else { float kg = rolling.Fish[0], m = rolling.Kind.Length(kg) / 100, u = rolled / Rolls; var up = Vector3.up * m; var way = rollWay * 1.5f * m + up * 1.35f * Mathf.Cos(Mathf.PI * u); var b = Body(roller, rolling.Kind.Id, kg); if (rolled <= dt) b.Face(way.normalized); b.Show(rollAt + rollWay * (u - 0.5f) * 1.5f * m + up * (0.43f * Mathf.Sin(Mathf.PI * u) - 0.34f), way, m, 1, dt, 12); }
+            }
             foreach (var s in trip.World.Shoals.All)
             {
+                if (s == rolling) continue;
                 var at = new Vector3(s.At.X, -s.Depth, s.At.Y); if ((at - eye).sqrMagnitude > 18 * 18) continue; var goal = new Vector3(s.Goal.X - s.At.X, 0, s.Goal.Y - s.At.Y);
                 for (int i = 0; i < s.Fish.Count && i < 16; i++)
                 {
