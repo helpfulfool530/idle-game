@@ -49,6 +49,7 @@ namespace LiberSeminum
         static Vector2 PacketAt(int i) => Sheet.Tall ? new Vector2(14 + (i + 0.5f) * TileW, PacketY + PacketH / 2) : new Vector2(SideX + 30, 124 + i * 68);
         /// <summary>Where a card may be let go to become compost.</summary>
         static Rect CompostBox => Sheet.Tall ? new Rect(HeapX - 14, PacketY - 14, 200, PacketH + 28) : new Rect(1070, HandY - 20, SideX - 1070, 400);
+        static string OpensLater => Sheet.Tall ? "The next\nopens when\nthere is room" : "Your hand is full.\nThe rest open when\nthere is room.";
         static string HandFull => Sheet.Tall ? "Your hand\nis full" : "Your hand is full.\nPlant some cards first.";
 
         int told = -1, toldPacket = -1; // what a finger pressed last, a tree or a packet

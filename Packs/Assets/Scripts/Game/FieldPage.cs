@@ -257,7 +257,22 @@ namespace LiberSeminum
             return Quill.Has(own) ? own : "glade_" + Lands[season];
         }
 
-        void NextNovice() { Chronicle.S.novice = (Chronicle.S.novice + 1) % 3; Refresh(); }
+        /// <summary>What the novice does, by the number kept in the save: 0 rests, 1 plants, 2 plants and buys, 3 feeds only the trees that stand.</summary>
+        static readonly (string button, string title, string words)[] Novices =
+        {
+            ("Let a novice help", "The Novice Rests", "Every card waits for you."),
+            ("Novice plants cards", "The Novice Plants", "Every card goes where the novice thinks best. You buy and open the packets."),
+            ("Novice does it all", "The Novice Does It All", "It buys, opens and plants, and you may watch."),
+            ("Novice feeds trees", "The Novice Feeds Your Trees", "A card goes to a tree of its own kind, if one stands. New kinds wait for you."),
+        };
+
+        void NextNovice()
+        {
+            // From the least help to the most.
+            int now = Chronicle.S.novice = new[] { 3, 2, 0, 1 }[Chronicle.S.novice];
+            if (!staying) Banner(Novices[now].title, Novices[now].words);
+            Refresh();
+        }
         void ToHerbal() { Folio.Game.Save(); Folio.ToHerbal(); }
 
         /// <summary>Where a plot or creature stands, in glade units: the foot of it.</summary>
@@ -412,7 +427,7 @@ namespace LiberSeminum
             float along = (S.season + (S.bossOut ? 1 : (float)(S.seasonTime / F.Length(S.season)))) / 4;
             snail.anchoredPosition = new Vector2(TrackX + along * TrackW - 4, 13 - TrackY + (moved > 0 ? Mathf.Sin(Time.unscaledTime * 3) : 0));
             deskPacket.rectTransform.localScale = Vector3.one * (1 + (S.waiting.Count > 0 ? 0.03f * Mathf.Sin(Time.unscaledTime * 4) + 0.1f * sweep / 90 : 0));
-            if (opening && sinceOpen > 0.45f) Unseal();
+            if (opening && sinceOpen > 0.45f && !Full) Unseal();
             if ((refresh -= dt) <= 0) Refresh();
             if (S.over && !staying && !Folio.Reading && Chronicle.S.inYear) YearOver();
         }
@@ -421,11 +436,40 @@ namespace LiberSeminum
         {
             if (Chronicle.S.novice == 0 || moved <= 0 || held || S.over || (noviceWait -= moved) > 0) return;
             noviceWait = 1.1f;
+            if (Chronicle.S.novice == 3) { Feed(); return; }
             if (S.hand.Count > 0) { Steward.PlayOne(F); return; }
             if (Chronicle.S.novice < 2) return;
             if (S.waiting.Count > 0) { Unseal(); return; }
             int next = Steward.Packet(F);
             if (next >= 0) Buy(next);
+        }
+
+        /// <summary>Lays the first card in the hand that has a tree or a helper of its own kind to go to.</summary>
+        void Feed()
+        {
+            var mine = chosen ? HeldOf(chosen) : null;
+            for (int i = 0; i < S.hand.Count; i++)
+            {
+                if (S.hand[i] == mine || Card.All[S.hand[i].card].Sort == Sort.Sky) continue;
+                int own = Own(S.hand[i]);
+                if (own >= 0 && F.Play(i, own)) { Folio.Lute.Pluck(5); return; }
+            }
+        }
+
+        /// <summary>Where a card would make one of its own kind grow, best place first, or -1. A card of the sky may go anywhere.</summary>
+        int Own(Held h)
+        {
+            if (h == null) return -1;
+            if (Card.All[h.card].Sort == Sort.Sky) return Field.First;
+            int best = -1;
+            double most = 0;
+            for (int p = 0; p < Field.Plots; p++)
+            {
+                if (F.Would(h, p) != Field.Use.Grow) continue;
+                double good = Steward.Score(F, h, p);
+                if (best < 0 || good > most) { most = good; best = p; }
+            }
+            return best;
         }
 
         void PlaceTrees(float dt, float moved)
@@ -436,6 +480,7 @@ namespace LiberSeminum
             // A tree that stands before the one being looked at lets it show through.
             int look = Look, behind = look >= 0 && !staying ? look + Field.Cols : -1;
             bool snow = S.season == 3;
+            int own = chosen && !held && over_ < 0 && Card.All[card.card].Sort != Sort.Sky ? Own(card) : -1; // where a second press sends it
             for (int p = 0; p < Field.Plots; p++)
             {
                 var v = trees[p];
@@ -444,7 +489,7 @@ namespace LiberSeminum
                 bool canStay = staying && stay.Contains(p);
                 bool bright = staying && mayStay.Contains(p);
                 v.Ring.enabled = bright || may || card == null && p == look && !staying;
-                v.Ring.color = bright ? canStay ? new Color(1, 0.8f, 0.2f, 1) : new Color(1, 0.95f, 0.75f, 0.6f) : p == look ? (may && F.Would(card, p) == Field.Use.Replace ? new Color(1, 0.35f, 0.25f, 1) : new Color(1, 0.9f, 0.5f, 1)) : new Color(1, 1, 0.85f, 0.45f);
+                v.Ring.color = bright ? canStay ? new Color(1, 0.8f, 0.2f, 1) : new Color(1, 0.95f, 0.75f, 0.6f) : p == look ? (may && F.Would(card, p) == Field.Use.Replace ? new Color(1, 0.35f, 0.25f, 1) : new Color(1, 0.9f, 0.5f, 1)) : p == own ? new Color(1, 0.8f, 0.2f, 1) : new Color(1, 1, 0.85f, 0.45f);
                 bool any = !t.Empty;
                 if (v.Art.gameObject.activeSelf != any)
                 {
@@ -647,7 +692,15 @@ namespace LiberSeminum
             var v = CardView.Make(handBox, 0, 0);
             v.Entered = c => { hovered = c; Refresh(); };
             v.Left = c => { if (hovered == c) hovered = null; };
-            v.Pressed = c => { chosen = chosen == c ? null : c; told = toldPacket = -1; Folio.Lute.Pluck(2); };
+            v.Pressed = c =>
+            {
+                told = toldPacket = -1;
+                // The second press sends a card to a tree of its own kind; where there is none it only lets the card go.
+                int own = chosen == c ? Own(HeldOf(c)) : -1;
+                chosen = chosen == c ? null : c;
+                if (own >= 0) PlayOn(c, own);
+                else { Folio.Lute.Pluck(2); Refresh(); }
+            };
             v.Lifted = c => { held = c; chosen = null; told = toldPacket = -1; c.Rt.SetAsLastSibling(); };
             v.Carried = (c, at) =>
             {
@@ -691,13 +744,18 @@ namespace LiberSeminum
             Refresh();
         }
 
-        /// <summary>One press opens the packets one after another, until the hand is full or a card turns up that was never seen before.</summary>
+        /// <summary>
+        /// One press opens the packets one after another, until a card turns up that was never seen before. With a full hand they wait,
+        /// and go on when there is room; another press then stops them.
+        /// </summary>
         void OpenAll()
         {
+            if (Full && opening) { opening = false; Refresh(); return; }
             opening = true;
             Unseal();
         }
         bool opening;
+        bool Full => S.hand.Count + F.G.CardsInPacket > Field.HandSize;
 
         void Unseal()
         {
@@ -709,7 +767,7 @@ namespace LiberSeminum
             Chronicle.S.seen.CopyTo(before, 0);
             var drawn = F.Unseal();
             sweep = 0;
-            if (drawn == null) { deskHint.text = HandFull; opening = false; return; }
+            if (drawn == null) { Refresh(); return; }
             sinceOpen = 0;
             foreach (var h in drawn) if (!before[h.card]) { newest = h.card; opening = false; }
             Folio.Lute.Tear();
@@ -984,11 +1042,11 @@ namespace LiberSeminum
             deskPacket.enabled = any;
             if (any) deskPacket.sprite = Quill.Art("packet_" + S.waiting[0]);
             deskCount.text = S.waiting.Count > 1 ? S.waiting.Count + (Sheet.Tall ? "" : " waiting") : "";
-            bool full = S.hand.Count + F.G.CardsInPacket > Field.HandSize;
+            bool full = Full;
             if (Sheet.Tall) deskPacket.color = full ? new Color(0.5f, 0.45f, 0.4f) : Color.white; // so that the words on it can be read
-            deskHint.text = !any ? Sheet.Tall ? "Bought\npackets\nwait here" : "Bought packets\nwait here" : full ? HandFull : !Sheet.Tall ? S.waiting.Count > 1 ? "Sweep to open one,\npress to open all" : "Sweep across it\nto break the seal" : S.opened < 3 ? "Press to open" : "";
+            deskHint.text = !any ? Sheet.Tall ? "Bought\npackets\nwait here" : "Bought packets\nwait here" : full ? opening ? OpensLater : HandFull : !Sheet.Tall ? S.waiting.Count > 1 ? "Sweep to open one,\npress to open all" : "Sweep across it\nto break the seal" : S.opened < 3 ? "Press to open" : "";
             for (int i = 0; i < 3; i++) pace[i].Choose(pace[i].Label.text == "" ? new[] { "II", ">", ">>" }[i] : pace[i].Label.text, Folio.Game.Pace == i);
-            novice.Choose(new[] { "Let a novice help", "Novice plants cards", "Novice does it all" }[Chronicle.S.novice], Chronicle.S.novice > 0);
+            novice.Choose(Novices[Chronicle.S.novice].button, Chronicle.S.novice > 0);
             sound.Choose(Chronicle.S.mute ? "Sound is off" : "Sound is on", !Chronicle.S.mute);
             handNote.text = S.hand.Count > 0 ? "" : S.opened == 0 && Chronicle.S.years == 0 ? Sheet.Tall ? "Buy your first packet below, then press it on the desk to open it." : "Buy your first packet on the right, then sweep across it to open it."
                 : "In the margin: \u201C" + Names.Remark(S.opened * 5 + Chronicle.S.years * 11) + "\u201D";
@@ -1021,6 +1079,7 @@ namespace LiberSeminum
                 string words = Purpose(c) + ". " + c.Does + (card.gilt ? " " + Quill.Red("Gilded: twice the leaves, strength and life.") : "");
                 if (overHeap && held) words += "\n\n" + Quill.Greened("Let go to make compost of it, for " + F.CompostWorth(card.card) + " sugar.");
                 else if (over_ >= 0 && (held || chosen)) words += "\n\n" + WouldDo(card, over_);
+                else if (chosen && Own(card) is int own && own >= 0) words += "\n\n" + (c.Sort == Sort.Sky ? Quill.Greened("Press it again to use it.") : "Press it again: " + WouldDo(card, own));
                 else words += "\n\n" + Quill.Faded("<i>" + c.Gloss + "</i>");
                 aboutText.text = Closer(words);
                 return;
