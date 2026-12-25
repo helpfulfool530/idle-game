@@ -405,7 +405,7 @@ namespace LiberSilvae
             bool waits = w.Waits(at, under), rings = w.Found(Part.Trunk), reads = w.Can(Power.Lack);
             title.text = p.Kind.Name + ", " + Kind.Ages[p.age].ToLowerInvariant();
             var aim = under || p.old ? null : Codex.Goal;
-            string missing = p.Rings == 0 ? null : aim?.Lacks(place);
+            string missing = p.Rings == 0 || aim == null || !aim.Open(w) ? null : aim.Lacks(place);
             string count = aim == null ? "" : p.Rings < aim.Need ? p.Rings + " of " + aim.Need + " rings. " : "Ready for the storm. ";
             words.text = missing != null ? Red(missing) : waits ? "It waits. When the tree above falls, it will take its place."
                 : !rings ? "" : count + (p.age < Kind.Ancient ? "One more, and it is " + Kind.Ages[p.age + 1].ToLowerInvariant() + " and has a gift for thee"

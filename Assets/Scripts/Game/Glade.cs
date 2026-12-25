@@ -494,7 +494,7 @@ namespace LiberSilvae
         {
             var goal = p.tree.old ? null : book.Codex.Goal;
             if (goal == null || !w.Can(Power.Rings)) return p.tree.Rings > 0 ? ", " + Scribe.Count(p.tree.Rings, "ring") : "";
-            return goal.Ready(p) ? ", ready" : p.tree.Rings < goal.Need ? ", " + p.tree.Rings + " of " + goal.Need + " rings" : ", " + p.tree.Rings + " rings";
+            return goal.Ready(p) ? ", ready" : p.tree.Rings < goal.Need ? ", " + p.tree.Rings + " of " + goal.Need + (Sheet.Tall ? "" : " rings") : ", " + p.tree.Rings + " rings";
         }
 
         static string NeedArt(Short what)

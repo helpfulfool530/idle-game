@@ -20,6 +20,7 @@ namespace LiberSilvae
         {
             public PlateButton Button;
             public Image Tree, Need, NeedLook, Ready;
+            public GameObject Count;
             public Text Rings;
         }
 
@@ -100,7 +101,8 @@ namespace LiberSilvae
             c.Need = Quill.Picture(c.Button.transform, "badge", 52, 62, 40, 40);
             c.NeedLook = Quill.Picture(c.Need.transform, "drop", 8, 8, 24, 24);
             c.NeedLook.preserveAspect = true;
-            c.Rings = Quill.Edged(Quill.Write(c.Button.transform, Quill.Roman, 22, Quill.Cream, TextAnchor.MiddleLeft, 7, 4, 60, 26));
+            c.Count = Quill.Fill(c.Button.transform, new Color32(0xF3, 0xE6, 0xC4, 230), 5, 5, 38, 25).gameObject;
+            c.Rings = Quill.Write(c.Count.transform, Quill.Roman, 23, Quill.Ink, TextAnchor.MiddleCenter, 0, 0, 38, 24);
             c.Ready = Quill.Picture(c.Button.transform, "pip_full", 4, 4, 30, 30);
             return c;
         }
@@ -189,7 +191,8 @@ namespace LiberSilvae
                 if (here) c.Tree.sprite = Quill.Art(TreeView.Portrait(place.tree.kind, place.tree.age));
                 bool counts = here && !place.tree.old && Codex.Goal != null && Wood.Can(Power.Rings);
                 c.Ready.enabled = counts && Codex.Goal.Ready(place);
-                c.Rings.text = counts && !c.Ready.enabled ? place.tree.Rings + "/" + Codex.Goal.Need : "";
+                c.Count.SetActive(counts && !c.Ready.enabled);
+                if (counts) c.Rings.text = place.tree.Rings + "/" + Codex.Goal.Need;
                 Glade.ShowNeed(Wood, c.Need, c.NeedLook, i, false);
                 if (!c.Need.gameObject.activeSelf) Glade.ShowNeed(Wood, c.Need, c.NeedLook, i, true);
             }

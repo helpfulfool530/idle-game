@@ -33,6 +33,13 @@ namespace LiberSilvae
         public int Need => Site == Site.Glade ? Kind.Mature : Site < Site.Slope ? Kind.Ancient : 4;
         public IReadOnlyList<Task> Tasks => tasks[Site];
 
+        /// <summary>Whether every riddle is answered that the goal has need of.</summary>
+        public bool Open(Wood w)
+        {
+            foreach (var task in Tasks) if (task.Needs is Power power && !w.Can(power)) return false;
+            return true;
+        }
+
         /// <summary>What a tree still lacks to be ready, beside its rings, or null.</summary>
         public string Lacks(Place p)
         {
@@ -102,7 +109,7 @@ namespace LiberSilvae
                 new Task("2 trees with 4 rings each", 2, w => Trees(w, Great)),
                 new Task("A hazel with 2 rings beneath each of the 2", 2, w => Trees(w, p => Great(p) && Sheltered(p)), Power.Beneath) },
             [Site.Cleft] = new[] {
-                new Task("2 trees with 4 rings each in the shadow, on the 3 places at the left", 2, w => Trees(w, p => Great(p) && InShadow(w, p))),
+                new Task("2 trees with 4 rings each in the shadow", 2, w => Trees(w, p => Great(p) && InShadow(w, p))),
                 new Task("2 trees with 4 rings each outside the shadow", 2, w => Trees(w, p => Great(p) && !InShadow(w, p))) },
             [Site.Giant] = new[] {
                 new Task("1 beech of thine own with 4 rings", 1, w => Trees(w, p => Great(p) && Is(p, "beech")), Power.Beech),
@@ -110,17 +117,17 @@ namespace LiberSilvae
 
             [Site.Raked] = new[] {
                 new Task("5 trees with 4 rings each", 5, w => Trees(w, Great)),
-                new Task("Soil with 5 rich parts or more under each of the 5", 5, w => Trees(w, p => Great(p) && p.rich >= RichEnough), Power.Food) },
+                new Task("5 rich parts of soil under each of the 5", 5, w => Trees(w, p => Great(p) && p.rich >= RichEnough), Power.Food) },
             [Site.Drift] = new[] {
                 new Task("5 trees side by side, with 4 rings each", 5, w => InARow(w, 5, Great)),
-                new Task("Soil with 3 rich parts or more under each of the 5", 5, w => InARow(w, 5, p => Great(p) && p.rich >= 3)) },
+                new Task("3 rich parts of soil under each of the 5", 5, w => InARow(w, 5, p => Great(p) && p.rich >= 3)) },
             [Site.Needles] = new[] {
                 new Task("7 trees with 4 rings each", 7, w => Trees(w, Great)),
                 new Task("5 different kinds among them", 5, w => Kinds(w, Great)),
                 new Task("All 7 joined to the threads", 7, w => Trees(w, p => Great(p) && p.threads), Power.Threads) },
 
             [Site.Meadow] = new[] {
-                new Task("3 trees that drop their leaves in autumn, with 4 rings each", 3, w => Trees(w, Drops)),
+                new Task("3 trees that drop their leaves, with 4 rings each", 3, w => Trees(w, Drops)),
                 new Task("1 more tree with 4 rings, of any kind", 1, w => Trees(w, Great) - Math.Min(3, Trees(w, Drops))) },
             [Site.Saddle] = new[] {
                 new Task("2 spruces with 4 rings each", 2, w => Trees(w, p => Great(p) && Is(p, "spruce")), Power.Spruce),
