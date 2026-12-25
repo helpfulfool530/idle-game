@@ -42,6 +42,15 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
 - **Bites** differ by kind: pecks, a sharp pull, a lift, a slow run. Striking at a peck pulls the bait away.
 - **The tarn** is reached from the hut, under Rest and travel, once the trail pass is paid. A packer buys and sells there
   as at the hut. The two waters keep their own old fish, marks and orders. Friends fish together at one water, the host's.
+- **A rowing boat** lies at the dock of Cedar Hollow Lake. An "old hand" at the lodge, the fourth of the six steps, can hire it by the day,
+  and later buy a boat and an echo sounder. It moves in strokes, has weight and glides on, rides the waves, drifts with the wind,
+  and is held by an anchor on ten metres of rope, which finds no hold where the lake is deeper. Rowing, the angler looks ahead and
+  pushes the oars. Every rod can be fished from the seat, in the hand or in a holder at the rail. A strong fish tows a boat that
+  is not anchored, and that eases the pull on the line. Fish in shallow water shy away from it.
+- **What the boat is for:** five places far out hold a few of the old fish, where no cast from the bank reaches. It does not bring
+  more fish per hour: with its rent paid a day in the boat earns about as much as one on the bank.
+- **The echo sounder** shows the depth, how hard the bed is, and the arches of what swims below, never of what kind.
+- **The boat is back at the dock** at midnight, after sleep, and from the menu when somebody is stuck. The tarn has none.
 - **Three animals live here too,** each some minutes at a time and a few times a day at most. An osprey circles, hovers, dives and
   sometimes gets its fish. Black-tailed deer come to the edge to drink at dawn and dusk, lift their heads when somebody comes
   near, and run if one comes closer. An otter swims, dives and eats what it catches, and the fish around it keep away for some
@@ -60,6 +69,7 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
   What looks like it is taken sooner and by larger fish, and other baits less. The lodge tells of it in the morning. Old fish keep to their own bait.
 - **Together:** two to four anglers on one lake. One opens the lake and gives the others a code. Everybody keeps their own
   tackle, money and fish; the host's computer moves the fish and the clock.
+- **Friends' boats.** Each angler has a boat in a colour of its own, and sees the others row, anchor and fish from theirs. Two in one boat is not possible.
 - **Together there is more to do.** The kitchen has a large order that all fill, and pays each by what they brought. The
   heaviest fish of the day wins a prize at midnight. A friend who stands beside a tiring fish can net it sooner than its
   own angler could.
@@ -68,13 +78,13 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
 
 | Path | What |
 | --- | --- |
-| `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants of the water one is at; `Tarn` is the shape of the second), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `Spin` is its half for lures; `World` is what all share), `Lore` (names, places, hours and tales of the old fish, marks), `Loss` (why a fish got away), `Chart` (the depth map's picture), `Bones` (how an angler's body bends: hands around a rod, a reel or a fish), `Save`, `Party`, `Board` (the common order and the prize), `Standing` (the steps at the lodge), `Rise` (what a day brings to eat), `Animals` (when the osprey, the deer and the otter come, and their ways) and `Router` (fishing together) |
-| `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape` (with `Camp`, the packer's tent), `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Helps` (the switches), `Lesson`, `LossView`, `Rigs` (lures, weights and the rod rest), `Menu` (with `Counter`, the shop), `Goods` (the items' pictures, and the colours of rod and reel), `Sound`, `Person`, `MateView` and `Company` (the other anglers), `Wildlife` with `OspreyView`, `DeerView` and `OtterView` (the animals: `Mould` makes their bodies out of soft shapes when the game starts), `Tour` (plays by itself from a list of steps) |
+| `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants of the water one is at; `Tarn` is the shape of the second), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `Spin` is its half for lures; `World` is what all share), `Boat` (lines of the hull, strokes, drift, anchor, where it can go), `Swell` (the waves it rides, the same as the drawn ones), `Sounder` (what the echo sounder hears), `Lore` (names, places, hours and tales of the old fish, marks), `Loss` (why a fish got away), `Chart` (the depth map's picture), `Bones` (how an angler's body bends: hands around a rod, a reel, an oar or a fish, legs on a thwart), `Save`, `Party`, `Board` (the common order and the prize), `Standing` (the steps at the lodge), `Rise` (what a day brings to eat), `Animals` (when the osprey, the deer and the otter come, and their ways) and `Router` (fishing together) |
+| `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape` (with `Camp`, the packer's tent), `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Helps` (the switches), `Lesson`, `LossView`, `Rigs` (lures, weights and the rod rest), `Menu` (with `Counter`, the shop), `Goods` (the items' pictures, and the colours of rod and reel), `Sound`, `Person`, `MateView` and `Company` (the other anglers), `BoatView` (the boat, made in code from the lines in `Boat`, with oars, ropes and the angler's own legs), `EchoView` (the echo sounder's picture), `Wildlife` with `OspreyView`, `DeerView` and `OtterView` (the animals: `Mould` makes their bodies out of soft shapes when the game starts), `Tour` (plays by itself from a list of steps) |
 | `Assets/Resources/Shaders/` | Sky, ground, water, plants and things, fish, animals (fur and feathers), line. They share `Common.hlsl` |
 | `Assets/Resources/Art/` | Leaves painted by `Tools/art/plants.py`; reeds, water weed and lily pads, made with FLUX and cut out by `Tools/art/cutouts.py`; the mountains, the clouds, the far trees and shrubs, and the boards. Where they come from: `Tools/art/scenery-sources.md` |
 | `Assets/Resources/People/` | The four anglers and the player's own arms, with bones and clothes, made by `Tools/art/person.py` from MakeHuman's free bodies; `person.json` says who they are and what they wear. The player's own hands, which are always near the eye, have a finer skin (`hand_*`), painted by `Tools/art/hands.py` |
 | `Assets/Resources/Fish/` | The 15 fish: for each a tracing (`.json`), its colours, its outline and its scales, made by `Tools/art/fish.py`. Where the pictures come from: `Tools/art/fish-sources.md` |
-| `Assets/Resources/Goods/` | A picture of every item in the shop and the tackle box, painted by FLUX from `Tools/art/goods_prompts.py` and made by `Tools/art/goods.py` |
+| `Assets/Resources/Goods/` | A picture of every item in the shop and the tackle box, painted by FLUX from `Tools/art/goods_prompts.py` and made by `Tools/art/goods.py`. The two boats and the echo sounder are pictures taken in the game |
 | `Assets/Editor/` | `Build` (settings and builds), `KitMaker` (turns the downloaded scenery into game assets) |
 | `Tools/art/` | `assets.json` lists the free models and textures (all CC0), `fetch.py` downloads them, `lighten.py` makes trees light enough to draw, `plants.py`, `cutouts.py`, `fish.py`, `hands.py`, `mountains.py`, `clouds.py`, `trees.py` and `boards.py` make the pictures in `Assets/Resources` |
 | `Tools/check/` | Simulated anglers, without Unity |
@@ -100,10 +110,16 @@ dotnet run --project Fishing/Tools/check -c Release ways     # spinning and bott
 dotnet run --project Fishing/Tools/check -c Release tarn     # the second water, the way there and its fish; with `wide` it prints a map
 dotnet run --project Fishing/Tools/check -c Release lodge    # standing, orders and what the days bring to eat; not part of the first line
 dotnet run --project Fishing/Tools/check -c Release animals  # the osprey, the deer and the otter: where they go, how fast, and that two computers agree
+dotnet run --project Fishing/Tools/check -c Release boat     # the rowing boat: rowing, drift, anchor, towing, saves, two players; parts: `row`, `fish`, `lodge`
 dotnet run --project Fishing/Tools/check -c Release career 18 3  # new anglers over many hours: what they earn, buy and reach
 dotnet run --project Fishing/Tools/check -c Release fights   # who lands how large a fish with which tackle
 dotnet run --project Fishing/Tools/check -c Release days 6   # an ordinary player's first days: money and wear
 ```
+
+`look.sh` takes a list of steps (see `Tour`). For the boat: `boat in`, `boat at x z heading`, `boat look turn down`, `row ahead turn seconds`, `anchor`,
+`sounder`, `windy 4`, `boat state`, `boat home`, and `watch boat right up ahead angle` for a camera beside it (`watch mate …` for a friend's).
+The water is cut out of the hull in `Water.shader` by the same lines as in `Boat`: change them in both places. Take pictures with one game at a
+time; of two games with pictures at once neither may draw its water.
 
 ## Fishing together, in detail
 
@@ -115,4 +131,4 @@ address among many homes this cannot work.
 
 ## What comes next
 
-Boats, and more waters: a new one needs a number in `Lake.Names`, a shape like `Tarn`, and its kinds at the end of `Species.All`.
+More waters: a new one needs a number in `Lake.Names`, a shape like `Tarn`, and its kinds at the end of `Species.All`.
