@@ -38,7 +38,7 @@ namespace Fishing.Core
             new Standing { Name = "Newcomer", Gives = "", Asks = new Func<Save, Deeds>[0] },
             new Standing { Name = "Regular", Gives = "The pass for the trail to Marten Tarn", Asks = new[] { OfKinds(5), OfOrders(2), OfWeight(0.9f) } },
             new Standing { Name = "Good hand", Gives = "The middle shelf of the shop", Asks = new[] { OfKinds(9), OfFine(3), OfOlds(1) } },
-            new Standing { Name = "Known angler", Gives = "Every day an order for a large fish, and more talk about the old ones", Asks = new[] { OfFine(5), OfOrders(12), OfOlds(3) } },
+            new Standing { Name = "Known angler", Gives = "A strong feeder rod in the shop, a daily order for a large fish, and more talk about the old ones", Asks = new[] { OfFine(5), OfOrders(12), OfOlds(3) } },
             new Standing { Name = "Old hand", Gives = "The upper shelf of the shop", Asks = new[] { OfKinds(13), OfWeight(8), OfOlds(6) } },
             new Standing { Name = "Master", Gives = "The case behind the counter, with the best there is", Asks = new[] { OfFine(11), OfOrders(35), OfOlds(10) } },
             new Standing { Name = "Keeper of the Hollow", Gives = "Your name, cut into the beam over the lodge door", Asks = new[] { OfTrophies(10), OfWeight(13), OfOlds(20) } },
