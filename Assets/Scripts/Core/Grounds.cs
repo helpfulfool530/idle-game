@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace LiberSilvae
 {
     /// <summary>A piece of ground, and the wood that must grow there before it can stand for good.</summary>
-    public sealed class Goal
+    public sealed partial class Goal
     {
         /// <summary>Grounds in each chapter.</summary>
         public const int PerChapter = 3;
@@ -110,7 +110,7 @@ namespace LiberSilvae
         static List<Place> Leaders(Wood w, int trees, Func<Place, bool> counts)
         {
             var all = w.S.places.FindAll(p => counts(p));
-            all.Sort((a, b) => Rings(a.tree) != Rings(b.tree) ? Rings(b.tree) - Rings(a.tree) : w.S.places.IndexOf(a) - w.S.places.IndexOf(b));
+            all.Sort((a, b) => Rings(a.tree, 4) != Rings(b.tree, 4) ? Rings(b.tree, 4) - Rings(a.tree, 4) : w.S.places.IndexOf(a) - w.S.places.IndexOf(b));
             return all.GetRange(0, Math.Min(trees, all.Count));
         }
 

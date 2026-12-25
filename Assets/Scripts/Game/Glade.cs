@@ -489,6 +489,14 @@ namespace LiberSilvae
             frost.SetFloat("_Snow", snowy);
         }
 
+        /// <summary>How many of the rings that the ground asks for a tree has, for the words below it.</summary>
+        string RingsOf(Wood w, Place p)
+        {
+            var goal = p.tree.old ? null : book.Codex.Goal;
+            if (goal == null || !w.Can(Power.Rings)) return p.tree.Rings > 0 ? ", " + Scribe.Count(p.tree.Rings, "ring") : "";
+            return goal.Ready(p) ? ", ready" : p.tree.Rings < goal.Need ? ", " + p.tree.Rings + " of " + goal.Need + " rings" : ", " + p.tree.Rings + " rings";
+        }
+
         static string NeedArt(Short what)
         {
             switch (what)
@@ -585,7 +593,7 @@ namespace LiberSilvae
                 if (!p.open) s.Clear.Set("Clear: " + w.OpenCost, w.CanOpen(i));
                 else if (bare) s.Clear.Set("Sow here", true);
                 string names = s.Name.text + s.UnderName.text;
-                s.Name.text = p.tree.Here ? (p.tree.old ? "Old " + p.tree.Kind.Name.ToLowerInvariant() : p.tree.Kind.Name) + (p.tree.Rings > 0 ? ", " + Scribe.Count(p.tree.Rings, "ring") : "") : p.open ? p.under.Here ? "Open" : "Open ground" : "Wild";
+                s.Name.text = p.tree.Here ? (p.tree.old ? "Old " + p.tree.Kind.Name.ToLowerInvariant() : p.tree.Kind.Name) + RingsOf(w, p) : p.open ? p.under.Here ? "Open" : "Open ground" : "Wild";
                 s.Name.color = p.open ? Quill.Cream : new Color(0.93f, 0.86f, 0.7f, 0.6f);
                 s.UnderName.text = p.under.Here ? "over " + p.under.Kind.Name.ToLowerInvariant() : "";
                 if (s.Name.text + s.UnderName.text != names) water.SetVerticesDirty();
