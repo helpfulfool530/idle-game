@@ -15,7 +15,7 @@ namespace LiberSeminum
         int card, beast = -1;
 
         // On an upright page the cards have the page to themselves, and one that is pressed opens over them.
-        const float Large = 1.14f;
+        const float Large = 1.14f, Small = 0.83f;
         GameObject shelf, sheet;
         RectTransform roll;
 
@@ -32,34 +32,44 @@ namespace LiberSeminum
             for (int i = 0; i < cards.Length; i++)
             {
                 int k = i;
-                cards[i] = CardView.Make(Root, 48 + i % 7 * 125, 82 + i / 7 * 172);
+                cards[i] = CardView.Make(Root, 0, 0);
+                cards[i].Rt.anchoredPosition = new Vector2(96 + i % 9 * 97.5f, -(148 + i / 9 * 138));
                 cards[i].Pressed = c => { card = k; beast = -1; Folio.Lute.Pluck(k % 9 + 2); Refresh(); };
             }
-            // What the four badges mean, in the free end of the last row.
+            // What the four badges mean.
             for (int r = 0; r < Card.RoleNames.Length; r++)
             {
-                Quill.Picture(Root, "role_" + Card.RoleNames[r].ToLowerInvariant(), 572, 432 + r * 38, 34, 34);
-                Quill.Write(Root, Quill.Roman, 21, Quill.Ink, TextAnchor.MiddleLeft, 616, 432 + r * 38, 310, 34, Quill.Tint(Card.RoleNames[r], (Role)r) + ": " + Card.RoleNotes[r]);
+                float x = 52 + r % 2 * 440, y = 500 + r / 2 * 42;
+                Quill.Picture(Root, "role_" + Card.RoleNames[r].ToLowerInvariant(), x, y, 36, 36);
+                Quill.Write(Root, Quill.Roman, 22, Quill.Ink, TextAnchor.MiddleLeft, x + 46, y, 380, 36, Quill.Tint(Card.RoleNames[r], (Role)r) + ": " + Card.RoleNotes[r]);
             }
             Quill.Write(Root, Quill.Uncial, 28, Quill.Rubric, TextAnchor.MiddleLeft, 48, 600, 600, 40, "Out of the Margins");
             for (int i = 0; i < creatures.Length; i++)
             {
                 int k = i;
-                Quill.Picture(Root, "plate", 48 + i % 5 * 174, 642 + i / 5 * 112, 168, 106, 6, true).gameObject.AddComponent<Button>().onClick.AddListener(() => { beast = k; Folio.Lute.Pluck(1); Refresh(); });
-                creatures[i] = Quill.Picture(Root, (BeastKind.All[i].Boss ? "boss_" : "beast_") + BeastKind.All[i].Id, 60 + i % 5 * 174, 646 + i / 5 * 112, 144, 98);
+                float x = 48 + i % 9 * 97, y = 642 + i / 9 * 75;
+                Quill.Picture(Root, "plate", x, y, 93, 71, 6, true).gameObject.AddComponent<Button>().onClick.AddListener(() => { beast = k; Folio.Lute.Pluck(1); Refresh(); });
+                creatures[i] = Quill.Picture(Root, (BeastKind.All[i].Boss ? "boss_" : "beast_") + BeastKind.All[i].Id, x + 6, y + 3, 81, 65);
             }
 
             const float X = 960, W = 592;
             Quill.Picture(Root, "leaf_page", X, 30, W, 740, 22);
-            art = Quill.Fill(Root, Color.white, X + 176, 60, 240, 240);
-            badge = Quill.Picture(Root, "role_attack", X + 40, 54, 64, 64);
+            art = Quill.Fill(Root, Color.white, X + 36, 52, 170, 170);
+            badge = Quill.Picture(Root, "role_attack", X + W - 84, 50, 52, 52);
             art.preserveAspect = true;
-            title = Quill.Write(Root, Quill.Roman, 40, Quill.Rubric, TextAnchor.MiddleCenter, X + 40, 306, W - 80, 52);
-            latin = Quill.Write(Root, Quill.Italic, 23, Quill.FadedInk, TextAnchor.MiddleCenter, X + 40, 352, W - 80, 32);
-            does = Quill.Write(Root, Quill.Roman, 25, Quill.Ink, TextAnchor.UpperCenter, X + 46, 394, W - 92, 80);
-            gloss = Quill.Write(Root, Quill.Roman, 24, Quill.Ink, TextAnchor.UpperLeft, X + 50, 502, W - 100, 130);
+            title = Quill.Write(Root, Quill.Roman, 36, Quill.Rubric, TextAnchor.MiddleLeft, X + 226, 52, W - 320, 50);
+            latin = Quill.Write(Root, Quill.Italic, 22, Quill.FadedInk, TextAnchor.UpperLeft, X + 226, 100, W - 266, 50);
+            table = Quill.Write(Root, Quill.Italic, 20, Quill.FadedInk, TextAnchor.UpperLeft, X + 226, 134, W - 266, 90);
+            does = Quill.Write(Root, Quill.Roman, 24, Quill.Ink, TextAnchor.UpperLeft, X + 44, 236, W - 88, 104);
+            gloss = Quill.Write(Root, Quill.Roman, 23, Quill.Ink, TextAnchor.UpperLeft, X + 44, 350, W - 88, 396);
             gloss.lineSpacing = 1;
-            table = Quill.Write(Root, Quill.Italic, 21, Quill.FadedInk, TextAnchor.UpperLeft, X + 50, 640, W - 100, 100);
+            foreach (var t in new[] { title, does, gloss })
+            {
+                t.resizeTextForBestFit = true;
+                t.resizeTextMinSize = 15;
+                t.resizeTextMaxSize = t.fontSize;
+                t.verticalOverflow = VerticalWrapMode.Truncate;
+            }
             found = Quill.Write(Root, Quill.Italic, 21, Quill.FadedInk, TextAnchor.MiddleLeft, X, 790, 330, 60);
             Quill.Button(Root, X + 352, 788, 240, 64, 28, Close).Label.text = "Close the book";
         }
@@ -74,7 +84,7 @@ namespace LiberSeminum
             count = Quill.Write(shelf.transform, Quill.Italic, 27, Quill.Ink, TextAnchor.MiddleRight, 330, 16, 370, 54);
             const float Across = 139, Down = 190;
             float w = CardView.W * Large, h = CardView.H * Large, roles = (cards.Length + 4) / 5 * Down + 10, margins = roles + Card.RoleNames.Length * 46 + 14;
-            var on = Quill.Scroll(shelf.transform, 12, 78, 692, foot - 10 - 78, margins + 56 + 2 * 122);
+            var on = Quill.Scroll(shelf.transform, 12, 78, 692, foot - 10 - 78, margins + 56 + (creatures.Length + 4) / 5 * 122);
             for (int i = 0; i < cards.Length; i++)
             {
                 int k = i;
@@ -158,9 +168,11 @@ namespace LiberSeminum
                 bool seen = Chronicle.S.seen[i];
                 if (seen) n++;
                 cards[i].Show(i, false, seen);
-                cards[i].Rt.localScale = Vector3.one * (Sheet.Tall ? Large : beast < 0 && i == card ? 1.06f : 1);
+                cards[i].Rt.localScale = Vector3.one * (Sheet.Tall ? Large : beast < 0 && i == card ? Small * 1.08f : Small);
             }
-            count.text = n + " of " + cards.Length + " cards found";
+            int notes = 0;
+            for (int i = 0; i < cards.Length; i++) notes += Chronicle.Notes(i);
+            count.text = n + " of " + cards.Length + " cards found, " + notes + (Sheet.Tall ? " notes" : " of " + cards.Length * 2 + " notes written");
             for (int i = 0; i < creatures.Length; i++) creatures[i].color = !Chronicle.S.met[i] ? Unknown : beast == i && !Sheet.Tall ? new Color(1, 0.95f, 0.75f) : Color.white;
             if (beast >= 0) { ShowBeast(BeastKind.All[beast]); return; }
             var c = Card.All[card];
@@ -171,12 +183,22 @@ namespace LiberSeminum
             latin.text = known ? c.Latin : "";
             badge.enabled = known;
             badge.sprite = Quill.Art(CardView.Badge(c));
-            does.text = known ? Quill.Tint(Card.RoleNames[(int)c.Role], c.Role) + ". " + c.Does : "Look for it in the packet of " + Lower(Packet.All[c.Packet].Name) + ".";
-            gloss.text = known ? c.Gloss : "";
+            does.text = known ? Quill.Tint(Card.RoleNames[(int)c.Role], c.Role) + ". " + c.Does : (Chronicle.Known(card) ? "Look for it in the packet of " + Lower(Packet.All[c.Packet].Name) + "." : "It comes to those who finish " + Lower(Wood.All[Wood.Find(c.From)].Name) + ".");
+            gloss.text = known ? c.Gloss + "\n\n" + Note(0, c.Second) + "\n\n" + Note(1, c.Third) : "";
             table.text = known && c.IsTree
                 ? "Leaves " + Row(c.Leaves) + "\nLife " + Row(c.Health) + (c.Strike == Strike.None ? "" : "\n" + (c.Strike == Strike.Bitten ? "Hurts biters by " : "Strikes for ") + Row(c.Power))
                 : "";
             found.text = known ? "From the packet of " + Lower(Packet.All[c.Packet].Name) : "";
+        }
+
+        /// <summary>A further note on a card: what it says, or what must be done before it is written.</summary>
+        string Note(int which, string says)
+        {
+            var c = Card.All[card];
+            if (Chronicle.Notes(card) > which) return says + " " + Quill.Greened("<i>" + c.Gives + ".</i>");
+            string mark = which == 0 ? "The second note" : "The third note";
+            string far = Scribe.Number(Math.Min(Chronicle.S.deeds[card], c.Asks[which])) + " of " + Scribe.Number(c.Asks[which]) + " " + c.Deed;
+            return Quill.Faded("<i>" + mark + " is not written yet: " + far + ".\nIt will give: " + c.Gives.ToLowerInvariant() + ".</i>");
         }
 
         static readonly Color Unknown = new Color(0.16f, 0.1f, 0.06f, 0.35f);
@@ -190,7 +212,7 @@ namespace LiberSeminum
             bool met = Chronicle.S.met[beast];
             art.color = met ? Color.white : Unknown;
             title.text = met ? b.Name : "Not yet met";
-            latin.text = b.Boss ? "It comes at the end of " + Field.SeasonNames[b.From].ToLowerInvariant() : "From " + Field.SeasonNames[b.From].ToLowerInvariant() + (b.Until < 4 ? " until " + Field.SeasonNames[b.Until].ToLowerInvariant() : " to the end of the year");
+            latin.text = b.Boss ? (b.Wood == null ? "It comes" : Wood.All[Wood.Find(b.Wood)].Name + ",") + " at the end of " + Field.SeasonNames[b.From].ToLowerInvariant() : "From " + Field.SeasonNames[b.From].ToLowerInvariant() + (b.Until < 4 ? " until " + Field.SeasonNames[b.Until].ToLowerInvariant() : " to the end of the year");
             does.text = met ? b.Note : "";
             gloss.text = met && b.Armour > 0 ? "Every blow against it does " + b.Armour + " less, though never less than 1. Many small blows are wasted on it." : "";
             table.text = "";

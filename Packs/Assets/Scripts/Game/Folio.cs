@@ -35,6 +35,7 @@ namespace LiberSeminum
         FieldPage field;
         RingsPage rings;
         HerbalPage herbal;
+        ValleyPage valley;
         Leaf open;
 
         GameObject note, canvas;
@@ -64,11 +65,12 @@ namespace LiberSeminum
             {
                 Turn(field);
                 if (Game.Field.S.over) field.YearOver();
-                else Say("The Year Has Waited", Flow("It is " + Quill.Red(Field.SeasonNames[Game.Field.S.season].ToLowerInvariant()) + " in year " + Scribe.Roman(Game.Chronicle.S.years + 1)
-                              + ", and nothing has moved\nsince you laid the book down."), "Go on");
+                else Say("The Year Has Waited", Flow("It is " + Quill.Red(Field.SeasonNames[Game.Field.S.season].ToLowerInvariant()) + " in year " + Scribe.Roman(Game.Chronicle.S.woodYears + 1)
+                              + " of " + ValleyPage.The(Game.Chronicle.Wood.Name) + ",\nand nothing has moved since you laid the book down."), "Go on", TheBookHasGrown);
             }
             else if (Game.Chronicle.S.years == 0) TheBeginning();
-            else Turn(rings);
+            else if (Game.Chronicle.S.wood < 0 && !Game.Chronicle.S.mayKeep) Turn(valley);
+            else { Turn(rings); TheBookHasGrown(); }
         }
 
         /// <summary>Lays out every page for the window as it is now.</summary>
@@ -95,8 +97,9 @@ namespace LiberSeminum
             field = new FieldPage(this);
             rings = new RingsPage(this);
             herbal = new HerbalPage(this);
+            valley = new ValleyPage(this);
             BindNote();
-            field.Show(false); rings.Show(false); herbal.Show(false);
+            field.Show(false); rings.Show(false); herbal.Show(false); valley.Show(false);
         }
 
         /// <summary>The window has changed its shape, as when a phone is turned: the same page is laid out anew.</summary>
@@ -105,6 +108,7 @@ namespace LiberSeminum
             var lastField = field;
             var lastRings = rings;
             var lastHerbal = herbal;
+            var lastValley = valley;
             var last = open;
             bool said = Reading, waits = Game.Waiting;
             string heading = noteTitle.text, words = noteText.text, button = noteButton.Label.text, art = noteArtName;
@@ -113,9 +117,10 @@ namespace LiberSeminum
             Lay();
             open = null;
             field.GoOnFrom(lastField);
-            Turn(last == lastField ? field : last == lastRings ? (Leaf)rings : herbal);
+            Turn(last == lastField ? field : last == lastRings ? rings : last == lastValley ? (Leaf)valley : herbal);
             rings.GoOnFrom(lastRings);
             herbal.GoOnFrom(lastHerbal);
+            valley.GoOnFrom(lastValley);
             if (said && last == lastField && Game.Field.S.over) field.YearOver(); // what follows it belongs to the new page
             else if (said) Say(heading, words, button, then, art);
             Game.Waiting = waits;
@@ -190,7 +195,14 @@ namespace LiberSeminum
         public void ToField() { Game.Waiting = false; Turn(field); }
         public void ToRings() { Game.Waiting = false; Turn(rings); }
         public void ToHerbal() { Game.Waiting = true; Turn(herbal); }
-        public void BackFromHerbal() { if (Game.Chronicle.S.inYear) ToField(); else ToRings(); }
+        public void ToValley() { Game.Waiting = false; Turn(valley); }
+        public void BackFromHerbal()
+        {
+            var s = Game.Chronicle.S;
+            if (s.inYear) ToField();
+            else if (s.wood < 0 && !s.mayKeep) ToValley();
+            else ToRings();
+        }
 
         void TheBeginning()
         {
@@ -211,12 +223,46 @@ namespace LiberSeminum
             Lute.Turn();
         }
 
-        public void TheEnd()
+        /// <summary>For a book that was begun before there was a valley around its wood.</summary>
+        void TheBookHasGrown()
         {
-            Game.Chronicle.S.ended = true;
-            Game.Save();
-            Say("An Old Growth Forest", Flow("Nine old trees stand where there was one seed,\nand the wood now feeds and shelters itself.\n\nIt took "
-                                        + Quill.Red(Scribe.Count(Game.Chronicle.S.years, "year")) + " of the wood\nand " + Quill.Red(Scribe.Duration(Game.Chronicle.S.played)) + " of your own.\n\nYou may go on for as long as you like."), "Amen", null, "margin_deer");
+            if (told || !Game.Chronicle.FromBefore) return;
+            told = true;
+            Say("The Book Has Grown", Flow("Your wood is now the first of nine in a valley.\nIt is called " + Quill.Red("the Clearing") + ", and nothing in it is lost.\n\nOnce "
+                                           + Quill.Red(Scribe.Count(Wood.All[0].Old, "old tree")) + " stand in it, one last year finishes it.\nThen the valley lies open, and you take one boon\nalong to every wood after it."), "Good", null, "tree_oak_3");
+        }
+        bool told;
+
+        /// <summary>The old trees of this wood have all come to stay.</summary>
+        public void TheLastYear()
+        {
+            var wood = Game.Chronicle.Wood;
+            Say("The Old Trees Stand", Flow(Words(wood.Old) + " old trees are here for ever,\nas many as " + ValleyPage.The(wood.Name) + " asks for.\n\nThe coming year is its last. The great beasts are\na quarter stronger, for they know it too.\nCome through winter, and the wood is done.\n\nIf the First Pine falls, you may try again."), "So be it", null, "tree_oak_3");
+        }
+
+        /// <summary>A wood has come through its last year, and stays on the map.</summary>
+        public void WoodGrown(int which)
+        {
+            var c = Game.Chronicle;
+            var wood = Wood.All[which];
+            bool again = c.S.ended && which != Wood.Heart;
+            var grown = c.S.grown.Find(g => g.wood == which);
+            string words = Words(wood.Old) + " old trees stand where there was one seed,\nand the wood now feeds and shelters itself.\n" + (grown == null || again ? "" : "It took " + Quill.Red(Scribe.Count(grown.years, "year")) + ".\n");
+            if (wood.Finds != "" && !again) words += "\nA new card, " + Quill.Red(Card.All[Card.Find(wood.Finds)].Name) + ", now lies in the packets\nof " + ValleyPage.The(Packet.All[Card.All[Card.Find(wood.Finds)].Packet].Name) + "." + (which == 0 ? " And the packets of the High Wood\nare for sale at last." : "") + "\n";
+            if (c.S.mayKeep) words += "\nChoose one boon from its trunk to keep for ever.";
+            Lute.Turn();
+            if (which == Wood.Heart) ToValley(); else if (c.S.mayKeep) ToRings(); else ToValley();
+            Say(wood.Name + " Is Grown", Flow(words), "Amen", which == Wood.Heart && !again ? TheEnd : (Action)null, wood.Finds == "" ? "tree_oak_3" : CardView.Picture(Card.Find(wood.Finds)));
+        }
+
+        static string Words(int n) => n < numbers.Length ? numbers[n] : n.ToString();
+        static readonly string[] numbers = { "No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine" };
+
+        void TheEnd()
+        {
+            var s = Game.Chronicle.S;
+            Say("The Book Is Full", Flow("The whole valley is old growth forest again,\nand every wood of it began as one seed.\n\nIt took " + Quill.Red(Scribe.Count(s.years, "year")) + " of the valley\nand " + Quill.Red(Scribe.Duration(s.played))
+                                         + " of your own.\n\nYou may grow any wood once more,\nfor as long as you like."), "Amen", null, "margin_deer");
         }
 
         public void Mute()
