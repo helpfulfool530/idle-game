@@ -3,12 +3,11 @@
 
     python3 mend.py crops OUT           cuts each place in mend.csv out of the game's picture, enlarged, and writes OUT/edits_mend.csv for FLUX
     python3 mend.py sheets OUT RENDERS  one sheet for each place: the old one first, then every render RENDERS/<name>_s<seed>.png
-    python3 mend.py paste RENDERS       puts the picked render of each place (column "picked" in mend.csv) back into the game's picture
+    python3 mend.py paste RENDERS [NAME ...]   puts the picked render of each place ("picked" in mend.csv), or only of those named, back into the game's picture
 
 A place is a square of the picture: x, y and size in its pixels. Only the soft edged ovals in "keep" (centre and half widths, as shares of the
 square, several with a semicolon) come from the new painting, or all of it but the rim for "all". Its colours are first shifted to match those of
 the old picture around the ovals. An enlarged piece gives FLUX room for fingers and faces that are tiny in the whole.
-Where FLUX does not understand what is wrong, mend_start/<name>.bytes (a PNG) is given to it in place of the cut, with the right shape roughly drawn in.
 """
 import csv, glob, os, re, sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
@@ -40,9 +39,7 @@ def crops(out):
         rows = csv.writer(f)
         rows.writerow(["name", "from", "prompt"])
         for p in places():
-            start = os.path.join(HERE, "mend_start", p["name"] + ".bytes")
-            cut = Image.open(start).convert("RGB") if os.path.exists(start) else picture(p).crop(box(p))
-            cut.resize((BIG, BIG), Image.LANCZOS).save(os.path.join(out, p["name"] + ".png"))
+            picture(p).crop(box(p)).resize((BIG, BIG), Image.LANCZOS).save(os.path.join(out, p["name"] + ".png"))
             rows.writerow([p["name"], p["name"] + ".png", SAME + p["change"] + REST])
 
 
@@ -61,10 +58,10 @@ def sheets(out, renders):
         sheet.save(os.path.join(out, "sheet_" + p["name"] + ".jpg"), quality=86)
 
 
-def paste(renders):
+def paste(renders, *names):
     done = {}
     for p in places():
-        if not p["picked"]:
+        if not p["picked"] or names and p["name"] not in names:
             continue
         old = done.get(p["picture"]) or picture(p)
         x0, y0, x1, y1 = box(p)
