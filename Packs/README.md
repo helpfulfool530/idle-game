@@ -35,7 +35,7 @@ About 10 to 14 hours, by simulation, at the common pace (`>`). `>>` shortens it.
 - **The Herbal** holds every card found, with one true thing about each, most of them about how leaves make sugar.
 - No percentages anywhere: every boon is a whole number of leaves, cards, life or harm.
 - **On a phone** the page stands upright: the glade on top, then what was pressed last, the hand, the packets and the buttons. A packet is opened with a press, and a carried card goes where a point just above the finger is.
-- **The novice** can plant for you, or do everything.
+- **The novice** can lay only the cards that have a tree of their own kind, plant for you, or do everything.
 
 ## Changing it
 
