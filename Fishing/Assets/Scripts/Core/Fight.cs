@@ -79,6 +79,10 @@ namespace Fishing.Core
         /// <summary>Too tired to flee from the net. A large fish must be played out further.</summary>
         public bool Tired => Strength < (Weight < 1 ? 0.4f : 0.28f);
         /// <summary>The net on its long handle reaches a little beyond the rod's tip.</summary>
+        /// <summary>A friend with a net gets a fish that still has some strength, if it swims right before the friend's feet.</summary>
+        public bool Weak => Strength < (Weight < 1 ? 0.65f : 0.5f) && At.Y > -1;
+        public const float NetReach = 3.4f;
+        public bool NettedBy(Vector3 friend) => Weak && new Vector2(At.X - friend.X, At.Z - friend.Z).Length() < NetReach + 0.6f;
         public bool Nettable(Vector3 angler) => Tired && At.Y > -1 && new Vector2(At.X - angler.X, At.Z - angler.Z).Length() < rod.Kind.Length + 1.6f;
         /// <summary>A small fish can simply be lifted out.</summary>
         public bool Liftable => Weight < 0.35f && Weight * 2.2f < Math.Min(leader.Strength, Math.Min(reel.LineLoad, grip));

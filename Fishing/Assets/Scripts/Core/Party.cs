@@ -18,6 +18,8 @@ namespace Fishing.Core
         public Doing Doing; public Vector3 Float;
         /// <summary>The rod stands on a rest: whether, where its handle is, and which way it points.</summary>
         public bool Rests; public Vector3 Stand; public float StandYaw;
+        /// <summary>The fish on the line is weak enough for a friend with a net.</summary>
+        public bool Weak;
         public float Dip, Tilt, LineOut;
         /// <summary>The fish on the line or in the hands: its kind (255 for none), weight, place and how hard it pulls.</summary>
         public byte Kind; public float Weight, Pull; public Vector3 Fish;
@@ -25,12 +27,12 @@ namespace Fishing.Core
         public void Write(BinaryWriter w)
         {
             Put(w, Feet); w.Write(Yaw); w.Write(Pitch); w.Write(Raised); w.Write(Back); w.Write(Rod); w.Write(Bobber); w.Write(Lamp); w.Write((byte)Doing);
-            Put(w, Float); w.Write(Dip); w.Write(Tilt); w.Write(LineOut); w.Write(Kind); w.Write(Weight); w.Write(Pull); Put(w, Fish); w.Write(Rests); Put(w, Stand); w.Write(StandYaw);
+            Put(w, Float); w.Write(Dip); w.Write(Tilt); w.Write(LineOut); w.Write(Kind); w.Write(Weight); w.Write(Pull); Put(w, Fish); w.Write(Rests); Put(w, Stand); w.Write(StandYaw); w.Write(Weak);
         }
 
         public static Stance Read(BinaryReader r)
         {
-            var p = new Stance { Feet = Get3(r), Yaw = One(r), Pitch = One(r), Raised = One(r, 1), Back = One(r, 1), Rod = r.ReadByte(), Bobber = r.ReadByte(), Lamp = r.ReadBoolean(), Doing = (Doing)Math.Min((byte)4, r.ReadByte()), Float = Get3(r), Dip = One(r, 2), Tilt = One(r, 1), LineOut = One(r, 300), Kind = r.ReadByte(), Weight = One(r, 60), Pull = One(r, 500), Fish = Get3(r), Rests = r.ReadBoolean(), Stand = Get3(r), StandYaw = One(r) };
+            var p = new Stance { Feet = Get3(r), Yaw = One(r), Pitch = One(r), Raised = One(r, 1), Back = One(r, 1), Rod = r.ReadByte(), Bobber = r.ReadByte(), Lamp = r.ReadBoolean(), Doing = (Doing)Math.Min((byte)4, r.ReadByte()), Float = Get3(r), Dip = One(r, 2), Tilt = One(r, 1), LineOut = One(r, 300), Kind = r.ReadByte(), Weight = One(r, 60), Pull = One(r, 500), Fish = Get3(r), Rests = r.ReadBoolean(), Stand = Get3(r), StandYaw = One(r), Weak = r.ReadBoolean() };
             if (p.Kind >= Species.All.Length) p.Kind = 255; if (p.Rod >= Shop.Rods.Length) p.Rod = 0; if (p.Bobber >= Shop.Floats.Length) p.Bobber = 0; return p;
         }
 
@@ -51,7 +53,7 @@ namespace Fishing.Core
     {
         public const int Version = 5, FirstPort = 27180, Ports = 16, Most = 4, KeyBits = 24;
         public enum State { Joining, Open, Closed }
-        enum Msg : byte { Hello, Welcome, Refuse, Joined, Left, Pose, Lake, Fish, Deed, Say, Ping }
+        enum Msg : byte { Hello, Welcome, Refuse, Joined, Left, Pose, Lake, Fish, Deed, Say, Ping, Board, Give, Caught, Prize, Net }
 
         /// <summary>One open connection, with a thread that reads and one that writes.</summary>
         sealed class Link : IDisposable
@@ -88,7 +90,10 @@ namespace Fishing.Core
         }
 
         public State Now = State.Joining; public string Trouble; public readonly bool Hosting; public readonly string Name; public World World;
-        public readonly List<Mate> Mates = new List<Mate>(); public readonly Queue<string> News = new Queue<string>(); public int Port { get; private set; } public uint Key { get; private set; }
+        public readonly List<Mate> Mates = new List<Mate>(); public readonly Queue<string> News = new Queue<string>(); 
+        /// <summary>This angler's number on the lake (the host has 0), the board at the lodge, money that is due to this angler, and the numbers of friends who hold a net under this angler's fish.</summary>
+        public byte Me { get; private set; } public Board Board { get; private set; } public readonly Queue<float> Due = new Queue<float>(); public readonly Queue<byte> Nets = new Queue<byte>();
+        public int Port { get; private set; } public uint Key { get; private set; }
 
         readonly List<Link> links = new List<Link>(); readonly ConcurrentQueue<TcpClient> arrived = new ConcurrentQueue<TcpClient>(); readonly Dictionary<string, int> wrong = new Dictionary<string, int>(); TcpListener door; Link host; float poseIn, lakeIn, pingIn; readonly List<int> counts = new List<int>(); volatile TcpClient reached; volatile string failed; bool shut;
 
@@ -177,6 +182,33 @@ namespace Fishing.Core
         /// <summary>Says something to everybody: a greeting, or a catch.</summary>
         public void Say(string text) { text = Clean(text, 120); if (text.Length == 0) return; if (Hosting) text = Name + ": " + text; var b = Make(Msg.Say, w => w.Write(text)); if (Hosting) All(b); else host?.Send(b); }
 
+        // ---- the board, and the net ----
+
+        void Show() { if (Hosting) { var b = Board; All(Make(Msg.Board, b.Write)); } }
+        string NameOf(byte id) => id == Me ? Name : Mates.Find(m => m.Id == id)?.Name ?? "Somebody";
+
+        /// <summary>The host's computer looks at the day: a new one brings a new order, and the prize for the last.</summary>
+        void Today()
+        {
+            int day = Sky.Day(World.Hours); if (Board != null && Board.Day == day) return; var best = Board != null && Mates.Count > 0 ? Board.Best : null;
+            if (best != null) { var old = Board; if (best.Id == 0) Due.Enqueue(old.Prize); Won(best, old.Prize); All(Make(Msg.Prize, w => { w.Write(best.Id); w.Write(best.Name); w.Write(best.Kind); w.Write(best.Heaviest); w.Write(old.Prize); })); }
+            Board = Board.Of(World.Seed, day, Mates.Count + 1); Show();
+        }
+
+        void Won(Share s, float prize) { if (s.Kind < Species.All.Length) News.Enqueue($"{(s.Id == Me ? "You have" : s.Name + " has")} the heaviest fish of the day, a {Species.All[s.Kind].Name.ToLowerInvariant()}, and the prize of ${prize:0}"); }
+        void Filled() { float part = Board.PartOf(Me); News.Enqueue("The kitchen's large order is filled" + (part > 0 ? $". Your part is ${part:0}" : "")); if (part > 0) Due.Enqueue(part); }
+
+        /// <summary>Tells the lake of a fish that this angler has landed.</summary>
+        public void Caught(Species kind, float kg) { if (Now != State.Open) return; if (Hosting) TakeCatch(0, Name, kind, kg); else host?.Send(Make(Msg.Caught, w => { w.Write((byte)Array.IndexOf(Species.All, kind)); w.Write(kg); })); }
+        void TakeCatch(byte id, string name, Species kind, float kg) { if (Board == null || kg <= 0) return; Board.Caught(id, name, kind, kg); Show(); }
+
+        /// <summary>Brings a fish for the common order.</summary>
+        public void Give(Species kind, float kg) { if (Now != State.Open) return; if (Hosting) TakeGift(0, Name, kind, kg); else host?.Send(Make(Msg.Give, w => { w.Write((byte)Array.IndexOf(Species.All, kind)); w.Write(kg); })); }
+        void TakeGift(byte id, string name, Species kind, float kg) { if (Board == null) return; bool full = Board.Give(id, name, kind, kg); Show(); if (full) Filled(); }
+
+        /// <summary>Holds the net under a friend's fish. The friend's own computer decides whether it is close and tired enough.</summary>
+        public void Net(byte whose) { byte me = Me; if (Now != State.Open) return; var b = Make(Msg.Net, w => { w.Write(whose); w.Write(me); }); if (Hosting) links.Find(l => l.Mate?.Id == whose)?.Send(b); else host?.Send(b); }
+
         // ---- each frame ----
 
         public void Step(float dt, in Stance mine)
@@ -187,10 +219,10 @@ namespace Fishing.Core
         void StepHost(float dt, Stance mine)
         {
             while (arrived.TryDequeue(out var c)) { var l = new Link(c); if (wrong.TryGetValue(l.From, out int k) && k >= 5 || links.Count > 8) { l.Dead = true; l.Dispose(); } else links.Add(l); }
-            for (int i = links.Count - 1; i >= 0; i--)
+            Today(); for (int i = links.Count - 1; i >= 0; i--)
             {
                 var l = links[i]; l.Age += dt; l.Heard += dt; try { for (int n = 0; n < 200 && !l.Dead && l.Inbox.TryDequeue(out var b); n++) { l.Heard = 0; FromGuest(l, b); } } catch { l.Dead = true; }
-                if (l.Mate == null && l.Age > 6 || l.Heard > 20) l.Dead = true; if (!l.Dead) continue; links.RemoveAt(i); l.Dispose(); if (l.Mate == null) continue; Mates.Remove(l.Mate); News.Enqueue(l.Mate.Name + " has gone home"); byte id = l.Mate.Id; All(Make(Msg.Left, w => w.Write(id)));
+                if (l.Mate == null && l.Age > 6 || l.Heard > 20) l.Dead = true; if (!l.Dead) continue; links.RemoveAt(i); l.Dispose(); if (l.Mate == null) continue; Mates.Remove(l.Mate); News.Enqueue(l.Mate.Name + " has gone home"); byte id = l.Mate.Id; All(Make(Msg.Left, w => w.Write(id))); Board.Gone(id); Show();
             }
             poseIn -= dt; if (poseIn <= 0) { poseIn = 1 / 15f; var p = mine; All(Make(Msg.Pose, w => { w.Write((byte)0); p.Write(w); })); }
             for (int i = 0; i < counts.Count; i++) if (Mark(World.Shoals.All[i]) != counts[i]) { counts[i] = Mark(World.Shoals.All[i]); All(FishOf(World, i)); }
@@ -207,11 +239,15 @@ namespace Fishing.Core
                 if (no != null) { l.Send(Make(Msg.Refuse, w => w.Write(no))); l.Dead = true; return; }
                 byte id = 1; while (Mates.Exists(x => x.Id == id)) id++; l.Mate = new Mate { Id = id, Name = name, Now = new Stance { Kind = 255 } };
                 l.Send(Make(Msg.Welcome, w => { w.Write(id); w.Write(World.Seed); w.Write(World.Hours); w.Write((byte)(Mates.Count + 1)); w.Write((byte)0); w.Write(Name); foreach (var x in Mates) { w.Write(x.Id); w.Write(x.Name); } })); l.Send(LakeNow(World)); for (int i = 0; i < World.Shoals.All.Count; i++) l.Send(FishOf(World, i));
-                All(Make(Msg.Joined, w => { w.Write(id); w.Write(name); }), l); Mates.Add(l.Mate); News.Enqueue(name + " has come to the lake"); return;
+                All(Make(Msg.Joined, w => { w.Write(id); w.Write(name); }), l); Mates.Add(l.Mate); News.Enqueue(name + " has come to the lake"); Today();
+                // Before anything has been brought, the order still grows with every angler who comes.
+                if (Board.Given <= 0) { var was = Board; Board = Board.Of(World.Seed, was.Day, Mates.Count + 1); Board.Shares.AddRange(was.Shares); } Show(); return;
             }
             switch (m)
             {
                 case Msg.Pose: { var p = Stance.Read(r); Seen(l.Mate, p); byte id = l.Mate.Id; All(Make(Msg.Pose, w => { w.Write(id); p.Write(w); }), l); break; }
+                case Msg.Caught: case Msg.Give: { int k = r.ReadByte(); float kg = Stance.One(r, 60); if (k >= Species.All.Length) break; if (m == Msg.Give) TakeGift(l.Mate.Id, l.Mate.Name, Species.All[k], kg); else TakeCatch(l.Mate.Id, l.Mate.Name, Species.All[k], kg); break; }
+                case Msg.Net: { byte whose = r.ReadByte(), who = l.Mate.Id; if (whose == 0) Nets.Enqueue(who); else links.Find(x => x.Mate?.Id == whose)?.Send(Make(Msg.Net, w => { w.Write(whose); w.Write(who); })); break; }
                 case Msg.Deed: { var d = new Deed { What = (Deed.Kind)r.ReadByte(), Shoal = r.ReadInt16(), At = new Vector2(Stance.One(r), Stance.One(r)), A = Stance.One(r, 60), B = Stance.One(r, 1) }; if (d.What == Deed.Kind.Scare) d.A = Math.Min(d.A, 12); World.Apply(d); lakeIn = Math.Min(lakeIn, 0.1f); break; }
                 case Msg.Say: { string text = Clean(r.ReadString(), 120); News.Enqueue(l.Mate.Name + ": " + text); string line = l.Mate.Name + ": " + text; All(Make(Msg.Say, w => w.Write(line)), l); break; }
             }
@@ -238,11 +274,15 @@ namespace Fishing.Core
             {
                 case Msg.Refuse: Trouble = Clean(r.ReadString(), 120); Close(); break;
                 case Msg.Welcome:
-                    r.ReadByte(); int seed = r.ReadInt32(); double hours = r.ReadDouble(); if (!(hours >= 0 && hours < 1e7)) throw new InvalidDataException(); World = new World(seed, hours) { Follows = true }; World.Told += Tell; int n = r.ReadByte(); for (int i = 0; i < n && i < Most; i++) Mates.Add(new Mate { Id = r.ReadByte(), Name = CleanName(r.ReadString()), Now = new Stance { Kind = 255 } }); fresh = true; Now = State.Open; News.Enqueue("You are at " + Mates[0].Name + "'s lake"); break;
+                    Me = r.ReadByte(); int seed = r.ReadInt32(); double hours = r.ReadDouble(); if (!(hours >= 0 && hours < 1e7)) throw new InvalidDataException(); World = new World(seed, hours) { Follows = true }; World.Told += Tell; int n = r.ReadByte(); for (int i = 0; i < n && i < Most; i++) Mates.Add(new Mate { Id = r.ReadByte(), Name = CleanName(r.ReadString()), Now = new Stance { Kind = 255 } }); fresh = true; Now = State.Open; News.Enqueue("You are at " + Mates[0].Name + "'s lake"); break;
                 case Msg.Joined: { var x = new Mate { Id = r.ReadByte(), Name = CleanName(r.ReadString()), Now = new Stance { Kind = 255 } }; Mates.RemoveAll(q => q.Id == x.Id); if (Mates.Count < Most) Mates.Add(x); News.Enqueue(x.Name + " has come to the lake"); break; }
                 case Msg.Left: { byte id = r.ReadByte(); var x = Mates.Find(q => q.Id == id); if (x != null) { Mates.Remove(x); News.Enqueue(x.Name + " has gone home"); } break; }
                 case Msg.Pose: { byte id = r.ReadByte(); var p = Stance.Read(r); var x = Mates.Find(q => q.Id == id); if (x != null) Seen(x, p); break; }
-                case Msg.Lake: TakeLake(r, fresh); fresh = false; break; case Msg.Fish: TakeFish(r); break; case Msg.Say: News.Enqueue(Clean(r.ReadString(), 160)); break;
+                case Msg.Lake: TakeLake(r, fresh); fresh = false; break; case Msg.Fish: TakeFish(r); break;
+                case Msg.Board: { bool was = Board != null && Board.Full; int day = Board?.Day ?? -1; Board = Board.Read(r); if (Board.Full && day == Board.Day && !was) Filled(); break; }
+                case Msg.Prize: { var s = new Share { Id = r.ReadByte(), Name = CleanName(r.ReadString()), Kind = r.ReadByte(), Heaviest = Stance.One(r, 60) }; float prize = M.Clamp(Stance.One(r, 200), 0, 200); if (s.Id == Me) Due.Enqueue(prize); Won(s, prize); break; }
+                case Msg.Net: { r.ReadByte(); Nets.Enqueue(r.ReadByte()); break; }
+                 case Msg.Say: News.Enqueue(Clean(r.ReadString(), 160)); break;
             }
         }
 

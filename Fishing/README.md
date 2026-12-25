@@ -45,12 +45,15 @@ Cedar Hollow Lake, a made-up lake in the Cascade foothills, fished with a float,
   There is no shop for real money, and there will be none.
 - **Together:** two to four anglers on one lake. One opens the lake and gives the others a code. Everybody keeps their own
   tackle, money and fish; the host's computer moves the fish and the clock.
+- **Together there is more to do.** The kitchen has a large order that all fill, and pays each by what they brought. The
+  heaviest fish of the day wins a prize at midnight. A friend who stands beside a tiring fish can net it sooner than its
+  own angler could.
 
 ## Where things are
 
 | Path | What |
 | --- | --- |
-| `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `Spin` is its half for lures; `World` is what all share), `Lore` (names, places, hours and tales of the old fish, marks), `Loss` (why a fish got away), `Chart` (the depth map's picture), `Bones` (how an angler's body bends: hands around a rod, a reel or a fish), `Save`, `Party` and `Router` (fishing together) |
+| `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `Spin` is its half for lures; `World` is what all share), `Lore` (names, places, hours and tales of the old fish, marks), `Loss` (why a fish got away), `Chart` (the depth map's picture), `Bones` (how an angler's body bends: hands around a rod, a reel or a fish), `Save`, `Party`, `Board` (the common order and the prize) and `Router` (fishing together) |
 | `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape`, `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Helps` (the switches), `Lesson`, `LossView`, `Rigs` (lures, weights and the rod rest), `Menu`, `Sound`, `Person`, `MateView` and `Company` (the other anglers), `Tour` (plays by itself from a list of steps) |
 | `Assets/Resources/Shaders/` | Sky, ground, water, plants and things, fish, line. They share `Common.hlsl` |
 | `Assets/Resources/Art/` | Leaves painted by `Tools/art/plants.py`; reeds, water weed and lily pads, made with FLUX and cut out by `Tools/art/cutouts.py`; the mountains, the clouds, the far trees and shrubs, and the boards. Where they come from: `Tools/art/scenery-sources.md` |

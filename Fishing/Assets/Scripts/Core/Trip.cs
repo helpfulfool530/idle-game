@@ -465,6 +465,9 @@ namespace Fishing.Core
             else if (h.Net) Say(What.Missed, !Fight.Tired ? "It is still too strong for the net." : "Bring it closer to the net.");
         }
 
+        /// <summary>A friend holds a net under the fish. True if it is in.</summary>
+        public bool Helped(Vector3 friend) { if (Doing != Doing.Fighting || !Fight.NettedBy(friend)) return false; Land(); return true; }
+
         void Land()
         {
             InHand = new Catch { Kind = Fight.Kind.Id, Weight = Fight.Weight, Length = Fight.Kind.Length(Fight.Weight), Hours = Hours, Bait = Offer, Depth = Way == Way.Float ? Rig.Depth : sunk, X = CastTo.X, Z = CastTo.Z };

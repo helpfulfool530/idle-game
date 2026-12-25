@@ -78,7 +78,7 @@ namespace Fishing.View
             var c = g.Company; Sheet(1000, 640, "Fish with friends", "Up to four anglers on one lake. Everybody keeps their own tackle, money and fish."); Shut();
             if (c.On && !c.Joining)
             {
-                Ui.Label(box, tl, 46, -140, 900, 34, c.Hosting ? "Your lake is open" : "You are at a friend's lake", 26, Ui.Good, TextAnchor.UpperLeft, Ui.Bold); var names = c.Names.ToList(); Ui.Label(box, tl, 46, -180, 900, 30, names.Count == 0 ? "Nobody else is here yet." : "With you: " + string.Join(", ", names), 22, Ui.Paper);
+                Ui.Label(box, tl, 46, -140, 900, 34, c.Hosting ? "Your lake is open" : "You are at a friend's lake", 26, Ui.Good, TextAnchor.UpperLeft, Ui.Bold); var names = c.Names.ToList(); Ui.Label(box, tl, 46, -180, 900, 30, names.Count == 0 ? "Nobody else is here yet." : "With you: " + string.Join(", ", names), 22, Ui.Paper); Ui.Label(box, tl, 46, c.Hosting ? -470 : -240, 900, 80, "At the hut, under Sell fish, the kitchen has a large order that you fill together, and a prize for the heaviest fish of the day. A friend who stands beside your tired fish can net it for you (Space).", 20, Ui.Quiet);
                 if (c.Hosting)
                 {
                     void Code(float y, string title, string code) { Ui.Label(box, tl, 46, y, 480, 30, title, 21, Ui.Quiet); Ui.Label(box, tl, 46, y - 28, 480, 44, code, 34, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Press(box, tl, 480, y - 26, 130, 42, "Copy", () => { GUIUtility.systemCopyBuffer = code; g.Sound.Click(); }); }
@@ -187,11 +187,19 @@ namespace Fishing.View
         {
             float y = -190; var groups = S.Net.GroupBy(c => c.Kind).OrderByDescending(q => q.Sum(c => c.Price)).ToList(); Ui.Label(box, tl, 44, y, 500, 30, S.Net.Count == 0 ? "The keepnet is empty." : $"In the keepnet: {S.Net.Count} of {Save.NetHolds}", 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); y -= 40;
             void Give(IEnumerable<Catch> which) { float sum = 0; int n = 0; foreach (var c in which.OrderBy(c => c.Weight).ToList()) { sum += S.Sell(c); n++; } note = $"{n} fish brought {Units.Money(sum)}."; g.Store(); Draw(); g.Sound.Coin(); }
-            foreach (var q in groups.Take(9))
+            var board = g.Company.Board; foreach (var q in groups.Take(board != null ? 5 : 9))
             {
                 var p = Ui.Panel(box, tl, 40, y, 760, 54, Ui.Row); var all = q.ToList(); Ui.Label(p.transform, tl, 16, 0, 330, 54, $"{Species.Find(q.Key).Name}", 21, Ui.Paper, TextAnchor.MiddleLeft, Ui.Bold); Ui.Label(p.transform, tl, 300, 0, 250, 54, $"{all.Count},  {Units.Weight(all.Sum(c => c.Weight))}", 19, Ui.Quiet, TextAnchor.MiddleLeft); Ui.Press(p.transform, rm, -8, 0, 170, 40, $"Sell {Units.Money(all.Sum(c => c.Price))}", () => Give(all), false, true, 18); y -= 60;
             }
             if (S.Net.Count > 0) Ui.Press(box, tl, 40, y - 8, 760, 50, $"Sell everything, {Units.Money(S.Net.Sum(c => c.Price))} or more", () => Give(S.Net.ToList()), true);
+            if (board != null)
+            {
+                var p = Ui.Panel(box, tl, 40, -606, 760, 196, Ui.Row); string by = string.Join(", ", board.Shares.Where(q => q.Kilos > 0).OrderByDescending(q => q.Kilos).Select(q => $"{(q.Id == g.Company.Me ? "you" : q.Name)} {Units.Weight(q.Kilos)}")); float mine = S.Net.Where(c => board.Takes(c.Kind)).Sum(c => c.Weight); var best = board.Best;
+                Ui.Label(p.transform, tl, 16, -12, 728, 30, $"For everybody: {Units.Weight(board.Wanted)} of {board.Word}, {Units.Money(board.Pays)}", 22, board.Full ? Ui.Good : Ui.Paper, TextAnchor.UpperLeft, Ui.Bold);
+                Ui.Label(p.transform, tl, 16, -44, 728, 50, (board.Full ? "Delivered. " : $"{Units.Weight(board.Given)} are there. ") + (by == "" ? "" : $"Brought by {by}. ") + (board.Full ? "" : "Once it is full, each is paid by weight."), 18, Ui.Quiet);
+                Ui.Press(p.transform, tl, 16, -98, 340, 40, board.Full ? "No more needed today" : mine > 0 ? $"Give yours, {Units.Weight(mine)}" : "None in your keepnet", () => { int n = g.Company.Give(S); note = $"{n} fish went to the common order."; g.Store(); Draw(); g.Sound.Click(); }, true, !board.Full && mine > 0, 19);
+                Ui.Label(p.transform, tl, 16, -154, 728, 30, best == null ? $"The heaviest fish of the day wins {Units.Money(board.Prize)} at midnight." : $"Heaviest today: {(best.Id == g.Company.Me ? "you" : best.Name)}, {Species.All[best.Kind].Name.ToLowerInvariant()}, {Units.Weight(best.Heaviest)}. It wins {Units.Money(board.Prize)} at midnight.", 18, Ui.Gold);
+            }
             Ui.Label(box, tl, 850, -190, 470, 30, "The lodge kitchen wants today", 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); y = -232;
             foreach (var o in S.Orders) { var p = Ui.Panel(box, tl, 846, y, 474, 88, Ui.Row); Ui.Label(p.transform, tl, 16, -10, 440, 28, $"{o.Count} {Species.Find(o.Kind).Name.ToLowerInvariant()}", 21, o.Done >= o.Count ? Ui.Good : Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(p.transform, tl, 16, -38, 440, 50, $"{Units.Weight(o.AtLeast)} or heavier, {Units.Money(o.Pays)} each\n{(o.Done >= o.Count ? "Delivered" : $"{o.Done} of {o.Count} delivered")}", 18, Ui.Quiet); y -= 96; }
             Ui.Label(box, tl, 850, y - 6, 470, 80, "Fish that fit an order are taken for it when you sell them.", 18, Ui.Quiet);

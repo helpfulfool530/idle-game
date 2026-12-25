@@ -84,7 +84,7 @@ namespace Fishing.View
 
             bool out_ = Trip.Doing == Doing.Waiting || Trip.Doing == Doing.Fighting; float wind = out_ && k.Pull && armed ? k.Fast ? 1 : spin && Trip.Doing == Doing.Waiting ? Save.Winding : fast : 0; Rod.Hold(dt, Walker, Trip, k.Raise && out_, casting, threw);
             var hands = new Hands { Tip = RodView.N(Rod.Tip), Axis = RodView.N(Rod.Axis), Feet = RodView.N(Rod.Rested ? Rod.Stand : Walker.Feet), Wind = wind, Brake = Save.Brake, Strike = k.RaiseDown && Trip.Doing == Doing.Waiting, Net = k.Net && Trip.Doing == Doing.Fighting }; if (hands.Strike) Sound.Strike();
-            if (!still) Trip.Step(dt, hands); if (k.BackIn && Trip.Doing == Doing.Waiting) Trip.BackIn(); Listen(); Feed(k, dt);
+            if (!still) Trip.Step(dt, hands); if (k.BackIn && Trip.Doing == Doing.Waiting) Trip.BackIn(); Listen(); Feed(k, dt); if (k.Net && Trip.Doing != Doing.Fighting) Company.Net();
 
             Rod.Show(dt, Trip, Eye, wind); Rings(dt); Fish.Show(Trip, Eye.transform.position, dt); Hold(dt); Sky.Show(World, Eye.transform, dt); if (Trip.Way == Way.Float && (Trip.Doing == Doing.Waiting || Trip.Doing == Doing.Fighting)) Water.Float(Trip.Doing == Doing.Fighting ? Rod.Bob : RodView.U(Trip.Float)); Water.Show(dt); Company.Step(dt); Land.Draw(Eye.transform.position, Sky.Night); Hud.Root.gameObject.SetActive(Menu.Now == Page.None || Menu.Now == Page.Catch); Lesson.Step(dt); Hud.Show(this, dt, casting); Sound.Show(this, Sky, dt, wind);
             if (Trip.Way == Way.Bottom && Trip.Biting && (ringing -= dt) < 0) { ringing = 0.7f; Sound.Bell(Rod.BentTip, 0.8f); }
@@ -157,7 +157,7 @@ namespace Fishing.View
                     case What.Broke: Sound.Snap(); Hud.Say(n.Text, Ui.Bad, 6); Water.Ring(at, 1); GotAway(); Store(); break;
                     case What.Lost: Hud.Say(n.Text, Ui.Bad, 6); Water.Ring(at, 0.8f); GotAway(); break;
                     case What.Missed: case What.Scared: case What.OnLand: Hud.Say(n.Text); break;
-                    case What.Landed: Sound.Splash(at, 0.4f); Spray(new Vector3(at.x, Mathf.Max(0, at.y), at.z), 26, 1.6f); Record = Save.Note(Trip.InHand); Read = Save.Landed(Trip.InHand, World, Trip.From); Company.Say($"landed {(Trip.InHand.Called != null ? Trip.InHand.Called + "," : "")} a {Trip.InHand.Species.Name.ToLowerInvariant()}, {Units.Weight(Trip.InHand.Weight)}"); if (Tour == null || !Tour.Plays) { Menu.Open(Page.Catch); Cursors(); } else Tour.Caught(this); break;
+                    case What.Landed: Sound.Splash(at, 0.4f); Spray(new Vector3(at.x, Mathf.Max(0, at.y), at.z), 26, 1.6f); Record = Save.Note(Trip.InHand); Read = Save.Landed(Trip.InHand, World, Trip.From); Company.Landed(Trip.InHand); if (Tour == null || !Tour.Plays) { Menu.Open(Page.Catch); Cursors(); } else Tour.Caught(this); break;
                     case What.Feed: Water.Ring(at, 0.9f); Spray(at, 16, 1.2f); Sound.Splash(at, 0.3f); break;
                     default: if (!string.IsNullOrEmpty(n.Text)) Hud.Say(n.Text); break;
                 }
