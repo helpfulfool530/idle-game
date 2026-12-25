@@ -376,6 +376,7 @@ namespace LiberSilvae
             ChosenUnder = false;
             Game.Save();
             Turn(Ribbon.Wood);
+            if (Codex.S.standing >= Goal.PerChapter) gladePage.TellGoal(); // the first grounds ask for no more than a few rings
         }
 
         public void DayDone()

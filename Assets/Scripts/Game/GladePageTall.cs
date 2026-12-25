@@ -81,9 +81,11 @@ namespace LiberSilvae
             account = Quill.Write(on, Quill.Roman, 25, Quill.Ink, TextAnchor.UpperLeft, 16, 12, Room - 32, 120);
             account.lineSpacing = 1;
             boons = Quill.Write(on, Quill.Italic, 24, Quill.FadedInk, TextAnchor.MiddleLeft, 16, 126, Room - 32, BelowH - 126 - 52);
+            Fit(boons, 16);
             soil = Quill.Write(on, Quill.Roman, 24, Quill.Ink, TextAnchor.MiddleLeft, 16, BelowH - 46, 330, 34);
             water = new Gauge(on, new Color32(0x4F, 0x86, 0xC8, 255), 356, BelowH - 42, 306, 26);
             covered = Quill.Edged(Quill.Write(on, Quill.Italic, 20, Quill.Cream, TextAnchor.MiddleCenter, 356, BelowH - 43, 306, 26), 0.7f);
+            Quill.Touch(Leaf, 384, 92, 128, 56, TellGoal);
             BindNights(24);
             BindNotice(25);
         }
@@ -217,7 +219,7 @@ namespace LiberSilvae
                 c.Cost.color = w.CanSow(k, Book.Chosen, under) ? Quill.Ink : Quill.Rubric;
                 c.Sow.Choose("", k == picked);
             }
-            words.text = n == 1 ? "One kind is all there is, for now." : under ? "In shade, choose what can live on little light." : "A different kind next door makes both grow better.";
+            words.text = SowingWords(n, under);
             sow.gameObject.SetActive(picked >= 0);
             kindWords.text = picked >= 0 ? Kind.All[picked].Words : "";
             if (picked < 0) return;

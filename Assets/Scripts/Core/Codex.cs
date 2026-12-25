@@ -37,7 +37,7 @@ namespace LiberSilvae
             new Leaf("memory", "A Long Memory", "The tree that lives on in the next wood keeps all its gifts.", 6, 80),
             new Leaf("barrow", "The Abbey's Barrow", "The first barrow of leaf mould in each year costs nothing.", 10, 70),
             new Leaf("threads", "Old Threads", "In a new wood, the three places in the middle are joined to the threads.", 11, 90),
-            new Leaf("cellar", "A Deeper Cellar", "On the high frost, a third of every store is safe from frost. Trees whose leaves were called in time fill it to the brim.", 13, 90),
+            new Leaf("cellar", "A Deeper Cellar", "Leaves called in fill the store to the brim, and frost leaves a third of it.", 13, 90),
             new Leaf("straw", "Straw Around the Stem", "Once in each year, a night of frost does no harm.", 14, 110),
         };
     }

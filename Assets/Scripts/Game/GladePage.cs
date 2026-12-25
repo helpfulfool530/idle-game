@@ -98,6 +98,7 @@ namespace LiberSilvae
             var mid = Quill.Picture(Leaf, "plate", 336, StripY, 846, StripH, 8).transform;
             title = Quill.Write(mid, Quill.Uncial, 25, Quill.Rubric, TextAnchor.MiddleLeft, 18, 6, 500, 36);
             words = Quill.Write(mid, Quill.Italic, 20, Quill.Ink, TextAnchor.MiddleRight, 330, 6, 498, 36);
+            Fit(words, 13);
             partRow = Quill.Box(mid, "Parts", 0, 0, 846, StripH).gameObject;
             for (int i = 0; i < 4; i++) parts[i] = BindPart(partRow.transform, i);
             kindRow = Quill.Box(mid, "Kinds", 0, 0, 846, StripH).gameObject;
@@ -109,12 +110,10 @@ namespace LiberSilvae
             account = Quill.Write(right, Quill.Roman, 19, Quill.Ink, TextAnchor.UpperLeft, 16, 10, 316, 124);
             account.lineSpacing = 1.02f;
             boons = Quill.Write(right, Quill.Italic, 18, Quill.FadedInk, TextAnchor.LowerLeft, 16, 128, 316, 68);
-            boons.resizeTextForBestFit = true;
-            boons.resizeTextMinSize = 12;
-            boons.resizeTextMaxSize = 18;
-            boons.verticalOverflow = VerticalWrapMode.Truncate;
+            Fit(boons, 12);
             BindSwitches(98, 128, 176, 42, 19);
 
+            Quill.Touch(Leaf, 900, 28, 232, 64, TellGoal);
             BindNights(20);
             BindNotice(21);
         }
@@ -129,6 +128,19 @@ namespace LiberSilvae
                 frosts[i].preserveAspect = true;
             }
         }
+
+        /// <summary>Makes the letters as small as the room asks for, but no smaller than this.</summary>
+        static void Fit(Text t, int least)
+        {
+            t.resizeTextForBestFit = true;
+            t.resizeTextMinSize = least;
+            t.resizeTextMaxSize = t.fontSize;
+            t.verticalOverflow = VerticalWrapMode.Truncate;
+        }
+
+        /// <summary>Where a ground asks for certain kinds, it says so beside the seeds.</summary>
+        string SowingWords(int kinds, bool under) => kinds == 1 ? "One kind is all there is, for now." : under ? "In shade, choose what can live on little light."
+            : Codex.S.standing >= 3 * Goal.PerChapter && Codex.Goal != null ? "It asks for " + Codex.Goal.Words + "." : "A different kind next door makes both grow better.";
 
         void BindNotice(int size)
         {
@@ -301,6 +313,16 @@ namespace LiberSilvae
 
         /// <summary>Tells what has just happened in the wood, for a few days or until it is pressed.</summary>
         public void Tell(string words) { if (Wood == null) return; news = words; newsUntil = Wood.S.day + 6; }
+        /// <summary>What this ground asks for. A press on its name or its rings tells it again.</summary>
+        public void TellGoal()
+        {
+            var aim = Codex.Goal;
+            if (aim == null || Wood == null) return;
+            var (have, want) = Codex.Progress;
+            Tell(aim.Name + " asks for " + aim.Words + ". " + (have > 0 ? "So far, " + have + " of " + want + " rings count." : ""));
+            Refresh();
+        }
+
         string News(Wood w) => news != null && w.S.day < newsUntil && newsUntil - w.S.day <= 6 ? news : null;
 
         /// <summary>A few words for the first steps of the first wood.</summary>
@@ -411,7 +433,8 @@ namespace LiberSilvae
             var d = under ? w.UnderDeeds[at] : w.TreeDeeds[at];
             bool waits = w.Waits(at, under), rings = w.Found(Part.Trunk), reads = w.Can(Power.Lack);
             title.text = p.Kind.Name + ", " + Kind.Ages[p.age].ToLowerInvariant();
-            words.text = waits ? "It waits. When the tree above falls, it will take its place."
+            string missing = under || p.old || p.Rings == 0 ? null : Codex.Goal?.Misses?.Invoke(place);
+            words.text = missing != null ? Red(missing) : waits ? "It waits. When the tree above falls, it will take its place."
                 : !rings ? "" : p.age < Kind.Ancient ? "One more ring, and it is " + Kind.Ages[p.age + 1].ToLowerInvariant() + " and has a gift for thee"
                 : p.Rings < Wood.LastGift ? "One more ring brings another gift" : p.Rings < Wood.MostRings ? "Ancient, and still growing" : "Its trunk is as thick as it can be.";
             int[] have = { w.LeavesOf(p), w.BranchesOf(p), w.RootsOf(p), w.PipeOf(p) };
@@ -457,11 +480,9 @@ namespace LiberSilvae
             var s = new StringBuilder();
             foreach (int b in p.boons) s.Append(s.Length > 0 ? ", " : "").Append(Boon.All[b].Name);
             boons.text = s.Length > 0 ? s.ToString() : p.Kind.Words;
-            if (!Sheet.Tall) // a tree with many gifts tells of them in smaller letters, below its account
-            {
-                float down = Mathf.Max(100, 14 + account.preferredHeight);
-                Quill.Place(boons.rectTransform, 16, down, 316, 196 - down);
-            }
+            // A tree with many gifts tells of them in smaller letters, below its account.
+            float down = Mathf.Max(Sheet.Tall ? 126 : 100, 14 + account.preferredHeight);
+            Quill.Place(boons.rectTransform, 16, down, Sheet.Tall ? Room - 32 : 316, (Sheet.Tall ? BelowH - 52 : 196) - down);
             if (cutting >= 0) TellCut(w, p, (Part)cutting);
         }
 
@@ -506,7 +527,7 @@ namespace LiberSilvae
                 int cost = w.SowCost(k);
                 kinds[k].Sow.Set(cost == 0 ? "free" : cost.ToString(), w.CanSow(k, Book.Chosen, under));
             }
-            words.text = n == 1 ? "One kind is all there is, for now." : under ? "In shade, choose what can live on little light." : "A different kind next door makes both grow better.";
+            words.text = SowingWords(n, under);
             int show = hovered >= 0 ? hovered : picked;
             if (show >= 0 && !kinds[show].Box.activeSelf) show = -1;
             account.text = show >= 0 ? Red(Kind.All[show].Name) + " (" + Kind.All[show].Latin + ")\n" + Kind.All[show].Words

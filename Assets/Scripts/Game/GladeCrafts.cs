@@ -63,10 +63,7 @@ namespace LiberSilvae
                 c.Name = Quill.Write(t, Quill.Uncial, 19, Quill.Ink, TextAnchor.MiddleLeft, 54, 6, 106, 54, CraftNames[i]);
                 c.Name.lineSpacing = 0.85f;
                 c.Words = Quill.Write(t, Quill.Italic, 16, Quill.FadedInk, TextAnchor.UpperLeft, 9, 62, 148, 42);
-                c.Words.resizeTextForBestFit = true;
-                c.Words.resizeTextMinSize = 13;
-                c.Words.resizeTextMaxSize = 16;
-                c.Words.verticalOverflow = VerticalWrapMode.Truncate;
+                Fit(c.Words, 13);
                 BindCraft(t, i, 7, 106, 148, 37, 18);
             }
         }
