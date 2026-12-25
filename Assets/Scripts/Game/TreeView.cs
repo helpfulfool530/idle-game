@@ -4,8 +4,8 @@ using UnityEngine.UI;
 namespace LiberSilvae
 {
     /// <summary>
-    /// One plant as it stands in the glade: a painting for each age, which grows a little with every growth, turns with the
-    /// seasons, drops its leaves onto its own bare branches, and sways.
+    /// One plant as it stands in the glade: a painting for each age, which grows a little with every growth and shrinks when it is cut
+    /// back, turns with the seasons, drops its leaves onto its own bare branches, and sways.
     /// </summary>
     public sealed class TreeView
     {
@@ -22,7 +22,7 @@ namespace LiberSilvae
         float height, wanted, fall, amount, pop, change = 1, sway, shine, snow;
         Color turned = Color.white;
         Image felled;
-        float tipped = 2, tipTo, heir, aside;
+        float tipped = 2, tipTo, heir, aside, leant, leans;
 
         /// <summary>How tall the plant is drawn now.</summary>
         public float Height => height;
@@ -79,6 +79,9 @@ namespace LiberSilvae
                 case "rowan": return 0.72f;
                 case "willow": return 0.80f;
                 case "yew": return 0.60f;
+                case "juniper": return 0.56f;
+                case "aspen": return 0.96f;
+                case "spruce": return 1.08f;
                 default: return 1;
             }
         }
@@ -93,17 +96,39 @@ namespace LiberSilvae
                 case "rowan": return new Color(0.78f, 0.27f, 0.14f);
                 case "willow": return new Color(0.82f, 0.74f, 0.34f);
                 case "beech": return new Color(0.76f, 0.40f, 0.14f);
+                case "aspen": return new Color(0.92f, 0.72f, 0.16f);
+                case "larch": return new Color(0.88f, 0.64f, 0.18f);
                 default: return new Color(0.42f, 0.44f, 0.20f); // an alder lets its leaves fall while they are green
             }
         }
 
         static string PaintingOf(Plant p, Kind kind)
         {
-            if (p.age == Kind.Sapling && p.Growths == 0) return kind.Id == "pine" || kind.Id == "yew" ? "tree_sprout_needle" : "tree_sprout_leaf";
-            return "tree_" + kind.Id + "_" + AgeIds[p.age];
+            if (p.age == Kind.Sapling && p.Growths == 0) return kind.Evergreen ? "tree_sprout_needle" : "tree_sprout_leaf";
+            return Portrait(p.kind, p.age);
         }
 
-        public static string Portrait(int kind, int age) => "tree_" + Kind.All[kind].Id + "_" + AgeIds[age];
+        public static string Portrait(int kind, int age)
+        {
+            string id = Kind.All[kind].Id;
+            if (!Quill.Has("tree_" + id + "_mature")) id = id == "aspen" ? "birch" : "pine"; // until its own picture is painted
+            return "tree_" + id + "_" + AgeIds[age];
+        }
+
+        /// <summary>Shows a plant of a wood, with all that hunger and frost have done to its leaves.</summary>
+        public void Show(Wood w, int place, bool under, float season, float scale)
+        {
+            var p = w.At(place, under);
+            bool shut = p.Here && !w.InLeaf(p);
+            pale = p.Here && !under && w.Hungry ? Mathf.Clamp01(1 - w.FedAt(place) / (float)Mathf.Max(1, w.LeavesOf(p))) : 0;
+            closed = !p.Here || !w.Cold || p.Kind.Evergreen ? 0 : shut ? 1 : 1 - w.OpenOf(p) / (float)Mathf.Max(1, w.LeavesOf(p));
+            hangs = p.Here && w.Cold && !p.Kind.Evergreen && w.Season == Season.Autumn && !shut;
+            black = p.Here && w.Cold && !p.Kind.Evergreen && w.Season == Season.Autumn && p.bare > w.S.day;
+            Show(p, season, shut, scale);
+        }
+        /// <summary>The share of its leaves that hunger keeps pale, and that is still in the bud. Whether they hang on in autumn, and whether frost has killed them there.</summary>
+        float pale, closed;
+        bool hangs, black;
 
         /// <summary>Shows the plant as it is now. The season runs from 0, the first day of spring, to 4.</summary>
         public void Show(Plant p, float season, bool shut, float scale)
@@ -114,10 +139,10 @@ namespace LiberSilvae
             if (!p.Here) { shown = ""; height = heir = aside = 0; return; }
             var kind = p.Kind;
             string art = PaintingOf(p, kind);
-            if (!Quill.Has(art)) art = "tree_" + kind.Id + "_sapling";
+            if (!Quill.Has(art)) art = Portrait(p.kind, Kind.Sapling);
             float from = Tall[p.age], to = p.age < Kind.Ancient ? Tall[p.age + 1] : from * 1.12f;
-            int first = Wood.AgeAt[p.age], next = p.age < Kind.Ancient ? Wood.AgeAt[p.age + 1] : Wood.MostGrowths;
-            wanted = (from + (to - from) * 0.42f * (p.Growths - first) / Mathf.Max(1, next - first)) * TallOf(kind) * scale;
+            leant = p.lean;
+            wanted = (from + (to - from) * 0.42f * Mathf.Clamp01((p.Living - 4 * p.age) / (6f + 2 * p.age))) * TallOf(kind) * scale;
             if (Seedling) wanted = 58 * scale; // a seedling must show above the grass
             if (kind.UnderOnly && p.age < Kind.Mature) wanted *= 1.35f;
             if (art != shown)
@@ -152,6 +177,7 @@ namespace LiberSilvae
                 fall = 0;
                 amount = Seedling ? 0.6f : 0; // its first needles are painted as green as the grass, so they take the blue of the later ones
                 turned = new Color(0.13f, 0.29f, 0.22f);
+                Pale();
                 return;
             }
             // Buds open over the first days of spring, or stay shut. Autumn colours come on, and the last leaves fall before winter.
@@ -162,14 +188,27 @@ namespace LiberSilvae
                 amount = 0.75f * (1 - Mathf.Clamp01((season - 0.4f) / 0.6f));
                 fall = 1 - open;
             }
-            else if (season < 2) { amount = 0; fall = 0; }
+            else if (season < 2) { amount = 0; fall = closed; }
             else
             {
                 turned = AutumnOf(kind);
                 amount = Mathf.Clamp01((season - 2.05f) / 0.45f);
                 fall = Mathf.Clamp01((season - 2.45f) / 0.5f);
+                if (hangs) fall = 0;
+                else if (black) { turned = new Color(0.17f, 0.12f, 0.10f); amount = 1; fall = 0.35f; }
+                else if (closed > 0) fall = 1;
             }
+            if (season < 1 && closed > 0 && !shut) fall = Mathf.Max(fall, closed);
+            if (season < 2) Pale();
             if (!hasBare) fall = 0; // a seedling is not drawn bare: it keeps its two leaves, withered, until spring
+        }
+
+        /// <summary>Leaves without food for their green stay the colour of straw.</summary>
+        void Pale()
+        {
+            if (pale <= 0.05f || Seedling) return;
+            turned = new Color(0.86f, 0.83f, 0.44f, 0.65f); // the alpha says how much lighter they are than the painting
+            amount = pale;
         }
 
         /// <summary>
@@ -212,6 +251,9 @@ namespace LiberSilvae
             if (tipped >= 2) { felled.enabled = false; Object.Destroy(felled.material); }
         }
 
+        /// <summary>Stands at its full height at once.</summary>
+        public void Settle() => height = wanted;
+
         /// <summary>A small leap, when something in it has grown.</summary>
         public void Leap() => pop = 1;
 
@@ -221,6 +263,8 @@ namespace LiberSilvae
             if (!Here) return;
             aside = Mathf.Abs(aside) < 0.5f ? 0 : aside * Mathf.Exp(-dt * 1.6f);
             body.anchoredPosition = new Vector2(aside, 0);
+            leans += (leant - leans) * Mathf.Min(1, dt * 1.2f);
+            body.localRotation = Quaternion.Euler(0, 0, -11 * leans);
             height += (wanted - height) * Mathf.Min(1, dt * (change < 1 ? 2.2f : 5));
             pop = Mathf.Max(0, pop - dt * 2.2f);
             var sprite = green.sprite;

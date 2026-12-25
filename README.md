@@ -1,27 +1,42 @@
 # Liber Silvae (working title)
 
-A game of growing a forest, in the shape of an illuminated manuscript. One pine seed stands in a wide painted glade. Over eight years you clear more places, sow more kinds of tree and grow each one's leaves, branches, roots and trunk, while they all share the same light, water and soil. Then the great storm fells the wood, and the black earth it leaves makes the next one stronger. Built in Unity 6 (6.7 LTS, `6000.7.1f1`).
+A game of growing a forest, in the shape of an illuminated manuscript. You start with one pine seed and can grow nothing but leaves. The wood sets riddles, you find the answers by trying them in a garden, and every answer opens a new power over your trees. After a few years the great storm fells the wood, unless its trees have rings enough to stand for good. Built in Unity 6 (6.7 LTS, `6000.7.1f1`).
 
 ## Playtest
 
-Every push to `main` builds WebGL with [GameCI](https://game.ci) and deploys it to https://helpfulfool530.github.io/idle-game/. Pull requests are built too, but not deployed.
+Every push to `main` builds WebGL with [GameCI](https://game.ci) and deploys it to https://helpfulfool530.github.io/idle-game/. Pull requests are built too, but not deployed. The loading screens of both games show the version, such as "Alpha · revision 88": the revision is the number of commits on `main`, and `Tools/stamp.sh` writes it into every build.
 
 Add `?speed=20` to the address (up to 200) to run the days faster. That uses its own save, so your real forest is safe. `?speed=3&gift=900` also starts every wood with 900 more sugar.
 
 ## How it plays
 
+These are the first five of eight chapters. In simulation each takes about an hour, or longer for whoever reads along.
+
 - **Everything is counted in whole numbers.** Each day the sun sends the same rays down on every place. A leaf with a ray and a drink of water makes one sugar.
-- **Seven places stand side by side.** Each holds a tree, something beneath it, and its own soil and water. Only the middle one is clear at first, and the wood spreads from its edge.
-- **The wood shares its light.** Tall trees take rays from above their lower neighbours. What slips through a crown falls on whatever grows below.
-- **Four parts grow with sugar.** Leaves catch rays, branches reach them, roots draw water, and the trunk stores water and lifts the crown. The scarcest one holds the tree back, and a sign beneath the tree shows which.
-- **Four ages.** At each new age a tree is repainted and offers three cards, and one of them is kept.
-- **Mixed woods grow better.** Every different kind beside, above or beneath a plant gives it 2 sugar more a day. Each of the nine kinds also has its own nature.
-- **Birch and hazel come by themselves** in the first wood, on the wind and with a jay. The other kinds are bought with black earth.
-- **Each spring a friend moves in**, chosen from three: bluebells, worms, a jay, an owl and others.
-- **After eight years the storm comes.** The black earth it leaves writes new kinds and lasting help into the book. A wood takes 10 to 15 minutes.
-- **Old growth** is the goal: 8 kinds, 5 ancient trees, 4 trees beneath the trees, fallen wood in 2 places and 7 friends, all in one wood. A careful simulated player gets there in the fifth wood.
+- **Riddles open the game.** When the wood runs into something, such as leaves that bring no more sugar, a riddle appears. In the trial garden two beds are alike. You change one thing in the first, six days pass, and the sugar each bed keeps shows whether it helped. A wrong try costs nothing. Each riddle is told as a scene in which everything stands for a part of the tree, such as bakers (leaves) who wait for water bearers (roots), and all that is needed to work out the answer is counted out beside the bed.
+- **Some riddles have two right answers**, such as how to live through a drought, or who fills a gap. You take one of them, and it gives a lasting advantage of its own.
+- **Four parts grow with sugar.** Leaves catch rays, branches reach them, roots draw water, and the trunk carries the water up. The scarcest one holds the tree back.
+- **The trunk grows by rings**, five at most. Each ring carries more water, and the first four bring a new age or a gift, chosen from three cards.
+- **Cutting back** takes two growths off a part, once a season for each tree. What is cut off pays for a part of the next ring, or covers the ground so that the sun takes no water from it.
+- **Fifteen grounds**, three in each chapter, one after another. Each has a rule of its own. The first nine ask for a number of rings, the later ones for trees of four rings in a certain company. A wood that has them stands through the storm for good, and from then on sends black earth after every storm.
+- **Other woods fall.** The black earth they leave writes lasting help into the book. From the second chapter on, a fallen wood also feeds the next one on the same ground, and that one begins under a sign of the almanac: a blessing with a price, chosen from two (`Portents.cs`).
+- **»** beside the pace lets the days hurry by, eight times as fast, until something new can be bought, a riddle or a gift waits, or the storm is ten days off. With two bars pressed as well, the wood can be played one decision at a time.
+- **The valley** is a map in bare ink, which takes on colour as chapters are reached. A press on a chapter shows its grounds, and a press on a wood that stands tells its story again.
+- **Sound** is made in code from plucked strings and noise (`Lute.cs`, no sound files) and can be turned off on the book page.
+- **Discoveries** holds the whole story behind each answered riddle, for whoever wants to read it. Time waits meanwhile.
 - **On a phone** the book has an upright page of its own, with larger words and buttons. It is laid out anew whenever the window changes between wide and upright.
-- **Eighteen lessons** about photosynthesis and forests open as the wood meets each thing. Time waits while you read, and each one read is worth 2 black earth.
+
+| Chapter | What it is about | What its riddles open |
+|---|---|---|
+| 1. The Seed | What a tree is made of | roots, the sign of what a tree lacks, branches, rings, cutting back, company and birch, rich soil |
+| 2. The Thirsty Hill | Water: how it leaves a tree, and how a tree comes by it | narrow pores, covered ground, deep roots, juniper, wax, nurse trees and rowan |
+| 3. The Dark Valley | Light: who has it, and who does without | hazel beneath trees, shade leaves, leaning, gaps, raised crowns, beech |
+| 4. The Poor Sand | Food in the soil, and who brings it back | leaf mould, alder, fungus threads, aspen, old needles, a bargain with the threads |
+| 5. The High Frost | Winter: when leaves come and go | calling the leaves in, winter stores, spruce, the signs of frost, larch, early or late buds |
+
+On sand, a leaf stays green only as far as the soil can feed it (`FedAt` in `Wood.cs`). On the high frost, the player chooses each autumn on which day the trees drop their leaves (`Call`): each day more brings sugar, but a frost takes what is in the leaves, which would have filled the store for spring.
+
+The rules for three more kinds of tree and for the friends of the wood are still in the code, closed until later chapters open them (`Power` in `Discoveries.cs`).
 
 ## Changing it
 
@@ -29,15 +44,17 @@ Add `?speed=20` to the address (up to 200) to run the days faster. That uses its
 |---|---|
 | How a wood lives: light, water, weather, prices, length of a year | `Assets/Scripts/Core/Wood.cs` |
 | Kinds of tree, the cards and the friends | `Assets/Scripts/Core/Kinds.cs` |
+| What each ground asks for, the scribe's story, and the chapters on the map | `Assets/Scripts/Core/Grounds.cs` |
 | What carries over between woods, and its prices | `Assets/Scripts/Core/Codex.cs` |
-| The lessons | `Assets/Scripts/Core/Lessons.cs` |
+| The signs of the almanac | `Assets/Scripts/Core/Portents.cs` |
+| The riddles, trials and the pages about them | `Assets/Scripts/Core/Discoveries.cs`, `DiscoveriesHill.cs`, `DiscoveriesValley.cs`, `DiscoveriesSand.cs`, `DiscoveriesFrost.cs` |
 | The wide picture | `Assets/Scripts/Game/Glade.cs`, `TreeView.cs`, and `Assets/Resources/Shaders/Leaves.shader` for the turning leaves |
-| The pages and their wording | `Assets/Scripts/Game/GladePage.cs`, `PagesPage.cs`, `LessonsPage.cs`, `Cards.cs`, `Book.cs` |
-| The upright pages for phones | `GladePageTall.cs`, `PagesPageTall.cs`, and `Sheet` in `Quill.cs`, which chooses between wide and upright |
+| The pages and their wording | `Assets/Scripts/Game/GladePage.cs`, `GladeCrafts.cs`, `Map.cs`, `TrialPage.cs`, `TrialClues.cs`, `PagesPage.cs`, `DiscoveriesPage.cs`, `Cards.cs`, `Book.cs` |
+| The upright pages for phones | `GladePageTall.cs`, `TrialPageTall.cs`, `PagesPageTall.cs`, and `Sheet` in `Quill.cs`, which chooses between wide and upright |
 | Paintings: trees, glade, animals, cards, lessons | `Tools/art/flux` (see below) |
 | Parchment, frames, buttons, the leaf diagram | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
 
-`dotnet run --project Tools/check` tests the rules and plays a whole game with a simulated player who tries each step in a copy of the wood first. Then an everyday player, who never looks ahead, shows how long each wood takes and how much of it is waiting. Add `wood` to compare a careful player with a random one at several points of the game. Neither needs Unity.
+`dotnet run --project Tools/check` tests the rules, tries every remedy in every trial, and plays every chapter with a simulated everyday player who never looks ahead. It shows how long each ground takes, when each new thing comes and how much of the time is waiting. Add `chapter 200` for more games, `cut 200` to compare players who cut back with one who never does, or `worth 12` to see how much sugar a careful player loses by never growing one of the four parts. None of it needs Unity.
 
 ## Open locally (Bazzite / Unity Hub Flatpak)
 
@@ -54,7 +71,7 @@ Add `?speed=20` to the address (up to 200) to run the days faster. That uses its
 
 ## Paintings
 
-The paintings are generated with FLUX.3 klein in ComfyUI on a PC with a graphics card, then picked by eye. `Tools/art/flux/silvae_prompts.py` holds every prompt and writes the lists that `batch.py` renders. `picks.csv` says which render was chosen, and `export.py --game` trims them, cuts trees and animals off their plain ground and saves them as `<name>.bytes` for `Assets/Resources/Art`. The bare winter trees (`winter_` rows in `picks.csv`) were made by letting FLUX edit the picked summer tree, so both stand exactly in the same place. The model's license lets anyone earning under 5 million dollars a year use the pictures, once somebody has looked them over.
+The paintings are generated with FLUX.3 klein in ComfyUI on a PC with a graphics card, then picked by eye. `Tools/art/flux/silvae_prompts.py` holds every prompt and writes the lists that `batch.py` renders. `picks.csv` says which render was chosen, and `export.py --game` trims them, cuts trees and animals off their plain ground and saves them as `<name>.bytes` for `Assets/Resources/Art`. The bare winter trees (`winter_` rows in `picks.csv`) were made by letting FLUX edit the picked summer tree, so both stand exactly in the same place. The second picture of each riddle's scene (`scene_…_after`) is an edit of the first, listed in `edits_scenes.csv`. A few pictures were painted again with other words after the picking: `repaints.csv` and `edits_more.csv` hold those words. The model's license lets anyone earning under 5 million dollars a year use the pictures, once somebody has looked them over.
 
 ## CI secrets
 

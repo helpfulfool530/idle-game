@@ -19,9 +19,12 @@ namespace LiberSilvae
         public Codex Codex { get; private set; }
         /// <summary>0 stops the days; 1 is the common pace.</summary>
         public int Pace { get => Codex.S.pace; set => Codex.S.pace = value; }
+        /// <summary>How fast the days go now, for all that moves with them.</summary>
+        public int Swift => skip != null ? Skip.Pace : Pace;
+        public bool Skips => skip != null;
         /// <summary>Set while a page that needs reading is open.</summary>
         public bool Reading;
-        public bool Still => Reading || Pace == 0 || book.Waiting || Codex.Wood == null || Codex.Wood.Count == 0; // days wait for the first seed
+        public bool Still => Reading || Pace == 0 && skip == null || book.Waiting || Codex.Wood == null || Codex.Wood.Count == 0; // days wait for the first seed
         /// <summary>How much of today has passed, from 0 to 1.</summary>
         public float Hour => (float)Math.Min(1, owed);
 
@@ -29,8 +32,9 @@ namespace LiberSilvae
         public int Gift { get; private set; }
 
         double haste = 1, lastFrame, owed;
+        Skip skip;
         float sinceSave;
-        string saveKey = "liber_silvae_v3";
+        string saveKey = "liber_silvae_v4";
         Book book;
 
         static double Now => (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
@@ -61,6 +65,13 @@ namespace LiberSilvae
                 ? Math.Min(v, most) : fallback;
         }
 
+        /// <summary>Lets the days hurry by until something can be done, or stops them from it. Then they go on as before.</summary>
+        public void Hurry(bool on)
+        {
+            skip = on && Codex.Wood != null && Codex.Wood.Count > 0 && !Codex.Wood.S.over ? new Skip(Codex.Wood) : null;
+            if (skip != null) Codex.S.skipped = true;
+        }
+
         void Update()
         {
             // The clock on the wall is used so that the days go on in a browser tab that is out of sight.
@@ -69,17 +80,25 @@ namespace LiberSilvae
             lastFrame = now;
             if (!Still)
             {
-                owed = Math.Min(owed + dt * Pace * haste / DayLength, Wood.YearDays);
+                owed = Math.Min(owed + dt * Swift * haste / DayLength, Wood.YearDays);
                 while (owed >= 1 && !Still && !Codex.Wood.S.over)
                 {
                     Codex.Wood.Day();
                     owed -= 1;
                     book.DayDone();
+                    if (skip == null || !skip.Ends(Codex.Wood)) continue;
+                    skip = null;
+                    owed = 0;
+                    book.Roused();
                 }
                 Codex.S.played += dt;
             }
-            if (Still) owed = Math.Min(owed, 0.999);
-            if (Codex.Wood != null && Codex.Wood.S.over && !book.Waiting)
+            if (Still)
+            {
+                owed = Math.Min(owed, 0.999);
+                skip = null; // a riddle or another page has come between
+            }
+            if (Codex.Wood != null && Codex.Wood.S.over && !book.Waiting && !Reading)
             {
                 owed = 0;
                 book.StormComes();
@@ -123,8 +142,9 @@ namespace LiberSilvae
 
         public void BeginAnew()
         {
-            Codex = new Codex();
+            Codex = new Codex { S = { mute = Codex.S.mute } };
             owed = 0;
+            skip = null;
             Save();
         }
 

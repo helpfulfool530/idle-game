@@ -214,13 +214,34 @@ TREES = {
 }
 TREE = ("A new, original painted tree for a storybook, in the manner of a fifteenth century illuminated manuscript: flat opaque gouache in "
         "natural colours, crisp dark brown ink outlines, leaves painted in clear separate clusters, simple shapes. No text, no lettering.")
+# Chapter two brings the juniper, which stays green.
+TREES["juniper"] = ("a knee high juniper seedling, only one thin greenish brown whip of a stem with a few short thin twigs that point steeply upwards, all covered in tiny short sharp grey green needles",
+                    "a young juniper, one slim dense column as narrow as a candle flame. All its short twigs point steeply upwards and hide the trunk, and tiny short sharp grey green needles cover them",
+                    "a tall juniper, one dense narrow column like a great candle flame. All its twigs point steeply upwards, covered in tiny short sharp grey green needles, with many small round dusky blue "
+                    "berries and a very short reddish brown trunk of peeling bark",
+                    "an ancient juniper with a short thick twisted reddish brown trunk of peeling stringy bark, and a leaning ragged crown of dense clouds of tiny short sharp grey green needles with small "
+                    "round dusky blue berries")
+# Chapters four and five bring the aspen, the larch and the spruce.
+TREES["aspen"] = ("a very young aspen, only a thin smooth pale green whip of a stem with four short twigs and about twelve small round bright green leaves on long thin stalks",
+                  "a young aspen with a slim smooth pale green white trunk and a light narrow crown of small round fluttering bright green leaves",
+                  "a tall aspen with a straight smooth pale greenish white trunk with a few dark diamond marks, and an airy rounded crown of small round fluttering bright green leaves",
+                  "an ancient aspen with a thick trunk, dark and furrowed at its foot and smooth greenish white above, and a high open crown of small round bright green leaves")
+TREES["larch"] = ("a very young larch, only one thin straight pale brown stem with a few short level twigs, which carry small soft tufts of short light green needles",
+                  "a young larch, a light airy cone with a slim straight brown trunk and level branches, set with small soft tufts of short fresh light green needles, so that one can see through it",
+                  "a tall larch with a straight reddish brown trunk and an airy cone of level branches with hanging twigs, set with soft tufts of short fresh light green needles and small round brown cones",
+                  "an ancient larch with a mighty thick cracked reddish brown trunk, a few great crooked level branches and a ragged open crown of soft tufts of short fresh light green needles")
+TREES["spruce"] = ("a knee high spruce seedling with one straight thin stem and three small whorls of twigs, covered in short dense dark green needles",
+                   "a young spruce shaped like a narrow pointed cone, with dense dark green needles down to the ground",
+                   "a tall very narrow spruce, shaped like a church spire, with short branches that slope steeply downwards, dense dark green needles and a few long hanging brown cones",
+                   "an ancient very tall spruce, narrow like a church spire, with a thick grey brown scaly trunk that shows at its foot, and dark green branches that hang down steeply like curtains, with long brown cones")
 AGES = ("sapling", "young", "mature", "ancient")
-TALL = {"pine", "birch", "alder"}
+TALL = {"pine", "birch", "alder", "aspen", "larch", "spruce"}
 
 
 TREE_VERSION = {n: 2 for n in ("pine_mature pine_ancient willow_young beech_sapling beech_mature beech_ancient alder_sapling alder_ancient hazel_sapling "
                               "hazel_young hazel_mature hazel_ancient rowan_sapling rowan_mature rowan_ancient").split()}  # the rest are at 1
 TREE_VERSION["hazel_ancient"] = 3
+TREE_VERSION.update({f"juniper_{a}": 2 for a in AGES})  # version 1 looked like a fir
 
 
 def tree(name, words, size):
@@ -337,6 +358,417 @@ add("book", "storm_v1", "SUBJECT: a great storm over a wood at dusk. Dark blue c
 add("book", "black_earth_v1", "SUBJECT: after a storm. Old fallen mossy trunks lie on deep black earth under a clear pale gold morning sky, and all over the black earth stand small "
     f"bright green seedlings. {EMPTY}", (1344, 768), 10)
 
+# ---------- chapter one of the longer game ----------
+# Two more grounds beside the old field. As before, the four seasons of one place share their words and seeds, and the meadow stays bare for the trees.
+GROUNDS = {
+    "stony": ("rich vermilion red, covered with a neat repeating pattern of fine gold rings",
+              "steep pale limestone cliffs and grey rocky hills with a few low thorn bushes and one tiny hermit's hut",
+              "one broad level stony bank of short thin grass, with many small flat pale stones lying in it"),
+    "windy": ("dark mulberry purple, covered with a neat repeating pattern of fine curling gold lines like wind",
+              "a long bare heath above a cold green sea with white wave tops, a few small bushes all bent over to the right and one tiny windmill",
+              "one broad level heath of short wind combed grass, every blade leaning to the right"),
+}
+for ground, (sky, far, near) in GROUNDS.items():
+    for season, words in SEASONS.items():
+        add("glade", f"glade_{ground}_{season}_v1",
+            f"SUBJECT: a very wide quiet landscape. The upper half is open flat decorative sky in one even colour, {sky}. Across the middle, small and far away, run "
+            f"{far}. In front of them lies {near}. It fills the whole lower half from side to side, smooth and bare of trees. "
+            f"{words.replace(', with strips of ripe golden wheat', '').replace(' and newly ploughed brown strips', '').replace(' and pale stubble fields', '')} {EMPTY}", (1536, 640), 6, WIDE)
+for season, turf in {"summer": "a thin strip of short thin green grass", "winter": "a thin strip of smooth white snow"}.items():
+    add("glade", f"earth_stony_{season}_v1",
+        f"SUBJECT: the ground of a stony hill cut straight down and seen from the side, very wide. Along the very top runs {turf}, level from side to side. Below it "
+        "lies a shallow layer of brown earth full of pale stones, and under that broken pale limestone rock in many flat blocks with thin dark cracks fills "
+        "everything down to the bottom.", (1536, 512), 6, WIDE)
+# What can be tried in the trial garden.
+for name, subject in {
+    "try_water": "a round brown clay watering pot with a long spout tips forward and pours a clear stream of blue water on dark brown garden earth, where one small green "
+                 "seedling stands. Bright sky.",
+    "try_ring": "a clean cut slice of a young tree trunk seen from the front, a perfect round disc of pale wood with four clear growth rings and brown bark. Many fine upright blue "
+                "streams of water run up the bark beside it. Green leaves above.",
+    "try_prune": "one very large curved iron pruning blade on a short wooden handle fills the middle of the picture and cuts clean through one single thick branch, seen from very "
+                 "close. The pale round cut wood shows. A few green leaves grow on the branch. Plain flat cream background.",
+    "try_birch": "one slim young birch with white bark, small black marks and a light airy crown of small bright green leaves stands alone on a green hill.",
+    "try_pine": "one broad dark green pine with a thick orange brown trunk and heavy crowded crowns of needles stands alone on a green hill.",
+    "try_empty": "one square garden bed of bare freshly raked brown earth between low woven willow fences. Nothing grows in it. Sunshine falls on it.",
+}.items():
+    add("cards", f"card_{name}_v{2 if name == 'try_prune' else 1}", f"SUBJECT: {subject}", CARD, 6)
+add("book", "riddle_v1", "SUBJECT: a grown monk in a plain brown habit kneels in a small walled garden and looks closely at two little green seedlings in two garden beds, one hand on his "
+    "chin, puzzled and curious. An open blank book lies beside him on the grass. Bright morning.", seeds=10)
+add("book", "stands_v1", "SUBJECT: the morning after a great storm. A few tall strong green pines and white birches stand upright and whole on a hill in golden sunlight, dark blue storm "
+    f"clouds roll away to the right, and one rainbow stands over the wood. {EMPTY}", (1344, 768), 10)
+# The seven riddles of chapter 1, each told as a scene in which a tree is a house, a mill or a tower. First the trouble. The same picture with the
+# trouble mended is made from the picked one by an edit (MENDED), so that place and people stay as they were.
+SCENES = {
+    "water": ("a giant green pine tree cut open like a doll's house, seen from the front. In its wide green crown is a bright medieval kitchen with a stone hearth, where a row of grown bearded bakers in "
+              "white aprons and caps stands behind one long bare table. Two bakers on the left hold up one round golden loaf each. The other bakers on the right hold out empty open hands and look sad. "
+              "Inside the trunk one narrow stair leads down to a cellar among the thick roots, which is full of clear blue water. One single grown water bearer in a brown tunic climbs the stair with a small wooden pail.",
+              "Now every baker holds up one round golden loaf and smiles, and golden loaves cover the table. Nobody stands in front of the table. On the stair inside the trunk five grown bearded water bearers "
+              "in brown tunics climb close behind one another, each with a full wooden pail."),
+    "scarcest": ("a tall timber watermill built against the trunk of a giant green pine tree. Its great wooden wheel stands still. The stream bed below the wheel is dry cracked mud with one "
+                 "thin trickle of blue water. The miller, a grown man in a brown tunic, sits idle on full grain sacks with his chin in his hand. Hot white sun.",
+                 "Now a full rushing blue stream fills the bed and turns the great wheel with white splashes, and the miller stands and carries a sack of flour with a smile."),
+    "shade": ("a giant green pine tree cut open like a doll's house, seen from the front. In its narrow crown is one crowded writing room with two bright arched windows. Two grown monks "
+              "sit right beside the bright windows in warm golden light and write. All the rest of the room is dark. There many other grown monks in brown habits sit packed close together in deep blue shade, "
+              "with idle hands and bowed heads.",
+              "Now the crown is twice as wide, with a long hall and a row of many bright arched windows, and every monk sits at a window of his own in warm light and writes."),
+    "wood": ("a tall round stone tower that carries the wide green leafy crown of a tree as its roof. The tower is cut open from top to foot and shows one very narrow winding stair inside. "
+             "At its foot many grown bearded men in long brown tunics, belts and boots wait in a crowd around a well, each with a full wooden pail of water. Only one of them climbs the stair. "
+             "The leaves at the top hang limp, dry and yellow.",
+             "The tower is rebuilt: it is now twice as wide, and its open front shows two broad stone stairs side by side from the foot to the top. On both stairs a long row of grown bearded bearers "
+             "climbs up to the crown with full pails. Only two men are left at the well. The hanging yellow leaves are gone, and the whole crown is fresh bright green."),
+    "night": ("a long dinner table stands under a giant green tree in dark pouring rain beneath black clouds. Very many grown guests in green and brown clothes sit crowded along the table with empty "
+              "plates and reach for one small loaf. A worried cook turns an empty sack upside down beside them.",
+              "Now most guests are gone. Only four grown guests sit at the table, each with a plate heaped with bread, and they smile. The cook stands upright beside two big full grain sacks and smiles. "
+              "The tree trunk behind them is twice as thick."),
+    "storeys": ("two market stalls stand side by side in a green meadow. Two grown twin brothers with the same thick grey beards, both in the same dark green coat and hat, stand behind them. "
+                "Both stalls are heaped with the very same brown pine cones. Both brothers frown at each other with folded arms. One tall dark green pine grows behind each stall.",
+                "Only the right half changes. The right stall is now kept by a grown woman with brown braided hair, a white dress and a light green shawl, without a hat. Her stall is heaped only with small "
+                "bright green birch leaves and pale wooden cups, without any cones. Behind her stands a tall white birch with light green leaves in place of the pine. The bearded merchant on the left "
+                "rests both hands on his cones, and both look at each other and smile."),
+    "deadwood": ("a thin pale tree with few leaves stands on bare grey swept earth. Beside it a grown monk in a brown habit kneels before a big open wooden money chest, which is completely empty. "
+                 "A broom leans on the tree, and a neat pile of raked twigs is loaded on a cart that drives away.",
+                 "The monk still kneels beside the chest and now smiles. The chest is filled to the brim with dark earth and a few gold coins. The whole ground is dark, black, rich soil with small green "
+                 "plants. In front lies an old mossy fallen trunk with brown mushrooms and two shining beetles. The tree is now full of many fresh bright green leaves. The broom and the cart are gone."),
+    # chapter two: the Thirsty Hill
+    "pores": ("the round green crown of one giant tree is a whole town: many tiny houses shaped like green leaves sit close together on its branches, each with one big open window with wooden shutters. All "
+              "shutters stand wide open, and a thick stream of white steam blows out of every window up into a burning white hot sun. In the windows grown bearded people in white aprons lean limp over "
+              "the sills and fan themselves. At the foot of the trunk stands one small wooden water butt, almost empty.",
+              "Now all wooden shutters are half closed, and no steam comes out of any window. Behind the half open shutters calm grown bearded bakers stand at small glowing ovens and hold round golden loaves. "
+              "The wooden water butt at the foot of the trunk is full of blue water. The white sun still burns."),
+    "cover": ("a huge round black iron cooking pot, as big as a hut, stands on a bare yellow hillside. It is filled to the rim with dry brown earth, and one young green pine tree grows out of the middle "
+              "of it. The pot has no lid. Thick white steam rises from the earth all around the tree into a hot sky with a burning white sun. A grown bearded cook in a white apron and cap stands on a short "
+              "ladder beside the pot, looks at the steam and holds his head in dismay.",
+              "Now a thick round lid of cut green boughs and brown leaves lies over all the earth in the pot, close around the stem of the young pine. All the white steam is gone and the sky is clear. The cook "
+              "stands on the ladder with folded arms and smiles."),
+    "deep": ("a green tree on a dry hill with the ground below it cut away like a doll's house. Right under the tree lies a shallow cellar of pale dry cracked rock. There four grown bearded bearers in brown "
+             "tunics stand on dry stones and turn their empty wooden pails upside down. A short wooden ladder hangs from the cellar floor and ends in empty air. Below it is thick pale rock, and far down, along "
+             "the whole bottom of the picture, lies a second great cellar full of deep blue water.",
+             "Now one very long brown ladder, twisted like a root, goes straight down from the tree through a narrow crack in the pale rock into the deep blue water at the bottom of the picture. The three "
+             "bearded bearers climb up this long ladder close behind one another, each with a full wooden pail of blue water. The crown of the tree is full and fresh bright green."),
+    "siege": ("a small walled town with towers in dry yellow land under a huge blazing sun. The white tents of a siege camp stand all around it. The big front gate is closed. A small side gate on the right "
+              "stands wide open. On top of the tower above the front gate two large grown bearded captains quarrel face to face: the one in a dark green cloak points down at the closed gate, the one in a blue "
+              "grey cloak points at the open side gate.",
+              "Now all the white tents are gone. On the left the front gate is shut, and before it grown bearded townsfolk sit calmly beside a high heap of round golden loaves. On the right two carts with "
+              "golden loaves and water barrels roll in through the open side gate. On the tower the captain in dark green and the captain in blue grey shake hands and smile."),
+    "wax": ("a cool vaulted stone cellar with two rows of slim upright wooden barrels, every one shut tight with a round wooden lid. The barrels have no taps and no holes. Yet many small round water beads stand "
+            "all over the wood of every barrel and run down its staves, a thin white mist drifts from their sides, and a wet ring lies on the stone floor around each barrel. In front a grown bearded "
+            "cellarer in a brown tunic lifts one barrel up with ease, as it is almost empty, and frowns at it.",
+            "Now every barrel shines with a smooth thick coat of golden yellow wax. No water beads and no mist come from the barrels any more, and the stone floor is dry. The cellarer has put his barrel down, "
+            "stands beside it with a broad brush in one hand and a small pot of melted golden wax in the other, and smiles."),
+    "nurse": ("one very small green sapling with a thin stem stands all alone in the middle of a wide bare dry yellow hill. Its few leaves hang down limp. A huge white noon sun with long rays fills the sky "
+              "above it. There is no other tree, no bush and no shade anywhere. The scene is empty of people and animals.",
+              "Now a tall grown woman in a long plain dress and a very wide blue green cloak stands beside the small sapling and holds her cloak out over it with her arm like a roof. The sapling stands upright "
+              "with fresh green leaves in the cool blue shade under the cloak."),
+    # chapter three: the Dark Valley
+    "storeys2": ("a great dim hall inside the trunk of a giant tree, with walls of brown bark. High up, on a wooden gallery, grown lords and ladies in rich clothes sit at one long table and eat, with their "
+                 "backs turned to the hall. Small golden crumbs of light fall like glowing rain from the edge of their table down to the floor. The floor of the hall fills the lower half of the picture, dark, "
+                 "wide and completely empty.",
+                 "The high table with the lords and ladies stays exactly the same. Now a second long low table stands below on the dark floor, right where the golden crumbs of light fall. Grown men and women in "
+                 "plain green clothes, with round green hazel leaves on their hats, sit around it, eat the golden crumbs from bowls and smile."),
+    "sunshade": ("a small dim cellar kitchen under a stone stair, crowded from wall to wall with many huge heavy stone ovens, each with a big roaring wood fire. One single thin trickle of white flour runs down "
+                 "a wooden chute. In the middle stands one tired grown bearded baker in a white apron and holds out an empty wood basket. On a small board beside him lie only six tiny loaves.",
+                 "Now all the huge stone ovens are gone. In their place one row of small neat thin flat ovens with little fires stands along the back wall. In front a long table is covered with many round golden "
+                 "loaves. The basket beside the baker is full of firewood, and the baker smiles. The single thin trickle of flour stays the same."),
+    "lean": ("a large bare stone hall. On the left, in the darkest corner, close against the cold wall, one grown bearded scribe in a brown habit sits at a writing desk, bends low over his page and squints. "
+             "On the right one broad golden sunbeam falls through a tall arched window on the bare empty stone floor.",
+             "Now the scribe has moved: he sits at his desk on the right, in the middle of the broad golden sunbeam under the window, and writes with a smile. The dark corner on the left is empty."),
+    "gap": ("a dark high hall like a deep wood, with pillars like tall tree trunks and a closed roof of dark leaves. In the middle stands a huge high throne carved from one mighty old tree trunk, and on it "
+            "sits a very old king with a long grey beard and a crown, fast asleep. In the deep shade on the floor beside the foot of the throne sits a thin grown man with a short brown beard in a pale green "
+            "tunic, with folded hands, and waits.",
+            "Now the huge trunk throne has fallen over and lies on its side on the floor, and the old king is gone. The roof of leaves is open above, and a broad shaft of golden light pours down into the hall. "
+            "In the middle of the light the thin man with the short beard in the pale green tunic stands tall and upright with fresh green leaves in his hair."),
+    "raise": ("a high hall cut open like a doll's house. High at the top one grown bearded lord in golden clothes sits on a balcony in bright sunlight. Under the balcony two huge heavy dark green curtains, made of "
+              "hanging fir boughs, reach all the way down to the floor and shut out the light. Between them it is almost dark, and there four grown bearded servants in brown tunics feel their way along the wall "
+              "with outstretched hands.",
+              "The lord on the balcony stays exactly the same. Now both green curtains are drawn up to half their height, and bright daylight falls in under them from the left and the right across the whole "
+              "floor. The three servants stand in this light, work at a table and smile."),
+    "race": ("an empty wooden throne, grown over with green moss, stands in the middle of a sunny forest clearing. From the left a slim grown woman in a long white and light green dress gallops up on a white "
+             "horse, her cloak flying behind her. On the right a calm broad grown man with a grey beard, in a long grey brown habit, steps out from behind a dark curtain of hanging leaves.",
+             "Now the mossy wooden throne is two seats wide, and the woman in white and light green and the bearded man in grey brown sit on it side by side and smile. The white horse is gone. Above them a "
+             "closed green roof of small light birch leaves and dense dark beech leaves covers the whole sky, and the clearing lies in soft green shade."),
+    # chapter four: the Poor Sand
+    "food": ("a bright medieval writing room inside the crown of a giant tree with pale yellow leaves. Six grown bearded monks in brown habits sit at desks in full sunlight beside tall arched windows. Before "
+             "each of them lies a large blank parchment page with only the thin brown outline of one big leaf on it, not painted. In the middle one big round copper paint pot stands on a low table. It is "
+             "empty, only a small green smear is left at its bottom. One monk holds up a clean dry brush and shrugs.",
+             "Now the big copper pot is full to the brim with bright green paint, and every parchment page shows one big leaf painted bright green. The monks paint with green brushes and smile. The leaves of the "
+             "giant tree around the room are fresh bright green."),
+    "nitrogen": ("a poor bare stone hall under a leafy crown. In the middle stands one huge iron bound wooden chest, as big as a cart, tightly shut with three great iron locks. Thin loaves of light can be seen "
+                 "glowing through its keyholes. Around it stand five thin grown men and women in pale yellow green clothes with empty bowls in their hands, and look at the chest with sad faces. One of them pulls "
+                 "at the lid in vain. There is no key anywhere.",
+                 "Now the huge chest stands wide open and is heaped with round golden loaves. Beside it stand two short sturdy grown bearded locksmiths in rust red tunics and leather aprons, who hold up big iron "
+                 "keys and laugh. The thin people now wear fresh bright green clothes and carry bowls full of loaves, and smile."),
+    "threads": ("the ground cut away under a green tree, like a doll's house. Its thick brown roots end in big clumsy brown hands, that reach into a wall of grey stones and sand and cannot get their fingers into the "
+                "narrow cracks. Deep in the cracks lie many small shining gold coins. On the left, at a small wooden door in the ground, stand three slim grown women in long white dresses with big balls of fine "
+                "white yarn in their arms, and ask to come in.",
+                "Now fine white threads of yarn run from the brown root hands through every narrow crack between the stones, like a spider's web, and little baskets full of gold coins hang on the threads. The three "
+                "women in white sit inside beside the root, pull the threads, and share one round golden loaf."),
+    "aspen": ("wide pale bare sand dunes under a grey windy sky. A grown bearded monk in a brown habit walks on the sand with a sowing cloth full of seeds around his neck and throws seeds. The strong wind blows all the "
+              "seeds and long streaks of sand away to the right on curling lines. Nothing grows on the sand. Behind him nine small wooden name sticks stand crooked, half buried in sand.",
+              "Now the wind is still. A row of seven slim young aspen trees with smooth pale green white trunks and small round fluttering bright green leaves stands on the sand, close side by side. The front of the dune "
+              "is cut away and shows that all seven trunks rise from one single long level brown root. The monk leans on the first trunk and smiles."),
+    "mull": ("a huge wooden barn, open at the front, filled up to its roof with bundles of long brown pine needles, tied like sheaves of grain. In front of the barn three grown bearded threshers in brown tunics sit on "
+             "the bare ground with folded arms, their wooden flails beside them, and refuse to work. A thin grown farmer in dark green holds up one tiny empty grain sack and pleads with them. Cold grey light.",
+             "Now a cheerful grown woman in a light green dress with a wreath of birch leaves stands among the threshers and pours golden birch leaves out of a big basket over the bundles. The three threshers stand and swing their "
+             "wooden flails with a will. In front stands a row of full sacks of rich black earth, and the farmer smiles. Warm golden light."),
+    "purse": ("a stone hall with a long table. Behind it sits a grown bearded lord in dark green robes and turns one empty leather purse inside out. In front of him stand two grown stewards who quarrel. The left steward "
+              "in blue points at a crowd of thin nimble servants with small baskets behind him. The right steward in rust red points at one tall messenger in white with a horse and big empty saddlebags.",
+              "Now two leather purses full of gold coins stand on the table and the lord smiles. On the left the crowd of nimble servants pours gold coins out of their small baskets. On the right the tall messenger in white "
+              "empties big full saddlebags of gold coins, and the steward in rust red hands her a loaf. Both stewards shake hands."),
+    # chapter five: the High Frost
+    "autumn": ("a high open gallery of a great stone house on a mountain in late autumn. Five long rich green tapestries, woven with fine gold threads, hang in a row between its pillars. White frost flowers creep over the stone "
+               "railing and dark snow clouds come over the snowy peaks. One grown housekeeper in a dark dress with a white head cloth stands before the tapestries, looks at the clouds and holds up a warning hand.",
+               "Now the tapestries are taken down and lie on the floor as plain dull yellow and brown cloth without any gold. The bare pillars stand in falling snow. The housekeeper and two grown bearded servants wind the pulled "
+               "out gold threads into big shining balls and lay them in an open wooden chest, which is almost full of gold."),
+    "store": ("a medieval bakery cut open like a doll's house, in early spring with small patches of snow outside. Upstairs a row of eight cold dark brick ovens. Only two of them are lit. A grown bearded baker in a white apron "
+              "stands on the cellar stair with a lantern and looks down in dismay. The big stone cellar below fills the lower half of the picture and is almost empty: only two small flour sacks lie on its bare floor.",
+              "Now the stone cellar is stacked to the ceiling with full white flour sacks and big jars of honey. Upstairs a warm fire burns in every one of the eight ovens, and golden loaves lie on the table. The baker stands "
+              "on the stair with a sack on his shoulder and smiles."),
+    "spruce": ("a snowy mountain pass. In the middle stands one very wide low wooden house with a broad flat roof. A huge thick heap of white snow lies on the flat roof, which sags and has broken through in the middle, with "
+               "splintered beams. In front of it a grown bearded carpenter in a brown coat with an axe in his belt stands knee deep in the snow and holds his head.",
+               "Now the house is rebuilt tall and narrow, with one very steep high pointed roof of dark green shingles, like the shape of a spruce tree. Heaps of white snow slide down off both steep sides to the ground. The roof "
+               "is whole. The carpenter stands in front of it with folded arms and smiles."),
+    "signs": ("a warm small gatehouse room in a castle. On the left a big open fire burns in the hearth. Beside it a grown bearded porter in a brown green coat sits deep in a chair with a blanket, half asleep, with a ring of keys "
+              "on his belt. In his hand he holds a long wooden tally stick, which is smooth and has only two notches at its top. The heavy wooden door beside him is shut. Through the small window one sees green spring "
+              "meadows with flowers.",
+              "Now the fire is out. The heavy wooden door stands wide open and bright spring sunlight falls in. The porter stands upright in the doorway in the sun, wide awake, and holds up his long wooden tally stick, which is "
+              "now covered with many notches from end to end. White snow drops and one last patch of snow lie before the door."),
+    "frost": ("a wayside inn in deep winter with its front open like a doll's house. Eight grown guests in green cloaks that turn brown at the edges sit crowded at a long table with empty cups turned upside down, and look thirsty "
+              "and unhappy. The grown innkeeper in an apron stands outside in the snow beside the well and pulls at the rope: the well is one solid block of blue ice, and the bucket is frozen into it.",
+              "Now all the guests are gone. The table is empty and clean, eight golden yellow cloaks lie folded in a neat pile on the bench, and the shutters are closed. The innkeeper sleeps calmly in a bed beside a small fire. "
+              "Outside, the frozen well stands covered with snow, and nobody needs it."),
+    "buds": ("a wide mountain pass at the end of winter. On the left a grown bearded merchant in a bright green cloak already rides up the snowy road, with two heavily loaded mules on a rope behind him, and looks up at dark "
+             "clouds. On the right a grown woman merchant in a dark red cloak sits calmly on a bench before a stone inn beside her loaded cart, and waits with folded hands.",
+             "Now it is a green sunny spring market place below the same mountains. The merchant in the bright green cloak stands on the left behind his market stall, and the woman merchant in the dark red cloak stands on the "
+             "right behind hers. Both stalls are heaped with goods and gold coins, and both merchants raise a cup to each other and smile."),
+}
+VERSION = {"water": 2, "shade": 2, "wood": 2, "storeys": 2, "wax": 2}  # the first pictures had young faces, bare chests, no idle hands or running taps
+AGAIN = {"water": 2, "wood": 2, "night": 2, "storeys": 2, "deadwood": 2, "wax": 2}  # the same for the second pictures
+MENDED = {f"scene_{name}_after_v{AGAIN.get(name, 1)}": (f"scene_{name}_v{VERSION.get(name, 1)}", "The same painted scene as in the reference image, some time later. " + after + " The place, the view, the painting style and the colours stay the same as in the reference image. No text, no lettering.") for name, (_, after) in SCENES.items()}
+# One more step, painted from the picked second picture, because only one bearer climbed the stair in it.
+MENDED["scene_water_after_v3"] = ("scene_water_after_v2", "The same picture as the reference image. Only the stair inside the trunk changes: five grown bearded water bearers in brown tunics and white caps now climb the stair close behind one another in a row, from the blue water at the bottom up to the kitchen, "
+    "each with a full wooden pail. The kitchen, the bakers, the golden loaves, the green crown, the trunk and the roots stay exactly the same as in the reference image. No text, no lettering.")
+# The same for three more: one last thing is changed in the picked second picture.
+for name, what, words in (
+    ("siege", "the land behind the town changes", "All the small white tents far away on the yellow hills are gone, and the hills behind the town are bare and empty"),
+    ("sunshade", "the baker changes", "He stands upright behind his table with both hands on his hips, holds no basket any more, and smiles with pride at his golden loaves"),
+    ("lean", "the light changes", "The broad golden sunbeam from the window now falls right on the scribe, his white page and his desk, so that they stand in warm bright golden light, and the scribe smiles. The far left "
+             "corner lies in deep shade"),
+):
+    MENDED[f"scene_{name}_after_v2"] = (f"scene_{name}_after_v1", f"The same picture as the reference image. Only {what}: {words}. Everything else stays exactly the same as in the reference image. No text, no lettering.")
+for name, (before, _) in SCENES.items():
+    add("scenes", f"scene_{name}_v{VERSION.get(name, 1)}", f"SUBJECT: {before}")
+
+for name, subject in {
+    "field": "one ancient tall pine stands alone in the middle of a wide green summer meadow under a blue sky.",
+    "bank": "one ancient pine and one ancient white birch stand side by side on a pale stony hillside among grey rocks under a red evening sky.",
+    "corner": "four ancient trees, pines and birches, stand close together on a windy heath above the sea. Their crowns lean to the right and leaves fly on the wind under a purple sky.",
+}.items():
+    add("book", f"wood_{name}_v1", f"SUBJECT: {subject} {EMPTY}", (1344, 768), 8)
+
+# ---------- chapters two and three: the Thirsty Hill and the Dark Valley ----------
+HILL = ("SUBJECT: a very wide quiet dry hill country. The upper half is open flat decorative sky in one even colour, warm ochre yellow, covered with a neat repeating pattern of small darker gold "
+        "suns. Across the middle, small and far away, run steep bare sunny hillsides of pale stony soil with narrow old terrace walls, a few low grey thorn bushes and one tiny dry well. In front of "
+        "them lies one broad level stony terrace of pale dusty soil, loose stones and thin tufts of grass. It fills the whole lower half from side to side, smooth and bare of trees.")
+VALLEY = ("SUBJECT: a very wide quiet deep narrow valley in shade. The upper half is one flat pale milky grey green mist from side to side. In it stand, far away, only the faint flat shapes of many "
+          "tall straight old trunks, hardly darker than the mist and without outlines. No tree stands near. In front lies one broad level valley floor of dark wet earth and moss. It fills the whole "
+          "lower half from side to side, smooth, open and bare of trees.")
+LATER_VERSION = {("hill", "winter"): 2, **{("valley", s): 3 for s in SEASONS}}
+LATER = {
+    "hill": (HILL, {
+        "spring": "It is spring: thin fresh pale green grass and a few small white flowers stand between the stones.",
+        "summer": "It is high summer: the grass is dry and straw yellow, the soil is cracked and everything is bright with sun.",
+        "autumn": "It is autumn: the grass is russet and brown, and the thorn bushes are orange.",
+        "winter": "It is winter: smooth white snow covers the whole terrace and the hills, only the larger stones and dark thorn bushes look out of it, with pale blue shadows."}),
+    "valley": (VALLEY, {
+        "spring": "It is spring: a few young pale green ferns and small white flowers stand along the far side of the floor.",
+        "summer": "It is high summer: a few low deep green ferns stand along the far side of the floor.",
+        "autumn": "It is autumn: a few low russet ferns stand along the far side of the floor, and many yellow fallen leaves lie on it.",
+        "winter": "It is winter: smooth white snow covers the whole floor, with a few bent brown ferns along its far side and pale blue shadows."}),
+}
+for ground, (place, seasons) in LATER.items():
+    for season, words in seasons.items():
+        # Version 1 of the valley was full of near trunks and version 2 had a green sky: the planted trees were lost in both.
+        add("later", f"glade_{ground}_{season}_v{LATER_VERSION.get((ground, season), 1)}", f"{place} {words} {EMPTY}", (1536, 640), 6, WIDE)
+LAYERS = {
+    "hill": "Below it lies a shallow layer of pale dusty yellow brown earth, full of small sharp stones and split by thin dry cracks. Under it broken yellow stone and gravel go down deep, and only at "
+            "the very bottom runs one thin level band of dark damp earth with small blue water drops.",
+    "valley": "Below it lies a deep layer of soft black leaf mould with rotting leaves and small white threads in it, and under it dark wet brown earth with a few round mossy stones goes down to the "
+              "bottom.",
+}
+TURF = {"hill": "a thin strip of short thin yellow green grass", "valley": "a thin strip of dark green moss"}
+for ground, layers in LAYERS.items():
+    for season in ("summer", "winter"):
+        turf = TURF[ground] if season == "summer" else "a thin strip of smooth white snow"
+        add("later", f"earth_{ground}_{season}_v1",
+            f"SUBJECT: the ground cut straight down and seen from the side, very wide. Along the very top runs {turf}, level from side to side. {layers} The layers are quiet and even.",
+            (1536, 512), 6, WIDE)
+for name, subject in {
+    "hill": "two tall narrow dark green junipers and one rowan with feathery green leaves of many narrow leaflets and flat bunches of small red berries stand together on a steep dry stony hillside in bright sun under a golden yellow sky.",
+    "valley": "in a deep shady valley one great old beech spreads its crown over two round hazel bushes, with ferns at their feet. The air is dim and blue green, and soft pale light falls from high above on the two hazels.",
+}.items():
+    add("later", f"wood_{name}_v2", f"SUBJECT: {subject} {EMPTY}", (1344, 768), 8)
+# What the riddles of both chapters teach, one page each.
+for name, subject in {
+    "cover": f"the floor of a wood seen from the side with the earth cut away. A thick loose blanket of brown fallen leaves, small twigs and three brown mushrooms lies on top. Under it the soil is dark, black and damp, with small clear blue water drops and two plump earthworms in their tunnels. {EMPTY}",
+    "deep": f"one green pine stands on a dry yellow hillside with the ground cut away below it. One single long strong root runs straight down from its trunk, through cracked pale rock, layer after layer, to a pool of deep blue water at the very bottom of the picture. {EMPTY}",
+    "siege": f"two evergreen trees stand side by side on a dry red stony hill under a hard white sun. On the left a tall pine with dull grey green needles pressed flat and closed on its twigs. On the right a low wide juniper with open bright green branches and many small blue berries. {EMPTY}",
+    "wax": f"one single big thick dark green holly leaf with spines along its edge fills the picture. Its skin shines like polished wax. Many round clear blue water drops stand on it like glass beads, and some roll off its edge and fall. Pale hot yellow sky. {EMPTY}",
+    "nurse": "a dry stony mountain slope under a hot sun. One round low grey green sage bush grows on it, and out of the shade in the middle of the bush rises one small fresh green pine tree. A speckled brown thrush with one red berry in its beak sits on the bush. The scene is empty of people.",
+    "storeys2": f"a deep wood seen from the side in four storeys. At the top the wide crowns of very tall trees, below them smaller trees, below them round hazel bushes, and on the ground ferns and bluebells. Many broad golden sunbeams strike the highest crowns, only few pass to the smaller trees, and one thin ray reaches the ferns. {EMPTY}",
+    "sunshade": f"one single long beech twig runs from the top to the bottom of the picture. At the top, in bright golden sunlight, its leaves are small, thick and yellow green. At the bottom, in deep blue shade, its leaves are very broad, thin and dark green, spread flat side by side. {EMPTY}",
+    "lean": f"five tall trees stand in a row at the edge of a dark steep forest slope. All their trunks curve and lean far out to the right, over an open bright golden valley, and all their leaves are on the sunny right side. {EMPTY}",
+    "raise": "two tall old oaks with high round crowns and long bare trunks stand in a light wood. Sunlight falls in under their crowns on several low stumps of cut hazel with bundles of thin straight new shoots. A grown bearded man in a brown tunic kneels there and ties long hazel rods into a bundle.",
+    "race": "on the left one slim airy young birch with white bark and light green leaves, through which the sun shines. On the right one broad dark dense beech with smooth grey bark. Between them lies bare brown sunny ground, and many small winged seeds blow over it on curling ribbons of wind. The scene is empty of people and animals.",
+}.items():
+    add("lessons", f"lesson_{name}_v1", "SUBJECT: " + subject, seeds=6)
+for name, subject in {
+    # what can be tried in the trial garden
+    "try_narrow": "one round green leaf seen from very near fills the picture. In the middle of it are two small brown wooden window shutters side by side, half closed, with a narrow dark gap between them.",
+    "try_cover": "a thick blanket of cut green boughs and brown fallen leaves lies spread over a bed of dark brown garden earth and hides most of it. The bare earth shows only at the front. Soft daylight.",
+    "try_juniper": "one low wide old juniper with a thick twisted red brown trunk and dense blue green needles stands alone on a dry yellow stony hill.",
+    "try_hazel": "one round hazel bush with many thin brown stems rising from one root and broad round green leaves stands in soft green shade at the foot of one huge old tree trunk.",
+    "try_lean": "one young green pine stands in a dark wood. Its thin trunk bends in a long curve to the right, so that its crown stands in one bright golden sunbeam.",
+    "try_fell": "the foot of one huge standing brown tree trunk with a deep wedge shaped notch of fresh pale wood chopped into its left side, like an open mouth. A long handled iron axe leans upright against the trunk beside the notch. Many pale wood chips lie on the grass, and golden light breaks in from above.",
+    "try_raise": "one tall tree with a long clean bare trunk and a high green crown. Along the trunk are three round pale fresh cuts, and the sawn off green boughs lie on the grass at its foot. Golden light comes in under the crown.",
+    "try_beech": "one broad beech with a smooth silver grey trunk and dense dark green leaves in many flat level layers, one above another, stands alone on a green hill.",
+    # cards of the two chapters
+    "purse": "a worn brown leather purse lies open on a grey stone, and small golden seeds spill out of it. Behind it stands the low arched wooden door of a small stone cell among trees.",
+    "bell": "one bronze bell hangs in a small open stone bell cote on a gable, seen from near, against a deep blue and orange evening sky with one star.",
+    "clearing": "two old mossy tree stumps stand in the tall grass and flowers of a round sunny forest clearing. Tall green trees stand all around it.",
+    "bright": "a great round golden sun with long straight rays fills the whole cloudless sky above a wide dry yellow field with cracked earth.",
+    "wet": "heavy grey clouds fill the sky, and long slanting lines of blue rain fall on a wide fresh green field with puddles.",
+    "stock": "one thick old tree stump with moss and bark, and out of its side grows one strong straight new shoot with many large bright green leaves.",
+    "soil": "two large wrinkled hands of an old gardener with brown sleeves, seen from near, scoop up a loose heap of black crumbly soil from the dark ground. Crumbs of soil fall between the fingers, and one pink earthworm hangs out of the heap.",
+    "gifts": "one spring branch full of white and pink blossom. Two small parcels wrapped in plain linen and tied with red ribbon hang from it on threads.",
+    "bark": "the middle part of one thick straight tree trunk, seen from very near. Its bark is as thin as paper and hangs off in many large torn curling sheets that flutter to the right, and pale bare wood shows under them. Small green leaves fly past on curling ribbons of wind. Grey sky.",
+    "fellowship": "a green pine on the left and a white birch on the right stand side by side on the grass at the top. Below them the brown earth is cut away, and their many roots reach out to each other and twist together in the middle like clasped hands.",
+    "hares": "five brown hares with long ears sit in a green meadow and nibble at small green leaves and shoots. A dark wood stands behind.",
+}.items():
+    add("cards", f"card_{name}_v{2 if name in ('try_fell', 'soil', 'bark') else 1}", f"SUBJECT: {subject}", CARD, 6)
+for name, subject in {
+    "slope": "three tall leafy trees stand side by side on a sunny yellow green hillside, with cool blue shade at their feet, under a golden sky. Three small white sheep graze very far away. The scene is empty of people.",
+    "rock": f"three great old trees stand on bare cracked pale rock, and their thick roots run down over the rock and into its deep cracks. Warm red evening sky. {EMPTY}",
+    "summer": f"four trees of four different kinds, one of them a low dark blue green juniper and one a rowan with red berries, stand together on a dry yellow hill in low golden evening light. On the hill behind them stands a small pale stone abbey with one large round window that shines bright blue. {EMPTY}",
+    "roof": "inside a very old deep green wood. Two immense old trunks stand left and right, with one round hazel bush beneath each of them. A single brown deer stands far back between them. The scene is empty of people.",
+    "cleft": f"a narrow deep gorge between two high dark rock walls. Four tall slim trees grow in it: the two on the left stand in deep blue shade, the two on the right stand in bright golden sunlight. {EMPTY}",
+    "hollow": f"one gigantic old beech with a huge smooth grey trunk stands in the middle of a dark green forest hollow. Around it three slim young green trees grow in one round gap of bright golden light. {EMPTY}",
+}.items():
+    add("book", f"wood_{name}_v{2 if name == 'summer' else 1}", f"SUBJECT: {subject}", (1344, 768), 6)
+# What the game lays into the picture of the wood, and two small signs. Cut out by colour, like the trees.
+for name, words, size in (
+    ("cover", "one long low level layer of fallen brown leaves, brown needles and short cut green fir twigs, seen straight from the side. It is a thin flat even strip, equally high everywhere, that runs "
+              "from the far left to the far right", (1536, 384)),
+    ("taproot", "one single long straight brown tree root that goes straight down from the top to the bottom. It is thick at the top, grows thinner and thinner and ends in a fine point, with only "
+                "a few short thin side roots", (512, 1344)),
+):
+    add("things", f"thing_{name}_v1", f"SUBJECT: {words}. {ALONE}", size, 5, THING)
+for name, words in {
+    "air": "one small round white cloud with the calm face of an old bearded man, seen from the side, who blows three curling lines of wind out of his mouth to the right, like the wind on an old map",
+    "shelter": "one small round parasol made of broad green leaves on a thin brown stick, that stands over one tiny green sprout with two leaves",
+}.items():
+    add("icons", f"icon_{name}_v1", f"{words}. {ALONE}", (1024, 1024), 6, ICON)
+# The whole book on one page. The game draws the names, and shows each place in bare ink until it is reached.
+MAP = ("A picture map for a storybook, in the manner of an old hand drawn estate map: crisp dark brown ink outlines filled with flat opaque gouache in natural colours, on plain cream vellum, clear "
+       "simple shapes. No text, no lettering, no numbers, no compass, no frame.")
+PLACES = ("one whole valley seen from high above like a bird. One blue river winds through the middle from the top to the bottom. Exactly eight separate places lie beside it, four on its left side "
+          "and four on its right side, no two alike, each like a small island of land with wide plain empty cream vellum around it, joined only by thin dotted footpaths. On the left side, from the top "
+          "down: a high snowy mountain ridge, a dry stony yellow hill with terraces, a patch of bare white sand dunes, a round sunny green glade with one tall pine in it. On the right side, from the "
+          "top down: a great old forest of huge golden green trees, a meadow full of flowers, one walled garden whose single great flower bed has the clear shape of a pointed green leaf with a stalk "
+          "and pale veins, a deep narrow ravine full of dark blue green trees.")
+for shape, size in {"wide": (1344, 768), "tall": (896, 1344)}.items():
+    add("later", f"map_{shape}_v3", f"SUBJECT: {PLACES} {EMPTY}", size, 10, MAP)
+
+# ---------- chapters four and five: the Poor Sand and the High Frost ----------
+SAND = ("SUBJECT: a very wide quiet sandy heath. The upper half is open flat decorative sky in one even colour, soft pale lilac grey, covered with a neat repeating pattern of small thin white curls of wind. "
+        "Across the middle, small and far away, run low pale bare sand dunes with a few thin bent grasses, and one tiny village with a church. In front of them lies one broad level floor of pale "
+        "cream coloured sand with thin tufts of dry grass. It fills the whole lower half from side to side, smooth and bare of trees.")
+FROST = ("SUBJECT: a very wide quiet high mountain meadow. The upper half is open flat decorative sky in one even colour, clear cold turquoise blue, covered with a neat repeating pattern of small thin silver stars. "
+         "Across the middle, small and far away, runs a long chain of steep grey mountains with white snowy peaks. In front of them lies one broad level alpine meadow with a few flat grey stones. It fills "
+         "the whole lower half from side to side, smooth and bare of trees.")
+HIGH = {
+    "sand": (SAND, {
+        "spring": "It is spring: thin fresh green grass and a few small yellow flowers stand on the sand.",
+        "summer": "It is high summer: low purple heather flowers in small patches on the sand.",
+        "autumn": "It is autumn: the tufts of grass are straw yellow and the heather is rust brown.",
+        "winter": "It is winter: smooth white snow covers the whole floor and the dunes, with a few dry grasses that look out of it and pale blue shadows."}),
+    "frost": (FROST, {
+        "spring": "It is early spring: the meadow is pale green with many small white and violet crocuses, and a few last thin patches of snow lie on it.",
+        "summer": "It is high summer: the meadow is fresh green with small blue and yellow alpine flowers.",
+        "autumn": "It is late autumn: the meadow is russet and gold, and white hoar frost lies on the grass and the stones.",
+        "winter": "It is deep winter: thick smooth white snow covers the whole meadow, only the tops of the largest stones look out, with pale blue shadows."}),
+}
+for ground, (place, seasons) in HIGH.items():
+    for season, words in seasons.items():
+        add("high", f"glade_{ground}_{season}_v1", f"{place} {words} {EMPTY}", (1536, 640), 6, WIDE)
+HIGH_LAYERS = {
+    "sand": ("a thin strip of short thin dry grass", "Below it lies one hand of pale grey soil, and right under it deep loose pale yellow sand in long gentle wavy lines, with a few small round white pebbles. Far down runs one thin "
+             "rust brown line."),
+    "frost": ("a thin strip of short green alpine grass", "Below it lies a layer of dark brown earth with many flat grey stones in it, and under it great blocks of grey mountain rock with narrow dark cracks go down to the bottom."),
+}
+for ground, (turf, layers) in HIGH_LAYERS.items():
+    for season in ("summer", "winter"):
+        words = layers if season == "summer" or ground == "sand" else layers.replace("dark brown earth", "hard frozen earth with thin white veins of ice")
+        add("high", f"earth_{ground}_{season}_v1",
+            f"SUBJECT: the ground cut straight down and seen from the side, very wide. Along the very top runs {turf if season == 'summer' else 'a thin strip of smooth white snow'}, level from side to side. {words} The layers are quiet and even.",
+            (1536, 512), 6, WIDE)
+for name, subject in {
+    "sand": f"a wide bare heath of pale sand dunes under a pale lilac sky. In front stands one small group of young white birches and dark alders on a patch of green grass, and far behind lies a small village with a church tower. {EMPTY}",
+    "frost": f"a high mountain ridge under a clear cold blue evening sky. Dark narrow spruces and golden yellow larches stand together on the first white snow, before steep white peaks. {EMPTY}",
+    "raked": "three tall leafy trees stand on a sandy heath, and under them lies dark black rich earth with fallen leaves. In front of them stands a grown bearded man in a red hat with a wooden rake on his shoulder and looks down at the black earth in his open hand.",
+    "drift": f"a long dense row of slim white aspens with small fluttering bright green leaves stands side by side on a pale sand dune. On the left the wind blows sand in curling lines against them, on the right behind them lies a quiet green meadow. {EMPTY}",
+    "needles": f"four trees of different kinds, a dark pine, a white birch, a dark alder and a pale aspen, stand together. The ground below them is cut away, and fine white threads join all their roots. A ring of brown mushrooms stands on the grass. {EMPTY}",
+    "meadow": f"four great trees with bright golden and red autumn leaves stand on a mountain meadow white with hoar frost, below snowy peaks, and many leaves lie on the ground. {EMPTY}",
+    "saddle": f"five tall trees stand on a snowy mountain pass under a grey blue sky, two of them very narrow dark spruces like church spires. Snow slides from their steep branches. A small wooden bell tower stands far behind. {EMPTY}",
+    "ridge": f"on a bare rocky mountain ridge high above the clouds stand one great dark spruce, one great golden larch and two other strong old trees, bent by the wind, in the first light of the morning sun. {EMPTY}",
+}.items():
+    add("high", f"wood_{name}_v1", f"SUBJECT: {subject}", (1344, 768), 6)
+for name, subject in {
+    "food": f"two large oak leaves side by side fill the picture. The left leaf is thin and pale yellow with weak veins. The right leaf is thick and deep bright green, and inside it many small round green grains lie close together. Below them a strip of black earth. {EMPTY}",
+    "aspen": f"a whole hillside wood of many slim aspens with pale white green trunks and golden round leaves. The ground in front is cut away and shows that all the trunks rise from one single wide net of brown roots. {EMPTY}",
+    "mull": f"two woods side by side with the earth cut away. On the left only dark spruces, and under them a very thick layer of dry brown needles on pale earth. On the right a dark spruce and a light green beech together, and under them only a thin layer of leaves on deep black earth with two earthworms. {EMPTY}",
+    "purse": f"the earth cut away under two trees. On the left a tree with very many fine thin brown roots like hair. On the right a tree with few thick smooth roots, and from each of them a wide fan of fine white threads runs far out into the soil. {EMPTY}",
+    "store": f"a leafless tree in early spring with its trunk and thick roots cut open. Inside the wood of trunk and roots lie many small round golden grains, packed close like corn in a barn, and thin golden streams rise from them to the first small green leaves at the tips. {EMPTY}",
+    "spruce": f"one very tall narrow dark green spruce like a church spire stands in deep snow. A heap of white snow slides down from its steep hanging branches. Beside it a wide leafy round tree with a broken branch under heavy snow. {EMPTY}",
+    "signs": f"one single brown twig with three buds runs through the picture from left to right. Over the first bud, on the left, falls snow at night under a moon. Over the second bud the sky is pale. The third bud, on the right, opens into small fresh green leaves under a golden sun. {EMPTY}",
+    "buds": f"two trees stand side by side on a spring meadow with a few white frost spots. The left tree is already full of small fresh light green leaves, and a few of them hang brown and limp. The right tree is still bare, with fat closed brown buds. {EMPTY}",
+}.items():
+    add("lessons", f"lesson_{name}_v1", "SUBJECT: " + subject, seeds=6)
+for name, subject in {
+    # what can be tried in the trial garden
+    "try_mould": "one wooden wheelbarrow heaped with black crumbly leaf mould and a few brown leaves stands on pale sand. A wooden spade leans on it, and black earth is already spread around the foot of a small tree.",
+    "try_alder": "one young alder with round dark green leaves stands on a strip of grass. Below it the pale earth is cut away, and on its brown roots sit many small round orange red knobs in clusters like berries.",
+    "try_threads": "the end of one brown root in dark earth, seen from very near. A dense net of very fine white threads grows out of it to all sides between small stones, and two small brown mushrooms stand on the grass above.",
+    "try_scrub": "one bundle of clean bare washed brown roots hangs over a wooden tub of water. A stiff wooden brush and a heap of torn off fine white threads lie on the ground beside the tub.",
+    "try_aspen": "three slim young aspens with smooth pale green white trunks and small round bright green leaves stand in a row on pale sand. The sand is cut away in front, and all three rise from one single long level brown root.",
+    "try_seeds": "one open linen sack stands on a bare sand dune, and many small brown winged seeds blow out of it and away to the right on curling lines of wind.",
+    "try_mix": "a thick layer of brown pine needles on the ground, seen from near. Many golden yellow birch leaves lie scattered over it, and black crumbly earth and one pink earthworm look out between them.",
+    "try_rake": "one long wooden rake stands upright on bare pale swept earth beside a tall neat heap of brown pine needles. The ground around is completely bare.",
+    "try_fine_roots": "a dense bundle of very many fine thin brown roots, as fine as hair, spreads downwards through dark earth and small stones and fills the whole picture.",
+    "try_wages": "one round golden loaf lies on a brown root in dark earth. Many fine white threads reach for it from the right, and small golden grains lie in the threads.",
+    "try_call": "one tree branch in autumn seen from near. Its leaves are golden yellow and let go one after another and float down. The brown twigs end in small closed fat buds. Pale cold sky.",
+    "try_store": "a stone cellar vault between thick brown tree roots, stacked with full linen sacks of golden grain and clay jars of honey, lit by one small lantern.",
+    "try_spruce": "one tall very narrow dark green spruce like a church spire stands alone in deep snow. Its short branches slope steeply down, and snow slides off them. Clear cold blue sky.",
+    "try_cold": "one small bare young tree in a brown clay pot stands outside in the snow at night under a deep blue sky with a thin moon and many stars.",
+    "try_fire": "one small bare young tree in a brown clay pot stands indoors on a stone floor close beside a big hearth with a roaring orange fire.",
+    "try_larch": "one tall airy larch with bright golden yellow needles stands alone on a mountain meadow, and many golden needles drift down around it. Snowy peaks behind.",
+    "try_early": "one twig with small fresh light green leaves fully open in bright low sun. Thin white snow still lies on the ground behind, and a pale moon stands in the sky.",
+    "try_late": "one brown twig with fat tightly closed buds covered in shining scales, before a green spring meadow where all the other bushes are already in leaf.",
+    # cards of the two chapters
+    "thrifty_leaves": "one single small bright green leaf lies on the left pan of a golden balance scale, and one tiny pinch of black earth lies on the right pan. The scale is level.",
+    "sweet_sap": "one twig with fresh green leaves, covered in glittering white hoar frost crystals. The leaves are whole and green, and one drop of golden syrup hangs from the cut end of the twig.",
+    "reeve": "a wooden cart loaded high with fallen brown leaves stands on a sandy road. Its horse is unhitched and grazes, and three wooden rakes lie crossed on the ground in front of it.",
+    "autumn": "a row of trees with golden yellow leaves on a calm hill in warm late sun. Fine white threads of spider silk drift through the still air.",
+    "mushrooms": "the floor of a wood crowded with very many mushrooms of all shapes and sizes, brown, cream, orange and red, after rain.",
+    "snow": "a small wooden hut buried in deep smooth white snow up to its roof under a starry blue night sky. One small window glows warm orange.",
+}.items():
+    add("cards", f"card_{name}_v1", f"SUBJECT: {subject}", CARD, 6)
+for name, words in {
+    "food": "one small round heap of black crumbly earth with one bright green leaf standing upright in the middle of it",
+    "frost": "one single large six pointed snow crystal, pale blue and white, with a dark brown ink outline, simple and symmetrical",
+}.items():
+    add("icons", f"icon_{name}_v1", f"{words}. {ALONE}", (1024, 1024), 6, ICON)
+add("things", "thing_needles_v1", f"SUBJECT: one long low level layer of dry brown pine needles, thick and matted, seen straight from the side. It is a flat even strip, equally high everywhere, that runs from the far left to the far right. {ALONE}", (1536, 384), 5, THING)
+
 # ---------- the book itself ----------
 add("book", "border_tall_v2", "one long curling green vine with blue and red flowers, small strawberries and scattered gold dots "
     "climbs from the bottom to the top of the picture, painted straight on bare cream vellum. Bare vellum lies open on both sides of it.", (400, 1536), 12, VINE)
@@ -388,6 +820,10 @@ def main():
 
     for g in sorted({x["group"] for x in ASSETS}):
         write(f"assets_{g}.csv", [x for x in ASSETS if x["group"] == g])
+    with open(os.path.join(out, "edits_scenes.csv"), "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["name", "from", "prompt"])
+        w.writerows((name, source, words) for name, (source, words) in MENDED.items())
     chosen = [x for x in ASSETS if not only or x["name"] in only]
     write("assets_next.csv", chosen)
     lock.update({x["name"]: digest(x) for x in ASSETS})

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace LiberSilvae
 {
     /// <summary>What sets one kind of tree apart from another. Each is something the real tree is known for.</summary>
-    public enum Nature { Evergreen, Litter, Nitrogen, Hospitable, RainLover, DeepShade, ShadeWorker, EarlyLeaf, Berries }
+    public enum Nature { Evergreen, Litter, Nitrogen, Hospitable, RainLover, DeepShade, ShadeWorker, EarlyLeaf, Berries, Hardy, OneRoot, Golden, Spire }
 
     /// <summary>The four parts of a plant that sugar can grow.</summary>
     public enum Part { Leaves, Branches, Roots, Trunk }
@@ -26,47 +26,55 @@ namespace LiberSilvae
         /// <summary>Of two trees with trunks alike, the taller kind stands over the other.</summary>
         public int Height;
         public bool Evergreen, UnderOnly;
-        /// <summary>Black earth to write it into the book.</summary>
-        public int Page;
-        /// <summary>The day of the first wood when it comes by itself, and what is said of it. Zero for kinds that are bought.</summary>
-        public int Arrives;
-        public string Arrival;
         /// <summary>Sugar that an alder of this age gives to everything next door.</summary>
         public static int AlderGives(int age) => age < Young ? 0 : 1 + 2 * age;
+        /// <summary>On hungry soil, leaves next door that an alder of this age feeds. And rays that a spruce catches from the side when the sun is low.</summary>
+        public static int AlderFeeds(int age) => 4 * age;
+        public const int LowSun = 6;
         /// <summary>At home in shade, where a plant must live on little.</summary>
         public bool Frugal => UnderOnly || Nature == Nature.ShadeWorker;
 
         public static readonly IReadOnlyList<Kind> All = new[]
         {
             new Kind { Id = "pine", Name = "Pine", Latin = "Pinus", Nature = Nature.Evergreen, Evergreen = true, Lets = 6, Height = 3,
-                First = new[] { 3, 4, 4 }, Adds = new[] { 0, 0, 0 }, Price = 7, Page = 0,
+                First = new[] { 3, 7, 3 }, Adds = new[] { 0, 0, 0 }, Price = 7,
                 Words = "Keeps its needles, so it works in every season, even winter." },
             new Kind { Id = "birch", Name = "Birch", Latin = "Betula", Nature = Nature.Litter, Lets = 10, Height = 1,
-                First = new[] { 3, 3, 3 }, Adds = new[] { 0, 0, 0 }, Price = 6, Arrives = 5,
-                Arrival = "Birch seeds have blown in. Clear a place beside the pine and sow birch there.",
+                First = new[] { 3, 7, 3 }, Adds = new[] { 0, 0, 0 }, Price = 6,
                 Words = "Quick and cheap. Lets much light through, and each autumn its leaves make the soil richer here and next door." },
             new Kind { Id = "hazel", Name = "Hazel", Latin = "Corylus", Nature = Nature.EarlyLeaf, UnderOnly = true, Height = -9,
-                First = new[] { 2, 3, 2 }, Adds = new[] { 0, 0, 0 }, Price = 6, Arrives = 50,
-                Arrival = "A jay has hidden hazelnuts in the wood. Hazel can be sown beneath any tree.",
+                First = new[] { 2, 3, 2 }, Adds = new[] { 0, 0, 0 }, Price = 6,
                 Words = "Lives beneath other trees and burns little. Opens its leaves in early spring, before they close the roof." },
             new Kind { Id = "alder", Name = "Alder", Latin = "Alnus", Nature = Nature.Nitrogen, Lets = 6, Height = 0,
-                First = new[] { 2, 3, 4 }, Adds = new[] { 0, 0, 1 }, Price = 9, Page = 12,
-                Words = $"Its roots feed the soil. Everything next door makes {AlderGives(Young)} more sugar when it is young, and {AlderGives(Ancient)} when it is ancient." },
+                First = new[] { 2, 3, 4 }, Adds = new[] { 0, 0, 1 }, Price = 9,
+                Words = $"Its roots feed the soil. Everything next door makes {AlderGives(Young)} more sugar when it is young, and {AlderGives(Ancient)} when it is ancient. On hungry soil it also feeds their leaves, and needs nothing itself." },
             new Kind { Id = "oak", Name = "Oak", Latin = "Quercus", Nature = Nature.Hospitable, Lets = 4, Height = 2,
-                First = new[] { 2, 3, 3 }, Adds = new[] { 1, 1, 1 }, Price = 13, Page = 20,
+                First = new[] { 2, 3, 3 }, Adds = new[] { 1, 1, 1 }, Price = 13,
                 Words = "Slow and great. Once mature, it makes 1 more sugar for every friend in the wood, and once ancient, 2." },
             new Kind { Id = "rowan", Name = "Rowan", Latin = "Sorbus", Nature = Nature.Berries, Lets = 10, Height = -1,
-                First = new[] { 2, 3, 3 }, Adds = new[] { 0, 0, 0 }, Price = 7, Page = 30,
+                First = new[] { 2, 3, 3 }, Adds = new[] { 0, 0, 0 }, Price = 7,
                 Words = "Once mature, birds eat its berries, and each autumn they plant a sapling in an empty place." },
             new Kind { Id = "willow", Name = "Willow", Latin = "Salix", Nature = Nature.RainLover, Lets = 6, Height = 0,
-                First = new[] { 3, 3, 5 }, Adds = new[] { 1, 0, 2 }, Price = 10, Page = 40,
+                First = new[] { 3, 3, 5 }, Adds = new[] { 1, 0, 2 }, Price = 10,
                 Words = "Drinks deep. Cloud and rain do not dim it." },
             new Kind { Id = "beech", Name = "Beech", Latin = "Fagus", Nature = Nature.DeepShade, Lets = 0, Height = 4,
-                First = new[] { 2, 4, 3 }, Adds = new[] { 1, 2, 0 }, Price = 13, Page = 52,
+                First = new[] { 2, 4, 3 }, Adds = new[] { 1, 2, 0 }, Price = 13,
                 Words = "Lets no ray slip by, and reaches further over its neighbours than any other. Little grows below it." },
             new Kind { Id = "yew", Name = "Yew", Latin = "Taxus", Nature = Nature.ShadeWorker, Evergreen = true, Lets = 2, Height = -3,
-                First = new[] { 2, 2, 2 }, Adds = new[] { 0, 0, 0 }, Price = 10, Page = 66,
+                First = new[] { 2, 2, 2 }, Adds = new[] { 0, 0, 0 }, Price = 10,
                 Words = "Burns little. In the shade of another tree, one ray does the work of two." },
+            new Kind { Id = "juniper", Name = "Juniper", Latin = "Juniperus", Nature = Nature.Hardy, Evergreen = true, Lets = 8, Height = -2,
+                First = new[] { 2, 4, 3 }, Adds = new[] { 0, 0, 0 }, Price = 10,
+                Words = "Slow and hardy. Each drink does the work of two, no water leaves through its skin, and it finds a little in soil that is dry to all others." },
+            new Kind { Id = "aspen", Name = "Aspen", Latin = "Populus tremula", Nature = Nature.OneRoot, Lets = 8, Height = 2,
+                First = new[] { 3, 6, 4 }, Adds = new[] { 0, 0, 0 }, Price = 8,
+                Words = "All aspens are one tree. They drink from each other's places and live on the best soil among them. Each spring a grown one sends up a shoot in an empty place beside it." },
+            new Kind { Id = "larch", Name = "Larch", Latin = "Larix", Nature = Nature.Golden, Lets = 8, Height = 4,
+                First = new[] { 3, 5, 3 }, Adds = new[] { 1, 0, 0 }, Price = 10,
+                Words = "A conifer that drops its needles. In spring all of them open again, whatever its store may hold." },
+            new Kind { Id = "spruce", Name = "Spruce", Latin = "Picea", Nature = Nature.Spire, Evergreen = true, Lets = 2, Height = 5,
+                First = new[] { 3, 5, 3 }, Adds = new[] { 0, 0, 0 }, Price = 10,
+                Words = $"Narrow as a church spire. Snow slides off it, and when the sun stands low, in every season but summer, it catches {LowSun} more rays." },
         };
 
         public static int Find(string id)
@@ -83,9 +91,9 @@ namespace LiberSilvae
         Boon(string id, string part, string name, string words) { Id = id; Part = part; Name = name; Words = words; }
 
         public const int ManyLeaves = 0, ShadeLeaves = 1, WaxedLeaves = 2, EarlyLeaves = 3, WideBranches = 4, HighBranches = 5,
-            DeepRoots = 6, WideRoots = 7, StoutTrunk = 8, TallTrunk = 9, SlowHeart = 10, FarSeeds = 11;
+            DeepRoots = 6, WideRoots = 7, StoutTrunk = 8, TallTrunk = 9, SlowHeart = 10, FarSeeds = 11, Thrift = 12, SweetSap = 13;
         /// <summary>What each gives. The rules and the words on the cards both read these.</summary>
-        public const int Catches = 8, ShadeGives = 6, Reaches = 8, Lets = 6, BelowGives = 5, Draws = 8, Brings = 8, Stores = 50;
+        public const int Catches = 8, ShadeGives = 6, Reaches = 8, Lets = 6, BelowGives = 5, Draws = 8, Brings = 8, Stores = 50, Thrifts = 8;
 
         public static readonly IReadOnlyList<Boon> All = new[]
         {
@@ -101,6 +109,8 @@ namespace LiberSilvae
             new Boon("tall_trunk", "Trunk", "Tall Trunk", "Stands above every tree beside it."),
             new Boon("slow_heart", "Trunk", "Slow Heart", "Burns no sugar to stay alive."),
             new Boon("far_seeds", "Seeds", "Far Seeds", "Each autumn, one of its seeds sprouts in an empty place."),
+            new Boon("thrifty_leaves", "Leaves", "Thrifty Leaves", $"On hungry soil, {Thrifts} more of its leaves are fed."),
+            new Boon("sweet_sap", "Trunk", "Sweet Sap", "Frost never takes its leaves, in spring or in autumn."),
         };
     }
 

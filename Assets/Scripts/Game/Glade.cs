@@ -34,11 +34,11 @@ namespace LiberSilvae
         {
             public TreeView Tree, Under;
             public RectTransform Roots, UnderRoots;
-            public Image RootsLook, UnderRootsLook, Humus, Beam, Shade, Log, Mark;
+            public Image RootsLook, UnderRootsLook, Humus, Beam, Shade, Log, Mark, Tap, Cover, Needles, Wild;
             public Text Name, UnderName;
             public PlateButton Clear;
             public Image Need, NeedLook, UnderNeed, UnderNeedLook;
-            public float Level, Drawn, Light, Lies;
+            public float Level, Drawn, Light, Lies, Wilds;
         }
 
         readonly Book book;
@@ -57,7 +57,7 @@ namespace LiberSilvae
         readonly InkGraphic threads, water;
         readonly HashSet<string> held = new HashSet<string>();
         static readonly float[] Across = Enumerable.Range(0, 113).Select(i => W * i / 112).ToArray();
-        float drift, heat;
+        float drift, heat, sunLift;
 
         // On an upright page the picture is wider than its window, and moves along behind it.
         readonly Reel reel;
@@ -65,7 +65,14 @@ namespace LiberSilvae
         float aim = float.NaN;
         /// <summary>How much of the picture lies to the left of the window, in the picture's own units.</summary>
         float Left => reel ? W / 2 - picture.anchoredPosition.x / scale : 0;
-        float SunX => Left + seen - 150;
+        // On a wide page the picture is looked at from nearer by while the wood is small, and the view widens as it grows.
+        float zoom = 1;
+        /// <summary>How much smaller the writing and the sky are made, so that they stay as they are when the picture comes nearer.</summary>
+        float Small => 1 / zoom;
+        /// <summary>The first and the last row of the picture that can be seen. Nearer by, a little less of the sky shows, and less of the deep soil.</summary>
+        float Top => Turf - (Turf - 0.1f * H * (zoom - 1)) * Small;
+        float Foot => Top + H * Small;
+        Vector2 SunAt => reel ? new Vector2(Left + seen - 150, 30) : new Vector2(W / 2 + (W / 2 - 150) * Small, -Top);
 
         static float Middle(int place) => Step * (place + 0.5f);
         static bool Back(int place) => place % 2 == 0;
@@ -129,6 +136,7 @@ namespace LiberSilvae
             air.sprite = Haze();
             var back = Holder("Light");
             for (int i = 0; i < spots.Length; i++) backBeams[i] = Beam(back, i);
+            var old = Holder("Old trees");
 
             // Trees at the back stand a little higher and are painted first.
             var far = Holder("Far trees");
@@ -138,6 +146,10 @@ namespace LiberSilvae
                 var s = spots[i] = new Spot();
                 s.Tree = new TreeView(Back(i) ? far : near, i * 1.7f, i % 2 == 1);
                 homes[i] = Back(i) ? far : near;
+                string giant = "tree_" + new[] { "oak", "beech", "yew" }[i % 3] + "_ancient";
+                s.Wild = Quill.Picture(old, giant, Middle(i) - 150, Turf - 296, 300, 300);
+                s.Wild.preserveAspect = true;
+                s.Wild.color = Color.clear;
             }
             beneath = Holder("Trees beneath"); // nearer still, but the same grass hides their feet
             for (int i = 0; i < spots.Length; i++)
@@ -164,6 +176,18 @@ namespace LiberSilvae
                 s.UnderRoots = s.UnderRootsLook.rectTransform;
                 s.RootsLook = Quill.Fill(ground, Color.white, Middle(i) - 50, FootY(i) + 2, 100, 60);
                 s.Roots = s.RootsLook.rectTransform;
+                s.Tap = Quill.Fill(ground, new Color(0.42f, 0.27f, 0.15f), Middle(i) - 3, FootY(i) + 10, 6, H - FootY(i) - 10);
+                if (Quill.Has("thing_taproot"))
+                {
+                    s.Tap.sprite = Quill.Art("thing_taproot");
+                    s.Tap.color = Color.white;
+                    float tall = H - FootY(i) - 6, wide = tall * s.Tap.sprite.rect.width / s.Tap.sprite.rect.height;
+                    Quill.Place(s.Tap.rectTransform, Middle(i) - wide / 2, FootY(i) + 6, wide, tall);
+                }
+                s.Cover = Quill.Fill(ground, new Color(0.34f, 0.28f, 0.12f, 0.9f), Step * i - 6, Turf - 10, Step + 12, 26);
+                if (Quill.Has("thing_cover")) { s.Cover.sprite = Quill.Art("thing_cover"); s.Cover.color = Color.white; }
+                s.Needles = Quill.Fill(ground, new Color(0.42f, 0.24f, 0.12f, 0.9f), Step * i - 6, Turf - 6, Step + 12, 26);
+                if (Quill.Has("thing_needles")) { s.Needles.sprite = Quill.Art("thing_needles"); s.Needles.color = Color.white; }
                 s.Shade = Quill.Picture(ground, "shade", Middle(i) - 60, FootY(i) - 9, 120, 20);
                 s.Log = Quill.Picture(ground, "thing_log", Middle(i) - 90, Turf - 31, 108, 44);
                 s.Log.material = frost;
@@ -253,14 +277,52 @@ namespace LiberSilvae
             });
             var top = Surface(0);
             m.Band(top, Array.ConvertAll(top, p => new Pt(p.X, -4)), new Ink(0x4F86B8, 0.62f), new Ink(0x1F3F73, 0.78f));
-            m.Stroke(top, _ => 1.1f, new Ink(0xDCEBF7, 0.75f));
-            m.Stroke(Surface(0.3f), _ => 0.6f, new Ink(0xDCEBF7, 0.28f));
-            m.Stroke(Surface(0.6f), _ => 0.6f, new Ink(0xDCEBF7, 0.2f));
+            var names = new List<Rect>();
+            foreach (var s in spots)
+                foreach (var t in new[] { s.Name, s.UnderName })
+                    if (t.text.Length > 0)
+                    {
+                        var size = new Vector2(t.preferredWidth + 16, t.fontSize + 4) * Small;
+                        names.Add(new Rect(t.rectTransform.anchoredPosition + new Vector2(0, H) - size / 2, size));
+                    }
+            Glint(m, top, 1.1f, new Ink(0xDCEBF7, 0.75f), names);
+            Glint(m, Surface(0.3f), 0.6f, new Ink(0xDCEBF7, 0.28f), names);
+            Glint(m, Surface(0.6f), 0.6f, new Ink(0xDCEBF7, 0.2f), names);
         }
 
-        static void Threads(InkMesh m)
+        /// <summary>A bright line on the water. It stops short of the names, which it would otherwise strike through.</summary>
+        static void Glint(InkMesh m, Pt[] path, float half, Ink ink, List<Rect> names)
         {
-            // From the bottom left. Fine white threads that wander from root to root all along the wood.
+            var run = new List<Pt>();
+            for (int i = 0; i <= path.Length; i++)
+            {
+                if (i < path.Length && !names.Exists(n => n.Contains(new Vector2(path[i].X, path[i].Y)))) { run.Add(path[i]); continue; }
+                if (run.Count > 1) m.Stroke(run.ToArray(), _ => half, ink);
+                run.Clear();
+            }
+        }
+
+        /// <summary>Which places are joined to the threads. A friend of the wood joins them all.</summary>
+        readonly bool[] joined = new bool[Wood.Places];
+
+        void Join(Wood w)
+        {
+            bool all = w.S.friends.Contains(Friend.Fungus), any = false, changed = false;
+            for (int i = 0; i < joined.Length; i++)
+            {
+                bool now = all || w.S.places[i].threads;
+                changed |= now != joined[i];
+                any |= joined[i] = now;
+            }
+            threads.enabled = any;
+            if (changed) threads.SetVerticesDirty();
+        }
+
+        void Threads(InkMesh m)
+        {
+            // From the bottom left. Fine white threads that wander from root to root, wherever a tree is joined to them, and one or two in between.
+            int first = Array.IndexOf(joined, true), last = Array.LastIndexOf(joined, true);
+            if (first < 0) return;
             for (int k = 0; k < 5; k++)
             {
                 var line = new List<Pt>();
@@ -270,11 +332,13 @@ namespace LiberSilvae
                     float x = W * i / 84f;
                     line.Add(new Pt(x, y + 6 * Mathf.Sin(x * 0.021f + k * 1.9f) + 3 * Mathf.Sin(x * 0.057f + k * 4.1f)));
                 }
-                m.Stroke(line.ToArray(), s => 0.6f, new Ink(0xF6F0E0, 0.32f));
-                for (int i = 3 + k; i < 84; i += 7)
+                for (int p = first; p <= last; p++) // twelve steps to each place
+                    if (joined[p] || k < 2) m.Stroke(line.GetRange(p * 12, 13).ToArray(), s => joined[p] ? 0.8f : 0.6f, new Ink(0xF6F0E0, joined[p] ? 0.5f : 0.3f));
+                for (int i = 3 + k; i < 84; i += joined[i / 12] ? 4 : 7)
                 {
+                    if (!joined[i / 12]) continue;
                     var at = line[i];
-                    m.Line(at, at + new Pt(7 + k % 3 * 4, i % 2 == 0 ? 7 : -7), 0.8f, new Ink(0xF6F0E0, 0.26f));
+                    m.Line(at, at + new Pt(7 + k % 3 * 4, i % 2 == 0 ? 7 : -7), 0.8f, new Ink(0xF6F0E0, 0.4f));
                 }
             }
         }
@@ -289,8 +353,8 @@ namespace LiberSilvae
             Quill.Touch(parent, Step * i, 0, Step, H, () => book.Choose(i, false));
             Quill.Touch(parent, UnderX(i) - 42, FootY(i) - 78, 84, 108, () => book.Choose(i, spots[i].Tree.Here && !(book.Chosen == i && book.ChosenUnder)));
             s.Clear = Quill.Button(parent, mid - 66 * big, Turf - 14 - 44 * big, 132 * big, 44 * big, Mathf.RoundToInt(20 * big), () => book.PressPlace(i));
-            s.Need = Badge(parent, Step * i + 12, H - 50, out s.NeedLook, () => book.Choose(i, false));
-            s.UnderNeed = Badge(parent, Step * (i + 1) - 54, H - 50, out s.UnderNeedLook, () => book.Choose(i, true));
+            s.Need = Badge(parent, Step * i + 12, H - 52 - 26 * big, out s.NeedLook, () => book.Choose(i, false));
+            s.UnderNeed = Badge(parent, Step * (i + 1) - 54, H - 52 - 26 * big, out s.UnderNeedLook, () => book.Choose(i, true));
         }
 
         static Image Badge(Transform parent, float x, float y, out Image look, UnityEngine.Events.UnityAction press)
@@ -391,6 +455,20 @@ namespace LiberSilvae
             });
         }
 
+        /// <summary>Each ground has its own land, once it is painted.</summary>
+        public static string LandOf(Site site, Season season) => Own("glade_", site, Seasons[(int)season]);
+        public static string EarthOf(Site site, bool winter) => Own("earth_", site, Seasons[winter ? 3 : 1]);
+
+        static string Country(Site site) => site < Site.Slope ? site.ToString().ToLowerInvariant() : site < Site.Roof ? "hill" : site < Site.Raked ? "valley" : site < Site.Meadow ? "sand" : "frost";
+
+        /// <summary>The three grounds of a later chapter lie in one country, and share its pictures.</summary>
+        static string Own(string kind, Site site, string season)
+        {
+            string land = site == Site.Glade ? null : Country(site);
+            string own = kind + land + "_" + season;
+            return land != null && Quill.Has(own) ? own : kind + season;
+        }
+
         static bool Shows(Image frame, string art) => frame.sprite && frame.sprite.texture.name == art;
 
         /// <summary>From 0, the first morning of spring, to 4, the last night of winter.</summary>
@@ -400,10 +478,11 @@ namespace LiberSilvae
         {
             int now = Mathf.Min(3, (int)season);
             float part = season - now, next = Mathf.SmoothStep(0, 1, (part - 0.8f) / 0.2f);
-            Hang(land, "glade_" + Seasons[now]);
+            var site = book.Codex.Wood.Site;
+            Hang(land, LandOf(site, (Season)now));
             coming.enabled = next > 0;
-            if (next > 0) { Hang(coming, "glade_" + Seasons[(now + 1) % 4]); coming.color = new Color(1, 1, 1, next); }
-            if (!earth.sprite) { earth.sprite = Quill.Art("earth_summer"); frozen.sprite = Quill.Art("earth_winter"); }
+            if (next > 0) { Hang(coming, LandOf(site, (Season)((now + 1) % 4))); coming.color = new Color(1, 1, 1, next); }
+            if (!Shows(earth, EarthOf(site, false))) { earth.sprite = Quill.Art(EarthOf(site, false)); frozen.sprite = Quill.Art(EarthOf(site, true)); }
             float snowy = now == 3 ? 1 - Mathf.SmoothStep(0, 1, (part - 0.8f) / 0.2f) : now == 2 ? next : 0;
             frozen.enabled = snowy > 0;
             frozen.color = new Color(1, 1, 1, snowy);
@@ -419,26 +498,34 @@ namespace LiberSilvae
                 case Short.Leaves: return "icon_leaf";
                 case Short.Branches: return "icon_branch";
                 case Short.Roots: return "icon_root";
+                case Short.Trunk: return "icon_trunk";
+                case Short.Air: return Quill.Has("icon_air") ? "icon_air" : "cloud";
+                case Short.Shelter: return Quill.Has("icon_shelter") ? "icon_shelter" : "weather_heat";
+                case Short.Food: return Quill.Either("icon_food", "thing_worms");
+                case Short.Store: return "mote";
+                case Short.Frost: return Quill.Either("icon_frost", "cloud");
                 default: return null;
             }
         }
 
         static bool PartOf(Short what, out Part part)
         {
-            part = what == Short.Leaves ? Part.Leaves : what == Short.Branches ? Part.Branches : Part.Roots;
-            return what == Short.Leaves || what == Short.Branches || what == Short.Roots;
+            part = what == Short.Leaves ? Part.Leaves : what == Short.Branches ? Part.Branches : what == Short.Roots ? Part.Roots : Part.Trunk;
+            return what == Short.Leaves || what == Short.Branches || what == Short.Roots || what == Short.Trunk;
         }
 
-        /// <summary>A badge with the sign of what a plant lacks. It is gilded when there is sugar enough to grow that.</summary>
+        /// <summary>A badge with the sign of what a plant lacks, once the player can read it. It is gilded when there is sugar enough to grow that.</summary>
         public static void ShowNeed(Wood w, Image badge, Image look, int place, bool under)
         {
             var p = w.At(place, under);
             var what = under ? w.UnderDeeds[place].Short : w.TreeDeeds[place].Short;
-            string art = p.Here && w.InLeaf(p) && !w.Waits(place, under) ? NeedArt(what) : null;
+            if (w.NeedsStore(p)) what = Short.Store;
+            string art = w.Can(Power.Lack) && p.Here && (w.InLeaf(p) || what == Short.Store || what == Short.Frost) && !(what == Short.Frost && w.Season == Season.Winter) && !w.Waits(place, under) ? NeedArt(what) : null;
             badge.gameObject.SetActive(art != null);
+            badge.rectTransform.localScale = Vector3.one;
             if (art == null) return;
             look.sprite = Quill.Art(art);
-            bool can = PartOf(what, out var part) && w.CanGrow(place, under, part);
+            bool can = PartOf(what, out var part) ? w.CanGrow(place, under, part) : what == Short.Food ? w.CanFeed(place) || w.CanJoin(place, under) : what == Short.Store && w.CanStore(place, under);
             badge.sprite = Quill.Art(can ? "badge_gold" : "badge");
             badge.color = new Color(1, 1, 1, can ? 1 : 0.72f);
             badge.rectTransform.localScale = Vector3.one * (can ? 1.08f : 0.86f);
@@ -451,7 +538,7 @@ namespace LiberSilvae
             string art = "roots_" + new[] { "sapling", "young", "mature", "ancient" }[p.age];
             if (!Quill.Has("thing_" + art)) { look.enabled = false; return; }
             look.sprite = Quill.Art("thing_" + art);
-            float wide = Mathf.Min(Step * 1.15f, 64 + p.size[(int)Part.Roots] * 7f) * scale, tall = Mathf.Min(Deep - 26, wide * look.sprite.rect.height / look.sprite.rect.width);
+            float wide = Mathf.Min(Step * 1.3f, 58 + p.size[(int)Part.Roots] * 5f) * scale, tall = Mathf.Min(Deep - 26, wide * look.sprite.rect.height / look.sprite.rect.width);
             Quill.Place(at, x - wide / 2, y, wide, tall);
         }
 
@@ -468,8 +555,8 @@ namespace LiberSilvae
                 float scale = (Back(i) ? 0.95f : 1.02f) * (1 + 0.045f * Mathf.Sin(i * 2.1f));
                 // The cards lie over the wood, so a tree that has come of age waits with its new shape until one is chosen.
                 bool waits = w.S.offer == 1 && w.S.offerPlace == i;
-                if (!(waits && !w.S.offerUnder && s.Tree.Here)) s.Tree.Show(p.tree, season, p.tree.Here && !w.InLeaf(p.tree), scale);
-                if (!(waits && w.S.offerUnder && s.Under.Here)) s.Under.Show(p.under, season, p.under.Here && !w.InLeaf(p.under), 0.8f);
+                if (!(waits && !w.S.offerUnder && s.Tree.Here)) s.Tree.Show(w, i, false, season, scale);
+                if (!(waits && w.S.offerUnder && s.Under.Here)) s.Under.Show(w, i, true, season, 0.8f);
                 Stand(s.Tree, homes[i], Middle(i), FootY(i) + 3);
                 Stand(s.Under, beneath, UnderX(i), Turf + 12);
                 ShowRoots(s.RootsLook, s.Roots, p.tree, Middle(i), FootY(i) + 2, 1);
@@ -480,20 +567,40 @@ namespace LiberSilvae
                 s.Log.enabled = p.logs > 0;
                 if (p.logs == 0) s.Lies = 0;
                 s.Humus.color = new Color(1, 1, 1, 0.12f + 0.11f * p.rich);
+                s.Tap.enabled = p.tree.tap;
+                s.Cover.enabled = p.cover > 0;
+                s.Needles.enabled = p.needles > 0;
+                if (p.needles > 0) { var c = s.Needles.color; c.a = 0.35f + 0.65f * p.needles / Wood.NeedlesLock; s.Needles.color = c; }
+                bool giant = w.Dark && !p.open && !p.tree.Here; // the trees that nobody planted
+                if (giant)
+                {
+                    string look = s.Wild.name + (w.Season == Season.Winter && Quill.Has(s.Wild.name + "_bare") ? "_bare" : "");
+                    if (!Shows(s.Wild, look)) s.Wild.sprite = Quill.Art(look);
+                }
+                s.Wilds = giant ? 1 : 0;
                 s.Mark.enabled = book.Chosen == i;
 
                 bool bare = !p.tree.Here;
-                s.Clear.gameObject.SetActive(!p.open && w.AtEdge(i) && (book.Chosen == i || w.S.sugar >= w.OpenCost) || p.open && bare);
+                s.Clear.gameObject.SetActive(!p.open && w.Can(Power.Company) && w.AtEdge(i) && (book.Chosen == i || w.S.sugar >= w.OpenCost) || p.open && bare);
                 if (!p.open) s.Clear.Set("Clear: " + w.OpenCost, w.CanOpen(i));
                 else if (bare) s.Clear.Set("Sow here", true);
-                s.Name.text = p.tree.Here ? p.tree.Kind.Name : p.open ? p.under.Here ? "Open" : "Open ground" : "Wild";
+                string names = s.Name.text + s.UnderName.text;
+                s.Name.text = p.tree.Here ? (p.tree.old ? "Old " + p.tree.Kind.Name.ToLowerInvariant() : p.tree.Kind.Name) + (p.tree.Rings > 0 ? ", " + Scribe.Count(p.tree.Rings, "ring") : "") : p.open ? p.under.Here ? "Open" : "Open ground" : "Wild";
                 s.Name.color = p.open ? Quill.Cream : new Color(0.93f, 0.86f, 0.7f, 0.6f);
                 s.UnderName.text = p.under.Here ? "over " + p.under.Kind.Name.ToLowerInvariant() : "";
+                if (s.Name.text + s.UnderName.text != names) water.SetVerticesDirty();
                 ShowNeed(w, s.Need, s.NeedLook, i, false);
                 ShowNeed(w, s.UnderNeed, s.UnderNeedLook, i, true);
+                Keep(s.Name.rectTransform, Middle(i), 8 + 13 * big);
+                Keep(s.UnderName.rectTransform, Middle(i), 8 + 36 * big);
+                Keep(s.Need.rectTransform, Middle(i) - 69 * Small, 31 + 26 * big, s.Need.rectTransform.localScale.x);
+                Keep(s.UnderNeed.rectTransform, Middle(i) + 69 * Small, 31 + 26 * big, s.UnderNeed.rectTransform.localScale.x);
+                s.Clear.transform.localScale = Vector3.one * Small;
+                s.Mark.rectTransform.localScale = new Vector3(1, Small, 1);
+                s.Mark.rectTransform.anchoredPosition = new Vector2(Middle(i), -Foot + 5 * Small);
             }
             PlaceFriends(w);
-            threads.enabled = w.S.friends.Contains(Friend.Fungus);
+            Join(w);
         }
 
         /// <summary>A tree stands behind the grass. A seedling would be lost in it, so it stands in front.</summary>
@@ -534,8 +641,8 @@ namespace LiberSilvae
                     if (made <= 0) continue;
                     var view = u == 0 ? spots[i].Tree : spots[i].Under;
                     float x = u == 0 ? Middle(i) : UnderX(i), y = -FootY(i) + view.Height * (u == 0 ? 0.82f : 0.95f);
-                    Send("+" + made, new Vector2(x, y), new Vector2(x, y + 44), 1.15f, i * 0.025f);
-                    if (u == 0) Send(null, new Vector2(x, y), new Vector2(SunX, 30), 0.9f, 0.1f + i * 0.04f);
+                    Send("+" + made, new Vector2(x, y), new Vector2(x, y + 44 * Small), 1.15f, i * 0.025f);
+                    if (u == 0) Send(null, new Vector2(x, y), SunAt, 0.9f, 0.1f + i * 0.04f);
                 }
         }
 
@@ -547,8 +654,9 @@ namespace LiberSilvae
                 if (words != null) m.Words.text = words;
                 m.A = from; m.C = to;
                 m.B = words != null ? Vector2.Lerp(from, to, 0.7f) : Vector2.Lerp(from, to, 0.4f) + new Vector2(0, 60);
-                m.T = 0; m.Span = span / Mathf.Max(1, book.Game.Pace); m.Wait = wait;
+                m.T = 0; m.Span = span / Mathf.Max(1, book.Game.Swift); m.Wait = wait;
                 m.Rect.anchoredPosition = from;
+                m.Rect.localScale = Vector3.one * Small;
                 m.Look.gameObject.SetActive(true);
                 var c = m.Look.color; c.a = 0; m.Look.color = c;
                 return;
@@ -560,7 +668,11 @@ namespace LiberSilvae
         /// <summary>Brings a place into the window, with some of what stands beside it. At once, it goes to the middle.</summary>
         public void LookAt(int place, bool atOnce = false)
         {
-            if (!reel) return;
+            if (!reel)
+            {
+                if (atOnce) { Refresh(); foreach (var s in spots) s.Tree.Settle(); Near(Nearness()); Refresh(); }
+                return;
+            }
             if (atOnce)
             {
                 aim = float.NaN;
@@ -576,6 +688,43 @@ namespace LiberSilvae
             reel.StopMovement();
         }
 
+        /// <summary>How near the picture can come and still show every tree to its top, and the wild ground beside the wood.</summary>
+        float Nearness()
+        {
+            var w = book.Codex.Wood;
+            if (w == null) return 1;
+            float tall = 40;
+            int far = 0;
+            for (int i = 0; i < spots.Length; i++)
+            {
+                if (spots[i].Tree.Here) tall = Mathf.Max(tall, spots[i].Tree.Height);
+                if (w.S.places[i].open) far = Mathf.Max(far, Mathf.Abs(i - Wood.Places / 2));
+            }
+            return Mathf.Clamp(Mathf.Min((Turf - 40) / tall, W / 2 / (Step * (far + 1.5f))), 1, 1.55f);
+        }
+
+        /// <summary>Brings the picture nearer around the middle tree. The clouds and the weather stay as large as they were.</summary>
+        void Near(float to)
+        {
+            if (zoom != to) water.SetVerticesDirty();
+            zoom = to;
+            picture.localScale = new Vector3(zoom, zoom, 1);
+            picture.anchoredPosition = new Vector2(W / 2, (Top - H / 2) * zoom);
+            foreach (var layer in new[] { cloudLayer, rainLayer, snowLayer })
+            {
+                var rt = (RectTransform)layer.transform;
+                rt.localScale = new Vector3(Small, Small, 1);
+                rt.anchoredPosition = new Vector2(W / 2, -Top - H / 2 * Small);
+            }
+        }
+
+        /// <summary>Keeps writing at its own size, and as far above the foot of the picture as it was.</summary>
+        void Keep(RectTransform rt, float x, float above, float size = 1)
+        {
+            rt.localScale = Vector3.one * size * Small;
+            rt.anchoredPosition = new Vector2(x, -Foot + above * Small);
+        }
+
         void Follow(float dt)
         {
             if (!reel || float.IsNaN(aim)) return;
@@ -588,11 +737,14 @@ namespace LiberSilvae
 
         // ---------- each frame ----------
 
+        float breath = 0.55f;
+
         public void Frame(float dt)
         {
             var w = book.Codex.Wood;
             if (w == null) return;
             Follow(dt);
+            if (!reel) Near(Mathf.Abs(Nearness() - zoom) < 0.002f ? zoom : Mathf.Lerp(zoom, Nearness(), Mathf.Min(1, dt * 0.9f)));
             bool still = book.Game.Still;
             if (!still) drift += dt;
             var sky = w.Now;
@@ -603,18 +755,20 @@ namespace LiberSilvae
             snowLayer.alpha += ((snowing ? 1 : 0) - snowLayer.alpha) * ease;
             heat += ((sky == Sky.Heat ? 1 : 0) - heat) * ease;
             glow.color = new Color(1, 1, 1, heat);
-            sun.localScale = Vector3.one * (1 + 0.2f * heat);
+            sun.localScale = Vector3.one * (1 + 0.2f * heat) * Small;
             sunRays.localRotation = Quaternion.Euler(0, 0, -drift * 8);
             float lift = new[] { 0, 14, 0, -26 }[(int)w.Season];
-            sun.anchoredPosition = new Vector2(SunX + 59, Mathf.Lerp(sun.anchoredPosition.y, -77 + lift, ease));
+            sunLift += (lift - sunLift) * ease;
+            sun.anchoredPosition = new Vector2(SunAt.x + 59 * Small, -Top + (sunLift - 77) * Small);
             dusk.color = new Color(0.08f, 0.1f, 0.24f, 0.10f * cloudLayer.alpha + (w.Season == Season.Winter ? 0.08f : 0));
 
             // One slow breath of light for each day.
-            float hour = book.Game.Hour, breath = 0.55f + 0.45f * Mathf.Sin(Mathf.PI * hour), rays = w.Rays(sky);
+            breath = book.Game.Skips ? breath + (0.8f - breath) * ease : 0.55f + 0.45f * Mathf.Sin(Mathf.PI * book.Game.Hour); // days that hurry by must not flicker
             bool moved = false;
             for (int i = 0; i < spots.Length; i++)
             {
                 var s = spots[i];
+                float rays = w.RaysAt(i, sky);
                 float light = w.S.places[i].open || s.Tree.Here ? (rays - (i < w.Overhung.Length ? w.Overhung[i] : 0)) / 36f : rays / 60f;
                 s.Light += (light - s.Light) * ease;
                 float glow = Mathf.Clamp01(s.Light) * breath;
@@ -624,6 +778,9 @@ namespace LiberSilvae
                 s.Level += (level - s.Level) * Mathf.Min(1, dt * 4);
                 moved |= Mathf.Abs(s.Level - s.Drawn) > 0.4f;
                 s.Lies = Mathf.Min(1, s.Lies + dt);
+                var dim = new Color(0.40f, 0.47f, 0.42f, Mathf.MoveTowards(s.Wild.color.a, s.Wilds, dt * 0.8f));
+                s.Wild.enabled = dim.a > 0;
+                s.Wild.color = dim;
                 s.Log.color = new Color(1, 1, 1, Mathf.Clamp01(s.Lies * 4 - 3)); // it lies there once the tree is down
                 s.Tree.Frame(dt, wet ? 2 : 1);
                 s.Under.Frame(dt, wet ? 1.6f : 0.8f);

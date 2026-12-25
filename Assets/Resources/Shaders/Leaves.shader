@@ -69,11 +69,17 @@ Shader "LiberSilvae/Leaves"
                                  max(tex2D(_MainTex, i.uv + float2(0, px.y)).a, tex2D(_MainTex, i.uv - float2(0, px.y)).a));
                 fixed4 crown = tex2Dbias(_MainTex, float4(i.uv, 0, 4));
                 float inside = smoothstep(0.35, 0.75, crown.a) * saturate(min(min(i.uv.x, 1 - i.uv.x), 1 - i.uv.y) * 30);
+                // Small patches of leaves, each with a moment of its own.
+                float2 cell = floor((i.uv + 0.012 * sin(i.uv.yx * 71) + 0.006 * sin(i.uv.yx * 163 + 1.7)) * 58);
+                float when = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);
+                // Hungry leaves are lighter than the painting, and only some of them are pale. How much lighter stands in the alpha of the colour.
+                float lift = 1 - _Turn.a;
+                float turning = lerp(_Amount, saturate((_Amount - when) * 6 + 0.5), step(0.01, lift));
                 float green = c.g - 0.5 * (c.r + c.b);
                 float leaf = smoothstep(0.01, 0.08, green);
                 float light = dot(c.rgb, float3(0.3, 0.59, 0.11));
                 float base = max(0.05, dot(_Turn.rgb, float3(0.3, 0.59, 0.11)));
-                c.rgb = lerp(c.rgb, saturate(_Turn.rgb * (0.12 + light / base * 0.95)), leaf * _Amount);
+                c.rgb = lerp(c.rgb, saturate(_Turn.rgb * (0.12 + lift + light / base * 0.95)), leaf * turning);
                 float3 shade = lerp(crown.rgb, _Turn.rgb, _Amount * smoothstep(0.01, 0.06, crown.g - 0.5 * (crown.r + crown.b))) * 0.42;
                 float under = max(edge * 0.8, inside * 0.72) * _Crown;
                 c.rgb = lerp(shade, c.rgb, c.a / max(0.001, max(c.a, under)));
@@ -83,8 +89,6 @@ Shader "LiberSilvae/Leaves"
                 float2 drift = floor(i.uv * float2(90, 30));
                 open *= step(0.18, frac(sin(dot(drift, float2(41.3, 289.1))) * 9173.31));
                 c.rgb = lerp(c.rgb, float3(0.95, 0.97, 1), saturate(open * c.a * 1.3) * 0.85 * _Snow);
-                float2 cell = floor((i.uv + 0.012 * sin(i.uv.yx * 71) + 0.006 * sin(i.uv.yx * 163 + 1.7)) * 58);
-                float when = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);
                 c.a *= saturate((when - _Fall * 1.12) * 9 + 1);
                 c *= i.color;
                 #ifdef UNITY_UI_CLIP_RECT

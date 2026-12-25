@@ -12,14 +12,15 @@ namespace LiberSilvae
         static readonly string[] OmenWords = { "", "a dry year", "a wet year", "a mild winter", "a late frost" };
         static readonly string[] PartNames = { "Leaves", "Branches", "Roots", "Trunk" };
         static readonly string[] PartArt = { "icon_leaf", "icon_branch", "icon_root", "icon_trunk" };
-        static readonly string[] Wants = { "", "Short of light", "Short of water", "Short of leaves", "Short of branches", "Short of roots" };
+        static readonly string[] Wants = { "", "Short of light", "Short of water", "Short of leaves", "Short of branches", "Short of roots", "Its trunk is too thin", "Its narrow pores let in too little air", "Too hot for a sapling without shade", "The soil can feed only some of its leaves", "Its store could open only some of its leaves", "Frost has taken its leaves" };
         const float StripY = 652, StripH = 204;
 
         sealed class PartCard
         {
             public GameObject Box;
-            public Text Have, Short;
-            public PlateButton Grow;
+            public Image Look;
+            public Text Name, Have, Short, Riddle;
+            public PlateButton Grow, Cut;
         }
 
         sealed class KindCard
@@ -32,14 +33,14 @@ namespace LiberSilvae
 
         public readonly Glade Glade;
         Text initial, year, season, sugar, net, omen;
-        readonly Image[] days = new Image[5], pips = new Image[5];
-        readonly PlateButton[] pace = new PlateButton[3];
+        readonly Image[] days = new Image[5], pips = new Image[28];
+        readonly PlateButton[] pace = new PlateButton[Sheet.Tall ? 3 : 4];
         PlateButton treeTab, underTab, fell;
-        Text soil, title, words, account, boons;
+        Text covered, soil, title, words, account, boons, goal, land;
         Gauge water;
         readonly PartCard[] parts = new PartCard[4];
         readonly KindCard[] kinds = new KindCard[Kind.All.Count];
-        GameObject partRow, kindRow;
+        GameObject partRow, kindRow, craftRow;
         PlateButton clear;
         GameObject notice;
         Text noticeWords;
@@ -62,17 +63,19 @@ namespace LiberSilvae
 
             Quill.Write(Leaf, Quill.Italic, 18, Quill.FadedInk, TextAnchor.MiddleRight, 424, 36, 88, 50, "The days\nto come");
             for (int i = 0; i < days.Length; i++) days[i] = Quill.Picture(Leaf, "weather_clear", i == 0 ? 516 : 530 + i * 44, i == 0 ? 38 : 43, i == 0 ? 48 : 38, i == 0 ? 48 : 38);
+            BindFrosts();
             omen = Quill.Write(Leaf, Quill.Italic, 21, Quill.Rubric, TextAnchor.MiddleLeft, 750, 40, 160, 44);
 
-            Quill.Write(Leaf, Quill.Italic, 18, Quill.FadedInk, TextAnchor.MiddleRight, 900, 36, 78, 50, "Marks of\nold growth");
-            for (int i = 0; i < 5; i++) pips[i] = Quill.Picture(Leaf, "pip_empty", 986 + i * 27, 48, 26, 26);
-            Quill.Touch(Leaf, 900, 36, 226, 52, () => Book.Turn(Book.Ribbon.Pages));
+            goal = Quill.Write(Leaf, Quill.Italic, 19, Quill.FadedInk, TextAnchor.MiddleLeft, 906, 28, 230, 26);
+            for (int i = 0; i < pips.Length; i++) pips[i] = Quill.Picture(Leaf, "pip_empty", 0, 0, 26, 26);
+            Quill.Touch(Leaf, 900, 32, 230, 58, () => Book.Turn(Book.Ribbon.Pages));
 
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 4; i++)
             {
                 int p = i;
-                pace[i] = Quill.Button(Leaf, 1140 + i * 50, 42, 46, 40, 20, () => { Book.Game.Pace = p; Refresh(); });
-                pace[i].Label.fontSize = 19;
+                pace[i] = Quill.Button(Leaf, 1136 + i * 41, 42, 38, 40, 20, () => { if (p == 3) Hurry(); else Go(p); });
+                pace[i].Label.fontSize = pace[i].Size = i == 3 ? 27 : 19;
+                if (i == 3) pace[i].Label.rectTransform.anchoredPosition += new Vector2(0, 2); // the sign sits low in its line
             }
             Quill.Picture(Leaf, "mote", 1302, 42, 40, 40);
             sugar = Quill.Write(Leaf, Quill.Roman, 42, Quill.Ink, TextAnchor.MiddleLeft, 1348, 32, 180, 46);
@@ -82,26 +85,62 @@ namespace LiberSilvae
             var left = Quill.Picture(Leaf, "plate", 64, StripY, 262, StripH, 8).transform;
             treeTab = Quill.Button(left, 10, 10, 242, 40, 20, () => Book.Choose(Book.Chosen, false));
             underTab = Quill.Button(left, 10, 54, 242, 40, 20, () => Book.Choose(Book.Chosen, true));
+            land = Quill.Write(left, Quill.Italic, 17, Quill.FadedInk, TextAnchor.MiddleLeft, 14, 51, 240, 46);
+            land.resizeTextForBestFit = true; // some grounds need more words than others
+            land.resizeTextMinSize = 12;
+            land.resizeTextMaxSize = 17;
+            land.verticalOverflow = VerticalWrapMode.Truncate;
             soil = Quill.Write(left, Quill.Roman, 19, Quill.Ink, TextAnchor.MiddleLeft, 14, 98, 240, 26);
             water = new Gauge(left, new Color32(0x4F, 0x86, 0xC8, 255), 12, 126, 238, 20);
+            covered = Quill.Edged(Quill.Write(left, Quill.Roman, 16, Quill.Cream, TextAnchor.MiddleCenter, 12, 125, 238, 20));
             fell = Quill.Button(left, 10, 156, 242, 38, 19, Fell);
 
             var mid = Quill.Picture(Leaf, "plate", 336, StripY, 846, StripH, 8).transform;
             title = Quill.Write(mid, Quill.Uncial, 25, Quill.Rubric, TextAnchor.MiddleLeft, 18, 6, 500, 36);
             words = Quill.Write(mid, Quill.Italic, 20, Quill.Ink, TextAnchor.MiddleRight, 330, 6, 498, 36);
+            Fit(words, 13);
             partRow = Quill.Box(mid, "Parts", 0, 0, 846, StripH).gameObject;
             for (int i = 0; i < 4; i++) parts[i] = BindPart(partRow.transform, i);
             kindRow = Quill.Box(mid, "Kinds", 0, 0, 846, StripH).gameObject;
             for (int i = 0; i < kinds.Length; i++) kinds[i] = BindKind(kindRow.transform, i);
-            clear = Quill.Button(mid, 263, 98, 320, 58, 25, () => { if (Wood.Open(Book.Chosen)) Changed(); });
+            BindCrafts(mid);
+            clear = Quill.Button(mid, 263, 98, 320, 58, 25, Clear);
 
             var right = Quill.Picture(Leaf, "plate", 1192, StripY, 344, StripH, 8).transform;
             account = Quill.Write(right, Quill.Roman, 19, Quill.Ink, TextAnchor.UpperLeft, 16, 10, 316, 124);
             account.lineSpacing = 1.02f;
             boons = Quill.Write(right, Quill.Italic, 18, Quill.FadedInk, TextAnchor.LowerLeft, 16, 128, 316, 68);
+            Fit(boons, 12);
+            BindSwitches(98, 128, 176, 42, 19);
 
+            Quill.Touch(Leaf, 900, 28, 232, 64, TellGoal);
+            BindNights(20);
             BindNotice(21);
         }
+
+        /// <summary>Beside each day to come, whether its night brings frost, for whoever can read the signs.</summary>
+        readonly Image[] frosts = new Image[Wood.SignsShow];
+        void BindFrosts()
+        {
+            for (int i = 0; i < frosts.Length; i++)
+            {
+                frosts[i] = Quill.Picture(days[i].transform, Quill.Either("icon_frost", "badge"), days[i].rectTransform.sizeDelta.x * 0.5f, days[i].rectTransform.sizeDelta.y * 0.5f, days[i].rectTransform.sizeDelta.x * 0.62f, days[i].rectTransform.sizeDelta.y * 0.62f);
+                frosts[i].preserveAspect = true;
+            }
+        }
+
+        /// <summary>Makes the letters as small as the room asks for, but no smaller than this.</summary>
+        static void Fit(Text t, int least)
+        {
+            t.resizeTextForBestFit = true;
+            t.resizeTextMinSize = least;
+            t.resizeTextMaxSize = t.fontSize;
+            t.verticalOverflow = VerticalWrapMode.Truncate;
+        }
+
+        /// <summary>Where a ground asks for certain kinds, it says so beside the seeds.</summary>
+        string SowingWords(int kinds, bool under) => kinds == 1 ? "One kind is all there is, for now." : under ? "In shade, choose what can live on little light."
+            : Codex.S.standing >= 3 * Goal.PerChapter && Codex.Goal != null ? "It asks for " + Codex.Goal.Words + "." : "A different kind next door makes both grow better.";
 
         void BindNotice(int size)
         {
@@ -113,7 +152,8 @@ namespace LiberSilvae
             press.onClick.AddListener(() =>
             {
                 if (News(Wood) != null) { newsUntil = 0; Refresh(); }
-                else if (Book.Newest >= 0) Book.Turn(Book.Ribbon.Lessons);
+                else if (Codex.Riddle != null) Book.Turn(Book.Ribbon.Garden);
+                else if (Codex.WillStand) Book.StormComes();
             });
         }
 
@@ -123,17 +163,49 @@ namespace LiberSilvae
             var plate = Quill.Picture(row, "plate", x, 44, 204, 150, 8);
             var c = new PartCard { Box = plate.gameObject };
             var t = plate.transform;
-            Quill.Picture(t, PartArt[i], 10, 10, 50, 50);
-            Quill.Write(t, Quill.Uncial, 23, Quill.Ink, TextAnchor.MiddleLeft, 68, 6, 132, 30, PartNames[i]);
+            c.Look = Quill.Picture(t, PartArt[i], 10, 10, 50, 50);
+            c.Name = Quill.Write(t, Quill.Uncial, 23, Quill.Ink, TextAnchor.MiddleLeft, 68, 6, 132, 30, PartNames[i]);
             c.Have = Quill.Write(t, Quill.Roman, 18, Quill.Ink, TextAnchor.UpperLeft, 68, 36, 134, 44);
             c.Short = Quill.Write(t, Quill.Italic, 18, Quill.Rubric, TextAnchor.MiddleCenter, 6, 74, 192, 24);
+            c.Riddle = Quill.Write(t, Quill.Italic, 19, Quill.FadedInk, TextAnchor.MiddleCenter, 14, 10, 176, 130, Hidden);
             c.Grow = Quill.Button(t, 10, 102, 184, 40, 20, () => Grow(i));
+            c.Cut = Quill.Button(t, 122, 102, 74, 40, 17, () => Cut(i));
+            c.Cut.gameObject.AddComponent<Hover>().Over = over => { cutting = over ? i : cutting == i ? -1 : cutting; Refresh(); };
             return c;
+        }
+
+        const string Hidden = "<size=52>?</size>\nstill a riddle";
+
+        void Go(int at)
+        {
+            Book.Game.Hurry(false);
+            Book.Game.Pace = at;
+            Refresh();
+        }
+
+        /// <summary>Lets the days hurry by until something can be done, or stops them.</summary>
+        void Hurry()
+        {
+            if (Wood.S.offer == 0) Book.Game.Hurry(!Book.Game.Skips);
+            Refresh();
+        }
+
+        void Cut(int part)
+        {
+            var p = Wood.At(Book.Chosen, Book.ChosenUnder);
+            bool lays = Wood.Lays, raises = Wood.Raises(p, (Part)part);
+            if (!Wood.Prune(Book.Chosen, Book.ChosenUnder, (Part)part)) return;
+            Glade.Grew(Book.Chosen, Book.ChosenUnder);
+            Book.Lute.Snip();
+            Tell((lays ? "What was cut off covers the ground here for " + Wood.S.places[Book.Chosen].cover + " days." : "What was cut off feeds the trunk, and the next ring now costs " + Wood.GrowCost(p, Part.Trunk) + ".")
+                + (raises ? " The crown is raised, and " + Wood.RaiseLets * p.raised + " more rays come in below it." : "") + " The wounds heal until " + NextSeason(Wood) + ".");
+            Changed();
         }
 
         void Grow(int part)
         {
             if (!Wood.Grow(Book.Chosen, Book.ChosenUnder, (Part)part)) return;
+            Book.Lute.Grow(part);
             Glade.Grew(Book.Chosen, Book.ChosenUnder);
             Changed();
         }
@@ -141,6 +213,7 @@ namespace LiberSilvae
         void Sow(int kind)
         {
             if (!Wood.Sow(kind, Book.Chosen, Book.ChosenUnder)) return;
+            Book.Lute.Pluck(5);
             Glade.Grew(Book.Chosen, Book.ChosenUnder);
             Changed();
         }
@@ -165,27 +238,37 @@ namespace LiberSilvae
             return c;
         }
 
-        int hovered = -1, picked = -1;
+        int hovered = -1, picked = -1, cutting = -1;
+
+        static string NextSeason(Wood w) => ((Season)(((int)w.Season + 1) % 4)).ToString().ToLowerInvariant();
 
         void Changed()
         {
             sureToFell = -1;
+            Book.Game.Hurry(false);
             Book.Game.Save();
             Refresh();
+        }
+
+        void Clear()
+        {
+            if (!Wood.Open(Book.Chosen)) return;
+            Book.Lute.Thud();
+            Changed();
         }
 
         void Fell()
         {
             if (sureToFell != Book.Chosen) { sureToFell = Book.Chosen; Refresh(); return; }
             bool under = Book.ChosenUnder;
-            if (!Wood.S.over && Wood.S.offer == 0) Glade.Felling(Book.Chosen, under);
+            if (!Wood.S.over && Wood.S.offer == 0) { Glade.Felling(Book.Chosen, under); Book.Lute.Snip(); Book.Lute.Thud(); }
             if (Wood.Fell(Book.Chosen, under) && under) Book.Choose(Book.Chosen, false);
             Changed();
         }
 
         public void Chose()
         {
-            sureToFell = hovered = picked = -1;
+            sureToFell = hovered = picked = cutting = -1;
             Glade.LookAt(Book.Chosen);
         }
 
@@ -198,9 +281,11 @@ namespace LiberSilvae
             Glade.Refresh();
             Heading(w);
             Strip(w);
-            int newest = Book.Newest;
-            string tell = News(w) ?? (newest >= 0 ? "A new lesson: " + Red(Lesson.All[newest].Title) + ". Press here to read it." : Guide(w));
+            string tell = News(w) ?? (Codex.Riddle != null ? Codex.Riddle.Riddle + " " + Red("Press here to try out what helps.")
+                : Codex.WillStand ? "This wood is strong enough to stand for good. " + Red("Press here to let the storm come") + ", or grow on." : Guide(w) ?? LastCut(w));
             notice.SetActive(tell != null && w.S.offer == 0);
+            if (Sheet.Tall) Quill.Place((RectTransform)pores.transform, Edge + 12, PictureY + 12, 214, 54);
+            if (!notice.activeSelf) ShowNights(w, Sheet.Tall ? PictureY + 12 : 128);
             if (tell != null)
             {
                 noticeWords.text = tell;
@@ -208,14 +293,36 @@ namespace LiberSilvae
                 float tall = noticeWords.preferredHeight > 40 ? 78 : 52; // room for a second line
                 Quill.Place((RectTransform)notice.transform, 415, 128, 770, tall);
                 Quill.Place(noticeWords.rectTransform, 16, 0, 738, tall - 1);
+                if (notice.activeSelf) ShowNights(w, 128 + tall + 6);
             }
+        }
+
+        /// <summary>In the last days before the storm, what stands in the crown can still become a ring.</summary>
+        string LastCut(Wood w)
+        {
+            if (!w.Can(Power.Prune) || w.S.years * Wood.YearDays - w.S.day > 2 * Wood.SeasonDays) return null;
+            for (int i = 0; i < w.S.places.Count; i++)
+                for (int part = 0; part < 3; part++)
+                    if (w.At(i, false).Here && w.At(i, false).Rings < Kind.Ancient && w.CanPrune(i, false, (Part)part))
+                        return "The storm is near, and new leaves have no time left to earn. Cut a tree back, and it may still gain a ring.";
+            return null;
         }
 
         string news;
         int newsUntil;
 
         /// <summary>Tells what has just happened in the wood, for a few days or until it is pressed.</summary>
-        public void Tell(string words) { news = words; newsUntil = Wood.S.day + 6; }
+        public void Tell(string words) { if (Wood == null) return; news = words; newsUntil = Wood.S.day + 6; }
+        /// <summary>What this ground asks for. A press on its name or its rings tells it again.</summary>
+        public void TellGoal()
+        {
+            var aim = Codex.Goal;
+            if (aim == null || Wood == null) return;
+            var (have, want) = Codex.Progress;
+            Tell(aim.Name + " asks for " + aim.Words + ". " + (have > 0 ? "So far, " + have + " of " + want + " rings count." : ""));
+            Refresh();
+        }
+
         string News(Wood w) => news != null && w.S.day < newsUntil && newsUntil - w.S.day <= 6 ? news : null;
 
         /// <summary>A few words for the first steps of the first wood.</summary>
@@ -224,9 +331,10 @@ namespace LiberSilvae
             if (Codex.S.woods > 0 || w.S.day > 60) return null;
             var first = w.S.places[3].tree;
             if (!first.Here) return "One pine seed is thine. Press “Sow here”, then " + (Sheet.Tall ? "“Sow pine”." : "choose the pine.");
-            if (first.Growths == 0 && w.CanGrow(3, false, Part.Leaves)) return "Each day it makes sugar. Spend it below, on leaves, branches or roots.";
-            if (first.Growths > 0 && first.Growths < 3) return "A tree is only as strong as what it lacks. The little sign beneath it shows which.";
-            if (w.OpenPlaces == 1 && w.S.sugar >= w.OpenCost) return "There is sugar enough to clear a place beside it. One tree is not yet a wood.";
+            if (first.Growths == 0) return w.CanGrow(3, false, Part.Leaves) ? "Each day it makes sugar. Spend it below, and grow more leaves." : null;
+            if (!Codex.S.skipped && w.S.day > 6 && w.Offers().Count == 0) return "Nothing to do today? Press » above, and the days hurry by until there is.";
+            if (Codex.Can(Power.Rings) && first.Rings < Kind.Mature) return "The great storm fells every wood that is not strong enough. Two rings make a pine mature, and then it can stand.";
+            if (Codex.Can(Power.Roots) && first.parts[(int)Part.Roots] == 0) return "Now roots can grow as well. Leaves can only use what the roots bring.";
             return null;
         }
 
@@ -237,17 +345,37 @@ namespace LiberSilvae
             int left = w.S.years - w.Year;
             season.text = w.Season + (left > 1 ? ".  " + Scribe.Count(left, "year") + " to the storm" : ".  The storm is near");
             for (int i = 0; i < days.Length; i++) days[i].sprite = Quill.Art(SkyArt[(int)w.SkyOn(w.S.day + i)]);
+            for (int i = 0; i < frosts.Length; i++) frosts[i].enabled = w.Cold && w.Can(Power.Signs) && w.FrostOn(w.S.day + i);
             string says = OmenWords[(int)w.Omen];
             omen.text = says == "" ? "" : Cap(says);
-            int met = w.MarksMet;
-            for (int i = 0; i < 5; i++) pips[i].sprite = Quill.Art(i < met ? "pip_full" : "pip_empty");
-            string[] signs = { "II", "I", "III" };
-            pace[0].Choose("❙❙", Book.Game.Pace == 0);
-            pace[1].Choose("1", Book.Game.Pace == 1);
-            pace[2].Choose("2", Book.Game.Pace == 2);
-            pace[0].Label.text = signs[0];
+            Aim();
+            bool skips = Book.Game.Skips;
+            int now = skips ? -1 : Book.Game.Pace;
+            pace[0].Choose("II", now == 0);
+            if (Sheet.Tall) pace[1].Choose(Book.Game.Pace == 2 ? "2" : "1", now > 0);
+            else for (int i = 1; i < 3; i++) pace[i].Choose(i.ToString(), now == i);
+            pace[pace.Length - 1].Choose("»", skips);
             int today = w.MadeToday - w.BurntToday;
             net.text = w.S.day == 0 ? "sugar" : (today >= 0 ? "+" : "\u2013") + Mathf.Abs(today) + " yesterday";
+        }
+
+        /// <summary>What this ground asks for, and how many rings of it have grown.</summary>
+        void Aim()
+        {
+            var aim = Codex.Goal;
+            var (have, want) = Codex.Progress;
+            if (goal) goal.text = aim == null ? "Every wood stands" : aim.Name;
+            bool two = want > (Sheet.Tall ? 6 : 12);
+            int lines = Sheet.Tall && want > 16 ? 3 : two ? 2 : 1, row = (want + lines - 1) / lines;
+            float size = Sheet.Tall ? want > 12 ? Mathf.Min(15.5f, 126f / row) : two ? 19 : 21 : two ? Mathf.Min(17f, 230f / row) : want > 6 ? 18.5f : 25;
+            for (int i = 0; i < pips.Length; i++)
+            {
+                pips[i].enabled = aim != null && i < want;
+                if (!pips[i].enabled) continue;
+                pips[i].sprite = Quill.Art(i < have ? "pip_full" : "pip_empty");
+                float x = Sheet.Tall ? 384 + (126 - row * size) / 2 + i % row * size : 904 + (two ? i % row : i) * size, y = Sheet.Tall ? two ? 118 - size * lines / 2 + i / row * size : 108 : two ? 55 + i / row * size : 72 - size / 2;
+                Quill.Place(pips[i].rectTransform, x, y, size - 1, size - 1);
+            }
         }
 
         void Strip(Wood w)
@@ -258,20 +386,41 @@ namespace LiberSilvae
             var p = w.At(at, under);
             treeTab.Choose(place.tree.Here ? place.tree.Kind.Name + ", " + Kind.Ages[place.tree.age].ToLowerInvariant() : place.open ? "Open ground" : "Wild ground", !under);
             underTab.Choose(place.under.Here ? "Beneath: " + place.under.Kind.Name.ToLowerInvariant() : "Beneath: nothing yet", under);
-            underTab.gameObject.SetActive(place.tree.Here);
-            soil.text = "Rich soil " + place.rich + " of " + Wood.Richest + ",  water " + place.water;
+            bool beneath = w.Can(Power.Beneath);
+            underTab.gameObject.SetActive(beneath && place.tree.Here);
+            if (land) { land.enabled = !beneath; land.text = Codex.Goal != null ? Codex.Goal.Land : Goal.All[0].Land; }
+            bool deep = w.Can(Power.Deep);
+            Quill.Snug(soil, w.Hungry && place.tree.Here ? "Rich " + place.rich + " of " + Wood.Richest + ",  feeds " + w.FedAt(at) + (Sheet.Tall ? "" : " leaves") : (deep ? "Rich " : "Rich soil ") + place.rich + " of " + Wood.Richest + ",  water " + place.water + (deep ? ",  deep " + w.S.deep : ""), Sheet.Tall ? 24 : 19);
+            covered.text = !w.Can(Power.Cover) ? "" : place.cover > 0 ? "covered for " + Scribe.Count(place.cover, "day") : "bare ground";
+            ShowSwitches(w);
             water.Show(place.water / (double)w.HoldOf(place));
-            fell.gameObject.SetActive(p.Here && p.age >= Kind.Young);
+            fell.gameObject.SetActive(p.Here && p.age >= Kind.Young && w.Can(Power.Company));
             fell.Set(sureToFell == at ? "Truly? Press again" : under ? "Cut it down" : "Fell this tree", true);
 
             if (Sheet.Tall) StripTall(p, place.open);
-            partRow.SetActive(p.Here && !(Sheet.Tall && reading));
+            bool crafts = crafting && p.Here && Crafty(w) && !(Sheet.Tall && reading);
+            partRow.SetActive(p.Here && !crafts && !(Sheet.Tall && reading));
+            craftRow.SetActive(crafts);
+            craftTab.gameObject.SetActive(p.Here && Crafty(w));
+            if (!Sheet.Tall)
+            {
+                craftTab.Choose(crafts ? "Its growth" : "Its crafts", crafts);
+                Quill.Place(words.rectTransform, 230, 6, craftTab.gameObject.activeSelf ? 478 : 598, 36);
+            }
             kindRow.SetActive(!p.Here && place.open);
             clear.gameObject.SetActive(!place.open);
             if (!place.open)
             {
                 title.text = "Wild Ground";
                 bool edge = w.AtEdge(at);
+                if (!w.Can(Power.Company))
+                {
+                    words.text = "One tree is enough to learn from, for now.";
+                    account.text = "Nobody has set a spade in it yet.";
+                    boons.text = "";
+                    clear.gameObject.SetActive(false);
+                    return;
+                }
                 words.text = edge ? Sheet.Tall ? "Clear it, and another tree can grow here. Tall trees beside it already use some of its light." : "Clear it, and another tree can grow here." : "The wood spreads from its edge. Clear the place beside it first.";
                 clear.gameObject.SetActive(edge);
                 clear.Set("Clear for " + w.OpenCost + " sugar", w.CanOpen(at));
@@ -282,58 +431,103 @@ namespace LiberSilvae
             if (!p.Here) { Sowing(w, under); return; }
 
             var d = under ? w.UnderDeeds[at] : w.TreeDeeds[at];
-            bool waits = w.Waits(at, under), full = p.Growths >= Wood.MostGrowths;
+            bool waits = w.Waits(at, under), rings = w.Found(Part.Trunk), reads = w.Can(Power.Lack);
             title.text = p.Kind.Name + ", " + Kind.Ages[p.age].ToLowerInvariant();
-            int next = p.age < Kind.Ancient ? Wood.AgeAt[p.age + 1] - p.Growths : under ? 0 : Mathf.Max(0, Wood.LateGift - p.Growths);
-            words.text = waits ? "It waits. When the tree above falls, it will take its place." : full ? "It has grown as great as it can."
-                : p.age < Kind.Ancient ? Scribe.Count(next, "growth") + " more to be " + Kind.Ages[p.age + 1].ToLowerInvariant()
-                : next > 0 ? Scribe.Count(next, "growth") + " more to another gift" : "Ancient, and still growing";
-            int[] have = { w.LeavesOf(p), w.BranchesOf(p), w.RootsOf(p), w.StoreOf(p) };
-            string[] does = { "catch {0} rays", "reach {0} rays", "draw {0} water", "stores {0} water" };
+            string missing = under || p.old || p.Rings == 0 ? null : Codex.Goal?.Misses?.Invoke(place);
+            words.text = missing != null ? Red(missing) : waits ? "It waits. When the tree above falls, it will take its place."
+                : !rings ? "" : p.age < Kind.Ancient ? "One more ring, and it is " + Kind.Ages[p.age + 1].ToLowerInvariant() + " and has a gift for thee"
+                : p.Rings < Wood.LastGift ? "One more ring brings another gift" : p.Rings < Wood.MostRings ? "Ancient, and still growing" : "Its trunk is as thick as it can be.";
+            int[] have = { w.LeavesOf(p), w.BranchesOf(p), w.RootsOf(p), w.PipeOf(p) };
+            string[] does = { "catch {0} rays", "reach {0} rays", "draw {0} water", Sheet.Tall ? "carries {0}" : "carries {0} water" };
             for (int i = 0; i < 4; i++)
             {
                 var part = (Part)i;
-                parts[i].Have.text = string.Format(does[i], have[i]);
-                bool lacks = d.Short == Short.Leaves && i == 0 || d.Short == Short.Branches && i == 1 || d.Short == Short.Roots && i == 2 || d.Short == Short.Water && i == 3;
-                parts[i].Short.text = lacks ? (d.Short == Short.Water ? "dry soil: store more" : "what it lacks most") : "";
-                parts[i].Grow.Set(waits || full ? "no room" : "+" + w.GainOf(p, part) + (Sheet.Tall ? "\nfor " : "  for ") + w.GrowCost(p, part), w.CanGrow(at, under, part));
+                var c = parts[i];
+                bool found = w.Found(part), cuts = i < 3 && w.Can(Power.Prune), room = w.HasRoom(at, under, part);
+                c.Look.enabled = c.Name.enabled = c.Have.enabled = c.Short.enabled = found;
+                c.Riddle.enabled = !found;
+                c.Grow.gameObject.SetActive(found);
+                c.Cut.gameObject.SetActive(found && cuts);
+                if (!found) continue;
+                c.Have.text = string.Format(does[i], have[i]);
+                bool lacks = reads && (d.Short == Short.Leaves && i == 0 || d.Short == Short.Branches && i == 1 || d.Short == Short.Roots && i == 2 || d.Short == Short.Trunk && i == 3);
+                c.Short.text = lacks ? "what it lacks most" : i == 3 && p.laid > 0 ? p.laid + (Sheet.Tall && p.laid > 99 ? " by cutting" : " paid by cutting") : "";
+                if (Sheet.Tall) PartTall(c, i, cuts);
+                else ((RectTransform)c.Grow.transform).sizeDelta = new Vector2(cuts ? 110 : 184, 40);
+                if (!Sheet.Tall) ((RectTransform)c.Grow.transform).anchoredPosition = new Vector2(10 + (cuts ? 55 : 92), -122);
+                c.Grow.Set(!room ? waits ? "no room" : "full grown" : (i == 3 ? "ring" : "+" + w.GainOf(p, part)) + (Sheet.Tall ? "\nfor " : "  for ") + w.GrowCost(p, part), w.CanGrow(at, under, part));
+                if (cuts) c.Cut.Set(p.parts[i] > 0 && w.Heals(p) ? "heals" : w.CanPrune(at, under, part) ? w.Lays ? "cut, lay" : (Sheet.Tall ? "cut, ring \u2013" : "cut \u2013") + w.PruneGain(p, part) : "cut", w.CanPrune(at, under, part));
             }
+            if (crafts) ShowCrafts(w, p, at, under);
             Account(w, p, d, at);
         }
 
         void Account(Wood w, Plant p, Deed d, int at)
         {
-            if (!w.InLeaf(p)) account.text = "Its branches are bare, and it sleeps.\nIt burns nothing until the leaves open.";
+            int leaves = w.LeavesOf(p), kept = Mathf.Min(p.store, leaves);
+            if (!w.InLeaf(p)) account.text = !w.Cold || !w.Can(Power.Store) || p.Kind.Nature == Nature.Golden ? "Its branches are bare, and it sleeps.\nIt burns nothing until the leaves open."
+                : "Its branches are bare, and it burns nothing.\nIn its store is enough for " + Red(kept + " of its " + leaves) + " leaves." + (kept < leaves ? " The others would open one a day." : " All of them will open at once.");
             else if (d.Leaves == 0) account.text = "Its first day.\n" + p.Kind.Words;
             else
             {
                 int works = Mathf.Min(d.Caught, d.Made), more = d.Made - works;
-                account.text = "Yesterday " + d.Light + " rays came. It caught " + Red(d.Caught.ToString()) + (Sheet.Tall ? " " : "\n") + "and drank " + d.Drank + " water.\n"
+                string lacks = !w.Can(Power.Lack) || d.Short == Short.Nothing ? "" : d.Short == Short.Light ? "It uses all the light it gets." : d.Short == Short.Food ? "The soil feeds only " + d.Fed + " of its " + leaves + " leaves."
+                    : d.Short == Short.Store ? "Only " + d.Leaves + " of its " + leaves + " leaves are open yet." : d.Short == Short.Frost ? "The ground is frozen, and no water comes up." : Wants[(int)d.Short] + ".";
+                account.text = "Yesterday " + d.Light + " rays came. It caught " + Red(d.Caught.ToString()) + (Sheet.Tall ? " " : "\n") + "and drank " + d.Drank + " water" + (d.Skin > 0 ? ", and lost " + d.Skin + " by its skin" : "") + ".\n"
                     + "Made " + Red(d.Made.ToString()) + " sugar" + (more > 0 ? ", " + more + " of it by good soil" + (Sheet.Tall ? " " : "\n") + "and good company" : "") + ".  Burnt " + d.Burnt + ".\n"
-                    + (d.Short == Short.Light ? Red("It uses all the light it gets.") : d.Short == Short.Nothing ? "" : Red(Wants[(int)d.Short] + "."));
+                    + (lacks == "" ? "" : Red(lacks));
             }
             var s = new StringBuilder();
             foreach (int b in p.boons) s.Append(s.Length > 0 ? ", " : "").Append(Boon.All[b].Name);
             boons.text = s.Length > 0 ? s.ToString() : p.Kind.Words;
+            // A tree with many gifts tells of them in smaller letters, below its account.
+            float down = Mathf.Max(Sheet.Tall ? 126 : 100, 14 + account.preferredHeight);
+            Quill.Place(boons.rectTransform, 16, down, Sheet.Tall ? Room - 32 : 316, (Sheet.Tall ? BelowH - 52 : 196) - down);
+            if (cutting >= 0) TellCut(w, p, (Part)cutting);
+        }
+
+        /// <summary>What a cut would do, while the pointer rests on its button.</summary>
+        void TellCut(Wood w, Plant p, Part part)
+        {
+            boons.text = "";
+            if (w.Raises(p, part) && !w.Heals(p) && p.parts[(int)part] > 0 && (w.Lays || p.Rings >= Wood.MostRings))
+            {
+                account.text = Red("Raise the crown") + "\nIt will reach " + w.PruneLoss(p, part) + " rays less, and " + Wood.RaiseLets + " more rays will come in below it." + (w.Lays ? " The boughs cover the ground." : "");
+                return;
+            }
+            if (w.Lays && !w.Heals(p) && p.parts[(int)part] > 0)
+            {
+                account.text = Red("Cut it back") + "\nWhat is cut off covers the ground here for " + Wood.CoverDays * w.PruneSize(p, part) + " more days. The sun takes nothing from covered ground.";
+                return;
+            }
+            if (w.Heals(p)) { account.text = Red("Cut it back") + "\nIt was cut in this season already. It can be cut again in " + NextSeason(w) + "."; return; }
+            if (p.Rings >= Wood.MostRings) { account.text = Red("Cut it back") + "\nIts trunk is as thick as it can be, and has no use for more."; return; }
+            if (p.parts[(int)part] == 0) { account.text = Red("Cut it back") + "\nThere is nothing here to cut yet."; return; }
+            int off = w.PruneLoss(p, part), pays = w.PruneGain(p, part), ring = w.GrowCost(p, Part.Trunk);
+            account.text = Red("Cut it back") + "\n" + (part == Part.Leaves ? "It will catch " + off + " rays less." : part == Part.Branches ? "It will reach " + off + " rays less." : "It will draw " + off + " water less.")
+                + (w.Raises(p, part) ? " The crown is raised: " + Wood.RaiseLets + " more rays come in below." : "") + " What is cut off feeds the trunk: the next ring will cost " + Red((ring - pays).ToString()) + " instead of " + ring + ".";
         }
 
         void Sowing(Wood w, bool under)
         {
             title.text = under ? "Sow Beneath" : "Sow Here";
             if (Sheet.Tall) { SowingTall(w, under); return; }
-            int n = 0;
+            int n = 0, all = 0;
+            for (int k = 0; k < kinds.Length; k++) if (Codex.Knows(k) && (under || !Kind.All[k].UnderOnly)) all++;
+            float step = Mathf.Min(92, 822f / Mathf.Max(1, all)); // the more kinds, the closer they stand
             for (int k = 0; k < kinds.Length; k++)
             {
-                bool fits = Codex.S.kinds[k] && (under || !Kind.All[k].UnderOnly);
+                bool fits = Codex.Knows(k) && (under || !Kind.All[k].UnderOnly);
                 kinds[k].Box.SetActive(fits);
                 if (!fits) continue;
-                Quill.Place((RectTransform)kinds[k].Box.transform, 14 + n++ * 92, 44, 90, 150);
+                Quill.Place((RectTransform)kinds[k].Box.transform, 12 + (n++ + 0.5f) * step - 45, 44, 90, 150);
+                kinds[k].Box.transform.localScale = Vector3.one * step / 92;
                 kinds[k].Picture.sprite = Quill.Art(TreeView.Portrait(k, Kind.Mature));
                 kinds[k].Name.text = Kind.All[k].Name;
                 int cost = w.SowCost(k);
                 kinds[k].Sow.Set(cost == 0 ? "free" : cost.ToString(), w.CanSow(k, Book.Chosen, under));
             }
-            words.text = n == 1 ? "More kinds will come with the wind." : under ? "In shade, choose what can live on little light." : "A different kind next door makes both grow better.";
+            words.text = SowingWords(n, under);
             int show = hovered >= 0 ? hovered : picked;
             if (show >= 0 && !kinds[show].Box.activeSelf) show = -1;
             account.text = show >= 0 ? Red(Kind.All[show].Name) + " (" + Kind.All[show].Latin + ")\n" + Kind.All[show].Words

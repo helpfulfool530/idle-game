@@ -1,14 +1,16 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace LiberSilvae
 {
-    /// <summary>The open book: the wood, the pages that last, the lessons, and what is laid over them.</summary>
+    /// <summary>The open book: the wood, the pages that last, the discoveries, the trial garden, and what is laid over them.</summary>
     public sealed class Book : MonoBehaviour
     {
-        public enum Ribbon { Wood, Pages, Lessons }
+        /// <summary>The pages that can be turned to. The trial garden has no ribbon of its own: a riddle leads there.</summary>
+        public enum Ribbon { Wood, Pages, Discoveries, Garden }
 
         static readonly Color[] RibbonColours = { new Color32(0x3A, 0x7A, 0x48, 255), new Color32(0x2F, 0x4E, 0x9E, 255), new Color32(0x8A, 0x34, 0x58, 255) };
 
@@ -20,14 +22,23 @@ namespace LiberSilvae
         public int Chosen { get; private set; } = 3;
         public bool ChosenUnder { get; private set; }
 
-        /// <summary>Which of the three shelves of the lasting pages is shown on an upright page.</summary>
+        public Lute Lute { get; private set; }
+
+        /// <summary>Which of the two shelves of the lasting pages is shown on an upright page.</summary>
         public int Shelf;
+
+        /// <summary>What is being tried in the garden, or null, and which remedies have failed already.</summary>
+        public Trial Trial { get; private set; }
+        public readonly HashSet<int> Failed = new HashSet<int>();
+        /// <summary>Where two ways are right: those that have been seen to help.</summary>
+        public readonly HashSet<int> Helped = new HashSet<int>();
 
         Ribbon turned;
         Page page;
         GladePage gladePage;
         PagesPage pagesPage;
-        LessonsPage lessonsPage;
+        DiscoveriesPage discoveriesPage;
+        TrialPage trialPage;
         Cards cards;
         GameObject overlay;
         RectTransform overlayLeaf, overlayFrame;
@@ -39,7 +50,7 @@ namespace LiberSilvae
         readonly RectTransform[] ribbons = new RectTransform[3];
         readonly Image[] ribbonImages = new Image[3];
         readonly PlateButton[] tabs = new PlateButton[3];
-        GameObject lessonNews, canvas;
+        GameObject riddleNews, canvas;
         float refreshIn, misfit;
 
         /// <summary>On an upright page the ribbons lie along the foot, from here down.</summary>
@@ -59,6 +70,8 @@ namespace LiberSilvae
             if (!FindAnyObjectByType<EventSystem>())
                 new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
 
+            Lute = gameObject.AddComponent<Lute>();
+            Lute.Muted = Game.Codex.S.mute;
             Sheet.Fit();
             Lay();
             Restart();
@@ -86,8 +99,9 @@ namespace LiberSilvae
 
             gladePage = new GladePage(this);
             pagesPage = new PagesPage(this);
-            lessonsPage = new LessonsPage(this);
-            foreach (var p in new Page[] { gladePage, pagesPage, lessonsPage }) p.Show(false);
+            discoveriesPage = new DiscoveriesPage(this);
+            trialPage = new TrialPage(this);
+            foreach (var p in new Page[] { gladePage, pagesPage, discoveriesPage, trialPage }) p.Show(false);
             BindRibbons();
             cards = new Cards(this);
             BindOverlay();
@@ -98,12 +112,12 @@ namespace LiberSilvae
         {
             bool said = overlay.activeSelf;
             var then = overlayThen;
-            int lesson = lessonsPage.Reading;
+            int read = discoveriesPage.Reading;
             Sheet.Fit();
             Lay();
             page = null;
             Turn(turned);
-            if (turned == Ribbon.Lessons && lesson >= 0) lessonsPage.Read(lesson);
+            if (turned == Ribbon.Discoveries && read >= 0) discoveriesPage.Read(read);
             if (said) Say(overlaySaid.heading, overlaySaid.words, overlaySaid.button, then, overlaySaid.art);
         }
 
@@ -114,27 +128,28 @@ namespace LiberSilvae
             ChosenUnder = false;
             if (Codex.Wood != null) { Turn(Ribbon.Wood); return; }
             Turn(Ribbon.Pages);
-            if (Codex.S.woods > 0) return;
+            if (Codex.S.woods > 0) { OpenChapter(); return; }
+            Codex.S.told = 1;
             Say("Here Beginneth the Book of the Forest",
-                "Thou hast one pine seed, one clear place in the wild, and eight years until the great storm.\n\nGrow a wood of many kinds that share the light, the water and the soil. "
-                + "What the storm fells turns to black earth, and from it the next wood grows greater.", "Sow the first seed", BeginWood, "sowing");
+                "Thou hast one pine seed, one clear place in the wild, and three years until the great storm.\n\nThe wood will set thee seven riddles in this first chapter. Find the answers in the trial garden, "
+                + "and each one gives thee a new power over thy trees.\n\n<size=22><color=#6B5236>The chapter takes about an hour. Nothing here asks for quick fingers, and the wood waits while the book is closed.</color></size>", "Sow the first seed", BeginWood, "sowing");
         }
 
         void BindRibbons()
         {
             if (Sheet.Tall)
             {
-                string[] names = { "The Wood", "The Book", "Lessons" };
+                string[] names = { "The Wood", "The Book", "Discoveries" };
                 for (int i = 0; i < 3; i++)
                 {
                     var target = (Ribbon)i;
                     tabs[i] = Quill.Button(Spread, 16 + i * 231, TabsY, 226, 74, 27, () => Turn(target));
                     tabs[i].Label.text = names[i];
                 }
-                lessonNews = Quill.Picture(tabs[2].transform, "mote", 184, 4, 34, 34).gameObject;
+                riddleNews = Quill.Picture(tabs[2].transform, "mote", 184, 4, 34, 34).gameObject;
                 return;
             }
-            string[] letters = { "W", "B", "L" };
+            string[] letters = { "W", "B", "D" };
             for (int i = 0; i < 3; i++)
             {
                 var target = (Ribbon)i;
@@ -144,7 +159,7 @@ namespace LiberSilvae
                 img.gameObject.AddComponent<Button>().onClick.AddListener(() => Turn(target));
                 Quill.Write(img.transform, Quill.Uncial, 28, Quill.Gold, TextAnchor.MiddleCenter, 0, -1, 56, 52, letters[i]);
             }
-            lessonNews = Quill.Picture(ribbons[2], "mote", 38, -8, 26, 26).gameObject;
+            riddleNews = Quill.Picture(ribbons[2], "mote", 38, -8, 26, 26).gameObject;
         }
 
         void BindOverlay()
@@ -184,17 +199,22 @@ namespace LiberSilvae
             if (has) overlayArt.sprite = sprite;
             if (Sheet.Tall) { SayTall(O, sprite); return; }
             bool wide = has && sprite.rect.width > sprite.rect.height;
-            float artW = wide ? 640 : 446, artH = has ? artW * sprite.rect.height / sprite.rect.width : 0;
-            float leafH = wide ? 400 : 500;
-            Quill.Place(overlayLeaf, O + (has && !wide ? 654 : 420), O + (wide ? 62 + artH + 16 : 200), 760, leafH);
+            // Beside a tall picture the leaf is as tall as its words, but not smaller than it looks well.
+            Quill.Place(overlayText.rectTransform, 60, 0, 640, 10);
+            Quill.Place(overlayTitle.rectTransform, 40, 0, 680, 10);
+            float more = overlayTitle.preferredHeight > 60 ? wide ? 36 : 12 : 0; // a title of two lines
+            float text = Mathf.Max(wide ? 230 : 260, overlayText.preferredHeight), leafH = wide ? 180 + more + text : 240 + more + text;
+            // Long words below a wide picture make the picture smaller.
+            float artW = wide ? Mathf.Min(640, (900 - 78 - 20 - leafH) * sprite.rect.width / sprite.rect.height) : 446, artH = has ? artW * sprite.rect.height / sprite.rect.width : 0;
+            Quill.Place(overlayLeaf, O + (has && !wide ? 654 : 420), O + (wide ? 62 + artH + 16 : 450 - leafH / 2), 760, leafH);
             if (has)
             {
                 Quill.Place(overlayFrame, O + (wide ? 800 - artW / 2 - 10 : 176), O + (wide ? 46 : 200 + 250 - artH / 2 - 10), artW + 20, artH + 20);
                 Quill.Place(overlayArt.rectTransform, 10, 10, artW, artH);
             }
-            Quill.Place(overlayTitle.rectTransform, 40, wide ? 22 : 34, 680, wide ? 54 : 100);
-            Quill.Place(overlayText.rectTransform, 60, wide ? 78 : 130, 640, wide ? 230 : 260);
-            Quill.Place((RectTransform)overlayButton.transform, 230, wide ? 316 : 404, 300, 60);
+            Quill.Place(overlayTitle.rectTransform, 40, wide ? 22 : 34, 680, wide ? 54 + more : 100);
+            Quill.Place(overlayText.rectTransform, 60, (wide ? 78 : 130) + more, 640, text);
+            Quill.Place((RectTransform)overlayButton.transform, 230, (wide ? 96 : 144) + more + text, 300, 60);
         }
 
         /// <summary>On an upright page the picture is always above, and the leaf is as tall as its words.</summary>
@@ -228,16 +248,48 @@ namespace LiberSilvae
 
         public void Turn(Ribbon to)
         {
+            if (turned == Ribbon.Garden && trialPage.Solved) // the answer goes along, whichever way the garden is left
+            {
+                gladePage.Tell(Trial.Of.Opens);
+                Trial = null;
+            }
+            if (to == Ribbon.Garden && Codex.Riddle != null && Trial?.Of != Codex.Riddle)
+            {
+                Trial = new Trial(Codex.Riddle, ForestGame.FreshSeed);
+                Failed.Clear();
+                Helped.Clear();
+            }
+            if (to == Ribbon.Garden && Trial == null) to = Ribbon.Wood;
             if (to == Ribbon.Wood && Codex.Wood == null) to = Ribbon.Pages;
+            if (page != null && to != turned) Lute.Leaf();
             turned = to;
             page?.Show(false);
-            page = to == Ribbon.Pages ? pagesPage : to == Ribbon.Lessons ? (Page)lessonsPage : gladePage;
+            page = to == Ribbon.Pages ? pagesPage : to == Ribbon.Discoveries ? discoveriesPage : to == Ribbon.Garden ? (Page)trialPage : gladePage;
             Game.Reading = to != Ribbon.Wood; // no one should lose a day to reading
             page.Show(true);
-            if (to == Ribbon.Lessons) lessonsPage.Shut();
-            if (to == Ribbon.Lessons && Newest >= 0) lessonsPage.Read(Newest);
+            if (to == Ribbon.Discoveries)
+            {
+                discoveriesPage.Shut();
+                if (!Sheet.Tall && Codex.S.found > 0) discoveriesPage.Read(Codex.S.found - 1);
+            }
             page.Opened();
             Refresh();
+        }
+
+        /// <summary>The scene of the riddle once more, now that all is well in it.</summary>
+        public void ShowHealed()
+        {
+            var d = Trial.Of;
+            string art = "scene_" + d.Art + "_after";
+            string way = d.Right > 1 ? " " + d.Remedies[Trial.Tried].Way : "";
+            Say(d.Healed, d.Reason + "\n\n<color=#9C2620>" + d.Opens + way + "</color>", "Take it to the wood", () => LeaveGarden(false), Quill.Has(art) ? art : "lesson_" + d.Art);
+        }
+
+        /// <summary>A riddle has been answered: back to the wood with the new power, or to its page in the book.</summary>
+        public void LeaveGarden(bool read)
+        {
+            Turn(read ? Ribbon.Discoveries : Ribbon.Wood);
+            if (read) discoveriesPage.Read(Codex.S.found - 1);
         }
 
         public void Choose(int place, bool under)
@@ -255,7 +307,7 @@ namespace LiberSilvae
         {
             var w = Codex.Wood;
             if (w == null) return;
-            if (!w.S.places[place].open && w.Open(place)) Game.Save();
+            if (!w.S.places[place].open && w.Open(place)) { Lute.Thud(); Game.Save(); }
             Choose(place, false);
         }
 
@@ -266,15 +318,30 @@ namespace LiberSilvae
             Refresh();
         }
 
+        /// <summary>The days have hurried by, and now there is something to do.</summary>
+        public void Roused()
+        {
+            if (!Waiting && !Codex.Wood.S.over) Lute.Ready();
+            Refresh();
+        }
+
+        public void Hush()
+        {
+            Lute.Muted = Codex.S.mute = !Codex.S.mute;
+            Lute.Pluck(7);
+            Game.Save();
+            Refresh();
+        }
+
         void Refresh()
         {
             refreshIn = 0.1f;
             page.Refresh();
             cards.Look();
-            lessonNews.SetActive(Newest >= 0);
+            riddleNews.SetActive(Codex.Riddle != null && turned != Ribbon.Garden);
             for (int i = 0; i < 3; i++)
             {
-                bool chosen = i == (int)turned;
+                bool chosen = i == Mathf.Min((int)turned, (int)Ribbon.Discoveries);
                 if (Sheet.Tall)
                 {
                     tabs[i].gameObject.SetActive(i != 0 || Codex.Wood != null);
@@ -297,18 +364,6 @@ namespace LiberSilvae
             cards.Frame(dt);
         }
 
-        // ---------- lessons ----------
-
-        /// <summary>The first lesson that is open but not yet read, or -1.</summary>
-        public int Newest
-        {
-            get
-            {
-                for (int i = 0; i < Lesson.All.Count; i++) if (Codex.S.lessons[i] && !Codex.S.read[i]) return i;
-                return -1;
-            }
-        }
-
         // ---------- the days, and the storm ----------
 
         public void BeginWood()
@@ -317,46 +372,101 @@ namespace LiberSilvae
             Codex.Wood.S.sugar += Game.Gift;
             if (Game.Pace == 0) Game.Pace = 1;
             Chosen = 3;
+            while (Chosen > 0 && Codex.Wood.S.places[Chosen].tree.old) Chosen--; // where an old tree stands, the first seed goes beside it
             ChosenUnder = false;
             Game.Save();
             Turn(Ribbon.Wood);
+            if (Codex.S.standing >= Goal.PerChapter) gladePage.TellGoal(); // the first grounds ask for no more than a few rings
         }
 
         public void DayDone()
         {
             var w = Codex.Wood;
             gladePage.DayDone(w);
-            int came = Codex.Arrive();
-            if (came >= 0) gladePage.Tell(Kind.All[came].Arrival);
-            if (w.Limb >= 0) gladePage.Tell("A gale has broken a great limb from the " + w.S.places[w.Limb].tree.Kind.Name.ToLowerInvariant() + ". Left to lie, it feeds the soil.");
-            if (w.Year >= 5 && w.DayOfYear == 1 && w.S.places.FindAll(p => p.logs > 0).Count == 1 && w.S.places.Exists(p => p.tree.Here && p.logs == 0))
-                gladePage.Tell("An old wood has fallen trees in it. Fell one, and it feeds whatever grows there next.");
-            Codex.Meet();
+            if (w.DayOfSeason == 0) Lute.Season((int)w.Season);
+            if (w.Limb >= 0)
+            {
+                Lute.Gale();
+                string tree = w.S.places[w.Limb].tree.Kind.Name.ToLowerInvariant();
+                gladePage.Tell(w.Site == Site.Windy ? "The autumn gale has broken branches and leaves from the great " + tree + "." : "A gale has broken a great limb from the " + tree + ". Left to lie, it feeds the soil.");
+            }
+            Weather(w);
+            if (Codex.Meet())
+            {
+                Game.Save();
+                var d = Codex.Riddle;
+                string art = "scene_" + d.Art;
+                Lute.Riddle();
+                Say(d.Scene, d.Story, "To the trial garden", () => Turn(Ribbon.Garden), Quill.Has(art) ? art : "riddle");
+            }
             Refresh();
-            if (w.OldGrowth && !Codex.S.finished) TheEnd();
         }
 
-        /// <summary>The wood falls, and is counted.</summary>
+        /// <summary>What wind, frost and snow have done in the night, told in the morning.</summary>
+        void Weather(Wood w)
+        {
+            bool spring = (w.S.day - 1) % Wood.YearDays < Wood.SeasonDays;
+            if (w.Froze)
+            {
+                Lute.Gale();
+                gladePage.Tell(!spring ? "Frost came in the night, and leaves hang black. Nothing in them could be saved, and their trees have lost a growth of leaves."
+                    : w.Buds == 0 ? "A late frost took the young leaves. In two days the spare buds will open." : "A late frost took the young leaves. New ones will not come before the summer.");
+            }
+            else if (w.Kept) gladePage.Tell("There was frost in the night. The straw kept it away from the trees, once in this year.");
+            else if (w.Snapped) { Lute.Snip(); gladePage.Tell("Wet snow has broken boughs of every tree that keeps its needles. Only from a spruce it slides off."); }
+            else if (w.Browned) gladePage.Tell("Over the frozen ground the needles dried out. Every tree that kept them without a coat of wax has lost a growth.");
+            else if (w.Blown) gladePage.Tell("The spring wind has blown rich soil away from every place that nothing covered.");
+            else if (w.Site == Site.Raked && w.Season == Season.Winter && w.DayOfSeason == 0 && w.Year < 2) gladePage.Tell("The men came with their rakes, and carried every fallen leaf down to the village.");
+        }
+
+        /// <summary>The storm: the wood falls, or stands for good, and is counted.</summary>
         public void StormComes()
         {
             var w = Codex.Wood;
             if (w == null) return;
-            int years = w.Year, ancient = 0, trees = w.Count, made = w.S.made, best = Codex.S.bestEarth, marks = w.MarksMet;
-            foreach (var p in w.S.places) ancient += (p.tree.Here && p.tree.age == Kind.Ancient ? 1 : 0) + (p.under.Here && p.under.age == Kind.Ancient ? 1 : 0);
-            int earth = Codex.Fall();
+            var ground = Codex.Goal;
+            var (have, want) = Codex.Progress;
+            bool stands = Codex.WillStand;
+            int best = Codex.S.bestEarth, earth = Codex.Fall();
             Game.Save();
             Turn(Ribbon.Pages);
-            string words = $"In {Scribe.Count(years, "year")} thy wood made {Scribe.Number(made)} sugar. {Scribe.Count(trees, "tree")} stood in it, {ancient} of them ancient, and it had {marks} of the 5 marks of old growth.\n"
-                + $"It leaves <size=34><color=#9C2620>{earth} black earth</color></size>.\n" + (Codex.S.woods > 1 && earth > best ? "No wood before it has left so much." : "Write with it, and the next wood will grow greater.");
-            Say("The Great Storm", words, "Open the book", null, "storm");
+            if (stands) Lute.Stands(); else Lute.Storm();
+            string left = $"It leaves <size=34><color=#9C2620>{earth} black earth</color></size>.\n";
+            if (stands)
+            {
+                Say("Thy Wood Stands", ground.Story + "\n\n" + $"<size=23>{ground.Name} now sends {Codex.StandingGives} black earth after every storm.</size>\n" + left,
+                    "Open the book", Codex.S.standing % Goal.PerChapter == 0 ? EndChapter : (Action)null, Quill.Has("stands") ? "stands" : "storm");
+                return;
+            }
+            string years = Scribe.Count(w.S.day / Wood.YearDays, "year"), made = Scribe.Number(w.S.made);
+            string next = Codex.S.woods > 1 && earth > best ? "No wood before it has left so much." : "Write with it, and the next wood will grow greater.";
+            if (ground != null && Codex.S.standing >= Goal.PerChapter && Codex.S.tries <= Codex.MostFallen)
+                next = $"What has fallen feeds the next wood here: it begins with {Codex.FallenGives * Codex.S.tries} more sugar, on richer soil.";
+            Say("The Great Storm", $"The wood has fallen. In {years} it made {made} sugar" + (ground == null ? ".\n" : $" and grew {have} of the {want} rings it needed to stand.\n") + left + next, "Open the book",
+                () => OpenChapter(), "storm");
         }
 
-        void TheEnd()
+        /// <summary>The third wood of a chapter stands.</summary>
+        void EndChapter()
         {
+            int ended = Codex.S.standing / Goal.PerChapter - 1;
+            var chapter = Chapter.All[ended];
+            bool last = Codex.Goal == null;
             Codex.S.finished = true;
             Game.Save();
-            Say("Explicit Liber Silvae", $"Here endeth the Book of the Forest.\n\nFrom one pine seed thou hast raised an old growth forest, in {Scribe.Count(Codex.S.woods + 1, "wood")} "
-                + $"and {Scribe.Duration(Codex.S.played)}.\n\nThe forest may grow on as long as thou wilt.", "Amen", null, "ending");
+            Say("Here Endeth " + chapter.Heading, chapter.Ends + $"\n\n<size=23>{Scribe.Count(Codex.S.woods, "wood")} grown in all, in {Scribe.Duration(Codex.S.played)}."
+                + (last ? " The chapters to come are not yet written. But if thou wilt, thy wood may grow on." : "") + "</size>", last ? "Amen" : "Turn the page", last ? null : (Action)OpenChapter, "ending");
+        }
+
+        /// <summary>Tells how a chapter opens, once, before the first of its woods is sown.</summary>
+        void OpenChapter()
+        {
+            int now = Codex.Chapter;
+            if (Codex.S.told > now) return;
+            Codex.S.told = now + 1;
+            Game.Save();
+            var chapter = Chapter.All[now];
+            if (chapter.Opens != null) Say($"<size={(Sheet.Tall ? 32 : 28)}>{chapter.Heading}</size>\n{chapter.Name}", chapter.Opens, "To new ground", null, Quill.Has(chapter.Art) ? chapter.Art : "sowing");
         }
     }
 }

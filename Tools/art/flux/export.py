@@ -22,6 +22,8 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")
 ART = "Assets/Resources/Art/"
 CREATURES = {"owl", "hare", "squirrel", "fox", "deer", "knight"}
 EDGE = 0.022       # the thin gold line FLUX paints round most pictures
+FRAMED = {"lesson_nurse", "lesson_siege", "scene_gap", "scene_nurse", "scene_purse", "scene_threads", "scene_raise", "scene_siege", "scene_storeys2", "scene_sunshade", "wood_hollow", "wood_rock"}
+# These were painted with a dark frame a little further in, so more is trimmed, from both pictures of a scene alike.
 LAND_FOOT = 0.02   # how much of a land's empty meadow is cut away below; the game's own earth hides most of the rest
 CLEAR, SOLID, OWN = 10, 26, 7  # how far a colour lies from a tree's ground: still ground; all tree; not a mix of the two
 TREE_TALL = {"mature": 1000, "ancient": 1000, "young": 800}  # pixels; saplings and sprouts are 600
@@ -192,6 +194,18 @@ def darker_needles(lifted):
     return Image.fromarray((np.dstack([rgb, px[..., 3]]) * 255).round().astype(np.uint8), "RGBA")
 
 
+def greener_needles(lifted):
+    """The juniper's needles are painted a greyish green that turns to grey in 256 colours. They become a clear blue green; bark and berries stay."""
+    px = np.asarray(lifted).astype(np.float32) / 255
+    lab = cv2.cvtColor(px[..., :3], cv2.COLOR_RGB2LAB)
+    needle = np.clip((5 - lab[..., 1]) / 5, 0, 1) * np.clip((lab[..., 2] + 7) / 6, 0, 1) * np.clip((lab[..., 0] - 14) / 14, 0, 1)
+    lab[..., 0] *= 1 - 0.08 * needle
+    lab[..., 1] -= 13 * needle
+    lab[..., 2] += 3 * needle
+    rgb = np.clip(cv2.cvtColor(lab, cv2.COLOR_LAB2RGB), 0, 1)
+    return Image.fromarray((np.dstack([rgb, px[..., 3]]) * 255).round().astype(np.uint8), "RGBA")
+
+
 def no_pink_foot(lifted):
     """The seedling of a pine was painted with a pink foot, which would stand in the grass like a toe: the stem ends above it."""
     px = np.array(lifted)
@@ -203,22 +217,55 @@ def no_pink_foot(lifted):
     return Image.fromarray(px, "RGBA")
 
 
-def cut_sky(im, snow=False):
-    """The earth picture without the sky above it, so that its grass or snow stands before whatever is behind. The soil begins EARTH_LINE rows down."""
+def cut_rim(im, line, rows=None):
+    """The earth picture without its sky, for the sand and the mountain. rows: where the ink line over the snow runs, which is followed from side to side;
+    all above it goes. Without rows (summer), only loose flecks that hang in the sky are taken away."""
+    if rows:
+        rgb = np.asarray(im.convert("RGB")).astype(np.float32) / 255
+        light = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)[rows[0]:rows[1], :, 0]
+        cost, back = light[:, 0].copy(), []
+        for x in range(1, light.shape[1]):  # the darkest way from left to right that climbs or falls one row at a time
+            near = np.stack([np.r_[np.inf, cost[:-1]] + 1, cost, np.r_[cost[1:], np.inf] + 1])
+            best = near.argmin(0)
+            back.append(best - 1)
+            cost = near.min(0) + light[:, x]
+        way = [int(cost.argmin())]
+        for step in reversed(back):
+            way.append(way[-1] + int(step[way[-1]]))
+        rim = cv2.GaussianBlur(np.float32(way[::-1])[None], (0, 0), 1.5)[0] + rows[0]
+        alpha = np.clip(np.arange(rgb.shape[0])[:, None] - rim[None] + 1.5, 0, 1)
+        out = Image.fromarray((np.dstack([rgb, alpha]) * 255).round().astype(np.uint8), "RGBA")
+        return out.crop((0, line - EARTH_LINE, im.width, line - EARTH_LINE + EARTH_TALL))
+    px = np.array(cut_sky(im, line=line))
+    _, parts, stats, _ = cv2.connectedComponentsWithStats((px[..., 3] > 0).astype(np.uint8), connectivity=8)
+    px[parts != 1 + stats[1:, cv2.CC_STAT_AREA].argmax()] = 0
+    return Image.fromarray(px, "RGBA")
+
+
+def cut_sky(im, snow=False, deep=False, line=None, edge=None):
+    """The earth picture without the sky above it, so that its grass or snow stands before whatever is behind. The soil begins EARTH_LINE rows down.
+    deep: the sky comes down further, so all that is sky must join the top, and nothing may hang in it.
+    line: the row where the soil begins, for soils too pale or too black to be found. edge: how yellow the sky may be."""
     rgb = np.asarray(im.convert("RGB")).astype(np.float32) / 255
     h, w = rgb.shape[:2]
     lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)
     blue = cv2.GaussianBlur(lab[..., 2], (0, 0), 0.7)
-    edge = -3 if snow else 8  # snow is as pale as the sky, but not as blue
+    edge = -3 if snow else edge or 8  # snow is as pale as the sky, but not as blue
     sky = (blue < edge) & (lab[..., 0] > 58)
-    sky[h // (5 if snow else 4):] = False
+    sky[h // (3 if deep else 5 if snow else 4):] = False
     sky[:4] = True
-    if snow:  # all that lies above the snow, clouds and dots as well
+    if snow and not deep:  # all that lies above the snow, clouds and dots as well
         white = cv2.erode(((lab[..., 0] > 88) & ~sky).astype(np.uint8), np.ones((5, 25), np.uint8)) > 0
         for x in range(w):
             rows = np.flatnonzero(white[:, max(0, x - 12):x + 13].any(1))
             if len(rows):
                 sky[:max(rows[0] - 9, 0), x] = True
+    if deep:
+        _, parts = cv2.connectedComponents(sky.astype(np.uint8), connectivity=4)
+        _, parts, stats, _ = cv2.connectedComponentsWithStats((parts != parts[0, 0]).astype(np.uint8), connectivity=4)
+        sky = parts != 1 + stats[1:, cv2.CC_STAT_AREA].argmax()
+        if snow:  # a dot that touches the snow is no part of it
+            sky |= cv2.morphologyEx((~sky).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 19), np.uint8)) == 0
     core = cv2.erode(sky.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
     away = cv2.dilate(sky.astype(np.uint8), np.ones((3, 3), np.uint8)) == 0
     # Between sky and paint lies an edge: it takes the colour of the nearest paint.
@@ -228,9 +275,13 @@ def cut_sky(im, snow=False):
     paint = np.where(away[..., None], rgb, paint[near])
     alpha = np.where(away, 1, np.where(core, 0, np.clip((blue - edge + 6) / 6, 0, 1))).astype(np.float32)
     out = Image.fromarray((np.dstack([paint, alpha]) * 255).round().astype(np.uint8), "RGBA")
+    if line:
+        return out.crop((0, line - EARTH_LINE, w, line - EARTH_LINE + EARTH_TALL))
     soil = (rgb[..., 0] < 0.47) & (rgb[..., 0] > rgb[..., 1] + 0.06) & away
     soil[:40] = False
     line = int(np.median(soil.argmax(0)))  # summer and winter have their soil in the same row
+    if deep:  # pale brown earth: the first row that is brown for the most part
+        line = int((np.median(rgb[..., 0] - rgb[..., 1], 1) > 0.08).argmax())
     return out.crop((0, line - EARTH_LINE, w, line - EARTH_LINE + EARTH_TALL))
 
 
@@ -306,30 +357,53 @@ def game_files(home, name, file, bare):
         both = [lift(load(f)) for f in (file, bare) if f]
         if rest in ("pine_sapling", "pine_young"):
             both = [darker_needles(both[0])]
+        if rest.startswith("juniper"):
+            both = [greener_needles(both[0])]
+        if rest.startswith("larch"):  # the soft needles of summer are painted too olive for a fresh green; the bare tree stays as it is
+            both[0] = greener_needles(both[0])
         if rest == "sprout_needle":
             both = [no_pink_foot(both[0])]
         box = frame(both)
         out = [fit(lifted, box, tall=GAME_TALL.get(rest.split("_")[-1], 200)) for lifted in both]
         return [done(im, small(im), end) for im, end in zip(out, ("", "_bare"))]
     if kind == "thing":
-        lifted = lift(load(file), loose=rest == "bees")
+        lifted = lift(load(file), loose=rest in ("bees", "cover"))
         if rest.startswith("roots"):
             im = fit(lifted, frame([lifted], "top"), wide=640 if rest.endswith(("mature", "ancient")) else 420)
         else:
             box = frame([lifted], None)
-            im = fit(lifted, box, **{"wide" if box[2] - box[0] >= box[3] - box[1] else "tall": 360})
+            im = fit(lifted, box, **{"wide" if box[2] - box[0] >= box[3] - box[1] else "tall": {"cover": 1200, "needles": 1200, "taproot": 900}.get(rest, 360)})
         return [done(im, small(im))]
+    if kind == "icon":
+        lifted = lift(load(file), loose=True)
+        box = frame([lifted], None)
+        im = fit(lifted, box, **{"wide" if box[2] - box[0] >= box[3] - box[1] else "tall": 124})
+        square = Image.new("RGBA", (128, 128))
+        square.paste(im, ((128 - im.width) // 2, (128 - im.height) // 2))
+        return [done(square, small(square))]
     if kind == "earth":
-        im = cut_sky(load(file).resize((1536, 512), Image.LANCZOS), rest == "winter")
+        # The dry hill's soil is pale and the dark valley's black; both begin a quarter down. The valley's sky is cream at its foot.
+        line, edge = (128, 16 if rest.startswith("valley") else None) if rest.startswith(("hill", "valley")) else (None, None)
+        if rest.startswith(("sand", "frost")):
+            im = cut_rim(load(file).resize((1536, 512), Image.LANCZOS), 128, (60, 100) if rest.endswith("winter") else None)
+            return [done(im, small(im))]
+        im = cut_sky(load(file).resize((1536, 512), Image.LANCZOS), rest.endswith("winter"), rest.startswith("stony"), line, edge)
         return [done(im, small(im))]
+    edge = 0.042 if name.removesuffix("_after") in FRAMED else 0.028
     if kind == "glade":
         im = load(file).resize((1536, 640), Image.LANCZOS)
     elif kind == "card":
-        im = picture(load(file), (480, 590), edge=0.028, width=480)
-    elif kind == "lesson":
-        im = picture(load(file), (612, 668), edge=0.028)
+        im = picture(load(file), (480, 590), edge=edge, width=480)
+    elif kind == "lesson" or kind == "riddle":
+        im = picture(load(file), (612, 668), edge=edge)
+    elif kind == "scene":
+        im = picture(load(file), (800, 876), edge=edge, width=800)
+    elif kind == "wood":
+        im = picture(load(file), (640, 400), edge=edge, width=640)
+    elif kind == "map":  # the bare drawing must lie exactly on the coloured one, so neither is trimmed
+        im = load(file)
     else:
-        im = picture(load(file), (1344, 768), edge=0.028)
+        im = picture(load(file), (1344, 768), edge=edge)
     return [done(im, flat(im, 82))]
 
 
@@ -357,7 +431,7 @@ def main():
     home = os.path.expanduser(folders[0] if folders else "~/AI/workflows/liber_silvae")
     total = count = 0
     if "--game" in sys.argv:
-        new = re.compile("(tree|winter(?!_v)|thing|card|glade|earth)_|lesson_(storeys|gap|nitrogen|threads|deadwood)_|storm|black_earth")
+        new = re.compile("(tree|winter(?!_v)|thing|card|glade|earth)_|lesson_(storeys2?|gap|nitrogen|threads|deadwood|cover|deep|siege|wax|nurse|sunshade|lean|raise|race|food|aspen|mull|purse|store|spruce|signs|buds)_|storm|black_earth|riddle|stands|wood_|scene_|map_|icon_(air|shelter|food|frost)_")
         rows = [r for r in csv.DictReader(open(os.path.join(home, "picks.csv"), encoding="utf-8")) if r["status"].strip() == "picked" and new.match(r["name"])]
         only = [a[7:] for a in sys.argv if a.startswith("--only=")]
         return game(home, {re.sub(r"_v\d+$", "", r["name"]): r["file"] for r in rows if not only or re.match(only[0], r["name"])})
