@@ -53,7 +53,7 @@ namespace Fishing.View
         /// <summary>A fish is in the net: the others hear of it, and the board at the lodge.</summary>
         public void Landed(Catch c) { if (party == null || party.Now != Party.State.Open) return; party.Caught(c.Species, c.Weight); party.Say($"landed {(c.Called != null ? c.Called + ", " : "")}a {c.Species.Name.ToLowerInvariant()}, {Units.Weight(c.Weight)}{(helper != null ? $", with {helper} at the net" : "")}"); helper = null; }
         /// <summary>Gives fish from the keepnet to the common order, the small ones first, until it is filled. Returns how many.</summary>
-        public int Give(Save s) { int n = 0; float left = Board == null || Board.Full ? 0 : Board.Wanted - Board.Given; foreach (var c in s.Net.Where(c => Board != null && Board.Takes(c.Kind)).OrderBy(c => c.Weight).ToList()) { if (left <= 0.0005f) break; s.Net.Remove(c); party.Give(c.Species, c.Weight); left -= c.Weight; n++; } return n; }
+        public int Give(Save s) { int n = 0; float left = Board == null || Board.Full ? 0 : Board.Wanted - Board.Given; foreach (var c in s.Net.Where(c => Board != null && Board.Takes(c.Kind)).OrderBy(c => c.Weight).ToList()) { if (left <= 0.0005f) break; s.Net.Remove(c); party.Give(c.Species, c.Weight); left -= c.Weight; n++; } if (n > 0) s.Delivered++; return n; }
 
         string helper;
         /// <summary>A friend beside whose fish this angler stands with a net.</summary>

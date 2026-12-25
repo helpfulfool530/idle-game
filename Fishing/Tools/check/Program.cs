@@ -14,7 +14,9 @@ using Fishing.Core;
 ///   dotnet run --project Tools/check -c Release scale      only the checks of large fish, tackle and places
 ///   dotnet run --project Tools/check -c Release lives      only the checks of old and marked fish, of lost ones and of the first lesson
 ///   dotnet run --project Tools/check -c Release ways       only spinning and bottom fishing
+///   dotnet run --project Tools/check -c Release lodge      only the standing at the lodge, its orders, and what the days bring to eat
 ///   dotnet run --project Tools/check -c Release days 6     an ordinary player's first days, with money and wear
+///   dotnet run --project Tools/check -c Release career 20  how money, tackle, kinds and old fish come to a new angler over so many hours of play
 /// </summary>
 static partial class Program
 {
@@ -22,6 +24,9 @@ static partial class Program
     static void Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) bad++; }
 
     sealed class Tally { public int Bites, Strikes, Hooked, Landed, Broke, Threw, Tore; public float Kg, Money, Seconds, FightSeconds, FirstTouch; public int Casts, Turned, Weed; public readonly Dictionary<string, int> By = new Dictionary<string, int>(); public readonly List<Catch> Fish = new List<Catch>(); public Dictionary<string, int> Parts = new Dictionary<string, int>(); }
+
+    /// <summary>Is told of each fish in the net while it is still in the hand. One for each simulated angler.</summary>
+    [ThreadStatic] static Action<Trip> Netted;
 
     /// <summary>An angler with ordinary reactions who stands on the shore and fishes one place for some real seconds.</summary>
     static Tally Go(Trip t, Vector2 spot, float seconds, float brake, float reaction, Rand r, bool feed = false, bool fill = false)
@@ -72,7 +77,7 @@ static partial class Program
                 if (n.What == What.Landed)
                 {
                     tally.Landed++; tally.Kg += t.InHand.Weight; tally.Money += t.InHand.Price; tally.Fish.Add(t.InHand);
-                    tally.By.TryGetValue(t.InHand.Kind, out int k); tally.By[t.InHand.Kind] = k + 1; t.BackIn(); pause = 9;
+                    tally.By.TryGetValue(t.InHand.Kind, out int k); tally.By[t.InHand.Kind] = k + 1; Netted?.Invoke(t); t.BackIn(); pause = 9;
                 }
             }
             if (t.Rod.Broken) { t.Rod.Broken = false; }
@@ -185,6 +190,8 @@ static partial class Program
         if (mode == "lives") { Olds(); Lives(); Losses(); Taught(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "tarn") { Wide = a.Length > 1; Tarn(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "ways") { Ways(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
+        if (mode == "lodge") { Lodge(a.Length > 1 ? a[1] : ""); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
+        if (mode == "career") { Careers(a.Length > 1 ? int.Parse(a[1]) : 20, a.Length > 2 ? int.Parse(a[2]) : 6); return 0; }
         if (mode == "days") { Days(a.Length > 1 ? int.Parse(a[1]) : 6); return 0; }
 
         // The lake.

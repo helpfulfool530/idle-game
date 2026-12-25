@@ -59,7 +59,7 @@ namespace Fishing.Core
         public Species Species => Fishing.Core.Species.Find(Kind);
         /// <summary>0 young, 1 good, 2 fine, 3 trophy.</summary>
         public int Class { get { var s = Species; return Weight >= s.Trophy ? 3 : Weight >= (s.Usual + s.Trophy) / 2 ? 2 : Weight >= s.Usual * 0.6f ? 1 : 0; } }
-        public float Price { get { var s = Species; return s.Price * Weight * new[] { 0.5f, 1, 1.35f, 2.2f }[Class]; } }
+        public float Price { get { var s = Species; return s.Price * Weight * new[] { 0.45f, 1, 1.5f, 3 }[Class]; } }
         public static readonly string[] Classes = { "Young", "Good", "Fine", "Trophy" };
     }
 
@@ -309,7 +309,7 @@ namespace Fishing.Core
             // A large mouth is not opened for a crumb.
             float worth = kg < k.Trophy * 0.9f ? 1 : 0.12f + 0.88f * M.Smooth(0.08f, 0.2f, size / mouth);
             // Every old fish has one food that it cannot leave alone, and looks twice at everything else.
-            float likes = of != null && of.Old ? ((int)of.Loves == offer ? 1 : 0.35f * k.Likes[offer]) : k.Likes[offer];
+            float likes = of != null && of.Old ? ((int)of.Loves == offer ? 1 : 0.35f * k.Likes[offer]) : Shoals.Taste(k, offer, Hours);
             return likes * fits * worth * (1 - 0.85f * seen);
         }
 
@@ -324,6 +324,13 @@ namespace Fishing.Core
             if (best == null) return; float a = r.Range(0, 6.283f); Visitors.Add(new Visitor { Kind = best.Kind, From = best, Index = which, Weight = best.Fish[which], At = Hook + new Vector3((float)Math.Cos(a), 0, (float)Math.Sin(a)) * 2.4f, Now = Visitor.Step.Coming, Left = 20, Side = a });
         }
 
+        /// <summary>Which fish of a shoal comes for the bait. What looks like the food of the hour is not left to the small ones: the largest of a few takes it.</summary>
+        int OneOf(Shoal s)
+        {
+            int i = r.Pick(s.Fish.Count); var now = s.Old ? null : Shoals.Now(Hours); if (now == null || Array.IndexOf(now.Like, (Bait)Offer) < 0 || !now.Feeds(s.Kind)) return i;
+            for (int more = 0; more < 3; more++) { int o = r.Pick(s.Fish.Count); if (s.Fish[o] > s.Fish[i]) i = o; } return i;
+        }
+
         void Invite(float dt, in Weather w, float bed)
         {
             if (Teach) { Pupil(); return; }
@@ -335,7 +342,7 @@ namespace Fishing.Core
             {
                 float far = Vector2.Distance(s.At, here);
                 if (far > 20 || s.Fish.Count == 0) continue;
-                int i = r.Pick(s.Fish.Count);
+                int i = OneOf(s);
                 // One that was let go before knows no fear of hooks yet, and is met again more often than chance would have it.
                 if (Shoals.Marked.Count > 0 && r.Next() < 0.3f) { int m = s.Fish.FindIndex(Shoals.Marked.Contains); if (m >= 0) i = m; }
                 float rate = 0.15f * (float)Math.Pow(s.Fish.Count, 0.55) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 6) * Finds(s) * Tempts(s.Kind, s.Fish[i], s) * (1 + 1.5f * feed);
@@ -526,6 +533,7 @@ namespace Fishing.Core
                 if (off < 0) return best.Depth < 1 ? "There are rings on the surface. Fish are feeding high up." : "Small bubbles and a shadow well above the hook. The bait hangs too deep.";
                 return best.Kind.Layer == Layer.Bottom ? "Bubbles rise from the bottom. The fish are down there, below the bait." : "Something turned deep down, below the bait.";
             }
+            if (Shoals.Now(Hours) is Rise now && now.Feeds(best.Kind) && Array.IndexOf(now.Like, (Bait)Offer) < 0) return $"{now.Name}. The fish here have eyes for little else.";
             if (best.Kind.Likes[Offer] < 0.3f) return "Fish come close and turn away. They want another bait.";
             float mouth = best.Kind.MouthMm(best.Fish.Count > 0 ? best.Fish[0] : best.Kind.Usual);
             if (Math.Max(Shop.BaitSize[Offer] * 0.8f, Barb.Gape) / mouth > 0.95f) return $"The {(low ? "tip" : "float")} trembles now and then. The fish here have small mouths.";

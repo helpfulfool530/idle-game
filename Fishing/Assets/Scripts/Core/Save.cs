@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Fishing.Core
 {
     [Serializable] public sealed class Stock { public string Id; public int Count; }
-    [Serializable] public sealed class Order { public string Kind; public float AtLeast, Pays; public int Count, Done; }
+    [Serializable] public sealed class Order { public string Kind; public float AtLeast, Pays; public int Count, Done; public bool Large; }
     [Serializable] public sealed class Best { public string Kind; public int Caught; public float Heaviest; }
 
     /// <summary>Everything that lasts between trips: money, tackle, the keepnet, the journal and the orders.</summary>
@@ -35,6 +35,8 @@ namespace Fishing.Core
         public float Winding = 0.5f; public int Packed;
         /// <summary>The water one is at, see <see cref="Lake.Names"/>, and whether the pass for the trail to the tarn is paid.</summary>
         public int Water; public bool Pass;
+        /// <summary>How many fish the kitchen got that it had asked for, and the standing that was last told to the player: see <see cref="Fishing.Core.Standing"/>.</summary>
+        public int Delivered, Rank;
 
         public const int NetHolds = 60;
 
@@ -160,12 +162,14 @@ namespace Fishing.Core
         {
             if (day == OrderDay) return;
             OrderDay = day; Orders.Clear(); var r = new Rand((ulong)(Seed * 1000 + day));
-            while (Orders.Count < 3)
+            int rank = Standing.Of(this); while (Orders.Count < 3)
             {
                 int from = Pass && Orders.Count == 2 ? 1 : 0; var kinds = Array.FindAll(Species.All, q => q.Water == from); var k = kinds[r.Pick(kinds.Length)];
                 if (k.Id == "shiner" || Orders.Exists(o => o.Kind == k.Id)) continue;
+                // Whom the kitchen knows, it trusts with something large.
+                if (rank >= Standing.Known && Orders.Count == 0) { if (k.Trophy < 0.5f) continue; float big = (float)Math.Round((k.Usual + k.Trophy) / 2 * r.Range(0.95f, 1.35f), 2); Orders.Add(new Order { Kind = k.Id, AtLeast = big, Count = 1, Large = true, Pays = (float)Math.Round((14 + k.Price * big * 3.4f) * (1 + 0.1f * rank)) }); continue; }
                 float at = (float)Math.Round(k.Usual * r.Range(0.6f, 1.5f), 2); int n = k.Usual < 0.25f ? 2 + r.Pick(3) : 1 + r.Pick(2);
-                Orders.Add(new Order { Kind = k.Id, AtLeast = at, Count = n, Pays = (float)Math.Round(4 + k.Price * at * 2.4f) });
+                Orders.Add(new Order { Kind = k.Id, AtLeast = at, Count = n, Pays = (float)Math.Round((4 + k.Price * at * 2.4f) * (1 + 0.12f * rank)) });
             }
         }
 
@@ -174,7 +178,7 @@ namespace Fishing.Core
         {
             var o = Orders.Find(x => x.Kind == c.Kind && x.Done < x.Count && c.Weight >= x.AtLeast);
             float price = c.Price;
-            if (o != null) { o.Done++; price = Math.Max(price, o.Pays); }
+            if (o != null) { o.Done++; Delivered++; price = Math.Max(price, o.Pays); }
             Net.Remove(c); Money += price; return price;
         }
     }

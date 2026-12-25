@@ -45,7 +45,13 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
 - **When nothing bites**, the angler notices something after a while, and it is always a true reason.
 - **One day lasts one hour,** unless the settings say otherwise. Weather, wind, pressure and the warmth of the water follow the hour and the day.
 - **Money** comes from fish: the market pays by kind, weight and class, the lodge kitchen asks for three things a day.
-  There is no shop for real money, and there will be none.
+  A kilogram of a fine fish brings half as much again, and one of a trophy three times as much. There is no shop for real money, and there will be none.
+- **Standing at the lodge** grows with what one has caught, never with money or time alone. Six steps, each with three
+  deeds (kinds, fine fish, old fish, orders, a weight), of which any two are enough. They open the trail pass, the better
+  shelves of the shop, more talk, and orders for large fish. It is worked out from the journal, so older saves have it at once.
+- **Days differ.** On about three days in four something feeds the fish for some hours: mayflies in the evening, flying ants
+  at noon, small fish along the shore in the morning, worms after a night of rain, cottonwood fluff, crayfish after sunset.
+  What looks like it is taken sooner and by larger fish, and other baits less. The lodge tells of it in the morning. Old fish keep to their own bait.
 - **Together:** two to four anglers on one lake. One opens the lake and gives the others a code. Everybody keeps their own
   tackle, money and fish; the host's computer moves the fish and the clock.
 - **Together there is more to do.** The kitchen has a large order that all fill, and pays each by what they brought. The
@@ -56,7 +62,7 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
 
 | Path | What |
 | --- | --- |
-| `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants of the water one is at; `Tarn` is the shape of the second), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `Spin` is its half for lures; `World` is what all share), `Lore` (names, places, hours and tales of the old fish, marks), `Loss` (why a fish got away), `Chart` (the depth map's picture), `Bones` (how an angler's body bends: hands around a rod, a reel or a fish), `Save`, `Party`, `Board` (the common order and the prize) and `Router` (fishing together) |
+| `Assets/Scripts/Core/` | The simulation, plain C# without Unity: `Lake` (shape, depth, plants of the water one is at; `Tarn` is the shape of the second), `Sky` (sun, weather, water warmth), `Species`, `Shoals`, `Tackle` (goods, wear), `Fight` (a hooked fish on a line), `Trip` (one angler, from cast to net; `Spin` is its half for lures; `World` is what all share), `Lore` (names, places, hours and tales of the old fish, marks), `Loss` (why a fish got away), `Chart` (the depth map's picture), `Bones` (how an angler's body bends: hands around a rod, a reel or a fish), `Save`, `Party`, `Board` (the common order and the prize), `Standing` (the steps at the lodge), `Rise` (what a day brings to eat) and `Router` (fishing together) |
 | `Assets/Scripts/View/` | What is seen and heard: `Game` (runs it all), `Landscape` (with `Camp`, the packer's tent), `Grow` and `Crowd` (plants), `SkyView`, `WaterView`, `FishView`, `RodView`, `Walker`, `Hud`, `Helps` (the switches), `Lesson`, `LossView`, `Rigs` (lures, weights and the rod rest), `Menu`, `Sound`, `Person`, `MateView` and `Company` (the other anglers), `Tour` (plays by itself from a list of steps) |
 | `Assets/Resources/Shaders/` | Sky, ground, water, plants and things, fish, line. They share `Common.hlsl` |
 | `Assets/Resources/Art/` | Leaves painted by `Tools/art/plants.py`; reeds, water weed and lily pads, made with FLUX and cut out by `Tools/art/cutouts.py`; the mountains, the clouds, the far trees and shrubs, and the boards. Where they come from: `Tools/art/scenery-sources.md` |
@@ -85,6 +91,8 @@ dotnet run --project Fishing/Tools/check -c Release scale    # only the checks o
 dotnet run --project Fishing/Tools/check -c Release lives    # only the old fish, marks, lost fish and the lesson
 dotnet run --project Fishing/Tools/check -c Release ways     # spinning and bottom fishing: not part of the first line, about a minute
 dotnet run --project Fishing/Tools/check -c Release tarn     # the second water, the way there and its fish; with `wide` it prints a map
+dotnet run --project Fishing/Tools/check -c Release lodge    # standing, orders and what the days bring to eat; not part of the first line
+dotnet run --project Fishing/Tools/check -c Release career 18 3  # new anglers over many hours: what they earn, buy and reach
 dotnet run --project Fishing/Tools/check -c Release fights   # who lands how large a fish with which tackle
 dotnet run --project Fishing/Tools/check -c Release days 6   # an ordinary player's first days: money and wear
 ```

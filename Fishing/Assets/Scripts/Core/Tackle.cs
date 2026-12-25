@@ -9,6 +9,8 @@ namespace Fishing.Core
     {
         public string Id, Name, Note;
         public float Price;
+        /// <summary>The standing at the lodge from which on it is for sale.</summary>
+        public int Rank;
     }
 
     public sealed class Rod : Ware
@@ -81,26 +83,29 @@ namespace Fishing.Core
         {
             new Rod { Id = "rod_alder", Name = "Alder 360", Price = 0, Length = 3.6f, Load = 2.2f, CastMin = 1, CastMax = 8, Give = 0.34f, Note = "A worn glass rod from the shed. Soft and forgiving." },
             new Rod { Id = "rod_heron", Name = "Heron Float 400", Price = 58, Length = 4, Load = 3.2f, CastMin = 2, CastMax = 12, Give = 0.32f, Note = "A light float rod for trout and panfish." },
-            new Rod { Id = "rod_tamarack", Name = "Tamarack Match 420", Price = 135, Length = 4.2f, Load = 4.4f, CastMin = 3, CastMax = 18, Give = 0.28f, Note = "Carbon. Casts far and picks up slack line quickly." },
-            new Rod { Id = "rod_kodiak", Name = "Kodiak Float Power 390", Price = 260, Length = 3.9f, Load = 8, CastMin = 5, CastMax = 30, Give = 0.26f, Note = "A strong rod for carp among the plants." },
+            new Rod { Id = "rod_tamarack", Name = "Tamarack Match 420", Rank = 2, Price = 150, Length = 4.2f, Load = 4.4f, CastMin = 3, CastMax = 18, Give = 0.28f, Note = "Carbon. Casts far and picks up slack line quickly." },
+            new Rod { Id = "rod_kodiak", Name = "Kodiak Float Power 390", Rank = 4, Price = 340, Length = 3.9f, Load = 8, CastMin = 5, CastMax = 30, Give = 0.26f, Note = "A strong rod for carp among the plants." },
             new Rod { Id = "rod_kestrel", Name = "Kestrel Spin 210", Price = 70, Way = Way.Spin, Length = 2.1f, Load = 3, CastMin = 2, CastMax = 12, Give = 0.30f, Note = "Light and quick, for small lures and trout." },
-            new Rod { Id = "rod_cutbank", Name = "Cutbank Spin 240", Price = 165, Way = Way.Spin, Length = 2.4f, Load = 5.5f, CastMin = 6, CastMax = 30, Give = 0.26f, Note = "For plugs and spoons, and for bass in the lilies." },
+            new Rod { Id = "rod_cutbank", Name = "Cutbank Spin 240", Rank = 2, Price = 170, Way = Way.Spin, Length = 2.4f, Load = 5.5f, CastMin = 6, CastMax = 30, Give = 0.26f, Note = "For plugs and spoons, and for bass in the lilies." },
             new Rod { Id = "rod_dipper", Name = "Dipper Feeder 330", Price = 85, Way = Way.Bottom, Length = 3.3f, Load = 4.2f, CastMin = 20, CastMax = 70, Give = 0.30f, Note = "A fine tip that shows a bite on the bottom." },
-            new Rod { Id = "rod_basalt", Name = "Basalt Carp 360", Price = 230, Way = Way.Bottom, Length = 3.6f, Load = 9, CastMin = 45, CastMax = 120, Give = 0.26f, Note = "Throws heavy leads far, and tires large carp." },
+            new Rod { Id = "rod_basalt", Name = "Basalt Carp 360", Rank = 4, Price = 320, Way = Way.Bottom, Length = 3.6f, Load = 9, CastMin = 45, CastMax = 120, Give = 0.26f, Note = "Throws heavy leads far, and tires large carp." },
+            new Rod { Id = "rod_talon", Name = "Talon Spin 260", Rank = 5, Price = 460, Way = Way.Spin, Length = 2.6f, Load = 8.5f, CastMin = 5, CastMax = 40, Give = 0.24f, Note = "Throws a plug across half the bay, and holds what takes it." },
+            new Rod { Id = "rod_obsidian", Name = "Obsidian Carp 390", Rank = 5, Price = 580, Way = Way.Bottom, Length = 3.9f, Load = 13, CastMin = 50, CastMax = 150, Give = 0.24f, Note = "Built for one fish in a lifetime." },
         };
 
         public static readonly Reel[] Reels =
         {
             new Reel { Id = "reel_pebble", Name = "Pebble 1000", Price = 0, Brake = 2.5f, Turn = 58, Holds = 45, Note = "Plastic, and the brake sticks a little." },
             new Reel { Id = "reel_creek", Name = "Creek 2000", Price = 45, Brake = 4, Turn = 66, Holds = 80, Note = "An honest small reel." },
-            new Reel { Id = "reel_osprey", Name = "Osprey 2500", Price = 120, Brake = 6, Turn = 75, Holds = 140, LineId = "line_22", Note = "Smooth brake, sealed bearings." },
-            new Reel { Id = "reel_granite", Name = "Granite 4000", Price = 240, Brake = 10, Turn = 86, Holds = 230, LineId = "line_28", Note = "Metal body and gears for long fights." },
+            new Reel { Id = "reel_osprey", Name = "Osprey 2500", Rank = 2, Price = 140, Brake = 6, Turn = 75, Holds = 140, LineId = "line_22", Note = "Smooth brake, sealed bearings." },
+            new Reel { Id = "reel_granite", Name = "Granite 4000", Rank = 4, Price = 360, Brake = 10, Turn = 86, Holds = 230, LineId = "line_28", Note = "Metal body and gears for long fights." },
+            new Reel { Id = "reel_glacier", Name = "Glacier 6000", Rank = 5, Price = 640, Brake = 14, Turn = 94, Holds = 340, LineId = "line_32", Note = "It gives line without a sound, and never too much." },
         };
 
         public static readonly Mono[] Lines =
         {
             Line(0.10f, 0.95f, 5), Line(0.12f, 1.35f, 5), Line(0.14f, 1.75f, 6), Line(0.16f, 2.2f, 6), Line(0.18f, 2.75f, 7), Line(0.20f, 3.35f, 7),
-            Line(0.22f, 4, 8), Line(0.25f, 5.1f, 9), Line(0.28f, 6.3f, 10), Line(0.32f, 8.1f, 11),
+            Line(0.22f, 4, 8), Line(0.25f, 5.1f, 9), Line(0.28f, 6.3f, 10), Line(0.32f, 8.1f, 11), Line(0.36f, 10.2f, 13), Line(0.40f, 12.4f, 15),
         };
 
         public static readonly Hook[] Hooks =

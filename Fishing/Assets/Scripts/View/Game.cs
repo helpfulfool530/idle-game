@@ -70,6 +70,14 @@ namespace Fishing.View
             Look = k; PlayerPrefs.SetInt("look", k); if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset u) { u.renderScale = k == 0 ? 0.75f : 1; u.msaaSampleCount = k == 0 ? 2 : k == 1 ? 4 : 8; u.shadowDistance = k == 0 ? 60 : k == 1 ? 110 : 160; }
         }
 
+        Rise rise; float tidings = 2;
+        /// <summary>Tells when something begins that the fish feed on, and when the lodge thinks more of the angler than before.</summary>
+        void Tidings(float dt)
+        {
+            if ((tidings -= dt) > 0) return; tidings = 1; var now = World.Shoals.Now(World.Hours); if (now != rise) { rise = now; if (now != null) Hud.Say(now.Begins, Ui.Gold, 7); }
+            int rank = Standing.Of(Save); if (rank <= Save.Rank) return; Save.Rank = rank; var s = Standing.All[rank]; Hud.Say($"At the lodge you are now {s.Called}.", Ui.Good, 5); Hud.Say(s.Gives + ".", Ui.Good, 6); Store();
+        }
+
         public void Rest(float hours)
         {
             if (Company.Away) { Hud.Say("At a friend's lake the host decides when everybody rests"); return; } if (Trip.Doing != Doing.Ready) Trip.BackIn(); World.Pass(hours); World.Shoals.Return(Save.Tags, World.Hours); Save.DayBegins(Core.Sky.Day(World.Hours)); Store(); Hud.Say($"{Core.Sky.Clock(World.Hours)}, day {Core.Sky.Day(World.Hours) + 1}");
@@ -89,6 +97,7 @@ namespace Fishing.View
             Screens(k); Menu.Refresh(); if (menu || Menu.Now != Page.None) { var only = new Keys(); only.Look = Vector2.zero; k = only; }
             bool still = !Company.On && (Menu.Now == Page.Title || Menu.Now == Page.Pause || Menu.Now == Page.Friends || Menu.Now == Page.Settings);
             if (!still) World.Step(dt); int day = Core.Sky.Day(World.Hours); if (day != Save.OrderDay && !Company.Away) { Save.DayBegins(day); World.Shoals.Return(Save.Tags, World.Hours); Hud.Say("A new day. The lodge kitchen has new orders.", Ui.Gold); }
+            if (Menu.Now == Page.None) Tidings(dt);
 
             Walker.Go(k, dt, Trip.Doing == Doing.Fighting); if (Walker.Step > 0) Sound.Step(Walker.Step); if (k.Lamp) { lamp = !lamp; Sky.Lamp(lamp); Sound.Click(); }
             if (k.Pull == false) armed = true; k = AtRest(k); bool spin = Trip.Way == Way.Spin;

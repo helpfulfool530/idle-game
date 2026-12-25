@@ -119,11 +119,11 @@ namespace Fishing.Core
         public void Kept(Shoal s) { if (!s.Old) return; Hooked(s, true); var e = Of(s); if (e.Life == s.Life) { e.Life++; e.Since = moon + 1; } }
 
         /// <summary>What anglers tell each other at the lodge on a day. In each stretch of days they speak of five of the old fish: where one is, when it feeds, what it takes.</summary>
-        public List<Hearsay> Talk(double hours, bool follows = false)
+        public List<Hearsay> Talk(double hours, bool follows = false, int most = 3)
         {
             if (follows) Move(hours, false); int now = MoonOf(hours), day = (int)(hours / 24) % (int)(Stay / 24); var q = new Rand((ulong)(seed * 17 + now * 31)); var olds = All.FindAll(s => s.Old); var all = new List<Hearsay>(); var list = new List<Hearsay>();
             for (int i = 0; i < 5 && olds.Count > 0; i++) { var s = olds[q.Pick(olds.Count)]; olds.Remove(s); if (s.Where != null) foreach (Clue c in Enum.GetValues(typeof(Clue))) all.Insert(q.Pick(all.Count + 1), new Hearsay { Fish = s, Clue = c, Text = Lore.Tell(s, c, q) }); }
-            for (int i = 0; i < all.Count && list.Count < 3; i++) { var h = all[(day * 3 + i) % all.Count]; if (h.Fish.Fish.Count > 0) list.Add(h); }
+            for (int i = 0; i < all.Count && list.Count < most; i++) { var h = all[(day * 3 + i) % all.Count]; if (h.Fish.Fish.Count > 0) list.Add(h); }
             return list;
         }
 
@@ -211,6 +211,16 @@ namespace Fishing.Core
         public static float TasteForFeed(Species k) =>
             Math.Min(1, 0.5f * k.Likes[(int)Bait.Bread] + 0.4f * k.Likes[(int)Bait.Corn] + 0.35f * k.Likes[(int)Bait.RedWorm]);
 
+        int riseDay = -1; Rise rise;
+        /// <summary>For the tests: every day is an ordinary one.</summary>
+        public bool Ordinary;
+        /// <summary>What the day brings to eat, see <see cref="Rise"/>, and the same only while it lasts.</summary>
+        public Rise Today(double hours) { int day = Sky.Day(hours); if (day != riseDay) { riseDay = day; rise = Rise.Of(seed, day, sky); } return Ordinary ? null : rise; }
+        public Rise Now(double hours) { var t = Today(hours); return t != null && t.On(hours) ? t : null; }
+
+        /// <summary>How much a kind likes a bait at this hour. While something hatches or runs, what looks like it is worth more and the rest less.</summary>
+        public float Taste(Species k, int bait, double hours) { var now = Now(hours); return now == null ? k.Likes[bait] : Math.Min(1.6f, k.Likes[bait] * now.Worth(k, bait)); }
+
         void Choose(Shoal s, double hours, in Weather w, int tries)
         {
             float light = sky.Light(hours, w), best = -1;
@@ -238,8 +248,10 @@ namespace Fishing.Core
         {
             float bed = Lake.Depth(s.At), light = sky.Light(hours, w);
             s.Depth = SwimDepth(s.Kind, Math.Max(0.35f, bed), hours, w, light);
+            var now = s.Old ? null : Now(hours); bool eats = now != null && now.Feeds(s.Kind); if (eats && now.Up) s.Depth = Math.Min(s.Depth, 0.35f + 0.25f * Math.Min(1, bed / 4));
             float mood = 1 + 0.03f * M.Clamp(-w.Trend * 3, -5, 5);
-            s.Keen = Comfort(s.Kind, bed, s.Depth, hours, w, light) * mood * (1 - 0.8f * s.Fed);
+            // At a laid table neither the light nor the warmth matter as much.
+            float at = Comfort(s.Kind, bed, s.Depth, hours, w, light); if (eats) at = Math.Max(at, 0.45f + 0.55f * at); s.Keen = at * mood * (1 - 0.8f * s.Fed);
         }
 
         /// <summary>Moves everything on by real seconds.</summary>
@@ -286,8 +298,8 @@ namespace Fishing.Core
             foreach (var s in All)
             {
                 float far = Vector2.Distance(s.At, at); if (s.Fish.Count == 0 || s.Alarm > 0.4f || bait >= s.Kind.Likes.Length) continue;
-                if (far < 5 || Vector2.Distance(s.Goal, at) < 4) { if (s.Keen * s.Kind.Likes[bait] > 0.3f) { s.Rest = Math.Max(s.Rest, 20); return; } continue; }
-                if (far > (s.Old ? 16 : 60)) continue; float home = Math.Min(1, Worth(s.Kind, at, hours, w, light)), v = home * s.Kind.Likes[bait] * (1 - 0.6f * s.Fed) * M.Bell(far, 0, 30) * r.Range(0.4f, 1);
+                if (far < 5 || Vector2.Distance(s.Goal, at) < 4) { if (s.Keen * Taste(s.Kind, bait, hours) > 0.3f) { s.Rest = Math.Max(s.Rest, 20); return; } continue; }
+                if (far > (s.Old ? 16 : 60)) continue; float home = Math.Min(1, Worth(s.Kind, at, hours, w, light)), v = home * Taste(s.Kind, bait, hours) * (1 - 0.6f * s.Fed) * M.Bell(far, 0, 30) * r.Range(0.4f, 1);
                 if (v > most) { most = v; come = s; }
             }
             if (come == null) return; come.Goal = at + new Vector2(r.Normal(), r.Normal()) * 1.6f; come.Rest = r.Range(50, 110);

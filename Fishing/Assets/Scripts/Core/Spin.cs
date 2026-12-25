@@ -46,7 +46,7 @@ namespace Fishing.Core
             {
                 float far = Vector2.Distance(s.At, here); if (far > 14 || s.Fish.Count == 0) continue;
                 // The larger ones push ahead.
-                int i = r.Pick(s.Fish.Count); for (int k = 0; k < 2; k++) { int other = r.Pick(s.Fish.Count); if (s.Fish[other] > s.Fish[i]) i = other; }
+                int i = OneOf(s); for (int k = 0; k < 2; k++) { int other = r.Pick(s.Fish.Count); if (s.Fish[other] > s.Fish[i]) i = other; }
                 float rate = 0.55f * (float)Math.Pow(s.Fish.Count, 0.4) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 5) * Sees(s) * Tempts(s.Kind, s.Fish[i], s) * Life;
                 if (s.Old) rate *= 0.5f * Core.Shoals.Willing(s, Hours, w);
                 if (!r.Chance(rate, dt)) continue;

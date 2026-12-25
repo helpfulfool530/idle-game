@@ -19,7 +19,14 @@ static partial class Program
     /// <summary>Somebody who walks along the shore between two angles, casting every few steps in another direction.</summary>
     static Tally Spin(int seed, double hours, string lure, Func<Lure, float, Feel> how, float from, float to, float seconds, string rod = "rod_kestrel", string reelId = "reel_creek", int which = -1)
     {
-        var reel = new OwnReel { Id = reelId }; reel.FillLine(Shop.Find(Shop.Lines, reel.Kind.LineId)); var t = new Trip(new World(seed, hours), seed) { Rod = new OwnRod { Id = rod }, Reel = reel, Rig = new Rig { LureId = lure, LeaderId = "line_18" } }; var r = new Rand((ulong)seed * 31 + 5); var tally = new Tally(); var hand = how(t.Rig.Lure, reel.Speed * 2.1f); var goal = which < 0 ? null : t.World.Shoals.All[which];
+        var reel = new OwnReel { Id = reelId }; reel.FillLine(Shop.Find(Shop.Lines, reel.Kind.LineId)); var t = new Trip(new World(seed, hours), seed) { Rod = new OwnRod { Id = rod }, Reel = reel, Rig = new Rig { LureId = lure, LeaderId = "line_18" } };
+        return Spin(t, how, which < 0 ? null : t.World.Shoals.All[which], from, to, seconds, new Rand((ulong)seed * 31 + 5), true);
+    }
+
+    /// <param name="only">Stops as soon as the fish it is after is on the hook.</param>
+    static Tally Spin(Trip t, Func<Lure, float, Feel> how, Shoal goal, float from, float to, float seconds, Rand r, bool only = false)
+    {
+        var tally = new Tally(); var hand = how(t.Rig.Lure, t.Reel.Speed * 2.1f);
         const float dt = 1 / 60f; float pause = 0, clock = 0, jerk = 0, strikeIn = -1, up = 0; var feet = Vector3.Zero; var outward = Vector2.UnitX; int casts = 0; t.Baited = false;
         for (float s = 0; s < seconds; s += dt)
         {
@@ -38,8 +45,8 @@ static partial class Program
             h.Tip = feet + new Vector3(0, 1.4f, 0) + h.Axis * t.Rod.Kind.Length; t.World.Step(dt); t.Step(dt, h);
             while (t.News.Count > 0)
             {
-                var n = t.News.Dequeue(); if (n.What == What.Taken) { tally.Bites++; strikeIn = r.Range(0.35f, 0.8f); } if (n.What == What.Turned) tally.Turned++; if (n.What == What.Weed) tally.Weed++; if (n.What == What.Hooked) { tally.Hooked++; if (goal != null && t.From == goal) { tally.Seconds = -s; return tally; } } if (n.What == What.Broke) { tally.Broke++; pause = 25; } if (n.What == What.Lost) { tally.Threw++; pause = 6; }
-                if (n.What == What.Landed) { tally.Landed++; tally.Kg += t.InHand.Weight; tally.Money += t.InHand.Price; tally.Fish.Add(t.InHand); tally.By.TryGetValue(t.InHand.Kind, out int k); tally.By[t.InHand.Kind] = k + 1; t.BackIn(); pause = 9; } if (n.What == What.BackIn) pause = Math.Max(pause, 1.5f);
+                var n = t.News.Dequeue(); if (n.What == What.Taken) { tally.Bites++; strikeIn = r.Range(0.35f, 0.8f); } if (n.What == What.Turned) tally.Turned++; if (n.What == What.Weed) tally.Weed++; if (n.What == What.Hooked) { tally.Hooked++; if (only && goal != null && t.From == goal) { tally.Seconds = -s; return tally; } } if (n.What == What.Broke) { tally.Broke++; pause = 25; } if (n.What == What.Lost) { tally.Threw++; pause = 6; }
+                if (n.What == What.Landed) { tally.Landed++; tally.Kg += t.InHand.Weight; tally.Money += t.InHand.Price; tally.Fish.Add(t.InHand); tally.By.TryGetValue(t.InHand.Kind, out int k); tally.By[t.InHand.Kind] = k + 1; Netted?.Invoke(t); t.BackIn(); pause = 9; } if (n.What == What.BackIn) pause = Math.Max(pause, 1.5f);
             }
             t.LostHook = t.LostFloat = false; t.Rod.Broken = t.Reel.Broken = false; if (t.Reel.LineLeft < 50) t.Reel.LineLeft = t.Reel.Full;
         }
