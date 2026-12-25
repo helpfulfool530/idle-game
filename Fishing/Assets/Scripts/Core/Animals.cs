@@ -200,20 +200,29 @@ namespace Fishing.Core
             n.Yaw += M.Clamp(Animals.Turn(n.Yaw, (float)Math.Atan2(to.X, to.Y)), -5.5f * dt, 5.5f * dt); n.Speed += (8.2f - n.Speed) * (1 - (float)Math.Exp(-dt * 3.5f)); n.At += new Vector2((float)Math.Sin(n.Yaw), (float)Math.Cos(n.Yaw)) * n.Speed * dt; n.Does = Doing.Walk; Now = n; Here = Lake.FromShore(n.At.X, n.At.Y) < 85 && run < 25;
         }
 
-        /// <summary>Whether reeds stand between the water and whoever drinks there: nobody would see it from the lake or the dock.</summary>
+        /// <summary>Whether reeds hide whoever drinks there from the water just before it, or, up to 60 metres from the dock, from there.</summary>
         public static bool Hidden(Vector2 edge)
         {
-            if (Lake.High) return false; var out0 = -Vector2.Normalize(edge); var dock = Vector2.Normalize(Lake.DockStart + Lake.DockDir * Lake.DockLength - edge); float most = 0;
-            foreach (var w in new[] { out0, dock, Vector2.Normalize(out0 + dock) }) for (float s = -1; s < 7; s += 0.8f) { var p = edge + w * s; if (Lake.Ground(p.X, p.Y) > -0.8f) most = Math.Max(most, Lake.Reeds(p.X, p.Y)); } return most > 0.25f;
+            if (Lake.High) return false; Vector2 Dock(float back) => Lake.DockStart + Lake.DockDir * (Lake.DockLength - back) - edge; var ahead = -Vector2.Normalize(edge) * 9;
+            foreach (var w in Dock(0).Length() < 60 ? new[] { ahead, Dock(0), Dock(2.5f), Dock(5) } : new[] { ahead }) { float far = w.Length(); for (float s = -1; s < far; s += 0.8f) for (int side = -1; side <= 1; side++) { var p = edge + w * (s / far) + new Vector2(w.Y, -w.X) * (side * 1.4f / far); float y = Lake.Ground(p.X, p.Y); if (y > -0.8f && y < 0.15f && Lake.Reeds(p.X, p.Y) > 0.04f) return true; } } return false;
         }
+
+        /// <summary>Where deer drink at the water one is at, as angles from its middle: the open shore, and the part of it that lies near the dock. Never at the cliffs.</summary>
+        static readonly List<float> open = new List<float>(), beside = new List<float>(); static int looked = -1; const float Apart = 6.2832f / 480;
+        static void Look()
+        {
+            if (looked == Lake.Water) return; looked = Lake.Water; open.Clear(); beside.Clear(); var dock = Lake.DockStart + Lake.DockDir * Lake.DockLength * 0.8f;
+            for (int i = 0; i < 480; i++) { var edge = Lake.ShorePoint(i * Apart); float far = Vector2.Distance(edge, dock); if (far < 25 || Lake.Cliff(edge.X, edge.Y) > 0.25f || Hidden(edge)) continue; open.Add(i * Apart); if (far < 60) beside.Add(i * Apart); }
+        }
+        public static (int Open, int Beside) Places { get { Look(); return (open.Count, beside.Count); } }
 
         void Make(Func<Vector2, Vector2, Vector2> push)
         {
-            const float dt = Animals.Every; way.Clear(); blocked = true; var r = new Rand(visit.Seed + 9);
-            for (int tries = 0; tries < 90; tries++)
+            const float dt = Animals.Every; way.Clear(); blocked = true; var r = new Rand(visit.Seed + 9); Look(); if (open.Count == 0) return;
+            for (int tries = 0; tries < 40; tries++)
             {
-                // More often than not on the shore beside the dock, in sight of it; never at the cliffs.
-                float angle = r.Next() < 0.6f ? -1.35f + (r.Next() < 0.5f ? -1 : 1) * r.Range(0.42f, 0.85f) : r.Range(0, 6.283f); var edge = Lake.ShorePoint(angle); if (Lake.Cliff(edge.X, edge.Y) > 0.25f || tries < 60 && Hidden(edge)) continue; float inland = r.Range(31, 37), aside = r.Range(-0.12f, 0.12f), back = r.Range(-0.16f, 0.16f); var up = Vector2.Normalize(edge);
+                // More often than not on the shore beside the dock, in sight of it.
+                var places = beside.Count > 0 && r.Next() < 0.6f ? beside : open; float angle = places[Math.Min(places.Count - 1, (int)(r.Next() * places.Count))] + r.Range(-0.5f, 0.5f) * Apart; var edge = Lake.ShorePoint(angle); float inland = r.Range(31, 37), aside = r.Range(-0.12f, 0.12f), back = r.Range(-0.16f, 0.16f); var up = Vector2.Normalize(edge);
                 var stand = edge + up * 0.62f; var from = Lake.ShorePoint(angle + aside); from += Vector2.Normalize(from) * inland; var home = Lake.ShorePoint(angle + back); home += Vector2.Normalize(home) * inland; if (Vector2.Distance(from, Lake.DockStart) < 24) continue;
                 way.Clear(); var at = from; float yaw = (float)Math.Atan2(edge.X - from.X, edge.Y - from.Y), speed = 0; bool stuck = false;
                 void Stay(Doing d, float seconds) { for (float t = 0; t < seconds; t += dt) { speed = Math.Max(0, speed - 1.6f * dt); at += new Vector2((float)Math.Sin(yaw), (float)Math.Cos(yaw)) * speed * dt; way.Add(new Moment { At = at, Yaw = yaw, Speed = speed, Does = d }); } }
@@ -222,7 +231,7 @@ namespace Fishing.Core
                     float begun = Vector2.Distance(at, to), idle = 0; for (int k = 0; k < 900; k++)
                     {
                         var d = to - at; float far = d.Length(); if (far < until || begun > 6 && far < 0.7f * begun && until > 3 && far < until) break; float want = (float)Math.Atan2(d.X, d.Y) + 0.22f * (float)Math.Sin(way.Count * 0.045f) * Math.Min(1, far / 6), slow = 1 - 0.5f * Math.Min(1, Math.Abs(Animals.Turn(yaw, want))); yaw += M.Clamp(Animals.Turn(yaw, want), -0.9f * dt, 0.9f * dt);
-                        speed += M.Clamp(Math.Min(pace * slow, 0.25f + far * 0.9f) - speed, -1.2f * dt, 0.7f * dt); var next = at + new Vector2((float)Math.Sin(yaw), (float)Math.Cos(yaw)) * speed * dt; var free = push(at, next); if (Vector2.Distance(free, at) < 0.3f * speed * dt) { idle += dt; if (idle > 2) { stuck = true; return; } } at = free; way.Add(new Moment { At = at, Yaw = yaw, Speed = speed, Does = Doing.Walk });
+                        speed += M.Clamp(Math.Min(pace * slow, 0.25f + far * 0.9f) - speed, -1.2f * dt, 0.7f * dt); var next = at + new Vector2((float)Math.Sin(yaw), (float)Math.Cos(yaw)) * speed * dt; var free = push(at, next); if (Vector2.Distance(free, at) < 0.3f * speed * dt) { idle += dt; if (idle > 2) { stuck = true; return; } } if (Vector2.Distance(free, at) > 1.3f * dt) { stuck = true; return; } at = free; way.Add(new Moment { At = at, Yaw = yaw, Speed = speed, Does = Doing.Walk });
                     }
                 }
                 var half = Vector2.Lerp(from, stand, r.Range(0.4f, 0.6f)); Walk(half, 0.95f, 0.6f); Stay(Doing.Look, r.Range(3, 5)); if (r.Next() < 0.6f) Stay(Doing.Browse, r.Range(4, 7)); Stay(Doing.Look, 1.5f); Walk(stand + up * 5, 0.9f, 0.5f); Stay(Doing.Look, r.Range(2.5f, 4)); Walk(stand, 0.7f, 0.12f); if (stuck) continue;
