@@ -70,8 +70,10 @@ namespace Fishing.View
         string typed = "";
 
         /// <summary>Draws the page again when something has changed by itself, as when a friend arrives.</summary>
-        public void Refresh() { if (Now == Page.Map) Point(); if (Now != Page.Friends) return; string state = $"{g.Company.On} {g.Company.Joining} {g.Company.Asking} {g.Company.FarCode} {g.Company.FarTrouble} {g.Company.Trouble} {string.Join(",", g.Company.Names)}"; if (state == friendsState) return; friendsState = state; Draw(); }
-        string friendsState;
+        public void Refresh() { if (Now == Page.Map) Point(); if (Now == Page.Hut) { string board = Told(); if (board != told) { told = board; Draw(); } return; } if (Now != Page.Friends) return; string state = $"{g.Company.On} {g.Company.Joining} {g.Company.Asking} {g.Company.FarCode} {g.Company.FarTrouble} {g.Company.Trouble} {string.Join(",", g.Company.Names)}"; if (state == friendsState) return; friendsState = state; Draw(); }
+        string friendsState, told;
+        /// <summary>What stands on the board for everybody. When a friend changes it, the open page follows.</summary>
+        string Told() { var b = g.Company.Board; return b == null ? "" : $"{b.Day} {b.Wanted} {b.Given} {b.Full} {b.Best?.Id} {b.Best?.Heaviest}"; }
 
         void Friends()
         {
@@ -156,7 +158,7 @@ namespace Fishing.View
                 case 0: Sell(); break;
                 case 1: case 2: case 3: case 4: Counter(rank); break;
                 case 5:
-                    foreach (var r in S.Rods) { var k = r; if (r.Broken) { Good(r.Id, r.Kind.Name, "Broken. A new tip section is spliced in.", 4 + r.Kind.Price * 0.35f, () => { k.Broken = false; k.Blank = Mathf.Min(0.95f, k.Blank + 0.15f); }, "Splice"); continue; } Good(r.Id, r.Kind.Name, $"Blank wear {Wear(r.Blank)}, which cannot be mended. Guides {Wear(r.Guides)}.", r.MendPrice, () => k.Guides = 0, "Mend"); }
+                    foreach (var r in S.Rods) { var k = r; if (r.Broken) { Good(r.Id, r.Kind.Name, "Broken. A new tip section is spliced in.", 4 + r.Kind.Price * 0.35f, () => { k.Broken = false; k.Blank = Mathf.Min(0.95f, k.Blank + 0.15f); }, "Splice"); continue; } Good(r.Id, r.Kind.Name, $"Guides {Wear(r.Guides)}. Blank {Wear(r.Blank)}, for good.", r.MendPrice, () => k.Guides = 0, "Mend"); }
                     x = 688; y = -190; foreach (var r in S.Reels) { var k = r; Good(r.Id, r.Kind.Name, $"{(r.Broken ? "Broken gears. " : "")}Gears {Wear(r.Gears)}, brake {Wear(r.Brake)}, grease {Wear(r.Grease)}.", r.MendPrice, () => { k.Gears = k.Bearings = k.Brake = k.Grease = 0; k.Broken = false; }, "Service"); } break;
                 default:
                     Ui.Label(box, tl, 44, -196, 900, 90, $"It is {Sky.Clock(S.Hours)}. Sleep or wait by the stove, and the {(Lake.High ? "tarn" : "lake")} goes on without you.", 23, Ui.Paper); float hour = (float)Sky.HourOfDay(S.Hours); var until = new[] { ("First light", 5.2f), ("Morning", 8), ("Noon", 12), ("Afternoon", 16), ("Evening", 19.2f), ("Night", 22.5f) };
