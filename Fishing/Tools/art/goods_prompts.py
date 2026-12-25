@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""
+What FLUX is asked to paint for the shop and the tackle box: one picture for each item, all on the same grey board in the same light.
+Writes the list that batch.py of Dave's PC renders.
+
+    goods_prompts.py <folder> [names]      writes <folder>/assets_next.csv, with all or only the named pictures
+
+A changed text needs a new number at the end of its name, because a picture that exists is not painted again. goods.py makes the game's files.
+Standard library only.
+"""
+import csv, os, sys
+
+# Say what should be there. Words for what should not be there bring it.
+PHOTO = ('A realistic close-up photograph for a tackle shop catalogue, seen from above at a slight angle. {} It lies on one weathered grey cedar board with fine grain that fills '
+         'the whole background. Soft daylight falls from a window on the left, with a gentle shadow to the right. Sharp focus on the whole object, true colours, fine surface detail, '
+         'unmarked plain surfaces, no text, no lettering, no logo, no border.')
+FLAT = ('A realistic studio photograph, seen exactly from above. {} It lies on a flat, evenly lit, pure white background with a wide empty margin on all sides. Sharp focus, true '
+        'colours, fine surface detail, no text, no lettering, no logo, no border.')
+ROD = ('The handle section of one fishing rod lies diagonally across the picture, from the lower left corner to the upper right corner. {} The slim blank runs on through the upper '
+       'right corner, with one round steel line guide bound to it by thread. The reel seat is empty and bare.')
+REEL = ('One modern spinning fishing reel, complete, in side view: the foot on top, below it the body with one folding crank handle and a round knob, in front the rotor with its '
+        'single wire bail arm around the open spool, which is filled with clear fishing line. {} The reel fills two thirds of the picture.')
+
+GOODS = {
+    # Three houses make the tackle, each with looks of its own, as in a real shop: Wrenfield is cork, green and brown lacquer and brass. Mizunara is light and exact,
+    # with one colour as an accent, split handles and drilled metal. Coldiron is black and steel. The dearer the piece, the finer its materials.
+    'rod_alder_v1': ROD.format('An old, well used float rod: a translucent honey-brown fibreglass blank with fine scratches, a full cork handle darkened by years of hands, a tarnished brass reel seat, faded red thread.'),
+    'rod_heron_v1': ROD.format('A slim, light float rod: a glossy moss green blank, a long slender full handle of clean pale cork, a satin brass reel seat ring, thin gold thread.'),
+    'rod_tamarack_v1': ROD.format('A fine match rod: a very slim, deep forest green lacquered carbon blank, a long full handle of the finest pale cork, a dark walnut reel seat with polished brass rings, golden orange thread under clear lacquer.'),
+    'rod_dipper_v1': ROD.format('A feeder rod: a glossy dark brown blank, a long straight full cork handle with a black foam butt end, a black reel seat with a brass ring, gold thread.'),
+    'rod_kestrel_v1': ROD.format('A short, light modern spinning rod: a slim satin graphite grey blank with one narrow russet red accent band, a split handle of pale cork in two short pieces with the bare blank between them, a slim open black reel seat, black thread.'),
+    'rod_cutbank_v1': ROD.format('A sturdy modern spinning rod: a satin black carbon blank with narrow clay red accent bands, a split handle of black foam in two pieces with the bare blank between them, a black carbon reel seat with a thin red anodised ring, black thread.'),
+    'rod_talon_v1': ROD.format('A costly modern spinning rod: a glossy black carbon blank with a visible diagonal weave, a split handle of dense black foam with polished amber gold anodised metal rings, an open carbon reel seat, thin amber thread, titanium grey guide.'),
+    'rod_kodiak_v1': ROD.format('A strong, thick power float rod: a matt black carbon blank, a long slim handle of matt black foam with a cork grip in its upper part, a gunmetal reel seat, black thread with one thin copper band.'),
+    'rod_basalt_v1': ROD.format('A heavy modern carp rod: a thick matt black carbon blank, a long, very slim handle covered in textured black shrink rubber, a matt black reel seat, a gunmetal grey butt cap, black thread, one large black line guide.'),
+    'rod_obsidian_v1': ROD.format('A costly heavy carp rod: a thick mirror-gloss black carbon blank with a fine square weave, a long, very slim handle covered in textured black shrink rubber, a polished black steel reel seat, a polished stainless steel butt cap, black thread with one thin silver band, one large line guide.'),
+    # reels
+    'reel_pebble_v1': REEL.format('A small, cheap, old reel of dull mid-grey plastic with scuffs, a grey plastic spool and a plain black plastic knob.'),
+    'reel_millrace_v1': REEL.format('A small, simple, solid, traditional reel with a satin dark green body, a plain silver aluminium spool with a thin brass-coloured rim, and a wooden knob.'),
+    'reel_kinglet_v1': REEL.format('A slim, light, modern reel with a satin pearl white body, a dark navy blue rotor, a silver spool with drilled holes and a thin orange anodised ring, and a flat dark knob.'),
+    'reel_granite_v1': REEL.format('A large, strong carp reel, all matt black and gunmetal grey aluminium, with a wide, deep machined spool, a thick black bail arm and a big round black knob.'),
+    'reel_glacier_v1': REEL.format('A very large, costly reel, machined from satin silver and pale ice-blue anodised aluminium, with a deep polished spool, rows of fine drilled holes in the spool rim and a big round black foam knob.'),
+    # the three spools carry a printed size, which goods.py adds
+    'spool_fine_v1': PHOTO.format('One small round flat plastic spool of very thin, crystal clear nylon fishing line, seen exactly from above so that it is a perfect circle in the middle of the picture. In its centre is a large, round, blank matt white paper label.').replace(' at a slight angle', ''),
+    'spool_middle_v1': PHOTO.format('One round flat plastic spool of thin, pale green clear nylon fishing line, seen exactly from above so that it is a perfect circle in the middle of the picture. In its centre is a large, round, blank matt white paper label.').replace(' at a slight angle', ''),
+    'spool_strong_v1': PHOTO.format('One large round flat plastic spool of thick, smoky brown clear nylon fishing line, seen exactly from above so that it is a perfect circle in the middle of the picture. In its centre is a large, round, blank matt white paper label.').replace(' at a slight angle', ''),
+    # two hooks in nine sizes, laid on the empty board by goods.py
+    'hook_fine_v1': FLAT.format('One single slender fishing hook of very thin black nickel wire, with a long straight shank, a round bend, a needle-sharp point with one tiny barb, and a flattened spade end on the shank. The shank stands upright on the left, the point is on the right.'),
+    'hook_wide_v1': FLAT.format('One single strong fishing hook of thick matt black forged wire, with a short straight shank, a very wide round bend, a needle-sharp point that turns slightly inward, one small barb, and a round closed eye on the shank. The shank stands upright on the left, the point is on the right.'),
+    'board_v1': 'A realistic photograph of one weathered grey cedar board with fine grain, seen exactly from above, filling the whole picture. Soft daylight falls from a window on the left. The board is bare and empty from edge to edge, sharp focus, true colours, no text, no lettering, no border.',
+    # floats
+    'float_reed_v1': PHOTO.format('One very slender fishing float, as thin as a straw: a straight dark olive green reed stem with a thin bright orange tip at the upper right and a fine wire eye at its lower end, lying diagonally across the picture.'),
+    'float_quill_v1': PHOTO.format('One slim fishing float made from a bird quill, slightly thicker in the middle, varnished dark olive green, with a narrow black band and a bright orange tip at the upper right and a fine wire eye at its lower end, lying diagonally across the picture.'),
+    'float_waggler_v1': PHOTO.format('One long waggler fishing float: a straight dark olive green stem with a slim, teardrop-shaped body in its lower part, a brass weight at its lower end, a narrow black band and a bright orange tip at the upper right, lying diagonally across the picture.'),
+    'float_cork_v1': PHOTO.format('One stout old-fashioned fishing float with a round, egg-shaped body of natural brown cork on a thin wooden stem, a narrow black band and a bright orange tip at the upper right, lying diagonally across the picture.'),
+    # baits
+    'bait_RedWorm_v1': PHOTO.format('A small round open tin with dark crumbly garden soil and a dozen slim, glossy red compost worms curling on top.'),
+    'bait_Nightcrawler_v1': PHOTO.format('An open round tin with dark crumbly soil and five long, thick, glossy brown-pink earthworms lying on top.'),
+    'bait_Maggot_v1': PHOTO.format('A small round open plastic tub full of plump, clean, cream-white maggots, fishing bait, with a little pale sawdust between them.'),
+    'bait_Corn_v1': PHOTO.format('A small open tin can full of shiny golden yellow sweet corn kernels, with a few kernels beside it.'),
+    'bait_Bread_v1': PHOTO.format('A thick slice of fresh white bread with a golden brown crust, one corner torn off, and beside it three small balls of white crumb pressed between fingers.'),
+    'bait_Cricket_v1': PHOTO.format('A small open wooden box with dry grass and seven live brown field crickets with long hind legs and long feelers.'),
+    'bait_SalmonEgg_v1': PHOTO.format('A small open glass jar full of round, translucent, glossy orange-red salmon eggs, with a few eggs beside it, each with a light spot inside.'),
+    'bait_Boilie_v1': PHOTO.format('A small open cloth bag spilling a dozen round, firm, matt reddish brown carp bait balls, all the size of a hazelnut.'),
+    'feed_v1': PHOTO.format('Four large round balls of coarse brown groundbait, pressed by hand from bread crumb, crushed corn and seeds, in a shallow wooden bowl.'),
+    # lures: the colours are those of Rigs.Lure
+    'lure_spinner_v1': PHOTO.format('One small spinner fishing lure, lying lengthwise: a straight steel wire with an eye at one end, one oval silver metal blade, a small red glass bead, a slim brass body, and at the other end one treble hook dressed with a tuft of dark brown hair.'),
+    'lure_spoon_v1': PHOTO.format('One fishing spoon lure, lying lengthwise: a curved, elongated oval plate of hammered polished copper with a cream-white stripe along its middle, a small steel ring at the narrow end and one treble hook on a steel ring at the broad end.'),
+    'lure_plug_v1': PHOTO.format('One slim minnow-shaped hard plug fishing lure in side view: dark blue-green metallic back, silver flank and belly, a painted eye with a black pupil, a clear plastic diving lip under its chin, one treble hook under the belly and one treble hook at the tail.'),
+    'lure_jig_v1': PHOTO.format('One jig fishing lure in side view: a round painted lead head in yellow-green with a painted eye, a single large upturned hook, and a soft, olive green rubber body with a curved paddle tail.'),
+    'lure_midge_v1': PHOTO.format('One tiny jig fishing lure in side view: a small round lead head painted pinkish red with a painted eye, a single small upturned hook, and a short fluffy tail of cream-white marabou feather.'),
+    'lure_popper_v1': PHOTO.format('One popper fishing lure in side view: a short, thick, cream-white wooden body that narrows to the tail, a cupped, hollow, dark red front face, a painted eye with a black pupil, one treble hook under the belly and one treble hook at the tail.'),
+    # weights
+    'sink_30_v1': PHOTO.format('One small open cage feeder for fishing: a slim cylinder of dark green wire mesh, filled with brown bread crumb, with a flat strip of dull grey lead along one side and a short steel wire with a swivel at the upper end.'),
+    'sink_60_v1': PHOTO.format('One large, wide open cage feeder for fishing: a thick cylinder of dark green wire mesh, filled with brown bread crumb, with a broad, heavy flat strip of dull grey lead along one side and a short steel wire with a swivel at the upper end.'),
+    'sink_90_v1': PHOTO.format('One heavy, smooth, pear-shaped fishing lead of dull dark grey metal, thick at its lower end, with a steel swivel at the narrow upper end.'),
+    'pass_v1': PHOTO.format('One round token of worn brass, as large as a palm, with a mountain peak and one fir tree embossed on it, on a loop of dark brown leather cord.'),
+}
+
+
+def main():
+    if len(sys.argv) < 2: sys.exit(__doc__)
+    names = sys.argv[2:] or list(GOODS); rows = []
+    for n in names:
+        text = GOODS[n]; text = PHOTO.format(text) if n.startswith(('rod_', 'reel_')) else text
+        if len(text) > 1500: sys.exit(f'{n}: {len(text)} letters, at most 1500')
+        rows.append(dict(name=n, prompt=text, width=1152, height=768, seeds=''))
+    os.makedirs(sys.argv[1], exist_ok=True); path = os.path.join(sys.argv[1], 'assets_next.csv')
+    with open(path, 'w', newline='', encoding='utf-8') as f: w = csv.DictWriter(f, ['name', 'prompt', 'width', 'height', 'seeds']); w.writeheader(); w.writerows(rows)
+    print(f'{path}: {len(rows)} pictures, the longest text has {max(len(r["prompt"]) for r in rows)} letters')
+
+
+if __name__ == '__main__': main()

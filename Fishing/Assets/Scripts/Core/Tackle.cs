@@ -8,6 +8,9 @@ namespace Fishing.Core
     public class Ware
     {
         public string Id, Name, Note;
+        /// <summary>Who makes it. Three houses, each with its own looks and its own way to name things: Wrenfield (cork, green and brown, brass; length and purpose),
+        /// Mizunara (light and exact, one colour as an accent; model codes), Coldiron (black and steel; length and test curve). All three are invented.</summary>
+        public string Maker = "";
         public float Price;
         /// <summary>The standing at the lodge from which on it is for sale.</summary>
         public int Rank;
@@ -81,25 +84,25 @@ namespace Fishing.Core
     {
         public static readonly Rod[] Rods =
         {
-            new Rod { Id = "rod_alder", Name = "Alder 360", Price = 0, Length = 3.6f, Load = 2.2f, CastMin = 1, CastMax = 8, Give = 0.34f, Note = "A worn glass rod from the shed. Soft and forgiving." },
-            new Rod { Id = "rod_heron", Name = "Heron Float 400", Price = 58, Length = 4, Load = 3.2f, CastMin = 2, CastMax = 12, Give = 0.32f, Note = "A light float rod for trout and panfish." },
-            new Rod { Id = "rod_tamarack", Name = "Tamarack Match 420", Rank = 2, Price = 150, Length = 4.2f, Load = 4.4f, CastMin = 3, CastMax = 18, Give = 0.28f, Note = "Carbon. Casts far and picks up slack line quickly." },
-            new Rod { Id = "rod_kodiak", Name = "Kodiak Float Power 390", Rank = 4, Price = 340, Length = 3.9f, Load = 8, CastMin = 5, CastMax = 30, Give = 0.26f, Note = "A strong rod for carp among the plants." },
-            new Rod { Id = "rod_kestrel", Name = "Kestrel Spin 210", Price = 70, Way = Way.Spin, Length = 2.1f, Load = 3, CastMin = 2, CastMax = 12, Give = 0.30f, Note = "Light and quick, for small lures and trout." },
-            new Rod { Id = "rod_cutbank", Name = "Cutbank Spin 240", Rank = 2, Price = 170, Way = Way.Spin, Length = 2.4f, Load = 5.5f, CastMin = 6, CastMax = 30, Give = 0.26f, Note = "For plugs and spoons, and for bass in the lilies." },
-            new Rod { Id = "rod_dipper", Name = "Dipper Feeder 330", Price = 85, Way = Way.Bottom, Length = 3.3f, Load = 4.2f, CastMin = 20, CastMax = 70, Give = 0.30f, Note = "A fine tip that shows a bite on the bottom." },
-            new Rod { Id = "rod_basalt", Name = "Basalt Carp 360", Rank = 4, Price = 320, Way = Way.Bottom, Length = 3.6f, Load = 9, CastMin = 45, CastMax = 120, Give = 0.26f, Note = "Throws heavy leads far, and tires large carp." },
-            new Rod { Id = "rod_talon", Name = "Talon Spin 260", Rank = 5, Price = 460, Way = Way.Spin, Length = 2.6f, Load = 8.5f, CastMin = 5, CastMax = 40, Give = 0.24f, Note = "Throws a plug across half the bay, and holds what takes it." },
-            new Rod { Id = "rod_obsidian", Name = "Obsidian Carp 390", Rank = 5, Price = 580, Way = Way.Bottom, Length = 3.9f, Load = 13, CastMin = 50, CastMax = 150, Give = 0.24f, Note = "Built for one fish in a lifetime." },
+            new Rod { Id = "rod_alder", Maker = "Wrenfield", Name = "Alder 12ft Float", Price = 0, Length = 3.6f, Load = 2.2f, CastMin = 1, CastMax = 8, Give = 0.34f, Note = "A worn glass rod from the shed. Soft and forgiving." },
+            new Rod { Id = "rod_heron", Maker = "Wrenfield", Name = "Heron 13ft Float", Price = 58, Length = 4, Load = 3.2f, CastMin = 2, CastMax = 12, Give = 0.32f, Note = "A light float rod for trout and panfish." },
+            new Rod { Id = "rod_tamarack", Maker = "Wrenfield", Name = "Tamarack 14ft Match Pro", Rank = 2, Price = 150, Length = 4.2f, Load = 4.4f, CastMin = 3, CastMax = 18, Give = 0.28f, Note = "Carbon. Casts far and picks up slack line quickly." },
+            new Rod { Id = "rod_kodiak", Maker = "Coldiron", Name = "Kodiak 13ft Power Float", Rank = 4, Price = 340, Length = 3.9f, Load = 8, CastMin = 5, CastMax = 30, Give = 0.26f, Note = "A strong rod for carp among the plants." },
+            new Rod { Id = "rod_kestrel", Maker = "Mizunara", Name = "Kestrel S611L", Price = 70, Way = Way.Spin, Length = 2.1f, Load = 3, CastMin = 2, CastMax = 12, Give = 0.30f, Note = "Light and quick, for small lures and trout." },
+            new Rod { Id = "rod_cutbank", Maker = "Mizunara", Name = "Cutbank S710MH", Rank = 2, Price = 170, Way = Way.Spin, Length = 2.4f, Load = 5.5f, CastMin = 6, CastMax = 30, Give = 0.26f, Note = "For plugs and spoons, and for bass in the lilies." },
+            new Rod { Id = "rod_dipper", Maker = "Wrenfield", Name = "Dipper 11ft Feeder", Price = 85, Way = Way.Bottom, Length = 3.3f, Load = 4.2f, CastMin = 20, CastMax = 70, Give = 0.30f, Note = "A fine tip that shows a bite on the bottom." },
+            new Rod { Id = "rod_basalt", Maker = "Coldiron", Name = "Basalt 12ft 3.00 lb", Rank = 4, Price = 320, Way = Way.Bottom, Length = 3.6f, Load = 9, CastMin = 45, CastMax = 120, Give = 0.26f, Note = "Throws heavy leads far, and tires large carp." },
+            new Rod { Id = "rod_talon", Maker = "Mizunara", Name = "Talon S86H", Rank = 5, Price = 460, Way = Way.Spin, Length = 2.6f, Load = 8.5f, CastMin = 5, CastMax = 40, Give = 0.24f, Note = "Throws a plug across half the bay, and holds what takes it." },
+            new Rod { Id = "rod_obsidian", Maker = "Coldiron", Name = "Obsidian 13ft 3.50 lb", Rank = 5, Price = 580, Way = Way.Bottom, Length = 3.9f, Load = 13, CastMin = 50, CastMax = 150, Give = 0.24f, Note = "Built for one fish in a lifetime." },
         };
 
         public static readonly Reel[] Reels =
         {
-            new Reel { Id = "reel_pebble", Name = "Pebble 1000", Price = 0, Brake = 2.5f, Turn = 58, Holds = 45, Note = "Plastic, and the brake sticks a little." },
-            new Reel { Id = "reel_creek", Name = "Creek 2000", Price = 45, Brake = 4, Turn = 66, Holds = 80, Note = "An honest small reel." },
-            new Reel { Id = "reel_osprey", Name = "Osprey 2500", Rank = 2, Price = 140, Brake = 6, Turn = 75, Holds = 140, LineId = "line_22", Note = "Smooth brake, sealed bearings." },
-            new Reel { Id = "reel_granite", Name = "Granite 4000", Rank = 4, Price = 360, Brake = 10, Turn = 86, Holds = 230, LineId = "line_28", Note = "Metal body and gears for long fights." },
-            new Reel { Id = "reel_glacier", Name = "Glacier 6000", Rank = 5, Price = 640, Brake = 14, Turn = 94, Holds = 340, LineId = "line_32", Note = "It gives line without a sound, and never too much." },
+            new Reel { Id = "reel_pebble", Maker = "Wrenfield", Name = "Pebble 1000", Price = 0, Brake = 2.5f, Turn = 58, Holds = 45, Note = "Plastic, and the brake sticks a little." },
+            new Reel { Id = "reel_creek", Maker = "Wrenfield", Name = "Millrace 2000", Price = 45, Brake = 4, Turn = 66, Holds = 80, Note = "An honest small reel." },
+            new Reel { Id = "reel_osprey", Maker = "Mizunara", Name = "Kinglet C2500", Rank = 2, Price = 140, Brake = 6, Turn = 75, Holds = 140, LineId = "line_22", Note = "Smooth brake, sealed bearings." },
+            new Reel { Id = "reel_granite", Maker = "Coldiron", Name = "Granite 4000", Rank = 4, Price = 360, Brake = 10, Turn = 86, Holds = 230, LineId = "line_28", Note = "Metal body and gears for long fights." },
+            new Reel { Id = "reel_glacier", Maker = "Mizunara", Name = "Glacier 6000PG", Rank = 5, Price = 640, Brake = 14, Turn = 94, Holds = 340, LineId = "line_32", Note = "It gives line without a sound, and never too much." },
         };
 
         public static readonly Mono[] Lines =
@@ -116,10 +119,10 @@ namespace Fishing.Core
 
         public static readonly Bobber[] Floats =
         {
-            new Bobber { Id = "float_reed", Name = "Reed 1.5 g", Price = 3, Shot = 1.5f, Fine = 1, Note = "Shows the smallest touch. Hard to cast far." },
-            new Bobber { Id = "float_quill", Name = "Quill 3 g", Price = 3.5f, Shot = 3, Fine = 0.85f, Note = "Good for most days." },
-            new Bobber { Id = "float_waggler", Name = "Waggler 6 g", Price = 5, Shot = 6, Fine = 0.65f, Note = "For distance, and for wind." },
-            new Bobber { Id = "float_cork", Name = "Cork 10 g", Price = 6, Shot = 10, Fine = 0.4f, Note = "Carries big baits to big fish." },
+            new Bobber { Id = "float_reed", Maker = "Wrenfield", Name = "Reed Stick 1.5 g", Price = 3, Shot = 1.5f, Fine = 1, Note = "Shows the smallest touch. Hard to cast far." },
+            new Bobber { Id = "float_quill", Maker = "Wrenfield", Name = "Quill Avon 3 g", Price = 3.5f, Shot = 3, Fine = 0.85f, Note = "Good for most days." },
+            new Bobber { Id = "float_waggler", Maker = "Wrenfield", Name = "Loaded Waggler 6 g", Price = 5, Shot = 6, Fine = 0.65f, Note = "For distance, and for wind." },
+            new Bobber { Id = "float_cork", Maker = "Wrenfield", Name = "Cork Loafer 10 g", Price = 6, Shot = 10, Fine = 0.4f, Note = "Carries big baits to big fish." },
         };
 
         public static readonly BaitTin[] Baits =
@@ -130,19 +133,19 @@ namespace Fishing.Core
 
         public static readonly Lure[] Lures =
         {
-            new Lure { Id = "lure_spinner", Kind = Bait.Spinner, Name = "Larkspur spinner 5 g", Many = "spinners", Price = 4, Grams = 5, Sink = 0.38f, Lift = 0.66f, Pace = 0.6f, Swims = 1, Jerks = 0.25f, Hook = Barb(8, 4.5f), Note = "Wind steadily, not too fast. Trout and perch chase it." },
-            new Lure { Id = "lure_spoon", Kind = Bait.Spoon, Name = "Copper spoon 12 g", Many = "spoons", Price = 5, Grams = 12, Sink = 0.62f, Lift = 0.8f, Pace = 0.7f, Swims = 0.75f, Jerks = 0.6f, Hook = Barb(11, 8), Note = "Let it sink, wind briskly, stop now and then. Deep water." },
-            new Lure { Id = "lure_plug", Kind = Bait.Plug, Name = "Shiner plug 9 g", Many = "diving plugs", Price = 8, Grams = 9, Dive = 1.8f, Pace = 0.85f, Swims = 0.8f, Jerks = 0.55f, Hook = Barb(10, 7), Note = "Floats, and dives when wound fast. Bass and pikeminnow." },
-            new Lure { Id = "lure_jig", Kind = Bait.Jig, Name = "Marten jig 10 g", Many = "jigs", Price = 3, Grams = 10, Sink = 0.8f, Lift = 0.9f, Pace = 0.5f, Swims = 0.2f, Jerks = 1, Hook = Barb(12, 10), Note = "Let it sink, then lift and drop it. Taken as it falls." },
-            new Lure { Id = "lure_midge", Kind = Bait.Midge, Name = "Midge jig 2 g", Many = "midge jigs", Price = 2.5f, Grams = 2, Sink = 0.22f, Lift = 0.5f, Pace = 0.35f, Swims = 0.5f, Jerks = 0.7f, Hook = Barb(5, 2.6f), Note = "Very slowly, with small stops. Crappie, bluegill, perch." },
-            new Lure { Id = "lure_popper", Kind = Bait.Popper, Name = "Dusk popper 11 g", Many = "poppers", Price = 8, Grams = 11, Pace = 0.4f, Swims = 0.15f, Jerks = 1, Hook = Barb(11, 8), Note = "Stays on top. Jerk, then wait. Along plants at dusk." },
+            new Lure { Id = "lure_spinner", Kind = Bait.Spinner, Maker = "Mizunara", Name = "Larkspur #2 Silver", Many = "spinners", Price = 4, Grams = 5, Sink = 0.38f, Lift = 0.66f, Pace = 0.6f, Swims = 1, Jerks = 0.25f, Hook = Barb(8, 4.5f), Note = "Wind steadily, not too fast. Trout and perch chase it." },
+            new Lure { Id = "lure_spoon", Kind = Bait.Spoon, Maker = "Mizunara", Name = "Ember Spoon 12 g Hammered Copper", Many = "spoons", Price = 5, Grams = 12, Sink = 0.62f, Lift = 0.8f, Pace = 0.7f, Swims = 0.75f, Jerks = 0.6f, Hook = Barb(11, 8), Note = "Let it sink, wind briskly, stop now and then. Deep water." },
+            new Lure { Id = "lure_plug", Kind = Bait.Plug, Maker = "Mizunara", Name = "Shiner Minnow 7F Emerald", Many = "diving plugs", Price = 8, Grams = 9, Dive = 1.8f, Pace = 0.85f, Swims = 0.8f, Jerks = 0.55f, Hook = Barb(10, 7), Note = "Floats, and dives when wound fast. Bass and pikeminnow." },
+            new Lure { Id = "lure_jig", Kind = Bait.Jig, Maker = "Mizunara", Name = "Marten Shad 10 g Chartreuse", Many = "jigs", Price = 3, Grams = 10, Sink = 0.8f, Lift = 0.9f, Pace = 0.5f, Swims = 0.2f, Jerks = 1, Hook = Barb(12, 10), Note = "Let it sink, then lift and drop it. Taken as it falls." },
+            new Lure { Id = "lure_midge", Kind = Bait.Midge, Maker = "Mizunara", Name = "Midge Marabou 2 g Pink", Many = "midge jigs", Price = 2.5f, Grams = 2, Sink = 0.22f, Lift = 0.5f, Pace = 0.35f, Swims = 0.5f, Jerks = 0.7f, Hook = Barb(5, 2.6f), Note = "Very slowly, with small stops. Crappie, bluegill, perch." },
+            new Lure { Id = "lure_popper", Kind = Bait.Popper, Maker = "Mizunara", Name = "Dusk Popper 6F Red Head", Many = "poppers", Price = 8, Grams = 11, Pace = 0.4f, Swims = 0.15f, Jerks = 1, Hook = Barb(11, 8), Note = "Stays on top. Jerk, then wait. Along plants at dusk." },
         };
 
         public static readonly Sinker[] Sinkers =
         {
-            new Sinker { Id = "sink_30", Name = "Feeder 30 g", Price = 3, Grams = 30, Feeds = true, Note = "Carries groundbait to the hook with every cast." },
-            new Sinker { Id = "sink_60", Name = "Feeder 60 g", Price = 4, Grams = 60, Feeds = true, Note = "The same, for the deep water far out." },
-            new Sinker { Id = "sink_90", Name = "Lead 90 g", Price = 3.5f, Grams = 90, Note = "Flies farthest. Needs a strong rod." },
+            new Sinker { Id = "sink_30", Maker = "Wrenfield", Name = "Cage Feeder M 30 g", Price = 3, Grams = 30, Feeds = true, Note = "Carries groundbait to the hook with every cast." },
+            new Sinker { Id = "sink_60", Maker = "Wrenfield", Name = "Cage Feeder L 60 g", Price = 4, Grams = 60, Feeds = true, Note = "The same, for the deep water far out." },
+            new Sinker { Id = "sink_90", Maker = "Coldiron", Name = "Distance Lead 90 g", Price = 3.5f, Grams = 90, Note = "Flies farthest. Needs a strong rod." },
         };
 
         /// <summary>Four balls of crumb, corn and chopped worm.</summary>
@@ -154,8 +157,8 @@ namespace Fishing.Core
         /// <summary>So many of the baits are real food. The rest are lures.</summary>
         public const int Naturals = 8;
 
-        static Mono Line(float mm, float kg, float price) => new Mono { Id = "line_" + (int)Math.Round(mm * 100), Name = $"Mono {mm:0.00} mm", Thick = mm, Strength = kg, Price = price };
-        static Hook NewHook(int size, float gape, float kg) => new Hook { Id = "hook_" + size, Name = "Hook #" + size, Size = size, Gape = gape, Strength = kg, Price = 0.4f };
+        static Mono Line(float mm, float kg, float price) => new Mono { Id = "line_" + (int)Math.Round(mm * 100), Maker = "Mizunara", Name = $"{(mm < 0.17f ? "Mist Clear" : mm < 0.27f ? "Fern Lo-Vis Green" : "Peat Smoke")} {mm:0.00} mm", Thick = mm, Strength = kg, Price = price };
+        static Hook NewHook(int size, float gape, float kg) => new Hook { Id = "hook_" + size, Maker = size > 11 ? "Mizunara" : "Coldiron", Name = (size > 11 ? "Match Fine #" : "Wide Gape #") + size, Size = size, Gape = gape, Strength = kg, Price = 0.4f };
         static Hook Barb(float gape, float kg) => new Hook { Id = "", Name = "Hook of the lure", Gape = gape, Strength = kg };
         static BaitTin Tin(Bait b, string name, float price, int pieces) => new BaitTin { Id = "bait_" + b, Name = name, Bait = b, Price = price, Pieces = pieces };
 
