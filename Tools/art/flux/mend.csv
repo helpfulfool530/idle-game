@@ -9,7 +9,6 @@ deadwood,scene_deadwood,356,473,150,,,"the upper hand of the monk is painted rig
 deadwood_after,scene_deadwood_after,380,455,150,,,"the upper hand of the monk is painted right: a natural human hand, seen from the side, open and slightly curved, with one thumb and four slender separate fingers. His lower hand stays flat below it."
 nitrogen_left,scene_nitrogen,184,401,160,,,"the hand of the woman on the wooden chest is painted right: one single natural pale human hand with one thumb and four fingers that lies flat against the side of the chest. The second orange hand below it is gone, and there is only plain dark wood."
 nitrogen_right,scene_nitrogen,508,425,160,,,the hand of the person at the iron lock is painted right: one natural pale human hand with a thumb and four fingers that pulls at the iron lock.
-mull_after,scene_mull_after,80,543,200,,,the hand of the bearded man at the end of his sleeve with the white cuff is painted right: a natural human hand with a thumb and four fingers that holds the lower end of the wooden stick. The stick does not come out of his sleeve.
 race,scene_race,528,378,160,,,the raised hand of the man at the end of his wide sleeve on the left is painted right: one natural open human hand with a thumb and four fingers that pushes the leaves aside.
 night,scene_night,286,325,120,,,the small dark round lump with a hole between the two men is gone. There is only the plain green coat of the man behind them.
 food,scene_food,444,265,160,,,the wooden paint brush behind the bald head of the monk is gone. There is only the plain green wall above his head.
@@ -17,3 +16,6 @@ food_after,scene_food_after,444,265,160,,,the wooden paint brush behind the bald
 threads,scene_threads,53,287,215,,,"the three women in white have natural clear faces, with two eyes with brows, a nose and a closed mouth each, in calm grown faces of the same size."
 threads_after,scene_threads_after,53,287,215,,,"the three women in white have natural clear faces, with two eyes with brows, a nose and a closed mouth each, in calm grown faces of the same size."
 autumn,scene_autumn,348,676,200,,,the carved letters on the grey stone wall at the bottom are gone. The stones there are plain and smooth.
+mull_hand,scene_mull_after,95,585,130,,,"the bare wooden stick that comes out of the man's sleeve is gone. Out of the white cuff now comes his own pale human hand, with a thumb and four fingers, and it rests flat on his brown knee."
+mull_wide,scene_mull_after,60,540,220,,,"the bare wooden stick that comes out of the man's sleeve is gone. Out of the white cuff now comes his own pale human hand, with a thumb and four fingers, and it rests flat on his brown knee."
+mull_sketch,scene_mull_after,95,585,130,,,"the roughly sketched pale hand that comes out of the white cuff is painted properly: a natural human hand of an old man with a thumb and four fingers, with fine dark brown ink outlines and soft shading, that rests on his brown knee."

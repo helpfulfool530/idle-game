@@ -7,6 +7,7 @@
 
 A place is a square of the picture: x, y and size in its pixels. Only the soft edged ovals in "keep" (centre and half widths, as shares of the
 square, several with a semicolon) come from the new painting. An enlarged piece gives FLUX room for fingers and faces that are tiny in the whole.
+Where FLUX does not understand what is wrong, mend_start/<name>.bytes (a PNG) is given to it in place of the cut, with the right shape roughly drawn in.
 """
 import csv, glob, os, re, sys
 from PIL import Image, ImageDraw, ImageFilter
@@ -38,7 +39,9 @@ def crops(out):
         rows = csv.writer(f)
         rows.writerow(["name", "from", "prompt"])
         for p in places():
-            picture(p).crop(box(p)).resize((BIG, BIG), Image.LANCZOS).save(os.path.join(out, p["name"] + ".png"))
+            start = os.path.join(HERE, "mend_start", p["name"] + ".bytes")
+            cut = Image.open(start).convert("RGB") if os.path.exists(start) else picture(p).crop(box(p))
+            cut.resize((BIG, BIG), Image.LANCZOS).save(os.path.join(out, p["name"] + ".png"))
             rows.writerow([p["name"], p["name"] + ".png", SAME + p["change"] + REST])
 
 
