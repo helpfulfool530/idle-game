@@ -13,6 +13,7 @@ using Fishing.Core;
 ///   dotnet run --project Tools/check -c Release fights     who lands how large a fish with which tackle
 ///   dotnet run --project Tools/check -c Release scale      only the checks of large fish, tackle and places
 ///   dotnet run --project Tools/check -c Release lives      only the checks of old and marked fish, of lost ones and of the first lesson
+///   dotnet run --project Tools/check -c Release ways       only spinning and bottom fishing
 ///   dotnet run --project Tools/check -c Release days 6     an ordinary player's first days, with money and wear
 /// </summary>
 static partial class Program
@@ -20,10 +21,10 @@ static partial class Program
     static int bad; static bool quick;
     static void Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) bad++; }
 
-    sealed class Tally { public int Bites, Strikes, Hooked, Landed, Broke, Threw, Tore; public float Kg, Money, Seconds, FightSeconds, FirstTouch; public int Casts; public readonly Dictionary<string, int> By = new Dictionary<string, int>(); public readonly List<Catch> Fish = new List<Catch>(); public Dictionary<string, int> Parts = new Dictionary<string, int>(); }
+    sealed class Tally { public int Bites, Strikes, Hooked, Landed, Broke, Threw, Tore; public float Kg, Money, Seconds, FightSeconds, FirstTouch; public int Casts, Turned, Weed; public readonly Dictionary<string, int> By = new Dictionary<string, int>(); public readonly List<Catch> Fish = new List<Catch>(); public Dictionary<string, int> Parts = new Dictionary<string, int>(); }
 
     /// <summary>An angler with ordinary reactions who stands on the shore and fishes one place for some real seconds.</summary>
-    static Tally Go(Trip t, Vector2 spot, float seconds, float brake, float reaction, Rand r, bool feed = false)
+    static Tally Go(Trip t, Vector2 spot, float seconds, float brake, float reaction, Rand r, bool feed = false, bool fill = false)
     {
         var tally = new Tally(); float a = (float)Math.Atan2(spot.Y, spot.X); var shore = Lake.ShorePoint(a) * 1.015f;
         if (Vector2.Distance(shore, spot) > t.Reach) spot = shore + Vector2.Normalize(spot - shore) * t.Reach * 0.95f;
@@ -51,7 +52,7 @@ static partial class Program
             if (t.Doing == Doing.Ready)
             {
                 if ((pause -= dt) > 0) { t.World.Step(dt); t.Step(dt, h); continue; }
-                t.Baited = true; t.Cast(h.Tip, new Vector2(outward.X, outward.Z), Math.Min(1, Vector2.Distance(spot, new Vector2(h.Tip.X, h.Tip.Z)) / t.Reach)); tally.Casts++; waited = 0; strikeIn = -1;
+                t.Baited = true; t.Filled = fill; t.Cast(h.Tip, new Vector2(outward.X, outward.Z), Math.Min(1, Vector2.Distance(spot, new Vector2(h.Tip.X, h.Tip.Z)) / t.Reach)); tally.Casts++; waited = 0; strikeIn = -1;
             }
             if (t.Doing == Doing.Waiting)
             {
@@ -106,7 +107,7 @@ static partial class Program
         foreach (var k in Species.All)
         {
             // The hour, place and bait this kind likes best, by asking the same rules the fish follow.
-            double hour = 0; float best = 0; Vector2 spot = default; float at = 1; int bait = Array.IndexOf(k.Likes, k.Likes.Max());
+            double hour = 0; float best = 0; Vector2 spot = default; float at = 1; int bait = Array.IndexOf(k.Likes, k.Likes.Take(Shop.Naturals).Max());
             for (int h = 0; h < 24; h += 2)
             {
                 var trip = Trip(3, 24 + h, "rod_heron", "reel_creek", "line_18", "line_14", "hook_12", "float_quill", (Bait)bait, 1);
@@ -176,6 +177,7 @@ static partial class Program
         if (mode == "fights") { Table(); return 0; }
         if (mode == "scale") { Hoist(new Rand(9)); Scale(); Olds(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "lives") { Olds(); Lives(); Losses(); Taught(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
+        if (mode == "ways") { Ways(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "days") { Days(a.Length > 1 ? int.Parse(a[1]) : 6); return 0; }
 
         // The lake.

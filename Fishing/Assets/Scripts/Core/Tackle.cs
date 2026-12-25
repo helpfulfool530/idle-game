@@ -2,6 +2,9 @@ using System;
 
 namespace Fishing.Core
 {
+    /// <summary>The three kinds of fishing. The rod decides which one it is.</summary>
+    public enum Way { Float, Spin, Bottom }
+
     public class Ware
     {
         public string Id, Name, Note;
@@ -14,6 +17,8 @@ namespace Fishing.Core
         public float Length, Load, CastMin, CastMax;
         /// <summary>How far the tip gives way at full load, as a share of the length.</summary>
         public float Give;
+        /// <summary>What it is made for.</summary>
+        public Way Way;
     }
 
     public sealed class Reel : Ware
@@ -49,6 +54,20 @@ namespace Fishing.Core
         public float Fine;
     }
 
+    /// <summary>A lure for spinning. It lives only while it moves, and every kind wants to be moved in its own way.</summary>
+    public sealed class Lure : Ware
+    {
+        public Bait Kind; public string Many;
+        /// <summary>Grams; metres a second that it sinks on a loose line; metres a second that it rises for each metre a second it is pulled; and metres that a plug dives.</summary>
+        public float Grams, Sink, Lift, Dive;
+        /// <summary>Metres a second at which it runs best, and how much a steady run and stops and jerks are worth to it, from 0 to 1.</summary>
+        public float Pace, Swims, Jerks;
+        public Hook Hook;
+    }
+
+    /// <summary>The weight of a bottom rig. A feeder is a small cage that carries groundbait to the hook.</summary>
+    public sealed class Sinker : Ware { public float Grams; public bool Feeds; }
+
     public sealed class BaitTin : Ware
     {
         public Bait Bait;
@@ -64,6 +83,10 @@ namespace Fishing.Core
             new Rod { Id = "rod_heron", Name = "Heron Float 400", Price = 58, Length = 4, Load = 3.2f, CastMin = 2, CastMax = 12, Give = 0.32f, Note = "A light float rod for trout and panfish." },
             new Rod { Id = "rod_tamarack", Name = "Tamarack Match 420", Price = 135, Length = 4.2f, Load = 4.4f, CastMin = 3, CastMax = 18, Give = 0.28f, Note = "Carbon. Casts far and picks up slack line quickly." },
             new Rod { Id = "rod_kodiak", Name = "Kodiak Float Power 390", Price = 260, Length = 3.9f, Load = 8, CastMin = 5, CastMax = 30, Give = 0.26f, Note = "A strong rod for carp among the plants." },
+            new Rod { Id = "rod_kestrel", Name = "Kestrel Spin 210", Price = 70, Way = Way.Spin, Length = 2.1f, Load = 3, CastMin = 2, CastMax = 12, Give = 0.30f, Note = "Light and quick, for small lures and trout." },
+            new Rod { Id = "rod_cutbank", Name = "Cutbank Spin 240", Price = 165, Way = Way.Spin, Length = 2.4f, Load = 5.5f, CastMin = 6, CastMax = 30, Give = 0.26f, Note = "For plugs and spoons, and for bass in the lilies." },
+            new Rod { Id = "rod_dipper", Name = "Dipper Feeder 330", Price = 85, Way = Way.Bottom, Length = 3.3f, Load = 4.2f, CastMin = 20, CastMax = 70, Give = 0.30f, Note = "A fine tip that shows a bite on the bottom." },
+            new Rod { Id = "rod_basalt", Name = "Basalt Carp 360", Price = 230, Way = Way.Bottom, Length = 3.6f, Load = 9, CastMin = 45, CastMax = 120, Give = 0.26f, Note = "Throws heavy leads far, and tires large carp." },
         };
 
         public static readonly Reel[] Reels =
@@ -97,7 +120,24 @@ namespace Fishing.Core
         public static readonly BaitTin[] Baits =
         {
             Tin(Bait.RedWorm, "Red worms", 3, 25), Tin(Bait.Nightcrawler, "Nightcrawlers", 4, 15), Tin(Bait.Maggot, "Maggots", 3, 40), Tin(Bait.Corn, "Sweet corn", 2, 40),
-            Tin(Bait.Bread, "Bread", 1.5f, 30), Tin(Bait.Cricket, "Crickets", 4, 20), Tin(Bait.SalmonEgg, "Salmon eggs", 5, 25),
+            Tin(Bait.Bread, "Bread", 1.5f, 30), Tin(Bait.Cricket, "Crickets", 4, 20), Tin(Bait.SalmonEgg, "Salmon eggs", 5, 25), Tin(Bait.Boilie, "Boilies", 5, 20),
+        };
+
+        public static readonly Lure[] Lures =
+        {
+            new Lure { Id = "lure_spinner", Kind = Bait.Spinner, Name = "Larkspur spinner 5 g", Many = "spinners", Price = 4, Grams = 5, Sink = 0.38f, Lift = 0.66f, Pace = 0.6f, Swims = 1, Jerks = 0.25f, Hook = Barb(8, 4.5f), Note = "Wind steadily, not too fast. Trout and perch chase it." },
+            new Lure { Id = "lure_spoon", Kind = Bait.Spoon, Name = "Copper spoon 12 g", Many = "spoons", Price = 5, Grams = 12, Sink = 0.62f, Lift = 0.8f, Pace = 0.7f, Swims = 0.75f, Jerks = 0.6f, Hook = Barb(11, 8), Note = "Let it sink, wind briskly, stop now and then. Deep water." },
+            new Lure { Id = "lure_plug", Kind = Bait.Plug, Name = "Shiner plug 9 g", Many = "diving plugs", Price = 8, Grams = 9, Dive = 1.8f, Pace = 0.85f, Swims = 0.8f, Jerks = 0.55f, Hook = Barb(10, 7), Note = "Floats, and dives when wound fast. Bass and pikeminnow." },
+            new Lure { Id = "lure_jig", Kind = Bait.Jig, Name = "Marten jig 10 g", Many = "jigs", Price = 3, Grams = 10, Sink = 0.8f, Lift = 0.9f, Pace = 0.5f, Swims = 0.2f, Jerks = 1, Hook = Barb(12, 10), Note = "Let it sink, then lift and drop it. Taken as it falls." },
+            new Lure { Id = "lure_midge", Kind = Bait.Midge, Name = "Midge jig 2 g", Many = "midge jigs", Price = 2.5f, Grams = 2, Sink = 0.22f, Lift = 0.5f, Pace = 0.35f, Swims = 0.5f, Jerks = 0.7f, Hook = Barb(5, 2.6f), Note = "Very slowly, with small stops. Crappie, bluegill, perch." },
+            new Lure { Id = "lure_popper", Kind = Bait.Popper, Name = "Dusk popper 11 g", Many = "poppers", Price = 8, Grams = 11, Pace = 0.4f, Swims = 0.15f, Jerks = 1, Hook = Barb(11, 8), Note = "Stays on top. Jerk, then wait. Along plants at dusk." },
+        };
+
+        public static readonly Sinker[] Sinkers =
+        {
+            new Sinker { Id = "sink_30", Name = "Feeder 30 g", Price = 3, Grams = 30, Feeds = true, Note = "Carries groundbait to the hook with every cast." },
+            new Sinker { Id = "sink_60", Name = "Feeder 60 g", Price = 4, Grams = 60, Feeds = true, Note = "The same, for the deep water far out." },
+            new Sinker { Id = "sink_90", Name = "Lead 90 g", Price = 3.5f, Grams = 90, Note = "Flies farthest. Needs a strong rod." },
         };
 
         /// <summary>Four balls of crumb, corn and chopped worm.</summary>
@@ -105,10 +145,13 @@ namespace Fishing.Core
         public const int FeedBalls = 4;
 
         /// <summary>Millimetres: how much of the hook's gape and the fish's mouth a bait fills.</summary>
-        public static readonly float[] BaitSize = { 5, 9, 3, 7, 8, 8, 6 };
+        public static readonly float[] BaitSize = { 5, 9, 3, 7, 8, 8, 6, 14, 11, 16, 24, 14, 5, 22 };
+        /// <summary>So many of the baits are real food. The rest are lures.</summary>
+        public const int Naturals = 8;
 
         static Mono Line(float mm, float kg, float price) => new Mono { Id = "line_" + (int)Math.Round(mm * 100), Name = $"Mono {mm:0.00} mm", Thick = mm, Strength = kg, Price = price };
         static Hook NewHook(int size, float gape, float kg) => new Hook { Id = "hook_" + size, Name = "Hook #" + size, Size = size, Gape = gape, Strength = kg, Price = 0.4f };
+        static Hook Barb(float gape, float kg) => new Hook { Id = "", Name = "Hook of the lure", Gape = gape, Strength = kg };
         static BaitTin Tin(Bait b, string name, float price, int pieces) => new BaitTin { Id = "bait_" + b, Name = name, Bait = b, Price = price, Pieces = pieces };
 
         /// <summary>

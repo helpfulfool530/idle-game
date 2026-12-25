@@ -20,7 +20,7 @@ namespace Fishing.View
             title = Ui.Label(box, new Vector2(0, 1), 26, -14, 630, 36, "", 26, Ui.Gold, TextAnchor.UpperLeft, Ui.Bold); body = Ui.Label(box, new Vector2(0, 1), 26, -50, 630, 90, "", 21, Ui.Paper); box.gameObject.SetActive(false);
         }
 
-        public void Begin() { if (g.Trip.Doing != Doing.Ready) g.Trip.BackIn(); at = At.Walk; again = null; }
+        public void Begin() { if (g.Trip.Doing != Doing.Ready) g.Trip.BackIn(); if (g.Trip.Way != Way.Float) { int i = g.Save.Rods.FindIndex(r => r.Kind.Way == Way.Float && !r.Broken); if (i < 0) { g.Hud.Say("The lesson is with a float. Have a float rod mended at the hut first."); return; } g.Save.Rod = i; g.Tied(); } at = At.Walk; again = null; }
         public void Stop() { at = At.Off; g.Trip.Teach = false; box.gameObject.SetActive(false); }
 
         static float Bed { get { var p = Lake.DockStart + Lake.DockDir * (Lake.DockLength + 8); return Lake.Depth(p); } }

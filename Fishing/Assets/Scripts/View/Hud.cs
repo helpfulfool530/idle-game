@@ -51,8 +51,9 @@ namespace Fishing.View
             {
                 shown = 0.2f; clock.text = Sky.Clock(hours); string trend = w.Trend > 0.25f ? "rising" : w.Trend < -0.25f ? "falling" : "steady"; float bed = Lake.Depth(g.Walker.Feet.x, g.Walker.Feet.z);
                 sky.text = $"{WeatherWords(w)}, air {Units.Heat(w.Air)}\n{WindWords(w)}\nPressure {w.Pressure:0}, {trend}\nSurface water {Units.Heat(g.World.Sky.Water(g.World.Hours, 3, 0.3f, w))}";
-                var bait = (Bait)s.Rig.Bait; string name = Array.Find(Shop.Baits, b => b.Bait == bait).Name; string hook = t.LostHook ? "No hook" : t.Baited ? name : "Bare hook";
-                tackle.text = $"{hook}, {s.Has("bait_" + bait)} left\nHook {Units.Deep(s.Rig.Depth)} deep\nBrake {Mathf.RoundToInt(s.Brake * 100)}%, slips at {Units.Pull(s.Reels[s.Reel].MaxBrake * s.Brake)}\n" + (t.Settled ? $"Lake bed {Units.Deep(Mathf.Round(Lake.Depth(t.Float.X, t.Float.Z) * 13) / 13)} deep here\n" : "") + (t.Doing == Doing.Waiting || t.Doing == Doing.Fighting ? $"Line out {Units.Far(t.LineOut)}" : $"Keepnet {s.Net.Count} of {Save.NetHolds},  {Units.Money(s.Money)}");
+                var bait = (Bait)s.Rig.Bait; string name = Array.Find(Shop.Baits, b => b.Bait == bait).Name; string hook = t.LostHook ? "No hook" : t.Baited ? name : "Bare hook"; bool wet = t.Doing == Doing.Waiting;
+                string rig = t.Way == Way.Spin ? $"{(t.LostHook ? "No lure" : t.Rig.Lure.Name)}, {s.Has(t.Rig.LureId)} more\nWinding speed {s.Winding * 10:0} of 10\n" + (wet && Helps.Words.On ? $"{Runs(t)}, {Units.Deep(t.Down)} deep\n" : "") : t.Way == Way.Bottom ? $"{hook}, {s.Has("bait_" + bait)} left\n{(t.LostFloat ? "No weight" : t.Rig.Sinker.Name)}{(t.Rig.Sinker.Feeds && !wet ? t.Filled ? ", filled" : ", empty" : "")}\n" : $"{hook}, {s.Has("bait_" + bait)} left\nHook {Units.Deep(s.Rig.Depth)} deep\n";
+                tackle.text = $"{rig}Brake {Mathf.RoundToInt(s.Brake * 100)}%, slips at {Units.Pull(s.Reels[s.Reel].MaxBrake * s.Brake)}\n" + (t.Settled ? $"Lake bed {Units.Deep(Mathf.Round(Lake.Depth(t.Float.X, t.Float.Z) * 13) / 13)} deep here\n" : "") + (t.Doing == Doing.Waiting || t.Doing == Doing.Fighting ? $"Line out {Units.Far(t.LineOut)}" : $"Keepnet {s.Net.Count} of {Save.NetHolds},  {Units.Money(s.Money)}");
                 keys.text = Helps.Keys.On ? List(g) : ""; dot.enabled = t.Doing == Doing.Ready || t.Doing == Doing.Waiting;
             }
             bool on = t.Doing == Doing.Fighting; if (fight.gameObject.activeSelf != on) fight.gameObject.SetActive(on);
@@ -71,8 +72,24 @@ namespace Fishing.View
             var fade = say.color; fade.a = Mathf.Clamp01(left * 2); say.color = fade; strip.color = new Color(0.03f, 0.045f, 0.05f, 0.6f * fade.a); strip.rectTransform.sizeDelta = new Vector2(say.preferredWidth + 44, 46); thoughtLeft -= dt; fade = thought.color; fade.a = Mathf.Clamp01(thoughtLeft) * 0.95f; thought.color = fade;
         }
 
+        /// <summary>How the lure moves, as the hand on the rod feels it.</summary>
+        static string Runs(Trip t)
+        {
+            var l = t.Rig.Lure; if (t.Followed) return "A fish follows"; if (t.Fouled) return "Weed on the lure"; if (t.Speed < 0.08f) return t.HookRests ? "It lies on the bottom" : l.Sink > 0 ? "It sinks" : "It lies still"; if (l.Swims < 0.5f) return t.Life > 0.35f ? "It hops" : "It needs jerks and stops"; return t.Speed > l.Pace * 1.5f ? "It runs too fast" : t.Speed < l.Pace * 0.5f ? "It runs too slowly" : "It runs well";
+        }
+
         static string List(Game g)
         {
+            var way = g.Trip.Way; if (way == Way.Spin) switch (g.Trip.Doing)
+            {
+                case Doing.Ready: return (g.NearHut ? "E   Enter the hut\n" : "") + "Hold and release left button   Cast\nWheel   Winding speed\nT   Other lures and rods    M   Depth map\nH   Hide these hints";
+                case Doing.Waiting: return "Wait a little   Let the lure sink\nLeft button   Wind it in, and stop now and then\nRight button   Jerk the lure, and strike at a bite\nWheel   Winding speed    Shift   Fastest";
+            }
+            if (way == Way.Bottom) switch (g.Trip.Doing)
+            {
+                case Doing.Ready: return (g.NearHut ? "E   Enter the hut\n" : "") + "Hold and release left button   Cast\nT   Tackle    M   Depth map    G   Groundbait\nH   Hide these hints";
+                case Doing.Waiting: return "Watch the tip of the rod\nRight button   Strike, when it bends and stays bent\nLeft button   Hold to wind in\nR   Put the rod on its rest, or take it up";
+            }
             switch (g.Trip.Doing)
             {
                 case Doing.Ready: return (g.NearHut ? "E   Enter the hut\n" : "") + "Hold and release left button   Cast\nX / Z   Hook deeper / shallower\nT   Tackle    M   Depth map    G   Groundbait\nH   Hide these hints";

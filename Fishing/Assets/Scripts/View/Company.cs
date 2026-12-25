@@ -51,7 +51,7 @@ namespace Fishing.View
 
         public void Step(float dt)
         {
-            if (party == null) return; var t = g.Trip; var pose = new Stance { Feet = RodView.N(g.Walker.Feet), Yaw = g.Walker.Yaw, Pitch = g.Walker.Pitch, Raised = g.Rod.Raised, Back = g.Rod.Back, Rod = (byte)System.Array.FindIndex(Shop.Rods, r => r.Id == t.Rod.Id), Bobber = (byte)System.Array.FindIndex(Shop.Floats, f => f.Id == t.Rig.FloatId), Lamp = g.Lamp, Doing = t.Doing, Float = t.Float, Dip = t.Dip, Tilt = t.Tilt, LineOut = t.LineOut, Kind = 255 };
+            if (party == null) return; var t = g.Trip; var pose = new Stance { Feet = RodView.N(g.Walker.Feet), Yaw = g.Walker.Yaw, Pitch = g.Walker.Pitch, Raised = g.Rod.Raised, Back = g.Rod.Back, Rod = (byte)System.Array.FindIndex(Shop.Rods, r => r.Id == t.Rod.Id), Bobber = (byte)System.Array.FindIndex(Shop.Floats, f => f.Id == t.Rig.FloatId), Lamp = g.Lamp, Rests = g.Rod.Rested, Stand = RodView.N(g.Rod.RestAt), StandYaw = g.Rod.RestTurn.eulerAngles.y, Doing = t.Doing, Float = t.Float, Dip = t.Dip, Tilt = t.Tilt, LineOut = t.LineOut, Kind = 255 };
             if (t.Doing == Doing.Fighting && t.Fight != null) { pose.Kind = (byte)System.Array.IndexOf(Species.All, t.Fight.Kind); pose.Weight = t.Fight.Weight; pose.Pull = t.Fight.Pull; pose.Fish = t.Fight.At; } else if (t.InHand != null) { pose.Kind = (byte)System.Array.IndexOf(Species.All, t.InHand.Species); pose.Weight = t.InHand.Weight; pose.Fish = t.Hook; }
             var was = party.Now; party.Step(dt, pose); while (party.News.Count > 0) g.Hud.Say(party.News.Dequeue(), Ui.Gold, 5);
             if (was == Party.State.Joining && party.Now == Party.State.Open) { own = g.World; g.Move(party.World); }

@@ -99,7 +99,9 @@ namespace Fishing.Core
             var q = new Rand((ulong)(seed * 977 + s.Number * 7919 + s.Life * 104729)); var k = s.Kind; float kg = k.OldWeight(q); s.Called = Lore.Name(k, seed, s.Which, s.Life);
             float bed = M.Lerp(k.Shallow, k.Deep, q.Range(0.25f, 0.6f)), best = -1; for (int h = 0; h < 24; h++) { float light = sky.Light(24 + h, plain), c = Comfort(k, bed, SwimDepth(k, bed, 24 + h, plain, light), 24 + h, plain, light) * q.Range(0.8f, 1); if (c > best) { best = c; s.Hour = h; } }
             // Nothing small enough for a crumb: an old mouth is large.
-            var likes = new List<int>(); for (int i = 0; i < k.Likes.Length; i++) if (k.Likes[i] >= 0.6f && i != (int)Bait.Maggot) likes.Add(i); s.Loves = (Bait)likes[q.Pick(likes.Count)];
+            var likes = new List<int>(); for (int i = 0; i < (int)Bait.Boilie; i++) if (k.Likes[i] >= 0.6f && i != (int)Bait.Maggot) likes.Add(i);
+            // The second of its kind has its mind on something that only another rod can offer.
+            if (s.Which == 1) { var other = new List<int>(); for (int i = (int)Bait.Boilie; i < k.Likes.Length; i++) if (k.Likes[i] >= 0.85f) other.Add(i); if (other.Count > 0) likes = other; } s.Loves = (Bait)likes[q.Pick(likes.Count)];
             return Math.Min(k.Largest * 0.97f, kg * (1 + 0.02f * M.Clamp(moons, 0, 20)));
         }
 

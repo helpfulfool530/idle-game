@@ -20,10 +20,16 @@ namespace Fishing.View
         /// <summary>The spot where the line meets the water, if it does.</summary>
         public Vector3 Entry; public bool InWater;
 
-        readonly GameObject blank, grip, drawn; readonly Transform crank, rotor; readonly Person arms; readonly Mesh blankMesh, line; readonly Transform bobber, hook; readonly GameObject[] baits; readonly Material lineSkin;
+        readonly GameObject blank, grip, drawn; readonly Transform crank, rotor; readonly Person arms; readonly Mesh blankMesh, line; readonly Transform bobber, hook, lure, sticks, bell; readonly Transform[] lures, stick = new Transform[2], fork = new Transform[2]; readonly GameObject[] baits; readonly Material lineSkin;
         Vector3[] rest, restN, bent, bentN; readonly Vector3[] nodes = new Vector3[Nodes + 1]; readonly Vector3[] ways = new Vector3[Nodes + 1]; readonly List<float> rings = new List<float>();
         readonly List<Vector3> path = new List<Vector3>(), p = new List<Vector3>(); readonly List<Color> c = new List<Color>(); readonly List<int> t = new List<int>();
         string madeRod, madeFloat; float length, yaw, pitch, turned, pull, cranking, forward, low = 38, sweep; bool fought; Vector3 hang, hangSpeed, up, gripAt, force; bool begun;
+
+        /// <summary>A bottom rod that stands on its rest: where the angler stood who put it there.</summary>
+        public bool Rested { get; private set; } public Vector3 Stand { get; private set; } public Vector3 RestAt { get; private set; } public Quaternion RestTurn { get; private set; } = Quaternion.identity; float resting, spun;
+        /// <summary>Puts the rod on its rest, pointing to where the line goes.</summary>
+        public void Put(Walker who, Vector3 to) { var way = to - who.Feet; way.y = 0; Rested = true; Stand = who.Feet; RestTurn = Quaternion.LookRotation(way.normalized) * Quaternion.Euler(-21, 0, 0); RestAt = who.Feet + way.normalized * 0.30f + Vector3.up * 0.62f; }
+        public void Take() => Rested = false;
 
         static void Hand(GameObject g) { g.layer = WaterView.HandLayer; foreach (Transform x in g.transform) Hand(x.gameObject); }
 
@@ -36,8 +42,10 @@ namespace Fishing.View
             line = new Mesh { name = "line" }; line.MarkDynamic(); lineSkin = Art.Line(new Color(0.80f, 0.84f, 0.80f, 1)); drawn = Landscape.Still("line", line, lineSkin, null, false);
             bobber = new GameObject("float").transform; hook = new GameObject("hook").transform;
             s = new Shape(); var j = new List<Vector3> { V(0, 0.012f, 0), V(0, 0, 0) }; for (int i = 0; i <= 8; i++) { float a = Mathf.PI * i / 8; j.Add(V(0.004f - 0.004f * Mathf.Cos(a), -0.004f - 0.004f * Mathf.Sin(a), 0)); } j.Add(V(0.008f, 0.001f, 0)); var jr = new List<float>(); for (int i = 0; i < j.Count; i++) jr.Add(i == j.Count - 1 ? 0.0001f : 0.0007f); s.Tube(j, jr, 6); s.Tube(new[] { V(0, 0.12f, 0), V(0, 0.122f, 0), V(0, 0.127f, 0), V(0, 0.129f, 0) }, new[] { 0.0008f, 0.0028f, 0.0028f, 0.0008f }, 8); Landscape.Still("hook", s.Make("hook"), metal, hook, false);
-            baits = new GameObject[Shop.BaitSize.Length]; for (int i = 0; i < baits.Length; i++) baits[i] = MakeBait((Bait)i, hook);
+            baits = new GameObject[Shop.Naturals]; for (int i = 0; i < baits.Length; i++) baits[i] = MakeBait((Bait)i, hook);
             Hand(blank); Hand(grip); Hand(hook.gameObject);
+            lure = new GameObject("lure").transform; lures = new Transform[Shop.Lures.Length]; for (int i = 0; i < lures.Length; i++) lures[i] = Rigs.Lure(Shop.Lures[i].Kind, lure);
+            sticks = new GameObject("rest").transform; for (int i = 0; i < 2; i++) { stick[i] = Rigs.Stick(sticks); fork[i] = Rigs.Fork(sticks); } bell = Rigs.Bell(null);
         }
 
         static Material Metal() => Art.Plain(new Color(0.42f, 0.43f, 0.45f), 0.3f);
@@ -74,7 +82,7 @@ namespace Fishing.View
             {
                 case Bait.RedWorm: Worm(0.0018f, 2, 0.032f); c = new Color(0.42f, 0.12f, 0.10f); break; case Bait.Nightcrawler: Worm(0.003f, 2, 0.055f); c = new Color(0.36f, 0.17f, 0.15f); break; case Bait.Maggot: Worm(0.0016f, 1, 0.011f); Ball(V(0.008f, -0.006f, 0.002f), 0.0019f, 2.6f); c = new Color(0.86f, 0.80f, 0.66f); break;
                 case Bait.Corn: Ball(V(0.004f, -0.008f, 0), 0.0042f, 0.8f); Ball(V(0.0075f, -0.002f, 0.001f), 0.004f, 0.8f); c = new Color(0.90f, 0.65f, 0.12f); break; case Bait.Bread: Ball(V(0.004f, -0.006f, 0), 0.0065f, 0.9f); c = new Color(0.90f, 0.86f, 0.76f); break; case Bait.Cricket: Ball(V(0.004f, -0.004f, 0), 0.0032f, 2.6f); foreach (int q in new[] { -1, 1 }) s.Tube(new[] { V(0.004f, -0.004f, 0), V(0.004f + q * 0.008f, 0.003f, 0.003f), V(0.004f + q * 0.010f, -0.012f, 0.002f) }, new[] { 0.0008f, 0.0006f, 0.0003f }, 4); c = new Color(0.16f, 0.11f, 0.06f); break;
-                default: Ball(V(0.004f, -0.007f, 0), 0.0033f); Ball(V(0.008f, -0.003f, 0.001f), 0.0031f); c = new Color(0.90f, 0.32f, 0.12f); break;
+                default: Ball(V(0.004f, -0.007f, 0), 0.0033f); Ball(V(0.008f, -0.003f, 0.001f), 0.0031f); c = new Color(0.90f, 0.32f, 0.12f); break; case Bait.Boilie: Ball(V(0.004f, -0.016f, 0), 0.0070f); s.Tube(new[] { V(0.004f, -0.010f, 0), V(0.004f, -0.004f, 0) }, new[] { 0.0004f, 0.0004f }, 4); c = new Color(0.55f, 0.25f, 0.10f); break;
             }
             return Landscape.Still("bait " + b, s.Make("bait"), Art.Plain(c, 0.45f), parent, false);
         }
@@ -106,7 +114,7 @@ namespace Fishing.View
         /// <summary>Holds the rod for this frame. Comes before the model moves on, because it needs the tip.</summary>
         public void Hold(float dt, Walker who, Trip trip, bool raise, float power, bool threw)
         {
-            if (trip.Rod.Id != madeRod) Build(trip.Rod.Kind); if (trip.Rig.FloatId != madeFloat) BuildFloat(trip.Rig.Float);
+            if (trip.Rod.Id != madeRod) Build(trip.Rod.Kind); if (trip.Way == Way.Bottom) { if (trip.Rig.SinkerId != madeFloat) { madeFloat = trip.Rig.SinkerId; foreach (Transform x in bobber) Object.Destroy(x.gameObject); Rigs.Sinker(trip.Rig.Sinker, bobber); } } else if (trip.Rig.FloatId != madeFloat) BuildFloat(trip.Rig.Float);
             if (!begun) { yaw = who.Yaw; pitch = who.Pitch; }
             yaw = Mathf.LerpAngle(yaw, who.Yaw, 1 - Mathf.Exp(-dt * 11)); pitch = Mathf.Lerp(pitch, who.Pitch, 1 - Mathf.Exp(-dt * 11));
             // A strike goes through to its end, however short the button is pressed. With a fish on, the rod comes down only as fast as the line comes in or the fish takes it, so that the line stays tight.
@@ -115,7 +123,7 @@ namespace Fishing.View
             low = Mathf.MoveTowards(low, fights ? 34 : trip.Doing == Doing.Ready ? 38 : 20, dt * 40); float angle = Mathf.Lerp(low, 74, Mathf.SmoothStep(0, 1, Raised)); angle = Mathf.Lerp(angle, 128, Mathf.SmoothStep(0, 1, Back)); angle = Mathf.Lerp(angle, 8, Mathf.Sin(forward * Mathf.PI) * 0.9f);
             var body = Quaternion.Euler(Mathf.Clamp(pitch, -50, 60) * 0.55f, yaw, 0); var level = Quaternion.Euler(Mathf.Clamp(pitch, -40, 55) * 0.35f, yaw, 0);
             gripAt = who.Eye.transform.position + body * new Vector3(0.20f - 0.03f * Raised + 0.05f * Back, -0.25f + 0.04f * Raised + 0.13f * Back, 0.60f - 0.08f * Raised - 0.22f * Back);
-            var turn = level * Quaternion.Euler(-angle, -2.4f + 4 * Back, 0); Axis = turn * Vector3.forward; up = turn * Vector3.up; Tip = gripAt + Axis * trip.Rod.Kind.Length;
+            var turn = level * Quaternion.Euler(-angle, -2.4f + 4 * Back, 0); resting = Mathf.MoveTowards(resting, Rested ? 1 : 0, dt * 2.6f); if (resting > 0) { float q = Mathf.SmoothStep(0, 1, resting); gripAt = Vector3.Lerp(gripAt, RestAt, q); turn = Quaternion.Slerp(turn, RestTurn, q); } Axis = turn * Vector3.forward; up = turn * Vector3.up; Tip = gripAt + Axis * trip.Rod.Kind.Length;
             // The body stands behind the eyes; only its arms are drawn.
             arms.Root.SetPositionAndRotation(who.Eye.transform.position - body * new Vector3(0, 1.66f, 0.02f), body); grip.transform.SetPositionAndRotation(gripAt, turn); if (!begun) { begun = true; BentTip = Tip; hang = Tip + Vector3.down * 0.9f; }
         }
@@ -124,11 +132,11 @@ namespace Fishing.View
         public void Show(float dt, Trip trip, Camera eye, float wind)
         {
             // With a fish in the hands the rod lies aside, and so do the line and the hook.
-            bool aside = trip.Doing == Doing.Landed; blank.SetActive(!aside); grip.SetActive(!aside); drawn.SetActive(!aside); if (aside) { bobber.gameObject.SetActive(false); hook.gameObject.SetActive(false); hang = BentTip + Vector3.down; hangSpeed = Vector3.zero; InWater = false; return; }
+            bool aside = trip.Doing == Doing.Landed; blank.SetActive(!aside); grip.SetActive(!aside); drawn.SetActive(!aside); if (aside) { bobber.gameObject.SetActive(false); hook.gameObject.SetActive(false); lure.gameObject.SetActive(false); bell.gameObject.SetActive(false); sticks.gameObject.SetActive(false); arms.Seen = true; hang = BentTip + Vector3.down; hangSpeed = Vector3.zero; InWater = false; return; }
 
             // How hard the line pulls the tip, and from where.
-            Vector3 end = trip.Doing == Doing.Ready || trip.Doing == Doing.Landed ? hang : trip.Doing == Doing.Fighting ? U(trip.Fight.At) : U(trip.Float); float want;
-            switch (trip.Doing) { case Doing.Fighting: want = trip.Fight.Pull / 9.81f; break; case Doing.Casting: want = 0.35f * Mathf.Clamp01(1 - trip.Flight * 2); break; case Doing.Waiting: want = 0.05f + (wind > 0 ? 0.12f : 0); break; default: want = trip.Rig.Float.Shot * 0.006f + Back * 0.5f; break; }
+            Vector3 end = trip.Doing == Doing.Ready || trip.Doing == Doing.Landed ? hang : trip.Doing == Doing.Fighting ? U(trip.Fight.At) : trip.Doing == Doing.Waiting && trip.Way != Way.Float ? U(trip.Hook) : U(trip.Float); float want;
+            switch (trip.Doing) { case Doing.Fighting: want = trip.Fight.Pull / 9.81f; break; case Doing.Casting: want = 0.35f * Mathf.Clamp01(1 - trip.Flight * 2); break; case Doing.Waiting: want = trip.Way == Way.Spin ? 0.05f + trip.Speed * trip.Grams * 0.018f + trip.Dip * 3.2f : trip.Way == Way.Bottom ? 0.16f + Mathf.Clamp(trip.Dip * 9, -0.14f, 1.9f) + (wind > 0 ? 0.35f : 0) : 0.05f + (wind > 0 ? 0.12f : 0); break; default: want = Mathf.Min(0.16f, trip.Grams * 0.006f) + Back * 0.5f; break; }
             pull = Mathf.Lerp(pull, want, 1 - Mathf.Exp(-dt * 16)); var way = (end - BentTip).normalized; if (Back > 0.3f) way = -Axis + up * 0.4f; force = Vector3.Slerp(force == Vector3.zero ? way : force, way, 1 - Mathf.Exp(-dt * 12));
             float k = 0.88f * trip.Rod.Kind.Give / 0.34f * Mathf.Min(1.7f, pull / trip.Rod.Kind.Load) + 0.012f, step = (length - 0.26f) / Nodes; var side = force - Axis * Vector3.Dot(force, Axis); side += Vector3.down * 0.02f;
             nodes[0] = gripAt + Axis * 0.26f; for (int i = 0; i <= Nodes; i++) { float q = i / (float)Nodes; ways[i] = (Axis + (side + force * 0.3f * Mathf.Min(1, k)) * (k * 1.25f * Mathf.Pow(q, 1.6f))).normalized; if (i > 0) nodes[i] = nodes[i - 1] + (ways[i - 1] + ways[i]).normalized * step; }
@@ -143,26 +151,50 @@ namespace Fishing.View
             float slip = trip.Fight?.Slip ?? 0; turned += dt * wind * 640; crank.localRotation = Quaternion.Euler(turned, 0, 0); rotor.localRotation = Quaternion.Euler(0, 0, turned * 5.1f);
             cranking = Mathf.MoveTowards(cranking, trip.Doing == Doing.Waiting || trip.Doing == Doing.Fighting ? 1 : 0, dt * 2); float reach = Mathf.SmoothStep(0, 1, cranking); var knob = crank.TransformPoint(new Vector3(-0.043f, -0.05f, 0));
             // It hangs beside the body until there is something to wind, and for a cast it takes the end of the rod.
-            var root = arms.Root; var away = root.TransformPoint(new Vector3(-0.20f, 1.02f, 0.30f)); var b = arms.Bones; b.Rest(); b.Solve(); N3 At(Vector3 q) => arms.In(q); var ax = arms.Way(Axis); var top = arms.Way(up); arms.Rod(gripAt, Axis, up);
+            var root = arms.Root; var away = root.TransformPoint(new Vector3(-0.20f, 1.02f, 0.30f)); var b = arms.Bones; bool free = resting > 0.45f; arms.Seen = !free; Sticks(trip); b.Rest(); b.Solve(); N3 At(Vector3 q) => arms.In(q); var ax = arms.Way(Axis); var top = arms.Way(up); arms.Rod(gripAt, Axis, up);
             b.Grasp(0, Bones.Knob(At(Vector3.Lerp(away, knob, reach)), ax, top), Bones.Butt(At(gripAt - Axis * 0.345f), ax, top), Mathf.SmoothStep(0, 1, Mathf.Clamp01(Back * 3.5f)), new N3(-0.55f, -1, -0.2f)); arms.Show();
 
             Line(dt, trip, eye); lineSkin.renderQueue = 3100;
+        }
+
+        /// <summary>The two sticks under a rod on its rest, and the bell at its tip.</summary>
+        void Sticks(Trip trip)
+        {
+            bool on = resting > 0; if (sticks.gameObject.activeSelf != on) sticks.gameObject.SetActive(on); bool rings_ = trip.Way == Way.Bottom; if (bell.gameObject.activeSelf != rings_) bell.gameObject.SetActive(rings_); if (rings_) { int i = Nodes - 3; bell.SetPositionAndRotation(nodes[i] + Vector3.down * 0.006f, Quaternion.Euler(8 * Mathf.Sin(Time.time * 31) * Mathf.Clamp01(Mathf.Abs(trip.Dip) * 12), 0, 0)); }
+            if (!on) return; for (int i = 0; i < 2; i++) { var at = RestAt + RestTurn * new Vector3(0, -0.012f, i == 0 ? -0.30f : 0.95f); var foot = at; foot.y = Mathf.Min(at.y - 0.1f, Landscape.Floor(at.x, at.z)); float tall = at.y - foot.y; stick[i].SetPositionAndRotation(at - Vector3.up * 0.022f, Quaternion.identity); stick[i].localScale = new Vector3(1, tall, 1); fork[i].SetPositionAndRotation(at, Quaternion.Euler(0, RestTurn.eulerAngles.y, 0)); }
+        }
+
+        /// <summary>Shows the lure that is tied on, pulled toward a point. Under water it sways and turns the more, the better it runs.</summary>
+        void Lure(Trip trip, Vector3 at, Vector3 way, float size, float dt)
+        {
+            bool on = trip.Way == Way.Spin && !trip.LostHook; if (lure.gameObject.activeSelf != on) lure.gameObject.SetActive(on); if (!on) return; int k = System.Array.IndexOf(Shop.Lures, trip.Rig.Lure); for (int i = 0; i < lures.Length; i++) if (lures[i].gameObject.activeSelf != (i == k)) lures[i].gameObject.SetActive(i == k);
+            int layer = trip.Doing == Doing.Ready ? WaterView.HandLayer : 0; if (lure.gameObject.layer != layer) foreach (var x in lure.GetComponentsInChildren<Transform>(true)) x.gameObject.layer = layer;
+            spun += dt * trip.Speed * 9; lure.SetPositionAndRotation(at, Quaternion.LookRotation(way.sqrMagnitude < 1e-6f ? Vector3.up : way, Mathf.Abs(way.normalized.y) > 0.98f ? Axis : Vector3.up)); lure.localScale = Vector3.one * size; var blade = lures[k].Find("blade"); bool wet = trip.Doing == Doing.Waiting; float run = wet ? Mathf.Clamp01(trip.Speed / 0.3f) : 0;
+            if (trip.Rig.Lure.Kind == Bait.Spinner) blade.localRotation = Quaternion.Euler(0, 0, spun * 170 % 360); else blade.localRotation = Quaternion.Euler(0, 9 * run * Mathf.Sin(spun * 2.6f), (trip.Rig.Lure.Kind == Bait.Spoon ? 38 : 13) * run * Mathf.Sin(spun * 2.6f + 0.6f));
         }
 
         void Line(float dt, Trip trip, Camera eye)
         {
             path.Clear(); path.Add(grip.transform.TransformPoint(new Vector3(0, -0.063f, 0.075f))); float step = (length - 0.26f) / Nodes;
             for (int i = 0; i < rings.Count; i += 2) { float f = Mathf.Clamp((rings[i] - 0.26f) / step, 0, Nodes); int a = Mathf.Min((int)f, Nodes - 1); var z = ways[a]; var x = Vector3.Cross(up, z).normalized; path.Add(Vector3.Lerp(nodes[a], nodes[a + 1], f - a) + Vector3.Cross(z, x) * rings[i + 1]); }
-            var from = path[path.Count - 1]; float view = eye.fieldOfView / Walker.Wide, far; InWater = false; bool idle = trip.Doing == Doing.Ready || trip.Doing == Doing.Landed; baits[trip.Rig.Bait].SetActive(true); for (int i = 0; i < baits.Length; i++) baits[i].SetActive(i == trip.Rig.Bait && trip.Baited);
+            var from = path[path.Count - 1]; float view = eye.fieldOfView / Walker.Wide, far; InWater = false; bool idle = trip.Doing == Doing.Ready || trip.Doing == Doing.Landed; for (int i = 0; i < baits.Length; i++) baits[i].SetActive(i == trip.Rig.Bait && trip.Baited); bool spin = trip.Way == Way.Spin, low_ = trip.Way == Way.Bottom;
             if (idle)
             {
                 // The rig hangs from the tip and swings.
-                float len = 1.0f; hangSpeed += Vector3.down * 9.8f * dt; hangSpeed *= Mathf.Exp(-dt * 0.9f); var next = hang + hangSpeed * dt; var off = next - from; if (off.magnitude > 6) off = Vector3.down * len; next = from + off.normalized * len; hangSpeed = Vector3.ClampMagnitude((next - hang) / Mathf.Max(dt, 1e-4f), 8); hang = next;
-                path.Add(hang); Float(hang, Quaternion.FromToRotation(Vector3.up, (from - hang).normalized), 1); float low = Mathf.Min(1.0f, trip.Rig.Depth); var h = hang + ((hang - from).normalized * 0.6f + Vector3.down * 0.4f).normalized * low; float ground = Landscape.Floor(h.x, h.z) + 0.03f; if (h.y < ground) h.y = ground; path.Add(h); hook.gameObject.SetActive(!trip.LostHook); bobber.gameObject.SetActive(!trip.LostFloat); hook.SetPositionAndRotation(h, Quaternion.Euler(0, eye.transform.eulerAngles.y, 0)); hook.localScale = Vector3.one * 1.6f;
+                float len = spin ? 0.55f : low_ ? 0.7f : 1.0f; hangSpeed += Vector3.down * 9.8f * dt; hangSpeed *= Mathf.Exp(-dt * 0.9f); var next = hang + hangSpeed * dt; var off = next - from; if (off.magnitude > 6) off = Vector3.down * len; next = from + off.normalized * len; hangSpeed = Vector3.ClampMagnitude((next - hang) / Mathf.Max(dt, 1e-4f), 8); hang = next;
+                path.Add(hang); if (spin) { bobber.gameObject.SetActive(false); hook.gameObject.SetActive(false); Lure(trip, hang, from - hang, 1.5f, dt); Ribbon(eye, trip.Reel.Line.Thick / 1000); return; } Lure(trip, hang, Vector3.up, 1, dt);
+                Float(hang, Quaternion.FromToRotation(Vector3.up, (from - hang).normalized), 1); float low = low_ ? 0.45f : Mathf.Min(1.0f, trip.Rig.Depth); var h = hang + ((hang - from).normalized * 0.6f + Vector3.down * 0.4f).normalized * low; float ground = Landscape.Floor(h.x, h.z) + 0.03f; if (h.y < ground) h.y = ground; path.Add(h); hook.gameObject.SetActive(!trip.LostHook); bobber.gameObject.SetActive(!trip.LostFloat); hook.SetPositionAndRotation(h, Quaternion.Euler(0, eye.transform.eulerAngles.y, 0)); hook.localScale = Vector3.one * 1.6f;
             }
-            else if (trip.Doing == Doing.Casting) { var f = U(trip.Float); Sag(from, f, 0.6f + 0.05f * Vector3.Distance(from, f), -10); bobber.gameObject.SetActive(true); Float(f, Quaternion.FromToRotation(Vector3.up, (from - f).normalized), 1.3f); hook.gameObject.SetActive(false); hang = f; hangSpeed = Vector3.zero; }
+            else if (trip.Doing == Doing.Casting) { var f = U(trip.Float); Sag(from, f, 0.6f + 0.05f * Vector3.Distance(from, f), -10); Lure(trip, f, f - from, 1.6f, dt); bobber.gameObject.SetActive(!spin); Float(f, Quaternion.FromToRotation(Vector3.up, (from - f).normalized), 1.3f); hook.gameObject.SetActive(false); hang = f; hangSpeed = Vector3.zero; }
+            else if (trip.Doing == Doing.Waiting && trip.Way != Way.Float)
+            {
+                // The line goes into the water and straight on to the lure or the weight.
+                var f = U(trip.Hook); InWater = f.y < 0 && from.y > 0; Entry = InWater ? Vector3.Lerp(from, f, from.y / (from.y - f.y)) : f; Sag(from, Entry, 0.004f + Mathf.Max(0, trip.LineOut - Vector3.Distance(from, f)), 0.004f); bobber.gameObject.SetActive(false); hook.gameObject.SetActive(false); far = Vector3.Distance(f, eye.transform.position);
+                Lure(trip, f, new Vector3(from.x - f.x, Mathf.Clamp(from.y - f.y, 0, 0.4f * Mathf.Abs(from.x - f.x) + 0.1f), from.z - f.z), Mathf.Clamp(far / 4 * view, 1.2f, 3), dt); hang = f; hangSpeed = Vector3.zero;
+            }
             else if (trip.Doing == Doing.Waiting)
             {
+                Lure(trip, Vector3.zero, Vector3.up, 1, dt);
                 var f = U(trip.Float); far = Vector3.Distance(f, eye.transform.position); float size = Mathf.Clamp(far / 4 * view, 1, 5), bob = 0.004f * Mathf.Sin(Time.time * 2.1f) + 0.003f * Mathf.Sin(Time.time * 3.7f + 1); Entry = f; InWater = true;
                 var lean = new Vector3(from.x - f.x, 0, from.z - f.z).normalized; var q = Quaternion.AngleAxis(trip.Tilt * 84 + 4 * Mathf.Sin(Time.time * 1.7f), Vector3.Cross(Vector3.up, -lean)); bobber.gameObject.SetActive(true); Float(f + Vector3.up * (bob - trip.Dip * Mathf.Max(1, size * 0.6f)), q, size); hook.gameObject.SetActive(false);
                 Sag(from, f + Vector3.up * 0.004f, Mathf.Max(0.02f, trip.LineOut - Vector3.Distance(from, f)), 0.006f); hang = f; hangSpeed = Vector3.zero;
@@ -170,7 +202,7 @@ namespace Fishing.View
             else
             {
                 var f = U(trip.Fight.At); InWater = f.y < 0 && from.y > 0; Entry = InWater ? Vector3.Lerp(from, f, from.y / (from.y - f.y)) : f; Sag(from, InWater ? Entry : f, 0.004f + trip.Fight.Loose, 0.004f);
-                var b = U(trip.Float); bool over = b.y > 0; bobber.gameObject.SetActive(over);
+                Lure(trip, f, from - f, 1.3f, dt); var b = U(trip.Float); bool over = b.y > 0 && !spin; bobber.gameObject.SetActive(over);
                 // On a loose line the float sinks back to the water, to where the line goes in.
                 if (over && InWater) { b = Vector3.Lerp(b, Entry, Mathf.Clamp01(trip.Fight.Loose / 0.25f)); b.y = Mathf.Max(b.y, 0.004f); } Bob = b; if (over) Float(b, Quaternion.FromToRotation(Vector3.up, (from - b).normalized), Mathf.Clamp(Vector3.Distance(b, eye.transform.position) / 6 * view, 1, 2.5f)); hook.gameObject.SetActive(false); hang = f; hangSpeed = Vector3.zero;
             }

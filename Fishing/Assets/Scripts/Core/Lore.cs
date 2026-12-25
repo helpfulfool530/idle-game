@@ -62,7 +62,7 @@ namespace Fishing.Core
         }
 
         public static string When(float h) => h < 4 || h > 22 ? "in the middle of the night" : h < 7 ? "at first light" : h < 11 ? "in the morning" : h < 16 ? "in the middle of the day" : h < 19 ? "late in the afternoon" : "at dusk";
-        public static string BaitWord(int bait) => bait < 0 || bait >= Shop.Baits.Length ? "" : Array.Find(Shop.Baits, b => (int)b.Bait == bait).Name.ToLowerInvariant();
+        public static string BaitWord(int bait) => bait < 0 || bait >= Shop.BaitSize.Length ? "" : bait >= Shop.Naturals ? Array.Find(Shop.Lures, l => (int)l.Kind == bait).Many : Array.Find(Shop.Baits, b => (int)b.Bait == bait).Name.ToLowerInvariant();
 
         /// <summary>One sentence about a fish. It names the fish, so that the sentences of several days can be put together.</summary>
         public static string Tell(Shoal s, Clue c, Rand r)
@@ -72,7 +72,7 @@ namespace Fishing.Core
             {
                 case Clue.Place: return new[] { $"{n}, a very large {kind}, was seen {s.Where}.", $"{n}, that very large {kind}, keeps to a place {s.Where}." }[r.Pick(2)];
                 case Clue.Hour: return new[] { $"{n}, a very large {kind}, comes up {When(s.Hour)}.", $"Try for {n}, the very large {kind}, {When(s.Hour)}." }[r.Pick(2)];
-                default: return new[] { $"Somebody had {n}, the very large {kind}, on the line for a moment. It took {BaitWord((int)s.Loves)}.", $"{n}, that very large {kind}, cannot leave {BaitWord((int)s.Loves)} alone." }[r.Pick(2)];
+                default: return new[] { $"Somebody had {n}, the very large {kind}, on the line for a moment, with {BaitWord((int)s.Loves)}.", $"{n}, that very large {kind}, cannot leave {BaitWord((int)s.Loves)} alone." }[r.Pick(2)];
             }
         }
     }

@@ -15,19 +15,22 @@ namespace Fishing.Core
     public struct Stance
     {
         public Vector3 Feet; public float Yaw, Pitch, Raised, Back; public byte Rod, Bobber; public bool Lamp;
-        public Doing Doing; public Vector3 Float; public float Dip, Tilt, LineOut;
+        public Doing Doing; public Vector3 Float;
+        /// <summary>The rod stands on a rest: whether, where its handle is, and which way it points.</summary>
+        public bool Rests; public Vector3 Stand; public float StandYaw;
+        public float Dip, Tilt, LineOut;
         /// <summary>The fish on the line or in the hands: its kind (255 for none), weight, place and how hard it pulls.</summary>
         public byte Kind; public float Weight, Pull; public Vector3 Fish;
 
         public void Write(BinaryWriter w)
         {
             Put(w, Feet); w.Write(Yaw); w.Write(Pitch); w.Write(Raised); w.Write(Back); w.Write(Rod); w.Write(Bobber); w.Write(Lamp); w.Write((byte)Doing);
-            Put(w, Float); w.Write(Dip); w.Write(Tilt); w.Write(LineOut); w.Write(Kind); w.Write(Weight); w.Write(Pull); Put(w, Fish);
+            Put(w, Float); w.Write(Dip); w.Write(Tilt); w.Write(LineOut); w.Write(Kind); w.Write(Weight); w.Write(Pull); Put(w, Fish); w.Write(Rests); Put(w, Stand); w.Write(StandYaw);
         }
 
         public static Stance Read(BinaryReader r)
         {
-            var p = new Stance { Feet = Get3(r), Yaw = One(r), Pitch = One(r), Raised = One(r, 1), Back = One(r, 1), Rod = r.ReadByte(), Bobber = r.ReadByte(), Lamp = r.ReadBoolean(), Doing = (Doing)Math.Min((byte)4, r.ReadByte()), Float = Get3(r), Dip = One(r, 2), Tilt = One(r, 1), LineOut = One(r, 300), Kind = r.ReadByte(), Weight = One(r, 60), Pull = One(r, 500), Fish = Get3(r) };
+            var p = new Stance { Feet = Get3(r), Yaw = One(r), Pitch = One(r), Raised = One(r, 1), Back = One(r, 1), Rod = r.ReadByte(), Bobber = r.ReadByte(), Lamp = r.ReadBoolean(), Doing = (Doing)Math.Min((byte)4, r.ReadByte()), Float = Get3(r), Dip = One(r, 2), Tilt = One(r, 1), LineOut = One(r, 300), Kind = r.ReadByte(), Weight = One(r, 60), Pull = One(r, 500), Fish = Get3(r), Rests = r.ReadBoolean(), Stand = Get3(r), StandYaw = One(r) };
             if (p.Kind >= Species.All.Length) p.Kind = 255; if (p.Rod >= Shop.Rods.Length) p.Rod = 0; if (p.Bobber >= Shop.Floats.Length) p.Bobber = 0; return p;
         }
 
@@ -46,7 +49,7 @@ namespace Fishing.Core
     /// </summary>
     public sealed class Party : IDisposable
     {
-        public const int Version = 4, FirstPort = 27180, Ports = 16, Most = 4, KeyBits = 24;
+        public const int Version = 5, FirstPort = 27180, Ports = 16, Most = 4, KeyBits = 24;
         public enum State { Joining, Open, Closed }
         enum Msg : byte { Hello, Welcome, Refuse, Joined, Left, Pose, Lake, Fish, Deed, Say, Ping }
 

@@ -14,11 +14,11 @@ namespace Fishing.Core
         /// <summary>Kilograms at which the brake slipped, and that the part which failed could bear; the setting that would have been right; metres that the reel holds.</summary>
         public float Slipped, Bears, Better, Holds;
 
-        public static Loss Of(Fight f, OwnRod rod, OwnReel reel, Rig rig, double hours)
+        public static Loss Of(Fight f, OwnRod rod, OwnReel reel, Mono tied, Hook hook, double hours)
         {
-            var part = f.Over == Fight.End.ToreOut ? Part.Mouth : f.BrokePart; float leader = rig.Leader.Strength * 0.92f, weakest = Math.Min(Math.Min(Math.Min(leader, rig.Hook.Strength), Math.Min(reel.LineLoad, reel.Load)), Math.Min(rod.Load, f.Grip));
+            var part = f.Over == Fight.End.ToreOut ? Part.Mouth : f.BrokePart; float leader = tied.Strength * 0.92f, weakest = Math.Min(Math.Min(Math.Min(leader, hook.Strength), Math.Min(reel.LineLoad, reel.Load)), Math.Min(rod.Load, f.Grip));
             var l = new Loss { Kind = f.Kind.Id, Weight = f.Weight, Hours = hours, Part = part, Slipped = reel.MaxBrake * f.Brake, Better = M.Clamp((float)Math.Floor(0.8f * weakest / reel.MaxBrake * 20) / 20, 0.05f, 1), Holds = reel.LineLeft };
-            l.Bears = part switch { Part.Leader => leader, Part.Hook => rig.Hook.Strength, Part.Line => reel.LineLoad, Part.Reel => reel.Load, Part.Rod => rod.Load, Part.Mouth => f.Grip, _ => weakest };
+            l.Bears = part switch { Part.Leader => leader, Part.Hook => hook.Strength, Part.Line => reel.LineLoad, Part.Reel => reel.Load, Part.Rod => rod.Load, Part.Mouth => f.Grip, _ => weakest };
             int n = f.Log.Count, last = n - 1; Func<int, bool> wrong; float span = 12;
             switch (f.Over)
             {

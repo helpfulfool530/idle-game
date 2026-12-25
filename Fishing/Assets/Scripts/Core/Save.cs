@@ -31,6 +31,8 @@ namespace Fishing.Core
         public List<Tale> Tales = new List<Tale>(); public List<Tag> Tags = new List<Tag>();
         /// <summary>How fast the days go by at this lake, and whether the first lesson is over.</summary>
         public float Pace = 1; public bool Taught;
+        /// <summary>How fast a lure is wound in, from 0.1 to 1, and how many fillings are left of the last ball of groundbait.</summary>
+        public float Winding = 0.5f; public int Packed;
 
         public const int NetHolds = 60;
 
@@ -55,6 +57,17 @@ namespace Fishing.Core
         public bool Use(string id) { if (Has(id) < 1) return false; Add(id, -1); return true; }
         public bool Pay(float price) { if (Money + 0.001f < price) return false; Money -= price; return true; }
 
+        /// <summary>Fills the cage of a feeder. One ball of groundbait is enough for three casts.</summary>
+        public bool Pack() { if (Packed <= 0) { if (!Use("feed")) return false; Packed = 3; } Packed--; return true; }
+
+        /// <summary>A new rod. With the first one for another kind of fishing comes what a first day with it needs. Says what that is.</summary>
+        public string Own(Rod k)
+        {
+            bool first = !Rods.Exists(r => r.Kind.Way == k.Way); Rods.Add(new OwnRod { Id = k.Id }); if (!first || k.Way == Way.Float) return "";
+            if (k.Way == Way.Spin) { Add("lure_spinner", 1); Add("lure_midge", 2); Add("line_16", 2); return "Two spinners and two midge jigs come with it."; }
+            Add("sink_30", 2); Add("bait_Boilie", 10); Add("feed", 4); return "Three feeders, boilies and groundbait come with it.";
+        }
+
         public Best Page(string kind)
         {
             var p = Journal.Find(x => x.Kind == kind);
@@ -77,7 +90,7 @@ namespace Fishing.Core
         public Tale About(Shoal s, int lake)
         {
             var t = Tales.Find(x => x.Lake == lake && x.Number == s.Number && x.Life == s.Life);
-            if (t == null) Tales.Add(t = new Tale { Lake = lake, Number = s.Number, Life = s.Life, Name = s.Called, Kind = s.Kind.Id }); return t;
+            if (t == null) Tales.Add(t = new Tale { Lake = lake, Number = s.Number, Life = s.Life, Name = s.Called, Kind = s.Kind.Id }); if (t.Bait >= 0) t.Bait = (int)s.Loves; return t;
         }
 
         /// <summary>Writes down one thing about an old fish. True if it was not known.</summary>
