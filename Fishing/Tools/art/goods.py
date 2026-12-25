@@ -18,7 +18,7 @@ PICKS = json.load(open(os.path.join(HERE, 'goods.json'), encoding='utf-8'))
 HOOKS = {'hook_fine': {18: 4.2, 16: 5, 14: 6, 12: 7}, 'hook_wide': {10: 8.5, 8: 10, 6: 12, 4: 14, 2: 17}}   # number and gape in millimetres, as in Core/Tackle.cs
 LINES = {'spool_fine': (10, 12, 14, 16), 'spool_middle': (18, 20, 22, 25), 'spool_strong': (28, 32, 36, 40)}   # hundredths of a millimetre
 AS = {'reel_millrace': 'reel_creek', 'reel_kinglet': 'reel_osprey'}   # two reels got new names; the game's own marks for them stay, for the sake of older saves
-BOARD = 0.36   # how bright the board is in every picture
+BOARD = 0.46   # how bright the board is in every picture
 
 
 def read(folder, pick): return Image.open(os.path.join(folder, pick['file'])).convert('RGB')
@@ -39,14 +39,14 @@ def even(im):
 def hook_cut(folder, name):
     """The hook without its white background, as colours and shape, cut close."""
     c = np.asarray(read(folder, PICKS[name]), np.float32) / 255; back = np.median(np.concatenate([c[:40].reshape(-1, 3), c[-40:].reshape(-1, 3)]), axis=0); c = np.clip(c / back, 0, 1)
-    a = np.clip((1 - c.min(axis=2) - 0.16) / 0.34, 0, 1); ys, xs = np.where(a > 0.5); box = xs.min() - 6, ys.min() - 6, xs.max() + 7, ys.max() + 7; rgb = np.clip((c - (1 - a[..., None])) / np.maximum(a[..., None], 0.05), 0, 1)
+    a = np.clip((1 - c.min(axis=2) - 0.16) / 0.34, 0, 1); ys, xs = np.where(a > 0.5); box = xs.min() - 6, ys.min() - 6, xs.max() + 7, ys.max() + 7; rgb = np.clip((c - (1 - a[..., None])) / np.maximum(a[..., None], 0.05), 0, 1) * 0.6   # darker than painted, or it would not stand out from the board
     return Image.fromarray((np.dstack([rgb, a]) * 255).astype(np.uint8), 'RGBA').crop(box)
 
 
 def hook(board, one, gape):
-    # The real sizes are four to one. In the pictures it is a little less, or nobody would see the smallest.
-    h = int(H * 0.74 * (gape / 17) ** 0.7); w = int(one.width * h / one.height); small = one.resize((w, h), Image.LANCZOS); x, y = (W - w) // 2, (H - h) // 2; out = board.copy(); s = max(1.5, h / 60)
-    dark = Image.new('L', (W, H)); dark.paste(small.getchannel('A'), (int(x + s * 1.6), int(y + s))); dark = dark.filter(ImageFilter.GaussianBlur(s)).point(lambda v: int(v * 0.62)); out.paste((12, 13, 14), (0, 0), dark); out.paste(small, (x, y), small); return out
+    # The real sizes are four to one. In the pictures it is much less, or nobody would see the smallest in the lists.
+    h = int(H * 0.74 * (gape / 17) ** 0.3); w = int(one.width * h / one.height); small = one.resize((w, h), Image.LANCZOS); x, y = (W - w) // 2, (H - h) // 2; out = board.copy(); s = max(1.5, h / 60)
+    dark = Image.new('L', (W, H)); dark.paste(small.getchannel('A'), (int(x + s * 1.6), int(y + s))); dark = dark.filter(ImageFilter.GaussianBlur(s)).point(lambda v: int(v * 0.75)); out.paste((12, 13, 14), (0, 0), dark); out.paste(small, (x, y), small); return out
 
 
 def line(spool, pick, size):
