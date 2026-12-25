@@ -16,7 +16,7 @@ namespace Fishing.View
             {
                 const int nx = 14, ny = 10; int first = cloth.P.Count; var flat = Vector3.Cross(b - a, d - a).normalized; float wide = Vector3.Distance(a, b), tall = Vector3.Distance(a, d), seed = r.Range(0, 50);
                 Vector3 At(float u, float v) => Vector3.Lerp(Vector3.Lerp(a, b, u), Vector3.Lerp(d, c, u), v) + Vector3.down * (hang * 16 * u * (1 - u) * v * (1 - v)) + flat * (0.035f * Mathf.Sin(Mathf.PI * u) * Mathf.Sin(Mathf.PI * v) * (M.Noise(u * wide * 2.2f + seed, v * tall * 1.1f) - 0.5f) * 2);
-                for (int y = 0; y <= ny; y++) for (int x = 0; x <= nx; x++) { float u = x / (float)nx, v = y / (float)ny; const float e = 0.01f; cloth.Point(At(u, v), Vector3.Cross(At(u + e, v) - At(u - e, v), At(u, v + e) - At(u, v - e)).normalized, new Vector2(u * wide, v * tall) * 9); }
+                for (int y = 0; y <= ny; y++) for (int x = 0; x <= nx; x++) { float u = x / (float)nx, v = y / (float)ny; const float e = 0.01f; cloth.Point(At(u, v), Vector3.Cross(At(u + e, v) - At(u - e, v), At(u, v + e) - At(u, v - e)).normalized, new Vector2(u * wide, v * tall) * 38); }
                 for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) { int k = first + y * (nx + 1) + x; cloth.Tri(k, k + nx + 1, k + 1); cloth.Tri(k + 1, k + nx + 1, k + nx + 2); }
                 cloth.Paint(first, (p, n) => stuff * (1 - dirt * M.Smooth(0.55f, 0, p.y)) * (0.92f + 0.12f * M.Noise(p.x * 1.7f + seed, p.z * 1.7f + p.y * 2)));
             }

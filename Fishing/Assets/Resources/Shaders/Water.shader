@@ -83,7 +83,7 @@ Shader "Fishing/Water"
                 float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normalize(up), view)), 5);
                 // The mirror picture was taken left for right.
                 float2 shift = Held(slope * (0.5 + 0.6 * far), uv); float2 m = float2(1 - uv.x - shift.x, uv.y + shift.y);
-                float3 above = SAMPLE_TEXTURE2D(_Mirror, sampler_Mirror, saturate(m)).rgb;
+                float3 above = SAMPLE_TEXTURE2D(_Mirror, sampler_Mirror, 1 - abs(1 - abs(m))).rgb;   // Beyond its edge the picture goes on turned over, instead of in streaks.
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.pos), i.pos, half4(1, 1, 1, 1));
                 float3 h = normalize(sun.direction + view);

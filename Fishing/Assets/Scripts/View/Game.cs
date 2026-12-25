@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Fishing.Core;
 using UnityEngine;
@@ -239,11 +240,20 @@ namespace Fishing.View
         {
             Roll(dt); if (Trip.Way == Way.Spin && Trip.Doing == Doing.Waiting && Trip.Down < 0.14f && Trip.Speed > 0.25f && (wake -= dt * Trip.Speed) < 0) { wake = 0.35f; var top = RodView.U(Trip.Float); Water.Ring(top, 0.14f + 0.16f * Mathf.Min(1.5f, Trip.Speed)); if (Trip.Speed > 0.9f && Trip.Rig.Lure.Kind == Bait.Popper) { Sound.Plop(top, 0.5f); Spray(top, 6, 0.9f); } }
             ringIn -= dt; if (ringIn > 0) return; if (Trip.Doing == Doing.Fighting && Rod.InWater) { ringIn = 0.35f; Water.Ring(Rod.Entry, 0.18f + 0.25f * Mathf.Clamp01(Trip.Fight.Pull / 12)); if (Trip.Fight.At.Y > -0.35f) { var at = RodView.U(Trip.Fight.At); at.y = 0; Water.Ring(at, 0.6f); Spray(at, 5, 1); if (UnityEngine.Random.value < 0.35f) Sound.Splash(at, 0.15f); } }
-            else if (UnityEngine.Random.value < 0.1f + World.Weather.Rain * 6)
+            else if (UnityEngine.Random.value < (rise != null && rise.Up ? 1 : 0.1f + World.Weather.Rain * 6))
             {
                 // Now and then a fish rises, where there are any.
                 ringIn = World.Weather.Rain > 0.05f ? 0.06f : 0.6f; if (World.Weather.Rain > 0.05f) { var off = UnityEngine.Random.insideUnitCircle * 14; var e = Eye.transform.position + Vector3.Scale(Eye.transform.forward, new Vector3(1, 0, 1)) * 12; Water.Ring(new Vector3(e.x + off.x, 0, e.z + off.y), 0.12f); return; }
-                var s = World.Shoals.All[UnityEngine.Random.Range(0, World.Shoals.All.Count)]; if (s.Depth < 1 && s.Keen > 0.25f && s.Fish.Count > 0) { var at = new Vector3(s.At.X + UnityEngine.Random.Range(-1f, 1f), 0, s.At.Y + UnityEngine.Random.Range(-1f, 1f)); Water.Ring(at, 0.45f); Sound.Plop(at, 0.4f); }
+                var s = World.Shoals.All[UnityEngine.Random.Range(0, World.Shoals.All.Count)];
+                // When the fish come up for flies, rings open all over the water: small fish everywhere, and the shoals that are near.
+                if (rise != null && rise.Up)
+                {
+                    ringIn = UnityEngine.Random.Range(0.15f, 0.4f); var f = Eye.transform.forward; f.y = 0; var up = Walker.Feet + Quaternion.Euler(0, UnityEngine.Random.Range(-50f, 50f), 0) * f.normalized * UnityEngine.Random.Range(6f, 30f);
+                    if (UnityEngine.Random.value < 0.4f) up = new Vector3(s.At.X + UnityEngine.Random.Range(-3f, 3f), 0, s.At.Y + UnityEngine.Random.Range(-3f, 3f)); up.y = 0;
+                    if (Lake.Depth(up.x, up.z) > 0.4f && !Lake.OnDock(up.x, up.z, 0.3f)) { Water.Ring(up, UnityEngine.Random.Range(0.6f, 1.6f)); if (UnityEngine.Random.value < 0.35f) Sound.Plop(up, 0.3f); }
+                    return;
+                }
+                if (s.Depth < 1 && s.Keen > 0.25f && s.Fish.Count > 0) { var at = new Vector3(s.At.X + UnityEngine.Random.Range(-1f, 1f), 0, s.At.Y + UnityEngine.Random.Range(-1f, 1f)); Water.Ring(at, 0.45f); Sound.Plop(at, 0.4f); }
             }
             else ringIn = 0.3f;
         }
@@ -267,16 +277,18 @@ namespace Fishing.View
 
         void Spray(Vector3 at, int n, float speed, float large = 1) { drops.transform.position = at; var m = drops.main; m.startSize = new ParticleSystem.MinMaxCurve(0.008f * large, 0.03f * large); m.startSpeed = new ParticleSystem.MinMaxCurve(speed * 0.5f, speed * 1.5f); drops.Emit(n); }
 
-        /// <summary>A picture of one kind of fish for the journal, taken by a small camera high above the lake.</summary>
-        public Texture Portrait(string kind)
+        /// <summary>A picture of one kind of fish for the journal, taken by a small camera high above the lake. The small ones, for lists, are kept, so that several can stand on one page.</summary>
+        public Texture Portrait(string kind, bool small = false)
         {
-            if (portrait == null) portrait = new Texture2D(1320, 450, TextureFormat.RGBA32, true); if (portraitOf == kind) return portrait; portraitOf = kind; var drawn = RenderTexture.GetTemporary(1320, 450, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4); var body = Landscape.Still("model", FishMaker.Shape(kind), new Material(FishMaker.Skin(kind)), null, false); var at = new Vector3(0, 900, 0); body.transform.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.left)); body.layer = 31;
+            int w = small ? 352 : 1320, h = small ? 120 : 450; if (small) { if (smalls.TryGetValue(kind, out var had)) return had; smalls[kind] = new Texture2D(w, h, TextureFormat.RGBA32, true); } else { if (portrait == null) portrait = new Texture2D(w, h, TextureFormat.RGBA32, true); if (portraitOf == kind) return portrait; portraitOf = kind; }
+            var picture = small ? smalls[kind] : portrait; var drawn = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4); var body = Landscape.Still("model", FishMaker.Shape(kind), new Material(FishMaker.Skin(kind)), null, false); var at = new Vector3(0, 900, 0); body.transform.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.left)); body.layer = 31;
             var c = new GameObject("portrait").AddComponent<Camera>(); c.enabled = false; c.cullingMask = 1 << 31; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(0.10f, 0.13f, 0.135f); c.fieldOfView = 17; c.nearClipPlane = 0.1f; c.farClipPlane = 20; c.targetTexture = drawn; var size = FishMaker.Shape(kind).bounds; float back = Mathf.Max(1.32f, size.size.y * 1.12f / 0.299f); c.transform.SetPositionAndRotation(at + new Vector3(0, size.center.y + back * 0.035f, -back), Quaternion.Euler(2, 0, 0)); c.gameObject.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = false;
             // Steady studio light, whatever the hour is outside.
             var names = new[] { "_Zenith", "_Horizon", "_GroundLight", "_Air", "_LampLight" }; var old = new Vector4[names.Length]; for (int i = 0; i < names.Length; i++) old[i] = Shader.GetGlobalVector(names[i]); Shader.SetGlobalVector("_Zenith", new Vector4(1.1f, 1.12f, 1.15f)); Shader.SetGlobalVector("_Horizon", new Vector4(0.75f, 0.75f, 0.73f)); Shader.SetGlobalVector("_GroundLight", new Vector4(0.35f, 0.34f, 0.32f)); Shader.SetGlobalVector("_Air", Vector4.zero); Shader.SetGlobalVector("_LampLight", Vector4.zero); var sun = RenderSettings.sun; bool lit = sun.enabled; sun.enabled = false;
             c.Render(); sun.enabled = lit; for (int i = 0; i < names.Length; i++) Shader.SetGlobalVector(names[i], old[i]);
             // Copied before the camera goes: with it goes what it has drawn, and the journal showed a black field.
-            var was = RenderTexture.active; RenderTexture.active = drawn; portrait.ReadPixels(new Rect(0, 0, drawn.width, drawn.height), 0, 0); portrait.Apply(true); RenderTexture.active = was; c.targetTexture = null; RenderTexture.ReleaseTemporary(drawn); DestroyImmediate(c.gameObject); DestroyImmediate(body); return portrait;
+            var was = RenderTexture.active; RenderTexture.active = drawn; picture.ReadPixels(new Rect(0, 0, w, h), 0, 0); picture.Apply(true); RenderTexture.active = was; c.targetTexture = null; RenderTexture.ReleaseTemporary(drawn); DestroyImmediate(c.gameObject); DestroyImmediate(body); return picture;
         }
+        readonly Dictionary<string, Texture2D> smalls = new Dictionary<string, Texture2D>();
     }
 }

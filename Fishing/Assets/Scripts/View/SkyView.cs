@@ -15,6 +15,8 @@ namespace Fishing.View
         static readonly Vector3[] sunlight = { V(0, 0, 0), V(0, 0, 0), V(0.05f, 0.02f, 0.01f), V(1.0f, 0.36f, 0.12f), V(2.0f, 1.15f, 0.55f), V(2.9f, 2.25f, 1.5f), V(3.5f, 3.2f, 2.75f) };
         static Vector3 V(float r, float g, float b) => new Vector3(r, g, b);
 
+        /// <summary>Held here, for only the shaders use them, and Unity clears away what no script holds when the angler walks to the other water. Then the tarn lay without a ripple.</summary>
+        readonly Texture2D noise = Art.Noise(), waves = Art.Waves();
         readonly Light light; readonly Transform dome, rain; readonly ParticleSystem drops; readonly ColorAdjustments grade;
         float seconds, under; Vector2 drift; bool lampOn; readonly RenderTexture clouds; readonly Material draws; Vector3 drawnFor; float drawnCover = -1; int column; const int Columns = 32;
 
@@ -25,7 +27,7 @@ namespace Fishing.View
         {
             var g = new GameObject("Sun"); light = g.AddComponent<Light>(); light.type = LightType.Directional; light.shadows = LightShadows.Soft; light.shadowBias = 0.6f; light.shadowNormalBias = 0.5f;
             RenderSettings.sun = light; RenderSettings.fog = false; RenderSettings.skybox = null; RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = Color.black;
-            Shader.SetGlobalTexture("_Noise", Art.Noise()); Shader.SetGlobalTexture("_Waves", Art.Waves());
+            Shader.SetGlobalTexture("_Noise", noise); Shader.SetGlobalTexture("_Waves", waves);
             clouds = new RenderTexture(4096, 1024, 0, RenderTextureFormat.ARGBHalf) { name = "clouds", wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; clouds.Create(); Shader.SetGlobalTexture("_CloudMap", clouds);
             draws = new Material(Art.Shader("Clouds")); draws.SetVector("_CloudSize", new Vector4(clouds.width, clouds.height)); draws.SetTexture("_CloudBody", Art.Cloud());
 

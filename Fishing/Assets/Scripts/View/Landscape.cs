@@ -79,30 +79,37 @@ namespace Fishing.View
         void Mountains()
         {
             var file = Resources.Load<TextAsset>("Art/mountains"); if (file == null) return; var high = file.GetData<ushort>();
+            // Over the meadow of the tarn one looks right at the foot of them. There the slope goes on down to the level of the tarn, with the picture of the first rings turned over.
+            int foot = Lake.High ? 22 : 0; const float inner = 360;
             const int around = 1800, outward = 96, sector = 150; const float near = 5200, far = 19500, closer = 1 / 9.3f, steeper = 1.5f; var m = Art.Mountain(Art.Picture("mountains_colour", false, true), Art.Picture("mountains_normal", true, true));
             // From the tarn one sees another side of them, and stands higher.
             float round = Lake.High ? 2.2f : 0, lift = Lake.High ? -14 : 6;
             for (int first = 0; first < around; first += sector)
             {
-                var p = new Vector3[(sector + 1) * (outward + 1)]; var uv = new Vector2[p.Length]; var t = new List<int>(sector * outward * 6);
-                for (int i = 0; i <= sector; i++) for (int j = -1; j < outward; j++)
+                int row = outward + 1 + foot; var p = new Vector3[(sector + 1) * row]; var uv = new Vector2[p.Length]; var t = new List<int>(sector * row * 6);
+                for (int i = 0; i <= sector; i++) for (int j = -1 - foot; j < outward; j++)
                 {
-                    float a = (first + i) * Mathf.PI * 2 / around + round, r = near * Mathf.Pow(far / near, Mathf.Max(0, j) / (outward - 1f)) * closer; int v = i * (outward + 1) + j + 1;
+                    float a = (first + i) * Mathf.PI * 2 / around + round, r = near * Mathf.Pow(far / near, Mathf.Max(0, j) / (outward - 1f)) * closer; int v = i * row + j + 1 + foot;
                     // The inner rim goes down behind the trees.
-                    p[v] = new Vector3(Mathf.Cos(a) * r, j < 0 ? -30 : high[j * around + (first + i) % around] * 0.25f * closer * steeper + lift, Mathf.Sin(a) * r); uv[v] = new Vector2((first + i) / (float)around, 1 - (Mathf.Max(0, j) + 0.5f) / outward);
-                    if (i < sector && j + 1 < outward) { int b = v + outward + 1; t.Add(v); t.Add(v + 1); t.Add(b); t.Add(v + 1); t.Add(b + 1); t.Add(b); }
+                    float y = j < -foot ? -30 : high[Mathf.Abs(j) * around + (first + i) % around] * 0.25f * closer * steeper + lift; if (j < 0) { r = Mathf.Lerp(r, inner, Mathf.Min(-j, foot) / Mathf.Max(1f, foot)); if (j >= -foot) y = Down(Mathf.Cos(a) * r, Mathf.Sin(a) * r, y, -j / (float)foot); }
+                    p[v] = new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r); uv[v] = new Vector2((first + i) / (float)around, 1 - (Mathf.Clamp(Mathf.Abs(j), 0, j < -foot ? foot : outward) + 0.5f) / outward);
+                    if (i < sector && j + 1 < outward) { int b = v + row; t.Add(v); t.Add(v + 1); t.Add(b); t.Add(v + 1); t.Add(b + 1); t.Add(b); }
                 }
                 var mesh = new Mesh { name = "mountains", indexFormat = IndexFormat.UInt16 }; mesh.vertices = p; mesh.uv = uv; mesh.SetTriangles(t, 0); mesh.RecalculateBounds(); Still("mountains", mesh, m, root, false);
             }
             // The nearest slopes carry single trees, as small as the land is close.
             float At(float a, float ring) { int i = (int)a, j = Mathf.Min(outward - 2, (int)ring); float u = a - i, v = ring - j; float H(int x, int y) => high[y * around + (x % around + around) % around]; return Mathf.Lerp(Mathf.Lerp(H(i, j), H(i + 1, j), u), Mathf.Lerp(H(i, j + 1), H(i + 1, j + 1), u), v) * 0.25f; }
+            // How high the foot is on a share of the way down to the tarn. Its lower end lies a little under the ground.
+            static float Down(float x, float z, float top, float q) => Mathf.Lerp(top, Lake.Ground(x, z) - 2.5f, Mathf.Lerp(q, M.Smooth(0, 1, q), 0.5f));
             var kinds = Sheet.Load("trees").Of("fir", "hemlock", "old", "spire", "cedar"); var hills = new Stand(); var r2 = new Rand(5);
-            if (kinds.Length > 0) for (float d = near * closer + 4; d < 960; d += 6.2f) for (float a = 0; a < around; a += around * 6.2f / (6.2832f * d))
+            if (kinds.Length > 0) for (float d = foot > 0 ? inner + 6 : near * closer + 4; d < 960; d += 6.2f) for (float a = 0; a < around; a += around * 6.2f / (6.2832f * d))
             {
-                float a2 = (a + r2.Range(-0.8f, 0.8f) + around) % around, d2 = d + r2.Range(-3, 3), ring = Mathf.Max(0, Mathf.Log(d2 / closer / near) / Mathf.Log(far / near) * (outward - 1)), h = At(a2, ring), beside = At(a2, ring + 1) - h, metres = near * Mathf.Pow(far / near, ring / (outward - 1)) * 0.0137f; var kind = kinds[r2.Pick(kinds.Length)]; float tall = r2.Range(3.6f, 7.4f);
-                if (h + r2.Range(-90, 90) > 1270 || Mathf.Abs(beside) / metres > 1.05f || r2.Next() < 0.12f) continue; float angle = a2 * Mathf.PI * 2 / around + round; hills.Add(new Vector3(Mathf.Cos(angle) * d2, h * closer * steeper + lift - 0.4f, Mathf.Sin(angle) * d2), tall, 1.25f, kind, 0.75f, d2);
+                float a2 = (a + r2.Range(-0.8f, 0.8f) + around) % around, d2 = d + r2.Range(-3, 3), before = near * closer - d2, ring = before > 0 && foot > 0 ? before / (near * closer - inner) * foot : Mathf.Max(0, Mathf.Log(d2 / closer / near) / Mathf.Log(far / near) * (outward - 1)), h = At(a2, ring), beside = At(a2, ring + 1) - h, metres = near * Mathf.Pow(far / near, ring / (outward - 1)) * 0.0137f; var kind = kinds[r2.Pick(kinds.Length)]; float tall = r2.Range(3.6f, 7.4f);
+                if (h + r2.Range(-90, 90) > 1270 || Mathf.Abs(beside) / metres > 1.05f || r2.Next() < 0.12f) continue; float angle = a2 * Mathf.PI * 2 / around + round, fx = Mathf.Cos(angle) * d2, fz = Mathf.Sin(angle) * d2, fy = h * closer * steeper + lift; if (before > 0 && foot > 0) { fy = Down(fx, fz, fy, Mathf.Min(1, ring / foot)); if (fy < Lake.Ground(fx, fz) + 0.5f) continue; }
+                hills.Add(new Vector3(fx, fy - 0.4f, fz), tall, 1.25f, kind, 0.75f, d2);
             }
-            hills.Show("hill forest", Art.Pictures("trees", 0), root);
+            // The haze lies on them as on the slopes they stand on.
+            var small = Art.Pictures("trees", 0); small.SetFloat("_Clear", m.GetFloat("_Clear")); hills.Show("hill forest", small, root);
         }
 
         static void Weights(float x, float z, float y, float up, out Color c, out Vector2 more)
@@ -174,7 +181,7 @@ namespace Fishing.View
                     }
                 }
             }
-            Grid(0, 300, Lake.High ? 3.6f : 5.2f); Grid(300, 640, 8.5f);
+            Grid(0, 300, Lake.High ? 3.6f : 5.2f); Grid(300, Lake.High ? 460 : 640, 8.5f);
             crowds.AddRange(made.Values); pictures.Show("far forest", Art.Pictures("trees", TreesUntil), root);
         }
 
@@ -293,7 +300,7 @@ namespace Fishing.View
                 float y = Lake.Ground(px, pz), bay = Lake.Bay(px, pz); var q = Quaternion.Euler(0, turn, 0);
                 float stand = M.Smooth(0.5f, 0.62f, M.Fractal(px * 0.07f + 15, pz * 0.07f + 25, 3) + 0.14f * bay) * (1 - Lake.Cliff(px, pz)) * (1 - Mathf.Clamp01(Clearing(px, pz) * 3));
                 if (!Lake.High && y > -0.7f && y < 0.12f && a < stand * 0.5f) reeds[(M.Noise(px * 0.09f + 5, pz * 0.09f + 55) + r.Range(-0.12f, 0.12f) > 0.5f ? 2 : 0) + (turn > 180 ? 1 : 0)].Add(new Vector3(px, y - 0.38f, pz), q, new Vector3(1, r.Range(0.95f, 1.4f), 1));
-                else if (y > -0.03f && y < 0.35f && a < 0.12f + stand * 0.4f) sedges[(int)(turn * 7) % sedges.Length].Add(new Vector3(px, y - 0.03f, pz), q, Vector3.one * r.Range(0.7f, 1.2f));
+                else if (y > -0.03f && y < 0.35f && a < 0.12f + stand * 0.4f && (!Lake.High || Lake.Stone(px, pz) < 0.2f)) sedges[(int)(turn * 7) % sedges.Length].Add(new Vector3(px, y - 0.03f, pz), q, Vector3.one * r.Range(0.7f, 1.2f));
                 else if (y < -0.35f && a < Lake.Weed(px, pz) * 0.55f) weed.Add(new Vector3(px, y - 0.03f, pz), q, new Vector3(1, Mathf.Min(-y * 0.85f, r.Range(0.5f, 1.5f)), 1));
                 else if (y < -0.3f && a > 0.62f && Lake.Lilies(px, pz) > 0.5f) lily.Add(new Vector3(px, 0.012f + 0.004f * a, pz), q, Vector3.one * r.Range(0.18f, 0.34f));
             }

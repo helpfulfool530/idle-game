@@ -3,7 +3,7 @@
 // number of its own, and how open the tree stands (1 at the water's edge, 0 deep in the forest).
 Shader "Fishing/Tree"
 {
-    Properties { _MainTex ("Sheet of trees", 2D) = "white" {} _Tint ("Tint", Color) = (1,1,1,1) _From ("Metres from which the pictures stand in, 0 for always", Float) = 0 _Low ("Low plants, not trees", Range(0,1)) = 0 }
+    Properties { _MainTex ("Sheet of trees", 2D) = "white" {} _Tint ("Tint", Color) = (1,1,1,1) _From ("Metres from which the pictures stand in, 0 for always", Float) = 0 _Low ("Low plants, not trees", Range(0,1)) = 0 _Clear ("How much of the haze lies on them", Range(0,1)) = 1 }
     SubShader
     {
         Tags { "RenderType"="TransparentCutout" "Queue"="AlphaTest" "RenderPipeline"="UniversalPipeline" }
@@ -12,7 +12,7 @@ Shader "Fishing/Tree"
         #include "Common.hlsl"
         TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
         CBUFFER_START(UnityPerMaterial)
-            float4 _MainTex_ST, _MainTex_TexelSize, _Tint; float _From, _Low;
+            float4 _MainTex_ST, _MainTex_TexelSize, _Tint; float _From, _Low, _Clear;
         CBUFFER_END
         struct A { float4 pos : POSITION; float2 uv : TEXCOORD0; float4 at : TEXCOORD1; float2 rel : TEXCOORD2; UNITY_VERTEX_INPUT_INSTANCE_ID };
         void Stand(A i, out float3 pos, out float3 right, out float3 foot, out float own)
@@ -53,7 +53,7 @@ Shader "Fishing/Tree"
                 float3 col = c * sun * (saturate(nl * 0.85 + 0.15) * 0.9) * lerp(0.10, 1, open) * inner;
                 col += c * float3(1.1, 1.15, 0.5) * sun * pow(saturate(dot(-view, _SunDir.xyz)), 5) * 0.55 * open * smoothstep(0.1, 0.8, abs(s) + up * 0.4);
                 col += c * (SkyLight(n) * 1.2 + _GroundLight.rgb * 0.35) * lerp(0.34, 1, open) * inner;
-                return half4(InAir(col, i.pos), a);
+                return half4(InAir(col, _WorldSpaceCameraPos + (i.pos - _WorldSpaceCameraPos) * _Clear), a);
             }
             ENDHLSL
         }

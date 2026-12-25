@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Fishing.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -17,6 +18,14 @@ namespace Fishing.View
             if (pictures.TryGetValue(id, out var t)) return t; var file = Resources.Load<TextAsset>("Goods/" + id); if (file == null) return pictures[id] = null;
             t = new Texture2D(2, 2, TextureFormat.RGB24, true) { name = id, wrapMode = TextureWrapMode.Clamp, anisoLevel = 1 }; if (t.LoadImage(file.bytes)) { t.Compress(true); t.Apply(false, true); } return pictures[id] = t;
         }
+
+        /// <summary>Gets one more picture ready, while the title is on the screen. Otherwise the first look at a shelf would halt the game for a fifth of a second.</summary>
+        public static void Ready()
+        {
+            if (all == null) all = new Queue<string>(new Ware[][] { Shop.Baits, Shop.Hooks, Shop.Lines, Shop.Floats, Shop.Lures, Shop.Sinkers, Shop.Rods, Shop.Reels }.SelectMany(q => q).Select(q => q.Id).Append("feed").Append("pass"));
+            if (all.Count > 0) Of(all.Dequeue());
+        }
+        static Queue<string> all;
 
         /// <summary>Shows a picture so that it fills its place. What does not fit is cut off at the sides or at the top and bottom.</summary>
         public static void Show(Transform on, Vector2 a, float x, float y, float w, float h, string id, float light = 1)

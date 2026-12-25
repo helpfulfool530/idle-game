@@ -41,7 +41,7 @@ namespace Fishing.View
         void Title(bool pause)
         {
             var veil = Ui.Panel(root, mid, 0, 0, 6000, 3000, new Color(0, 0, 0, pause ? 0.45f : 0.18f), false); veil.raycastTarget = true; box = Ui.Panel(root, new Vector2(0, 0.5f), 110, 0, 620, 880, Ui.Dark).rectTransform; Before = Now;
-            Ui.Label(box, tl, 44, -40, 540, 60, Lake.Name, 48, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(box, tl, 46, -104, 540, 30, pause ? $"Day {Sky.Day(S.Hours) + 1}, {Sky.Clock(S.Hours)}" : (Lake.High ? "High in the Cascades" : "Fishing in the Cascade foothills"), 23, Ui.Quiet);
+            Ui.Label(box, tl, 44, -40, 540, 60, Lake.Name, 48, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(box, tl, 46, -104, 540, 30, pause ? $"Day {Sky.Day(g.World.Hours) + 1}, {Sky.Clock(g.World.Hours)}" : (Lake.High ? "High in the Cascades" : "Fishing in the Cascade foothills"), 23, Ui.Quiet);
             // Somebody new is offered the lesson first.
             bool fresh = S.Journal.Count == 0 && !S.Taught, lesson = g.Lesson != null && g.Lesson.On; float y = -160; void Line(string text, Action act, bool strong = false) { Ui.Press(box, tl, 44, y, 532, 54, text, act, strong, true, strong ? 25 : 21); y -= 62; }
             void Learn() { g.Lesson.Begin(); g.CloseMenu(); }
@@ -70,8 +70,8 @@ namespace Fishing.View
         string typed = "";
 
         /// <summary>Draws the page again when something has changed by itself, as when a friend arrives.</summary>
-        public void Refresh() { if (Now == Page.Map) Point(); if (Now == Page.Hut) { string board = Told(); if (board != told) { told = board; Draw(); } return; } if (Now != Page.Friends) return; string state = $"{g.Company.On} {g.Company.Joining} {g.Company.Asking} {g.Company.FarCode} {g.Company.FarTrouble} {g.Company.Trouble} {string.Join(",", g.Company.Names)}"; if (state == friendsState) return; friendsState = state; Draw(); }
-        string friendsState, told;
+        public void Refresh() { if (Now == Page.Title && ++waited % 4 == 0) Goods.Ready(); if (Now == Page.Map) Point(); if (Now == Page.Hut) { string board = Told(); if (board != told) { told = board; Draw(); } return; } if (Now != Page.Friends) return; string state = $"{g.Company.On} {g.Company.Joining} {g.Company.Asking} {g.Company.FarCode} {g.Company.FarTrouble} {g.Company.Trouble} {string.Join(",", g.Company.Names)}"; if (state == friendsState) return; friendsState = state; Draw(); }
+        string friendsState, told; int waited;
         /// <summary>What stands on the board for everybody. When a friend changes it, the open page follows.</summary>
         string Told() { var b = g.Company.Board; return b == null ? "" : $"{b.Day} {b.Wanted} {b.Given} {b.Full} {b.Best?.Id} {b.Best?.Heaviest}"; }
 
@@ -115,7 +115,7 @@ namespace Fishing.View
                 if (look != "") Goods.Show(p.transform, tl, 4, -4, 90, 60, look); Ui.Label(p.transform, tl, 106, -7, 200, 24, name, 17, Ui.Quiet); Fit(Ui.Label(p.transform, tl, 106, -29, 288, 32, what, 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold), 15);
             }
             float most = Shop.Holds(rod, reel, rig.Leader, rig.Barb(way)); Ui.Label(box, tl, 44, -744, 1150, 30, $"This tackle holds a fish of about {Units.Weight(most)} in steady hands. With skill, one twice as heavy can be landed.", 19, Ui.Gold);
-            int many = pick == "leader" ? Shop.Lines.Count(f => S.Has(f.Id) > 0 || rig.LeaderId == f.Id) : pick == "hook" ? Shop.Hooks.Count(f => S.Has(f.Id) > 0 || rig.HookId == f.Id) : 8; float y = -132, tall = Mathf.Min(68, 600f / Mathf.Max(1, many) - 6), mark = tall < 60 ? 0.84f : 1;
+            int many = pick == "leader" ? Shop.Lines.Count(f => S.Has(f.Id) > 0 || rig.LeaderId == f.Id) : pick == "rod" ? S.Rods.Count : pick == "reel" ? S.Reels.Count : pick == "hook" ? Shop.Hooks.Count(f => S.Has(f.Id) > 0 || rig.HookId == f.Id) : 8; float y = -132, tall = Mathf.Min(68, 600f / Mathf.Max(1, many) - 6), mark = tall < 60 ? 0.84f : 1;
             void Choice(string id, string title, string about, bool used, bool can, Action use)
             {
                 var p = Ui.Panel(box, tl, 460, y, 740, tall, Ui.Row); Goods.Show(p.transform, tl, 4, -4, (tall - 8) * 1.5f, tall - 8, id); Ui.Label(p.transform, tl, 106, -tall * 0.10f, 500, 28, title, Mathf.RoundToInt(22 * mark), Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Fit(Ui.Label(p.transform, tl, 106, -tall * 0.52f, 506, 26, about, Mathf.RoundToInt(18 * mark), Ui.Quiet), 13);
@@ -159,9 +159,10 @@ namespace Fishing.View
                 case 1: case 2: case 3: case 4: Counter(rank); break;
                 case 5:
                     foreach (var r in S.Rods) { var k = r; if (r.Broken) { Good(r.Id, r.Kind.Name, "Broken. A new tip section is spliced in.", 4 + r.Kind.Price * 0.35f, () => { k.Broken = false; k.Blank = Mathf.Min(0.95f, k.Blank + 0.15f); }, "Splice"); continue; } Good(r.Id, r.Kind.Name, $"Guides {Wear(r.Guides)}. Blank {Wear(r.Blank)}, for good.", r.MendPrice, () => k.Guides = 0, "Mend"); }
-                    x = 688; y = -190; foreach (var r in S.Reels) { var k = r; Good(r.Id, r.Kind.Name, $"{(r.Broken ? "Broken gears. " : "")}Gears {Wear(r.Gears)}, brake {Wear(r.Brake)}, grease {Wear(r.Grease)}.", r.MendPrice, () => { k.Gears = k.Bearings = k.Brake = k.Grease = 0; k.Broken = false; }, "Service"); } break;
+                    // The reels stand beside the rods. When there are more rods than one row down has room for, they follow below them.
+                    if (S.Rods.Count <= 8) { x = 688; y = -190; } foreach (var r in S.Reels) { var k = r; Good(r.Id, r.Kind.Name, $"{(r.Broken ? "Broken gears. " : "")}Gears {Wear(r.Gears)}, brake {Wear(r.Brake)}, grease {Wear(r.Grease)}.", r.MendPrice, () => { k.Gears = k.Bearings = k.Brake = k.Grease = 0; k.Broken = false; }, "Service"); } break;
                 default:
-                    Ui.Label(box, tl, 44, -196, 900, 90, $"It is {Sky.Clock(S.Hours)}. Sleep or wait by the stove, and the {(Lake.High ? "tarn" : "lake")} goes on without you.", 23, Ui.Paper); float hour = (float)Sky.HourOfDay(S.Hours); var until = new[] { ("First light", 5.2f), ("Morning", 8), ("Noon", 12), ("Afternoon", 16), ("Evening", 19.2f), ("Night", 22.5f) };
+                    Ui.Label(box, tl, 44, -196, 900, 90, $"It is {Sky.Clock(g.World.Hours)}. Sleep or wait by the stove, and the {(Lake.High ? "tarn" : "lake")} goes on without you.", 23, Ui.Paper); float hour = (float)Sky.HourOfDay(g.World.Hours); var until = new[] { ("First light", 5.2f), ("Morning", 8), ("Noon", 12), ("Afternoon", 16), ("Evening", 19.2f), ("Night", 22.5f) };
                     for (int i = 0; i < until.Length; i++) { var (name, h) = until[i]; float wait = Mathf.Repeat(h - hour, 24); if (wait < 0.3f) wait += 24; Ui.Press(box, tl, 44 + i % 3 * 300, -260 - i / 3 * 86, 284, 72, $"{name}, {Sky.Clock(h)}", () => { g.Rest(wait); Draw(); }); }
                     Trail(); break;
             }
@@ -183,7 +184,7 @@ namespace Fishing.View
             void Give(IEnumerable<Catch> which) { float sum = 0; int n = 0; foreach (var c in which.OrderBy(c => c.Weight).ToList()) { sum += S.Sell(c); n++; } note = $"{n} fish brought {Units.Money(sum)}."; g.Store(); Draw(); g.Sound.Coin(); }
             var board = g.Company.Board; foreach (var q in groups.Take(board != null ? 5 : 9))
             {
-                var p = Ui.Panel(box, tl, 40, y, 760, 54, Ui.Row); var all = q.ToList(); { var swim = new GameObject("fish"); Ui.Place(swim, p.transform, tl, 8, -6, 122, 42); var i = swim.AddComponent<RawImage>(); i.texture = g.Portrait(q.Key); i.raycastTarget = false; } Ui.Label(p.transform, tl, 142, 0, 220, 54, $"{Species.Find(q.Key).Name}", 21, Ui.Paper, TextAnchor.MiddleLeft, Ui.Bold); Ui.Label(p.transform, tl, 366, 0, 200, 54, $"{all.Count},  {Units.Weight(all.Sum(c => c.Weight))}", 19, Ui.Quiet, TextAnchor.MiddleLeft); Ui.Press(p.transform, rm, -8, 0, 170, 40, $"Sell {Units.Money(all.Sum(c => c.Price))}", () => Give(all), false, true, 18); y -= 60;
+                var p = Ui.Panel(box, tl, 40, y, 760, 54, Ui.Row); var all = q.ToList(); { var swim = new GameObject("fish"); Ui.Place(swim, p.transform, tl, 8, -6, 122, 42); var i = swim.AddComponent<RawImage>(); i.texture = g.Portrait(q.Key, true); i.raycastTarget = false; } Ui.Label(p.transform, tl, 142, 0, 220, 54, $"{Species.Find(q.Key).Name}", 21, Ui.Paper, TextAnchor.MiddleLeft, Ui.Bold); Ui.Label(p.transform, tl, 366, 0, 200, 54, $"{all.Count},  {Units.Weight(all.Sum(c => c.Weight))}", 19, Ui.Quiet, TextAnchor.MiddleLeft); Ui.Press(p.transform, rm, -8, 0, 170, 40, $"Sell {Units.Money(all.Sum(c => c.Price))}", () => Give(all), false, true, 18); y -= 60;
             }
             if (S.Net.Count > 0) Ui.Press(box, tl, 40, y - 8, 760, 50, $"Sell everything, {Units.Money(S.Net.Sum(c => c.Price))} or more", () => Give(S.Net.ToList()), true);
             if (board != null)
@@ -284,7 +285,7 @@ namespace Fishing.View
             var o = new GameObject("map"); mapAt = Ui.Place(o, box, low, 0, 74, MapWide, MapHigh); o.AddComponent<RawImage>().texture = sheet; var m = mapAt;
             Vector2 At(float x, float z) { var p = c.Point(new System.Numerics.Vector2(x, z)); return new Vector2(p.X - MapWide / 2f, p.Y - MapHigh / 2f); } bool In(Vector2 p, float edge = 0) => Mathf.Abs(p.x) < MapWide / 2f - edge && Mathf.Abs(p.y) < MapHigh / 2f - edge;
             foreach (var k in c.Marks) { var t = Ui.Label(m, mid, k.At.X - MapWide / 2f, k.At.Y - MapHigh / 2f, 50, 24, Say(c.Levels[k.Level]), 17, k.Level < 4 ? new Color(0.03f, 0.11f, 0.17f) : Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold); t.rectTransform.localRotation = Quaternion.Euler(0, 0, k.Turn); }
-            void Name(string s, float x, float z) { var p = At(x, z); if (wide) p.y = Mathf.Clamp(p.y, -MapHigh / 2f + 22, MapHigh / 2f - 22); if (In(p, 20)) Ui.Shadowed(Ui.Label(m, mid, p.x, p.y, 260, 30, s, 21, Ui.Paper, TextAnchor.MiddleCenter, Ui.Slant)); }
+            void Name(string s, float x, float z) { var p = At(x, z); if (wide) p.y = Mathf.Clamp(p.y, -MapHigh / 2f + 22, MapHigh / 2f - 22); if (!In(p, 20)) return; var t = Ui.Shadowed(Ui.Label(m, mid, p.x, p.y, 260, 30, s, 21, Ui.Paper, TextAnchor.MiddleCenter, Ui.Slant)); float room = MapWide / 2f - t.preferredWidth / 2 - 10; t.rectTransform.anchoredPosition = new Vector2(Mathf.Clamp(p.x, -room, room), p.y); }
             if (Lake.High) { void By(string s, float angle, float off) { var p = Lake.ShorePoint(angle); p *= 1 + off / p.Length(); Name(s, p.X, p.Y); } By("The Wall", 1.5f, 5); By("Gravel fan", 3.05f, 5); By("Wet meadow", -0.5f, 5); By("The Granite", -1.35f, 9); Name("Tent", g.Land.Hut.x, g.Land.Hut.z); }
             else { var bay = Lake.ShorePoint(3.14f); var cliff = Lake.ShorePoint(1.45f); var creek = Lake.ShorePoint(0.1f); Name("Lily Bay", bay.X * 1.13f, bay.Y); Name("The Cliffs", cliff.X, cliff.Y * 1.16f); Name("Creek mouth", creek.X * 1.17f, creek.Y); if (wide) Name("Dock", Lake.DockStart.X - 11, Lake.DockStart.Y - 1); Name("Hut", g.Land.Hut.x, g.Land.Hut.z); }
             foreach (var f in S.Net.Where(f => f.Class >= 2)) { var p = At(f.X, f.Z); if (In(p, 6)) Ui.Panel(m, mid, p.x, p.y, 10, 10, Ui.Gold); }
