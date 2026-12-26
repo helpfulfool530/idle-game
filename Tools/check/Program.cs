@@ -24,6 +24,7 @@ static class Program
         if (args.Length > 0 && args[0] == "goals") { Goals(); return failures; }
         if (args.Length > 0 && args[0] == "trials") { Trials(); return failures; }
         Rules();
+        Garden();
         Goals();
         Trials();
         WoodCheck.Skipping(Expect);
@@ -118,6 +119,38 @@ static class Program
             var least = signs.OrderBy(s => t.Count(s)).ToArray();
             Expect(t.Count(least[0]) < t.Count(least[1]) && Enumerable.Range(0, 3).All(r => (t.Count(least[0], With(r)) > t.Count(least[0])) == (r == 0)), seen + $". Only the answer adds to the least, {least[0]}");
         }
+    }
+
+    /// <summary>The leaves of the walled garden: what their hands make of a ray, and when they can be shared out anew.</summary>
+    static void Garden()
+    {
+        int pine = Kind.Find("pine"), lime = Kind.Find("lime"), maple = Kind.Find("maple");
+        var w = Wood.Begin(5, 9);
+        w.S.site = (int)Site.Wall;
+        w.S.day = Wood.SeasonDays;
+        w.Can = _ => true;
+        w.S.places[3].tree.Set(pine); w.S.places[4].tree.Set(maple);
+        Share Of(int green, int gold, int white) => new Share { Green = green, Gold = gold, White = white };
+        Expect(w.ShareOf(pine).All == Wood.Hands && w.ShareOf(lime).All == Wood.Hands + Wood.BroadHands, "ten hands work in a leaf, and twelve in a lime's");
+        var plain = w.Work(Of(5, 0, 5), 20, 20, false);
+        Expect(plain.Jars == 20 && plain.Bakes == 20 && plain.Sugar == 20 && plain.Spilt == 0, "five hands in the attic and five in the kitchen make one sugar of every ray and leaf");
+        Expect(w.Work(Of(8, 0, 2), 20, 20, false).Sugar == 8 && w.Work(Of(2, 0, 8), 20, 20, false).Sugar == 8, "the workshop with fewer hands decides what a leaf makes");
+        Expect(w.Work(Of(4, 2, 4), 20, 20, false).Jars == w.Work(Of(8, 0, 2), 20, 20, false).Jars, "beside a golden hand, two green ones fill twice as many jars");
+        Yield bare = w.Work(Of(5, 0, 5), 20, 40, true), shielded = w.Work(Of(4, 2, 4), 20, 40, true);
+        Expect(bare.Jars == 40 && bare.Scorched == 10 && shielded.Scorched == 0, "in glare every ray counts twice and bare green hands burn sugar, but not behind a golden shield");
+        Expect(w.GlareUnder(Sky.Clear) && !w.GlareUnder(Sky.Cloud) && !w.Misty, "the white wall blinds on bright days only");
+        int day = w.S.day;
+        bool moved = w.CanShare(pine) && w.Move(pine, 0, 2) && w.Move(pine, 0, 2);
+        w.S.day = day + 1;
+        Expect(moved && w.ShareOf(pine).White == 7 && !w.CanShare(pine) && !w.Move(pine, 2, 0), "hands can change their trade on one day of a season, and keep it after that");
+        w.S.day = day + Wood.SeasonDays;
+        Expect(w.CanShare(pine), "in the next season they can change it again");
+        Expect(!w.CanShare(maple) && w.Best(Kind.All[pine], 10, 40, false).Green > w.Best(Kind.All[pine], 40, 10, false).Green, "a maple needs nobody to share out its hands, and little light asks for more of them in the attic");
+        w.S.site = (int)Site.Court;
+        w.S.day = 0;
+        bool spring = w.Misty && !w.GlareUnder(Sky.Clear);
+        w.S.day = Wood.SeasonDays;
+        Expect(spring && !w.Misty && w.GlareUnder(Sky.Clear), "the court is misty in spring, and glares in summer");
     }
 
     static void Rules()
