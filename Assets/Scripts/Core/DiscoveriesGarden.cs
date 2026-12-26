@@ -32,7 +32,7 @@ namespace LiberSilvae
                 Remedies = new[]
                 {
                     new Remedy { Art = "try_bakers", Name = "More Bakers", Words = "Send three hands down from the attic into the kitchen.", Do = w => Hire(w, "pine", 5, 0), Seen = "Five caught the light and five baked, and in the evening every jar was empty." },
-                    new Remedy { Art = "try_green", Name = "More in the Attic", Words = "Send one of the bakers up, to catch still more light.", Do = w => Hire(w, "pine", 9, 0), Seen = "Now the jars stood on the stairs as well, and one baker alone looked at them." },
+                    new Remedy { Art = "try_green", Name = "A Fuller Attic", Words = "Send one of the bakers up, to catch still more light.", Do = w => Hire(w, "pine", 9, 0), Seen = "Now the jars stood on the stairs as well, and one baker alone looked at them." },
                     new Remedy { Art = "wide_branches", Name = "Wider Boughs", Words = "Hold the leaves further apart, so that more light comes in.", Do = w => Add(w, Part.Branches, 12), Seen = "There was light enough already. What was missing were hands in the kitchen." },
                 },
                 Opens = "Now thou canst open the leaf of every kind of tree, and share out its ten hands between the attic and the kitchen. They can change their trade on one day in every season.",
@@ -107,7 +107,7 @@ namespace LiberSilvae
                 Hint = "Nobody can put out the sun. But who says that all of it must come in?",
                 Remedies = new[]
                 {
-                    new Remedy { Art = "try_shield", Name = "Golden Shields", Words = "Give two of the five a golden shield, to turn away what is too much.", Do = w => Hire(w, "pine", 3, 2), Seen = "What was too much flew back out through the roof as warmth. The floor stayed whole." },
+                    new Remedy { Art = "try_shield", Name = "Golden Shields", Words = "Give two of them golden shields, to turn light away.", Do = w => Hire(w, "pine", 3, 2), Seen = "What was too much flew back out through the roof as warmth. The floor stayed whole." },
                     new Remedy { Art = "try_green", Name = "Fill More Jars", Words = "Call two bakers up, before the light falls on the floor.", Do = w => Hire(w, "pine", 7, 0), Seen = "Now seven stood in the glare, and fewer were left to empty the jars." },
                     Water("Pour water on the floor, wherever it smokes.", "It hissed, and smoked again a moment later. The sun was still shining in."),
                 },
@@ -164,7 +164,7 @@ namespace LiberSilvae
                     new Remedy { Art = "try_empty", Name = "Go Barefoot", Words = "No leaves at all. That costs nothing.", Do = w => Tree(w).size[0] = 0, Seen = "It cost nothing, and it brought nothing." },
                 },
                 Opens = "This is now the way of thy garden, and holds in every wood there.",
-                Art = "thrift", Title = "Quick Leaves and Lasting Leaves",
+                Art = "thrift", Title = "Quick and Lasting Leaves",
                 Text = "Researchers compared the leaves of 2,548 kinds of plants from all over the world, and found that nearly all of them lie along one line. At one end are thin leaves that are cheap to build, work fast and soon die. At the other are thick, tough leaves that work slowly and last for years.\n\n"
                     + "Neither end is the better one. Where food and light are plenty, the quick leaf wins, because it has paid for itself so soon. Where they are scarce, it is better to build something that lasts.",
             },

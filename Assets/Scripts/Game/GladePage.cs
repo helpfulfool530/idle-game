@@ -396,7 +396,7 @@ namespace LiberSilvae
                 craftTab.Choose(crafts ? "Its growth" : "Its crafts", crafts);
                 int tabs = (craftTab.gameObject.activeSelf ? 1 : 0) + (leafTab.gameObject.activeSelf ? 1 : 0);
                 Quill.Place((RectTransform)leafTab.transform, tabs > 1 ? 586 : 712, 6, 122, 34);
-                Quill.Place(words.rectTransform, 230, 6, 598 - 122 * tabs, 36);
+                Quill.Place(words.rectTransform, 230, 6, 590 - 122 * tabs, 36);
             }
             kindRow.SetActive(!p.Here && place.open);
             clear.gameObject.SetActive(!place.open);

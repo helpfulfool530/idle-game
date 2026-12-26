@@ -372,7 +372,7 @@ namespace LiberSilvae
                 case Sign.Trunk: return bed.PipeOf(q);
                 case Sign.Roots: return bed.RootsOf(q);
                 case Sign.Soil: return p.water > 0 ? p.water : bed.Dry ? bed.Dew : Yesterday.Drank; // dry soil has only what comes each day
-                case Sign.Burnt: return bed.BurnOf(q);
+                case Sign.Burnt: return bed.Inner ? Yesterday.Burnt : bed.BurnOf(q); // glare burns as well
                 case Sign.Rich: return p.rich;
                 case Sign.Thirst: return 2;
                 case Sign.Dries: return p.cover > 0 ? 0 : before.Dried;

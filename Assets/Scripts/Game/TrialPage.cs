@@ -13,6 +13,8 @@ namespace LiberSilvae
         /// <summary>Seconds for each day in the garden.</summary>
         const float DayLength = 0.8f;
         static readonly string[] Signs = { "icon_leaf", "icon_branch", "icon_root", "icon_trunk", "drop" };
+        /// <summary>In the garden the hands are counted instead: green, golden and in the kitchen. Then the jars of the day before, and the leaves.</summary>
+        static readonly string[] HandSigns = { "thing_hand_green", "thing_hand_gold", "thing_hand_white", "thing_jar", "icon_leaf" };
         /// <summary>A small tree is looked at from nearer by, according to its age.</summary>
         static readonly float[] Near = { 2.1f, 1.3f, 1.1f, 1 };
         static readonly string[] AgeIds = { "sapling", "young", "mature", "ancient" };
@@ -298,6 +300,12 @@ namespace LiberSilvae
         int[] Counts(Wood w)
         {
             var p = Trial.PlantOf(w);
+            if (w.Inner && p.Here)
+            {
+                var d = Trial.Day == 0 ? Trial.Yesterday : Trial.DeedOf(w);
+                var share = Wood.Nimble(p.Kind) ? w.Best(p.Kind, d.Caught, d.Leaves, w.GlareUnder(w.Now)) : w.ShareOf(p.kind);
+                return new[] { share.Green, share.Gold, share.White, d.Jars, w.LeavesOf(p) };
+            }
             return new[] { w.LeavesOf(p), w.BranchesOf(p), w.RootsOf(p), w.PipeOf(p), w.S.places[0].water };
         }
 
@@ -339,6 +347,7 @@ namespace LiberSilvae
             for (int k = 0; k < 5; k++)
             {
                 b.Signs[k].enabled = b.Counts[k].enabled = (stand == 1 || Trial.Of.Clues.Length > 3) && Trial.Tried >= 0;
+                b.Signs[k].sprite = Quill.Art(w.Inner ? Quill.Either(HandSigns[k], "mote") : Signs[k]);
                 b.Counts[k].text = counts[k].ToString();
                 b.Counts[k].color = b == beds[0] && given[k] ? Quill.Rubric : Quill.Ink;
             }
@@ -350,7 +359,7 @@ namespace LiberSilvae
                 Quill.Snug(b.Sugar, Trial.Of.Stands != null ? sugar + " " + Trial.Of.Unit : was.Made + " sugar a day", large);
                 b.Day.text = sleeps ? "It has no leaf open, and makes nothing." : any && Trial.Left.Frozen ? "The ground is frozen. Without water it makes no sugar." : any && Trial.Of.Stands != null ? "It makes " + was.Made + " sugar a day, and burns " + was.Burnt + " to stay alive." : !any ? "Nobody stands in the gap." : (was.Burnt == 0 ? "On such a day it does no work at all." : Small ? "The " + Who(Trial.Left) + " burns " + was.Burnt + " to stay alive."
                     : stand == 1 ? "It burns " + was.Burnt + (was.Burnt <= was.Made && was.Made > 0 ? " of them" : "") + " to stay alive." : "The first tree burns " + was.Burnt + " of them.")
-                    + (hot ? Trial.Left.S.narrow ? "\nEach sugar takes one ray and one water." : "\nIn this heat, each sugar takes two water." : "\nEach sugar takes one ray and one water.");
+                    + (Trial.Left.Inner ? "\nEach jar that is baked makes one sugar." : hot ? Trial.Left.S.narrow ? "\nEach sugar takes one ray and one water." : "\nIn this heat, each sugar takes two water." : "\nEach sugar takes one ray and one water.");
                 return;
             }
             if (Trial.Of.Stands != null) Quill.Snug(b.Sugar, sugar + " " + Trial.Of.Unit, large);
@@ -358,6 +367,7 @@ namespace LiberSilvae
             var deed = Trial.DeedOf(w);
             b.Day.color = Quill.FadedInk;
             b.Day.text = Trial.Day == 0 ? "" : !Trial.PlantOf(w).Here ? "Nobody stands here." : deed.Leaves == 0 ? "No leaf is open on the " + Who(w) + "." : w.Frozen ? "The ground is frozen. No water comes up."
+                : w.Inner ? "It caught " + deed.Caught + " rays and filled " + deed.Jars + " jars. Its bakers could use " + deed.Bakes + ". It made " + deed.Made + " and burnt " + deed.Burnt + "."
                 : "The " + Who(w) + " caught " + deed.Caught + " rays and drank " + deed.Drank + ". It made " + deed.Made + " and burnt " + deed.Burnt + ".";
         }
 

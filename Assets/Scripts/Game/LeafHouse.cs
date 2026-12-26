@@ -116,7 +116,7 @@ namespace LiberSilvae
 
         Row BindRow(int i, int size)
         {
-            float w = Sheet.Tall ? 660 : 430, h = size * 1.3f, icon = 2.3f * size, label = size * 7.4f, count = size * 2.2f, y = icon + 2;
+            float w = Sheet.Tall ? 660 : 430, h = size * 1.3f, icon = 2.3f * size, label = size * 8.2f, count = size * 2.2f, y = icon + 2;
             var r = rows[i] = new Row { All = Quill.Box(shade, SkyNames[i], 0, 0, w, 10), BarX = label, BarW = w - label - count - 8 };
             var on = r.All;
             r.Icon = Quill.Picture(on, SkyArt[i], 0, 0, icon, icon);
@@ -125,7 +125,7 @@ namespace LiberSilvae
             r.Sugar = Quill.Write(on, Quill.Roman, size + 8, Quill.Ink, TextAnchor.MiddleRight, w - 260, 0, 260, icon * 0.66f);
             r.Was = Quill.Write(on, Quill.Italic, size - 2, Quill.FadedInk, TextAnchor.MiddleRight, w - 260, icon * 0.58f, 260, icon * 0.42f);
             r.Filled = Quill.Write(on, Quill.Roman, size - 1, Quill.Ink, TextAnchor.MiddleLeft, 0, y, label, h, "The attic fills");
-            r.Baked = Quill.Write(on, Quill.Roman, size - 1, Quill.Ink, TextAnchor.MiddleLeft, 0, y + h, label, h, "The kitchen uses");
+            r.Baked = Quill.Write(on, Quill.Roman, size - 1, Quill.Ink, TextAnchor.MiddleLeft, 0, y + h, label, h, "The kitchen can use");
             r.FilledBack = Quill.Fill(on, new Color(0.3f, 0.18f, 0.08f, 0.14f), r.BarX, y + 4, r.BarW, h - 8).rectTransform;
             r.BakedBack = Quill.Fill(on, new Color(0.3f, 0.18f, 0.08f, 0.14f), r.BarX, y + h + 4, r.BarW, h - 8).rectTransform;
             r.FilledBar = Quill.Fill(r.FilledBack, new Color32(0xE0, 0xA8, 0x2C, 255), 0, 0, 10, h - 8).rectTransform;
