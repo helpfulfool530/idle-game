@@ -65,7 +65,7 @@ namespace Fishing.Core
         }, r => new Rock { At = At(r.Item1, r.Item2), Wide = r.Item3, High = r.Item4 });
 
         /// <summary>The log jam at the head of the island, and three single trees.</summary>
-        internal static Vector3[] Wood() => Array.ConvertAll(new[] { (57f, 8.2f), (60.5f, 7.6f), (64, 8.4f), (59, 5.6f), (-38, 13), (-27, -13.2f), (139, 10.4f) }, w => { var p = At(w.Item1, w.Item2); return new Vector3(p.X, -Lake.Depth(p), p.Y); });
+        internal static Vector3[] Wood() => Array.ConvertAll(new[] { (57f, 8.2f), (60.5f, 7.6f), (64, 8.4f), (59, 5.6f), (-38, 13), (-10, -13.4f), (139, 10.4f) }, w => { var p = At(w.Item1, w.Item2); return new Vector3(p.X, -Lake.Depth(p), p.Y); });
 
         /// <summary>The place at the pool where the path from the landing comes down to the water.</summary>
         public static (Vector2 Start, Vector2 Way, float Long) Stand() { var p = At(-34, -Section(-34).South); var way = new Vector2(-Along(-34).Y, Along(-34).X); return (p - way * 4, way, 3.4f); }

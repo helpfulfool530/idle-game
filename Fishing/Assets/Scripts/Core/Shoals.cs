@@ -51,6 +51,9 @@ namespace Fishing.Core
         /// <summary>Hours that an old fish stays at its place before others take over.</summary>
         public const double Stay = 96;
 
+        /// <summary>Which fish have just come up the river, as people at the landing tell it in the morning, or nothing.</summary>
+        public string News(double hours) => World.WaterOf(seed) == 2 ? Runs.Told(seed, Sky.Day(hours), sky) : null;
+
         public Shoals(int seed, Sky sky)
         {
             r = new Rand((ulong)seed + 11); this.sky = sky; this.seed = seed;

@@ -213,7 +213,7 @@ namespace Fishing.Core
         /// <summary>What the pass for the trail costs, once, and the hours of walking up to the tarn or down again.</summary>
         public const float PassCosts = 30, Walk = 2; public float Trail => Owns(Shop.Mule) ? Walk / 2 : Walk;
         /// <summary>What the river licence costs, with a bunk at the landing, and the hours that the road down there takes. From the tarn one comes by the lake.</summary>
-        public const float RiverCosts = 180, Road = 1.5f; public float Hike(int from, int to) => from == to ? 0 : (from == 1 || to == 1 ? Trail : 0) + (from == 2 || to == 2 ? Road : 0);
+        public const float RiverCosts = 320, Road = 1.5f; public float Hike(int from, int to) => from == to ? 0 : (from == 1 || to == 1 ? Trail : 0) + (from == 2 || to == 2 ? Road : 0);
         public bool Goes(int water) => water == 0 || water == 1 && Pass || water == 2 && River;
         public bool BuyRiver() { if (River || !Open(Standing.ForRiver) || !Pay(RiverCosts, "river")) return false; River = true; if (OrderDay >= 0) DayBegins(OrderDay); return true; }
 
