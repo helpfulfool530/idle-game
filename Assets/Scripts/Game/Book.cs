@@ -42,6 +42,7 @@ namespace LiberSilvae
         DiscoveriesPage discoveriesPage;
         TrialPage trialPage;
         Cards cards;
+        LeafHouse leafHouse;
         GameObject overlay;
         RectTransform overlayLeaf, overlayFrame;
         Image overlayArt;
@@ -59,7 +60,7 @@ namespace LiberSilvae
         public static float TabsY => Sheet.H - 86;
 
         /// <summary>Whether something lies over the picture that must be answered first.</summary>
-        public bool Waiting => overlay.activeSelf || cards.Shown;
+        public bool Waiting => overlay.activeSelf || cards.Shown || leafHouse.Shown;
 
         // ---------- binding the book ----------
 
@@ -105,6 +106,7 @@ namespace LiberSilvae
             trialPage = new TrialPage(this);
             foreach (var p in new Page[] { gladePage, pagesPage, discoveriesPage, trialPage }) p.Show(false);
             BindRibbons();
+            leafHouse = new LeafHouse(this);
             cards = new Cards(this);
             BindOverlay();
         }
@@ -313,6 +315,17 @@ namespace LiberSilvae
             Choose(place, false);
         }
 
+        /// <summary>Opens a leaf of this kind, to look at the hands that work in it.</summary>
+        public void OpenLeaf(int kind) => leafHouse.Open(kind);
+
+        /// <summary>The leaf has been closed again.</summary>
+        public void Closed()
+        {
+            Lute.Leaf();
+            Game.Save();
+            Refresh();
+        }
+
         /// <summary>A card has been chosen.</summary>
         public void Took(bool boon, int place, bool under)
         {
@@ -340,6 +353,7 @@ namespace LiberSilvae
             refreshIn = 0.1f;
             page.Refresh();
             cards.Look();
+            leafHouse.Refresh();
             riddleNews.SetActive(Codex.Riddle != null && turned != Ribbon.Garden);
             for (int i = 0; i < 3; i++)
             {
@@ -364,6 +378,7 @@ namespace LiberSilvae
             if ((refreshIn -= dt) <= 0) Refresh();
             page.Frame(dt);
             cards.Frame(dt);
+            leafHouse.Frame(dt);
         }
 
         // ---------- the days, and the storm ----------
@@ -443,6 +458,8 @@ namespace LiberSilvae
             else if (w.Browned) gladePage.Tell("Over the frozen ground the needles dried out. Every tree that kept them without a coat of wax has lost a growth.");
             else if (w.Blown) gladePage.Tell("The spring wind has blown rich soil away from every place that nothing covered.");
             else if (w.Site == Site.Raked && w.Season == Season.Winter && w.DayOfSeason == 0 && w.Year < 2) gladePage.Tell("The men came with their rakes, and carried every fallen leaf down to the village.");
+            else if (w.Site == Site.Court && w.Season == Season.Summer && w.DayOfSeason == 0) gladePage.Tell("The mist is gone. Now the white walls throw the light back, and on bright days every ray falls twice." + (w.Can(Power.Hands) ? " Do the hands in the leaves still stand right?" : ""));
+            else if (w.Site == Site.Court && w.Season == Season.Autumn && w.DayOfSeason == 0) gladePage.Tell("Mist has come up from the river, and fills the court until next summer." + (w.Can(Power.Hands) ? " Do the hands in the leaves still stand right?" : ""));
         }
 
         /// <summary>The storm: the wood falls, or stands for good, and is counted.</summary>

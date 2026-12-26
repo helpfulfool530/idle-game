@@ -166,7 +166,7 @@ namespace LiberSilvae
         };
 
         /// <summary>Sugar that has to be left over in the garden on one day.</summary>
-        public const int MistDay = 150, WallDay = 420, CourtMist = 280, CourtGlare = 540;
+        public const int MistDay = 150, WallDay = 420, CourtMist = 240, CourtGlare = 480;
         /// <summary>How near the best day has come to what is asked, counted like the rings of one tree.</summary>
         static int Reached(int best, int asked) => Math.Min(4, 4 * best / asked);
     }

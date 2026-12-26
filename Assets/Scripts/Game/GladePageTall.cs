@@ -153,7 +153,7 @@ namespace LiberSilvae
         {
             float tall = Mathf.Max(56, noticeWords.preferredHeight + 28);
             Quill.Place((RectTransform)notice.transform, 34, below, 652, tall);
-            Quill.Place((RectTransform)pores.transform, Edge + 12, below + tall + 8, 214, 54);
+            PlaceTools(below + tall + 8);
             Quill.Place(noticeWords.rectTransform, 18, 0, 616, tall - 1);
             ShowNights(Wood, below + tall + 6);
         }
@@ -211,16 +211,18 @@ namespace LiberSilvae
                 if (first < 0 || !w.CanSow(first, Book.Chosen, under) && w.CanSow(k, Book.Chosen, under)) first = k;
             }
             if (picked < 0 || !kinds[picked].Box.activeSelf) picked = first;
-            float tall = n > 5 ? (BelowH - 100) / 2 : Mathf.Min(BelowH - 94, 112), y = n > 5 ? 0 : (BelowH - 94 - tall) / 2;
-            float left = n < 5 ? (Room - n * 137.25f) / 2 : 0;
+            int per = n > 10 ? 6 : 5, rows = (n + per - 1) / per; // the more kinds, the closer they stand
+            float step = (Room + 6.25f) / per, wide = step - 6.25f, look = n > 10 ? 44 : 58;
+            float tall = rows > 1 ? (BelowH - 88 - 6 * rows) / rows : Mathf.Min(BelowH - 94, 112), y = rows > 1 ? 0 : (BelowH - 94 - tall) / 2;
+            float left = n < per ? (Room - n * step) / 2 : 0;
             for (int k = 0, i = 0; k < kinds.Length; k++)
             {
                 if (!kinds[k].Box.activeSelf) continue;
                 var c = kinds[k];
-                Quill.Place((RectTransform)c.Box.transform, left + i % 5 * 137.25f, y + i / 5 * (tall + 6), 131, tall);
-                Quill.Place(c.Picture.rectTransform, 2, 5, 58, tall - 10);
-                Quill.Place(c.Name.rectTransform, 61, tall / 2 - 30, 68, 30);
-                Quill.Place(c.Cost.rectTransform, 61, tall / 2, 68, 28);
+                Quill.Place((RectTransform)c.Box.transform, left + i % per * step, y + i / per * (tall + 6), wide, tall);
+                Quill.Place(c.Picture.rectTransform, 2, 5, look, tall - 10);
+                Quill.Place(c.Name.rectTransform, look + 3, tall / 2 - 30, wide - look - 5, 30);
+                Quill.Place(c.Cost.rectTransform, look + 3, tall / 2, wide - look - 5, 28);
                 i++;
                 int cost = w.SowCost(k);
                 c.Picture.sprite = Quill.Art(TreeView.Portrait(k, Kind.Mature));

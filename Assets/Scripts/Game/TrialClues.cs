@@ -27,10 +27,11 @@ namespace LiberSilvae
             new Vector2(0.80f, 0.90f), new Vector2(0.54f, 0.60f), new Vector2(0.74f, 0.71f), new Vector2(0.75f, 0.56f),
             new Vector2(0.66f, 0.30f), new Vector2(0.86f, 0.70f), new Vector2(0.62f, 0.965f), new Vector2(0.62f, 0.38f), new Vector2(0.80f, 0.66f), new Vector2(0.93f, 0.52f),
             new Vector2(0.30f, 0.80f), new Vector2(0.20f, 0.24f), new Vector2(0.44f, 0.80f), new Vector2(0.34f, 0.735f), new Vector2(0.26f, 0.715f), new Vector2(0.49f, 0.72f), new Vector2(0.88f, 0.08f), new Vector2(0.62f, 0.30f), new Vector2(0.84f, 0.80f),
+            new Vector2(0.55f, 0.34f), new Vector2(0.62f, 0.40f), new Vector2(0.52f, 0.50f), new Vector2(0.60f, 0.54f), new Vector2(0.80f, 0.17f),
         };
-        static readonly string[] ClueNames = { "Light", "Leaves", "Branches", "Trunk", "Roots", "Water", "Burnt", "Soil", "Kind", "Heat", "Bare ground", "The deep", "Skin", "Below", "Next door", "Food", "The air", "White threads", "The sand", "Old needles", "The store", "The nights", "The snow", "The ground" };
-        static readonly string[] ClueIcons = { "weather_clear", "icon_leaf", "icon_branch", "icon_trunk", "icon_root", "drop", "mote", "thing_worms", "tree_pine_young", "weather_heat", "sun_face", "drop", "icon_leaf", "mote", "weather_clear", "icon_food", "cloud", "thing_fungus", "weather_heat", "thing_needles", "mote", "icon_frost", "icon_frost", "icon_frost" };
-        static readonly string[] ClueMarks = { "mote", "icon_leaf", "icon_leaf", "drop", "drop", "drop", "mote", "pip_full", null, "drop", "drop", "drop", "drop", "mote", "mote", "icon_leaf", null, null, null, "pip_full", "icon_leaf", null, null, null };
+        static readonly string[] ClueNames = { "Light", "Leaves", "Branches", "Trunk", "Roots", "Water", "Burnt", "Soil", "Kind", "Heat", "Bare ground", "The deep", "Skin", "Below", "Next door", "Food", "The air", "White threads", "The sand", "Old needles", "The store", "The nights", "The snow", "The ground", "The attic", "Golden hands", "The kitchen", "Jars left over", "Glare" };
+        static readonly string[] ClueIcons = { "weather_clear", "icon_leaf", "icon_branch", "icon_trunk", "icon_root", "drop", "mote", "thing_worms", "tree_pine_young", "weather_heat", "sun_face", "drop", "icon_leaf", "mote", "weather_clear", "icon_food", "cloud", "thing_fungus", "weather_heat", "thing_needles", "mote", "icon_frost", "icon_frost", "icon_frost", "thing_hand_green", "thing_hand_gold", "thing_hand_white", "thing_jar", "weather_heat" };
+        static readonly string[] ClueMarks = { "mote", "icon_leaf", "icon_leaf", "drop", "drop", "drop", "mote", "pip_full", null, "drop", "drop", "drop", "drop", "mote", "mote", "icon_leaf", null, null, null, "pip_full", "icon_leaf", null, null, null, "thing_hand_green", "thing_hand_gold", "thing_hand_white", "thing_jar", "mote" };
         static readonly Color Ember = new Color(0.86f, 0.36f, 0.26f);
 
         readonly ClueRow[] clues = new ClueRow[MostClues];
@@ -106,6 +107,7 @@ namespace LiberSilvae
 
             // Counted out in a row. A row that runs on beyond the page fades. What is burnt is shown as a part of what was made.
             string mark = ClueMarks[sign];
+            if (mark != null && !Quill.Has(mark)) mark = "mote"; // until it is painted
             float step = clueBox.width / MostMarks, size = step + 1.5f, down = y + NameTall + 1 + c.Words.preferredHeight;
             int all = mark == null ? 0 : clue.Sign == Sign.Rich ? 8 : clue.Sign == Sign.Burnt ? Trial.Yesterday.Made : count;
             // Leaves that the soil cannot feed, or that the store cannot open, are pale in the row as well.

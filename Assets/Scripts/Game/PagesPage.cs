@@ -6,8 +6,8 @@ namespace LiberSilvae
     /// <summary>What lasts from wood to wood: the map of the valley with the grounds to be won on the left page, and lasting help on the right.</summary>
     public sealed partial class PagesPage : Page
     {
-        public static readonly string[] GroundArt = { "wood_field", "wood_bank", "wood_corner", "wood_slope", "wood_rock", "wood_summer", "wood_roof", "wood_cleft", "wood_hollow", "wood_raked", "wood_drift", "wood_needles", "wood_meadow", "wood_saddle", "wood_ridge" };
-        const int MostRings = 28, Shelved = 8;
+        public static readonly string[] GroundArt = { "wood_field", "wood_bank", "wood_corner", "wood_slope", "wood_rock", "wood_summer", "wood_roof", "wood_cleft", "wood_hollow", "wood_raked", "wood_drift", "wood_needles", "wood_meadow", "wood_saddle", "wood_ridge", "wood_mist", "wood_wall", "wood_court" };
+        const int MostRings = 32, Shelved = 8;
         static readonly Color Line = new Color(0.3f, 0.18f, 0.08f, 0.22f), Unseen = new Color(0.35f, 0.28f, 0.2f, 0.45f);
 
         /// <summary>A piece of ground: what must grow there, and whether it stands.</summary>
@@ -207,7 +207,7 @@ namespace LiberSilvae
                 Quill.Snug(g.Name, stands || now ? goal.Name : "Ground Not Yet Seen", g.Size);
                 g.Words.text = stands && told == i ? goal.Story : stands || now ? Red("Goal: ") + goal.Words + ". " + goal.Land : "It opens when the wood before it stands.";
                 g.State.text = stands ? Sheet.Tall ? Red("It stands for good") + ": " + Codex.StandingGives + " black earth each storm" : Red(told == i ? "It stands for good" : "It stands. Press to read of it")
-                    : !now ? "" : have >= want ? Red("It will stand through the storm.") : grows ? have + " of " + want + " rings have grown" : "Thy next wood grows here";
+                    : !now ? "" : have >= want ? Red("It will stand through the storm.") : grows ? have + " of " + want + (goal.AsksSugar ? " steps are done" : " rings have grown") : "Thy next wood grows here";
                 for (int p = 0; p < MostRings; p++)
                 {
                     // In the low rows the pips have the place of the words that say how far it has come.
@@ -251,7 +251,7 @@ namespace LiberSilvae
             sound.Set(s.mute ? "Sound is off" : "Sound is on", true);
         }
 
-        static readonly string[] Numbers = { "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen" }, HelpNames = { "More of everything", "New ways to help", "For sand and frost" };
+        static readonly string[] Numbers = { "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "twenty-one", "twenty-two", "twenty-three", "twenty-four" }, HelpNames = { "More of everything", "New ways to help", "For later grounds" };
         static readonly Wood empty = Wood.Begin(1, 1);
     }
 }

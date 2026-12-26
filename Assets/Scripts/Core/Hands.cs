@@ -129,6 +129,17 @@ namespace LiberSilvae
             return best;
         }
 
+        /// <summary>Where hands are missing, if another share would clearly have made more of this day.</summary>
+        Short Amiss(Plant p, Yield now, int rays, int open)
+        {
+            if (Nimble(p.Kind)) return Short.Nothing;
+            bool glare = GlareUnder(Now);
+            Share share = ShareOf(p.kind), best = Best(p.Kind, rays, open, glare);
+            var y = Work(best, rays, open, glare);
+            int more = y.Sugar - y.Scorched - now.Sugar + now.Scorched;
+            return more < 2 || more * 6 < now.Sugar ? Short.Nothing : best.White > share.White ? Short.Kitchen : Short.Attic;
+        }
+
         /// <summary>What all trees of a kind would make under this sky in this season, if their hands were shared out like this. It leaves out water, soil and company, which do not hang on the hands.</summary>
         public (int trees, int rays, int leaves, Yield yield) Forecast(int kind, Share share, Sky sky)
         {

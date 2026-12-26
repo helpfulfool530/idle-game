@@ -8,7 +8,7 @@ namespace LiberSilvae
     /// <summary>What the almanac says of a year.</summary>
     public enum Omen { Fair, Dry, Wet, Mild, Late }
     /// <summary>What a plant was short of today.</summary>
-    public enum Short { Nothing, Light, Water, Leaves, Branches, Roots, Trunk, Air, Shelter, Food, Store, Frost, Kitchen }
+    public enum Short { Nothing, Light, Water, Leaves, Branches, Roots, Trunk, Air, Shelter, Food, Store, Frost, Kitchen, Attic }
 
     [Serializable]
     public class Plant
@@ -541,7 +541,7 @@ namespace LiberSilvae
                 : works < most ? (draw < need && d.Drank >= draw ? PipeOf(p) < RootsOf(p) ? Short.Trunk : Short.Roots : Short.Water)
                 : d.Narrow && caught > most ? S.places[i].water >= needWide ? Short.Air : Short.Water
                 : pale ? Short.Food
-                : leaf.Spilt > 0 ? Short.Kitchen
+                : Inner && Amiss(p, leaf, rays, open) is Short amiss && amiss != Short.Nothing ? amiss
                 : light <= Math.Min(open, BranchesOf(p)) ? Short.Light
                 : open < LeavesOf(p) && open <= BranchesOf(p) ? Short.Store
                 : open <= BranchesOf(p) ? Short.Leaves : Short.Branches;
