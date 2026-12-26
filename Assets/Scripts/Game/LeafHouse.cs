@@ -230,7 +230,10 @@ namespace LiberSilvae
                 y += 112;
                 for (int i = 0; i < n; i++) PutTab(kinds[i], X + i % PerRow * 133, y + i / PerRow * 60, 128, 55);
                 y += lines * 60 + 8;
-                float below = 8 + 2 * 68 + 40 + rows.Length * (RowH + 8) + 82, left = foot - y - below, rules = left > 377 + 84 ? 84 : 0;
+                float below = 8 + 2 * 68 + 40 + rows.Length * (RowH + 8) + 82, left = foot - y - below;
+                int days = left < 200 ? 2 : 3; // a short page has no room for the day of rain
+                if (days < 3) left += RowH + 8;
+                float rules = left > 377 + 84 ? 84 : 0;
                 room.y = Mathf.Clamp(left - rules, 200, 377);
                 room.x = Mathf.Min(Wide, room.y * 1.75f);
                 Quill.Place(house, X + (Wide - room.x) / 2, y, room.x, room.y);
@@ -242,8 +245,12 @@ namespace LiberSilvae
                 y += rules;
                 Quill.Place(heading.rectTransform, X, y, Wide, 36);
                 y += 40;
-                float gap = Mathf.Min(24, (foot - 82 - y) / rows.Length - RowH);
-                for (int i = 0; i < rows.Length; i++) Quill.Place(rows[i].All, X, y + i * (RowH + gap), Wide, RowH);
+                float gap = Mathf.Min(24, (foot - 82 - y) / days - RowH);
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    rows[i].All.gameObject.SetActive(i < days);
+                    Quill.Place(rows[i].All, X, y + i * (RowH + gap), Wide, RowH);
+                }
                 Quill.Place((RectTransform)close.transform, X, foot - 76, Wide, 70);
             }
             Quill.Place(frame, house.anchoredPosition.x - room.x / 2 - 3, -house.anchoredPosition.y - room.y / 2 - 3, room.x + 6, room.y + 6);
