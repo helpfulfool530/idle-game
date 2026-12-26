@@ -3,6 +3,7 @@
 A first-person fishing simulator for the PC, with the realism of Russian Fishing 4 as its measure. The first water is
 Cedar Hollow Lake, a made-up lake in the Cascade foothills, fished with a float, with lures, and on the bottom.
 Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with four kinds of fish of its own.
+An hour and a half down the road is the third, Skookum Bend: 400 metres of a river that salmon and steelhead come up. It has a first plain look; its six kinds of fish and its goods still wait for pictures.
 
 ## Rules in short
 
@@ -51,6 +52,11 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
 - **Bites** differ by kind: pecks, a sharp pull, a lift, a slow run. Striking at a peck pulls the bait away.
 - **The tarn** is reached from the hut, under Rest and travel, once the trail pass is paid. A packer buys and sells there
   as at the hut. The two waters keep their own old fish, marks and orders. Friends fish together at one water, the host's.
+- **The river** (`Core/River.cs`, `Current.cs`, `Runs.cs`) is open to an "old hand" at the lodge who buys the licence, from the lake or the tarn under Rest and travel. An outfitter trades there.
+  Its water has a speed and a direction at every place and depth: slow at the bed, along the banks and behind boulders, and turning back in the eddy of the pool.
+  A float goes with it. The line on the water bows and drags the float, which fish distrust: Q mends the line, and a long rod with a centre-pin reel needs that least.
+  A weight rolls until it is heavy enough to hold, and a lure swings across to the near bank. Salmon and steelhead come in waves by the day of the season; every sturgeon goes back, for its full pay.
+  A hooked fish that hangs in the current is far heavier than in a lake: one goes along the bank with it, toward slack water. A wading staff opens the far bank. Sources: `Tools/art/river-sources.md`.
 - **A rowing boat** lies at the dock of Cedar Hollow Lake. An "old hand" at the lodge, the fourth of the steps, can hire it by the day,
   and later buy a boat and an echo sounder. It moves in strokes, has weight and glides on, rides the waves, drifts with the wind,
   and is held by an anchor on ten metres of rope, which finds no hold where the lake is deeper. Rowing, the angler looks ahead and
@@ -79,7 +85,7 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
 - **Every water's shop has two parts.** The common shelf holds all that the ordinary fish of that water need, cheap and for everybody. The case
   beside it (`Case` in `Core/Tackle.cs`) holds a few dear things, shown from the first day with their price and what each of them opens: the plug rod, the heavy carp rods
   and big reels, bite alarms, the sounder and a boat of one's own at Cedar Hollow; at Marten Tarn an ultralight rod and reel, a canvas camp to sleep in, a box for tying
-  flies, chest waders, a float tube, and a pack mule that carries fish to whoever ordered them. `Sold` says which shop has a thing.
+  flies, chest waders, a float tube, and a pack mule that carries fish to whoever ordered them; at the river a long drift rod with its centre-pin reel, a salmon set and a sturgeon set. `Sold` says which shop has a thing.
 - **Waders** (`Lake.Waders`) take one out to 1.1 m of water instead of 0.65 m, with slower steps the deeper it gets. Whoever stands that low is noticed less by wary fish.
 - **A second rod** needs bite alarms, a bottom rod and a second reel. R puts the rod on its rest, and the other rod comes into the hands with what was tied to it.
   The one on the bank waits with a hard bait: only fish from 1.5 kg on take it, old ones gladly. Its alarm sounds from where it lies, and R there takes it up; the right
@@ -143,6 +149,7 @@ dotnet run --project Fishing/Tools/check -c Release scale    # only the checks o
 dotnet run --project Fishing/Tools/check -c Release lives    # only the old fish, marks, lost fish and the lesson
 dotnet run --project Fishing/Tools/check -c Release ways     # spinning and bottom fishing: not part of the first line, about a minute
 dotnet run --project Fishing/Tools/check -c Release tarn     # the second water, the way there and its fish; with `wide` it prints a map
+dotnet run --project Fishing/Tools/check -c Release river    # the third water: parts `shape`, `drift`, `fish`, `fights`
 dotnet run --project Fishing/Tools/check -c Release lodge    # standing, orders and what the days bring to eat; not part of the first line
 dotnet run --project Fishing/Tools/check -c Release animals  # the osprey, the deer and the otter: where they go, how fast, and that two computers agree
 dotnet run --project Fishing/Tools/check -c Release boat     # the rowing boat: rowing, drift, anchor, towing, saves, two players; parts: `row`, `fish`, `lodge`

@@ -16,9 +16,12 @@ using Fishing.Core;
 ///   dotnet run --project Tools/check -c Release ways       only spinning and bottom fishing
 ///   dotnet run --project Tools/check -c Release lodge      only the standing at the lodge, its orders, and what the days bring to eat
 ///   dotnet run --project Tools/check -c Release boat       only the rowing boat: how it goes, what stops it, fishing from it, friends in theirs
+///   dotnet run --project Tools/check -c Release tarn       only the tarn: its shape, its fish and what they bite on
+///   dotnet run --project Tools/check -c Release river      only the river: its shape and current, what drifts in it, its fish, and fights; or one of "river shape", "drift", "fish", "fights"
+///   dotnet run --project Tools/check -c Release rates 32   what each way to fish brings in an hour, at all three waters
 ///   dotnet run --project Tools/check -c Release hands      the player's arms: bones, joints, flesh, and every hold ("hands all" also says every number)
 ///   dotnet run --project Tools/check -c Release days 6     an ordinary player's first days, with money and wear
-///   dotnet run --project Tools/check -c Release career 20  how money, tackle, kinds and old fish come to a new angler over so many hours of play
+///   dotnet run --project Tools/check -c Release career 20  how money, tackle, kinds and old fish come to a new angler over so many hours of play; the river needs about 170 of them
 /// </summary>
 static partial class Program
 {

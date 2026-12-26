@@ -16,7 +16,7 @@ static partial class Anatomy
     {
         lock (shapes)
         {
-            if (shapes.TryGetValue(kind, out var s)) return s; string at = Path.Combine(Root, "Assets/Resources/Fish/" + kind); var t = System.Text.Json.JsonSerializer.Deserialize<Trace>(File.ReadAllText(at + ".json"), new System.Text.Json.JsonSerializerOptions { IncludeFields = true }); var (mask, w, h) = Png(File.ReadAllBytes(at + "_mask.bytes")); return shapes[kind] = FishShape.Of(t, mask, w, h);
+            if (shapes.TryGetValue(kind, out var s)) return s; string at = Path.Combine(Root, "Assets/Resources/Fish/" + Species.Find(kind).Picture); var t = System.Text.Json.JsonSerializer.Deserialize<Trace>(File.ReadAllText(at + ".json"), new System.Text.Json.JsonSerializerOptions { IncludeFields = true }); var (mask, w, h) = Png(File.ReadAllBytes(at + "_mask.bytes")); return shapes[kind] = FishShape.Of(t, mask, w, h);
         }
     }
 
