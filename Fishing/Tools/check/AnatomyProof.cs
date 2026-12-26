@@ -82,7 +82,7 @@ static partial class Anatomy
         a.Anew(); foreach (var (name, s, at, way) in Strokes()) { var o = a.Oar(s, at, way); a.Grasp(s, o, s == 1 ? Arms.RightRows : Arms.LeftRows); a.Tense(s, 0.6f); var un = Quaternion.Conjugate(o.Turn); Take("oar, " + name, s, v => OarOf(Vector3.Transform(v - at, un) * 1000 + P(0, 0, 82)), five); }
         foreach (var (kind, kg) in Catches)
         {
-            var f = Fish(kind, kg); var c = Arms.Lay(m, f); foreach (var (turned, tipped) in new[] { (0f, 0f), (Arms.MostTurn, 0), (Arms.LeastTurn, 0), (0, Arms.MostTip), (0, Arms.LeastTip) }) { var (at, ahead, back) = Shown(f.Metres, turned, tipped); a.Anew(); a.Carry(c, at, ahead, back); var un = Quaternion.Conjugate(Arms.Facing(ahead, back)); for (int s = 0; s < 2; s++) if (c.Grips[s] != null) Take($"{kind} of {kg} kg{(turned != 0 ? $", turned {turned:0}" : tipped != 0 ? $", tipped {tipped:0}" : "")}", s, v => f.Far(Vector3.Transform(v - at, un)) * 1000, c.Holds[s], turned == 0 && tipped == 0); }
+            var f = Fish(kind, kg); var c = Arms.Lay(m, f); { var (at, ahead, back) = Arms.Shown(f.Metres); a.Anew(); a.Carry(c, at, ahead, back); var un = Quaternion.Conjugate(Arms.Facing(ahead, back)); for (int s = 0; s < 2; s++) if (c.Grips[s] != null) Take($"{kind} of {kg} kg", s, v => f.Far(Vector3.Transform(v - at, un)) * 1000, c.Holds[s]); }
         }
         return all;
     }

@@ -23,7 +23,9 @@ using Fishing.Core;
 static partial class Program
 {
     static int bad; static bool quick;
-    static int Prove(bool tell) { Anatomy.Prove(Check, tell); Console.WriteLine(bad == 0 ? "All good." : $"{bad} failed."); return bad == 0 ? 0 : 1; }
+    static int One(string kind, float kg) { Anatomy.One(kind, kg); return 0; }
+    static int Fins(int sizes) { Anatomy.Clear(Check, true, sizes); return bad; }
+    static int Prove(bool tell) { Anatomy.Prove(Check, tell); Anatomy.Clear(Check, tell); Console.WriteLine(bad == 0 ? "All good." : $"{bad} failed."); return bad == 0 ? 0 : 1; }
     static void Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) bad++; }
 
     sealed class Tally { public int Bites, Strikes, Hooked, Landed, Broke, Threw, Tore; public float Kg, Money, Seconds, FightSeconds, FirstTouch; public int Casts, Turned, Weed; public readonly Dictionary<string, int> By = new Dictionary<string, int>(); public readonly List<Catch> Fish = new List<Catch>(); public Dictionary<string, int> Parts = new Dictionary<string, int>(); }
@@ -185,7 +187,7 @@ static partial class Program
     static int Main(string[] a)
     {
         Prices.On = Locks.On = true;   // What the simulations are about. In the game itself nothing has a price or is locked for now.
-        if (a.Length > 0 && a[0] == "hands") return a.Length > 1 && a[1] == "seek" ? Anatomy.Seek() : a.Length > 1 && a[1] == "fish" ? Anatomy.Fishes(a.Length > 2 ? a[2] : null) : a.Length > 1 && a[1] == "oars" ? Anatomy.Oars() : a.Length > 1 && a[1] == "turn" ? Anatomy.Turning() : a.Length > 1 && a[1] == "look" ? Anatomy.Look() : Prove(a.Length > 1);
+        if (a.Length > 0 && a[0] == "hands") return a.Length > 1 && a[1] == "seek" ? Anatomy.Seek() : a.Length > 1 && a[1] == "fish" ? Anatomy.Fishes(a.Length > 2 ? a[2] : null) : a.Length > 1 && a[1] == "oars" ? Anatomy.Oars() : a.Length > 1 && a[1] == "look" ? Anatomy.Look() : a.Length > 3 && a[1] == "one" ? One(a[2], a[3][0] == (char)35 ? Anatomy.Sizes(Species.Find(a[2]), a[3].Contains('/') ? int.Parse(a[3].Split('/')[1]) : 8).ElementAt(int.Parse(a[3].Substring(1).Split('/')[0])) : float.Parse(a[3])) : a.Length > 1 && a[1] == "fins" ? Fins(a.Length > 2 ? int.Parse(a[2]) : 8) : Prove(a.Length > 1);
         string mode = a.Length > 0 ? a[0] : "";
         if (mode == "map") { Map(); return 0; }
         if (mode == "kinds") { Kinds(); return 0; }

@@ -204,6 +204,27 @@ def healed(c, points, x, top, bottom, w, more=19):
     new = cv2.seamlessClone(u8(src), u8(c), m * 255, (int(xs.min() + xs.max()) // 2, int(ys.min() + ys.max()) // 2), cv2.NORMAL_CLONE).astype(np.float32) / 255; soft = blur(cv2.erode(m, np.ones((3, 3), np.uint8)).astype(np.float32), 2)[..., None]; return c * (1 - soft) + new * soft
 
 
+def mended(c, places, x, top, bottom, w):
+    """Stains that a fin of the picture left on the skin. A place goes from one x to another (thousandths of the width) and between two depths (0 is the back, 1 the belly); the skin so far beside it takes its place, laid along the body's own lines."""
+    h = c.shape[0]; y, z = np.mgrid[:h, :c.shape[1]].astype(np.float32); q = np.arange(c.shape[1]); t, b = np.interp(q, x, top), np.interp(q, x, bottom); v = (y - t) / np.maximum(1, b - t)
+    for x0, x1, v0, v1, beside in places:
+        m = (z > x0 * w / 1000) & (z < x1 * w / 1000) & (v > (-0.03 if v0 <= 0 else v0)) & (v < (9 if v1 >= 1 else v1)); soft = blur(m.astype(np.float32), 5)[..., None]; a = np.clip(z + beside * w / 1000, 0, c.shape[1] - 1); t2, b2 = np.interp(a, x, top), np.interp(a, x, bottom)
+        c = c * (1 - soft) + cv2.remap(c.astype(np.float32), a.astype(np.float32), (t2 + v * (b2 - t2)).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE) * soft
+    return np.clip(c, 0, 1)
+
+
+def nape(c, line, w):
+    """Where the scales of the back end at the head the colours of both run into each other. The line runs from the ridge to the gill cover, in thousandths of the width; then how far it reaches into the head."""
+    x0, y0, x1, y1, reach = [q * w / 1000 for q in line]; h = c.shape[0]; y, x = np.mgrid[:h, :c.shape[1]].astype(np.float32); long = np.hypot(x1 - x0, y1 - y0); nx, ny = (y1 - y0) / long, (x0 - x1) / long
+    s = (x - x0) * nx + (y - y0) * ny; along = ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / long ** 2; there = smooth(1.15, 0.75, along)
+    def tone(side, shift):
+        # What lies on one side of the line, without its spots, carried across to the other.
+        m = ((side * s > 5) & (side * s < reach)).astype(np.float32); low = blur(c * m[..., None], 16) / np.maximum(blur(m, 16), 0.01)[..., None]; return cv2.remap(low.astype(np.float32), (x + nx * shift).astype(np.float32), (y + ny * shift).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    back, head = tone(-1, np.where(s > 0, -s - 14, np.minimum(0, -14 - s)).astype(np.float32)), tone(1, np.where(s < 0, -s + 14, np.maximum(0, 14 - s)).astype(np.float32)); rate = np.clip(back / np.maximum(head, 0.02), 0.4, 2.6)
+    much = np.where(s >= 0, 0.72 * smooth(reach, 0, s), -0.28 * smooth(-0.6 * reach, 0, s)) * there; out = np.clip(c * rate ** much[..., None], 0, 1)
+    thin = (np.exp(-(s / 3.0) ** 2) * there)[..., None] * 0.7; return out * (1 - thin) + blur(out, 3) * thin
+
+
 def make(id, folder, look=None):
     k = FISH[id]; rgb, solid, a = cut(level(k, folder), k); h, w = solid.shape
     if look:
@@ -256,7 +277,9 @@ def make(id, folder, look=None):
         other, px, py, size, light = k['pelvic_from']; k2 = FISH[other]; c2, s2, _ = cut(level(k2, folder), k2); x2, t2, b2 = trace(k2, w, s2); body2 = inside(x2, t2, b2, w, len(c2)); o2 = rounded(k2['pelvic'], w); c2 = grade(c2, k2, body2); c2 = np.clip(c2 * (1 + 0.5 * (1 - blur(body2.astype(np.float32), 2)))[..., None], 0, 1); c2, thin2 = loose(c2, o2, filled(s2 > 0.5), body2)
         A = np.float32([[size, 0, px * w / 1000 - o2[0][0] * size], [0, size, py * w / 1000 - o2[0][1] * size]]); to = lambda q: cv2.warpAffine(q.astype(np.float32), A, (w, h + 240), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT); cells['pelvic'] = (o2 * size + A[:, 2], np.clip(to(c2) * np.array(light, np.float32), 0, 1), to(thin2))
     for o in pairs.values(): c = healed(c, o, x, top, bottom, w, k.get('heal', 19))
+    c = mended(c, k.get('mend', []), x, top, bottom, w)
     c = spread(c, sure)
+    if 'nape' in k: c = nape(c, k['nape'], w)
     # The relief: the fine detail of the picture, and scales where the picture is too soft for them.
     g = blur(c.mean(axis=2), 1.0); detail = g - blur(g, 7); amount = k.get('relief', 3.0); hgt = detail * amount * 6
     sx, sy = np.gradient(blur(hgt, 0.8), axis=1), np.gradient(blur(hgt, 0.8), axis=0); r, gr = -sx, sy

@@ -334,14 +334,18 @@ namespace Fishing.View
             for (int i = 0; i < Species.All.Length; i++) { book = 0; See(Page.Journal, i); } for (int i = 1; i < 4; i++) { book = i; See(Page.Journal); } book = 0; Close(); return all;
         }
 
+        /// <summary>The card of the fish in the hand, and the button that lets it hang in mid-air.</summary>
+        public RectTransform Card => Now == Page.Catch ? box : null;
+
         void InHand()
         {
-            var c = g.Trip.InHand; var s = c.Species; bool again = c.Was > 0; bool marks = Save.Marks(c); float down = (again ? Prices.On ? 66 : 56 : 0) - (Prices.On ? 0 : 34), pays = Save.MarkPays(c); box = Ui.Panel(root, rm, -90, 0, 520, 690 + down, Ui.Dark).rectTransform; var gold = c.Class == 3 ? Ui.Gold : c.Class == 2 ? Ui.Good : Ui.Quiet;
+            bool aloft = g.Aloft.On; g.Aloft.Lay(root, 640); if (aloft) { var tips = Ui.Shadowed(Ui.Label(root, bl, 0, 26, root.rect.width - 640, 30, "Drag to turn it     Wheel: closer     Double click: side view     V or Esc: back to the hands", 20, Ui.Paper, TextAnchor.MiddleCenter)); tips.color = new Color(0.93f, 0.92f, 0.87f, 0.85f); }
+            var c = g.Trip.InHand; var s = c.Species; bool again = c.Was > 0; bool marks = Save.Marks(c); float down = (again ? Prices.On ? 66 : 56 : 0) - (Prices.On ? 0 : 34), pays = Save.MarkPays(c); box = Ui.Panel(root, rm, -90, 0, 520, 718 + down, Ui.Dark).rectTransform; var gold = c.Class == 3 ? Ui.Gold : c.Class == 2 ? Ui.Good : Ui.Quiet;
             Ui.Label(box, tl, 40, -34, 440, 50, c.Called ?? s.Name, 38, c.Called != null ? Ui.Gold : Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(box, tl, 41, -80, 440, 30, c.Called != null ? $"{s.Name},  {s.Latin}" : s.Latin, 21, Ui.Quiet, TextAnchor.UpperLeft, Ui.Slant); Ui.Label(box, tl, 41, -114, 440, 30, Catch.Classes[c.Class] + (g.Record ? ", your heaviest so far" : ""), 22, gold, TextAnchor.UpperLeft, Ui.Bold);
             void Row(int i, string a, string b) { Ui.Label(box, tl, 41, -170 - i * 34, 200, 30, a, 21, Ui.Quiet); Ui.Label(box, tl, 180, -170 - i * 34, 300, 30, b, 21, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); }
             Row(0, "Weight", Units.Weight(c.Weight)); Row(1, "Length", Units.Size(c.Length)); if (Prices.On) Row(2, "Market", Units.Money(c.Price)); Row(Prices.On ? 3 : 2, "Caught at", $"{Sky.Clock(c.Hours)}, {Units.Deep(c.Depth)} deep");
             if (again) Ui.Label(box, tl, 41, Prices.On ? -318 : -284, 440, 60, $"You know this fish: you let it go {Ago(c.Hours - c.Since)}, at {Units.Weight(c.Was)}." + (Prices.On ? $" The lodge paid {Units.Money(g.Read)} for that." : ""), 20, Ui.Gold); Ui.Label(box, tl, 41, -326 - down, 440, 170, s.Fact, 20, Ui.Paper).lineSpacing = 1.12f; bool full = S.Net.Count >= Save.NetHolds;
-            Ui.Label(box, bl, 41, 106, 440, 52, !marks ? (Prices.On ? "Too small to be marked or to be worth much. Let it grow." : "Too small to be marked. Let it grow.") : Prices.On ? $"Marked and let go it brings {Units.Money(pays)} now, and you may meet it again, heavier." : "Marked and let go, you may meet it again, heavier.", 19, Ui.Paper); Ui.Label(box, bl, 41, 166, 440, 26, "Drag the fish with the mouse to turn it", 18, Ui.Quiet);
+            Ui.Label(box, bl, 41, 164, 440, 52, !marks ? (Prices.On ? "Too small to be marked or to be worth much. Let it grow." : "Too small to be marked. Let it grow.") : Prices.On ? $"Marked and let go it brings {Units.Money(pays)} now, and you may meet it again, heavier." : "Marked and let go, you may meet it again, heavier.", 19, Ui.Paper); Ui.Press(box, bl, 40, 104, 440, 48, aloft ? "Back to the hands (V)" : "Look closer (V)", () => g.Hang(!aloft), false, true, 21);
             Ui.Press(box, bl, 40, 36, 214, 56, full ? "Net is full" : "Keep (K)", () => g.Keep(true), true, !full, 22); Ui.Press(box, br, -40, 36, 214, 56, marks ? "Mark, let go (R)" : "Let go (R)", () => g.Keep(false), false, true, 22);
         }
     }

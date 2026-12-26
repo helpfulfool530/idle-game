@@ -30,7 +30,7 @@ namespace Fishing.View
         static readonly Dictionary<string, Mesh> shapes = new Dictionary<string, Mesh>(); static readonly Dictionary<string, Material> skins = new Dictionary<string, Material>();
 
         /// <summary>Makes every kind before the game begins: unpacking the pictures of a fish takes a tenth of a second, which would show in the middle of a bite.</summary>
-        public static void Ready() { foreach (var id in looks.Keys) { Shape(id); Skin(id); } }
+        public static void Ready() { foreach (var id in looks.Keys) FishPicture.Find(id)?.Begin(); foreach (var id in looks.Keys) { Shape(id); Skin(id); } }
 
         public static Mesh Shape(string id)
         {
@@ -106,116 +106,38 @@ namespace Fishing.View
         }
     }
 
-    /// <summary>
-    /// A fish made from a picture of its side, with its outline traced: Resources/Fish/perch (the tracing), perch_colour,
-    /// perch_mask and perch_bump. Tools/art/fish.py makes them. Pixels count from the upper left; the head points right.
-    /// </summary>
-    [Serializable]
+    /// <summary>A fish made from a picture of its side, with its outline traced, see <see cref="Trace"/>.</summary>
     public sealed class FishPicture
     {
-        public int w, h;
-        /// <summary>The ends of the whole fish, tail to snout, and of its body, from the root of the tail to the snout.</summary>
-        public float x0, x1, body0, body1;
-        /// <summary>The outline of the body without its fins, at even steps from body0 to body1.</summary>
-        public float[] top, bottom;
-        /// <summary>The greatest width, as a share of the greatest depth.</summary>
-        public float wide = 0.55f;
-        /// <summary>The fin behind the gills: x, y, x, y and so on. The first two points are its root.</summary>
-        public float[] pectoral;
-        /// <summary>The fin under the belly in the same way, where the picture shows one of the pair.</summary>
-        public float[] pelvic;
-        /// <summary>Where the same fin, cut out alone, lies in the picture: so much further right and down.</summary>
-        public float[] pectoralAt, pelvicAt;
-        /// <summary>How far down the picture the whole fish reaches; the loose fins lie below. 0: to its end.</summary>
-        public float deep;
-        /// <summary>The eye: its middle and its size.</summary>
-        public float[] eye;
-
-        static readonly Dictionary<string, FishPicture> all = new Dictionary<string, FishPicture>(); string id;
-
+        readonly string id; readonly Trace trace; System.Threading.Tasks.Task<FishShape> drawn; static readonly Dictionary<string, FishPicture> all = new Dictionary<string, FishPicture>();
+        FishPicture(string id, Trace trace) { this.id = id; this.trace = trace; }
 
         public static FishPicture Find(string id)
         {
-            if (all.TryGetValue(id, out var f)) return f; var t = Resources.Load<TextAsset>("Fish/" + id); f = t == null ? null : JsonUtility.FromJson<FishPicture>(t.text); if (f != null) f.id = id; if (f?.top == null || f.top.Length < 4 || f.bottom.Length != f.top.Length) f = null; return all[id] = f;
+            if (all.TryGetValue(id, out var f)) return f; var t = Resources.Load<TextAsset>("Fish/" + id); var trace = t == null ? null : JsonUtility.FromJson<Trace>(t.text); return all[id] = trace != null && trace.Whole ? new FishPicture(id, trace) : null;
         }
+
+        /// <summary>Begins to work out its shape, beside everything else.</summary>
+        public void Begin()
+        {
+            if (drawn != null) return; var mask = Load(id + "_mask"); int w = mask.width, h = mask.height; var px = mask.GetPixels32(); UnityEngine.Object.Destroy(mask); drawn = System.Threading.Tasks.Task.Run(() => { var solid = new byte[w * h]; for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) solid[(h - 1 - y) * w + x] = px[y * w + x].r; return FishShape.Of(trace, solid, w, h); });
+        }
+        /// <summary>The fish as it is drawn, in plain numbers.</summary>
+        public FishShape Drawn { get { Begin(); return drawn.Result; } }
 
         /// <summary>The body at one place between the root of the tail (0) and the snout (1), as shares of the whole length: how far ahead of the middle, how high its axis lies, half its depth and half its width.</summary>
         public (float ahead, float axis, float deep, float wide) Girth(float t, float plump = 1)
         {
-            int n = top.Length; float whole = x1 - x0, mid = 0, most = 0; for (int i = 0; i < n; i++) { most = Mathf.Max(most, bottom[i] - top[i]); mid += (top[i] + bottom[i]) / 2 / n; }
-            int k = Mathf.Clamp(Mathf.RoundToInt(t * (n - 1)), 0, n - 1); float deep = bottom[k] - top[k], ahead = (Mathf.Lerp(body0, body1, t) - x0) / whole - 0.5f, fat = FishBody.Fat(ahead, plump), high = (mid - top[k]) / whole * fat, low = (mid - bottom[k]) / whole * (1 + (fat - 1) * 1.35f); return (ahead, (high + low) / 2, (high - low) / 2, wide * most / whole / 2 * Mathf.Pow(deep / most, 0.72f) * fat);
+            var top = trace.top; var bottom = trace.bottom; int n = top.Length; float whole = trace.x1 - trace.x0, mid = 0, most = 0; for (int i = 0; i < n; i++) { most = Mathf.Max(most, bottom[i] - top[i]); mid += (top[i] + bottom[i]) / 2 / n; }
+            int k = Mathf.Clamp(Mathf.RoundToInt(t * (n - 1)), 0, n - 1); float deep = bottom[k] - top[k], ahead = (Mathf.Lerp(trace.body0, trace.body1, t) - trace.x0) / whole - 0.5f, fat = FishShape.Fat(ahead, plump), high = (mid - top[k]) / whole * fat, low = (mid - bottom[k]) / whole * (1 + (fat - 1) * 1.35f); return (ahead, (high + low) / 2, (high - low) / 2, trace.wide * most / whole / 2 * Mathf.Pow(deep / most, 0.72f) * fat);
         }
 
-        /// <summary>The same as the body is really built and drawn (see <see cref="Body"/>), for the hands that hold it.</summary>
-        public (float ahead, float axis, float deep, float wide) Ring(float t, float plump) => Arms.Ring(t, top, bottom, x0, x1, body0, body1, wide, z => FishBody.Fat(z, plump));
-
-        public Mesh Body()
+        static Vector3 V(System.Numerics.Vector3 v) => new Vector3(v.X, v.Y, v.Z);
+        /// <summary>Its mesh, with the fins folded in one way or another.</summary>
+        public Mesh Body(System.Numerics.Vector3[] folded = null)
         {
-            int n = top.Length; float whole = x1 - x0, mid = 0, most = 0; for (int i = 0; i < n; i++) { most = Mathf.Max(most, bottom[i] - top[i]); mid += (top[i] + bottom[i]) / 2 / n; }
-            float Z(float px) => (px - x0) / whole - 0.5f; float Y(float py) => (mid - py) / whole; Vector2 At(float px, float py) => new Vector2(px / w, 1 - py / h);
-            float Read(float[] a, float t) { t = Mathf.Clamp01(t) * (n - 1); int i = Mathf.Min((int)t, n - 2); return Mathf.Lerp(a[i], a[i + 1], t - i); } float Half(float t) { float deep = (Read(bottom, t) - Read(top, t)) / most; return wide * most / whole / 2 * Mathf.Pow(Mathf.Max(0, deep), 0.72f) * Mathf.Lerp(0.45f, 1, M.Smooth(0, 0.55f, t)) * Mathf.Lerp(0.2f, 1, M.Smooth(0, 0.09f, t)); }
-            var s = new Shape(); var fin = new List<Vector4>(); var fold = new List<Vector3>(); const int rings = 56, around = 32, ends = 6; float gill = pectoral != null && pectoral.Length > 3 ? (pectoral[0] + pectoral[2]) / 2 + w * 0.012f : Mathf.Lerp(body0, body1, 0.76f), lips = (top[n - 1] + bottom[n - 1]) / 2, root = whole * 0.032f;
-            // How much of a fin the root of the tail is: scales run out onto it, and only behind them it is thin.
-            float Thin(float px) => px >= body0 ? 1 : M.Smooth(body0, body0 - root * 1.5f, px);
-            for (int i = -ends; i <= rings; i++)
-            {
-                // More rings toward the head, where the shape turns quickly. Behind its last ring the body runs out flat into the fin of the tail.
-                float t = i < 0 ? 0 : 1 - Mathf.Pow(1 - i / (float)rings, 1.35f), beyond = i < 0 ? -i / (float)ends : 0, px = Mathf.Lerp(body0, body1, t) - root * beyond, a0 = Read(top, t), b0 = Read(bottom, t), c = (a0 + b0) / 2, tall = (b0 - a0) / 2 * (1 - 0.3f * beyond), half = Half(t) * Mathf.Pow(1 - beyond, 0.8f), flat = M.Smooth(0.10f, 0, t);
-                for (int j = 0; j <= around; j++)
-                {
-                    float a = j * Mathf.PI * 2 / around, x = Mathf.Sin(a), y = Mathf.Cos(a), py = c - y * tall * 1.015f;
-                    // Seen from the side the skin is the picture. Over the back and under the belly the picture would be drawn out sideways: there it is laid around, at its true size, from the ridge outward.
-                    float level = Mathf.Min(1, Mathf.Abs(x) * half * whole / Mathf.Max(tall, 1) + 0.06f), side = 1 - Mathf.Abs(y) * Mathf.Lerp(0.95f, 1.015f, flat), laid = M.Smooth(0.45f, 0.92f, Mathf.Abs(y)) * (1 - flat); s.Point(new Vector3(x * half, Y(py), Z(px)), Vector3.up, At(px, c - Mathf.Sign(y) * tall * (1 - Mathf.Lerp(side, level, laid))));
-                    // The gill cover lifts at its hind edge, which is round, and the lower jaw sinks.
-                    float edge = gill - w * 0.05f * Mathf.Pow(Mathf.Abs(y), 2.5f), lift = px >= edge ? M.Smooth(edge + w * 0.10f, edge, px) * M.Smooth(1, 0.55f, Mathf.Abs(y)) : 0, jaw = M.Smooth(body1 - w * 0.075f, body1, px) * M.Smooth(lips - tall * 0.05f, lips + tall * 0.25f, py); fin.Add(new Vector4(i < 0 ? Thin(px) : 0, 0, lift * Mathf.Sign(x), jaw));
-                }
-            }
-            int row = around + 1, all = rings + ends; for (int i = 0; i < all; i++) for (int j = 0; j < around; j++) { int a = i * row + j; s.Tri(a, a + row, a + 1); s.Tri(a + 1, a + row, a + row + 1); }
-            for (int i = 0; i <= all; i++) for (int j = 0; j <= around; j++) { int up = Mathf.Min(i + 1, all), dn = Mathf.Max(i - 1, 0), jn = (j + 1) % around, jp = (j + around - 1) % around; var along = s.P[up * row + j] - s.P[dn * row + j]; var over = s.P[i * row + jn] - s.P[i * row + jp]; var q = Vector3.Cross(over, along); s.N[i * row + j] = q.sqrMagnitude > 1e-12f ? q.normalized : i == all ? Vector3.forward : Vector3.back; if (Vector3.Dot(s.N[i * row + j], new Vector3(s.P[i * row + j].x, 0, 0)) < 0) s.N[i * row + j] = -s.N[i * row + j]; }
-            // Where the body has run out it faces the same way as the fin that goes on from it.
-            for (int i = 0; i <= ends + 5; i++) for (int j = 0; j <= around; j++) { int a = i * row + j; float k = i <= ends ? M.Smooth(ends, 0, i) * 0.6f + 0.4f : 0.4f * (1 - (i - ends) / 6f), to = j % (around / 2) == 0 ? 0 : Mathf.Sin(j * Mathf.PI * 2 / around); s.N[a] = Vector3.Lerp(s.N[a], j == around / 2 ? Vector3.down : new Vector3(j > around / 2 ? -1 : 1, 0, 0), k * (i <= ends ? 1 : Mathf.Abs(to))).normalized; }
-            // How far the skin is from the middle at a place of the picture.
-            float Skin(Vector2 q) { float t = Mathf.InverseLerp(body0, body1, q.x), a0 = Read(top, t), b0 = Read(bottom, t), y = Mathf.Clamp((q.y - (a0 + b0) / 2) / Mathf.Max(1, (b0 - a0) / 2), -1, 1); return Half(t) * Mathf.Max(0.3f, Mathf.Sqrt(1 - y * y)); }
-            // The fins that are single stand in the middle: one sheet with the whole picture, of which the body hides its own part.
-            var columns = new List<float>(); const int steps = 40; for (int i = 0; i <= steps; i++) columns.Add(w * i / (float)steps); for (int i = 0; i <= 6; i++) columns.Add(body0 - root * i / 4f); columns.Add(body0 - 0.1f); columns.Sort(); int first = s.P.Count, last = columns.Count - 1; float low = deep > 0 ? deep : h;
-            foreach (float px in columns) foreach (float py in new[] { low, mid, 0 }) { s.Point(new Vector3(0, Y(py), Z(px)), Vector3.right, At(px, py)); fin.Add(new Vector4(Thin(px), 0)); }   // The middle row lets the sheet grow fat and lean exactly as the body does.
-            for (int i = 0; i < last; i++) for (int j = 0; j < 2; j++) { int a = first + i * 3 + j; s.Tri(a, a + 1, a + 3); s.Tri(a + 3, a + 1, a + 4); }
-            // The fins that are pairs grow out of the skin on both sides and point outward a little. In the hands they lie folded back along the body, as they do out of the water: closed like a fan and swung toward the tail.
-            void Pair(float[] f, float[] cell, float outward)
-            {
-                if (f == null || f.Length < 6) return; int k = f.Length / 2; const int wide = 14, far = 6; var a = new Vector2(f[0], f[1]); var b = new Vector2(f[2], f[3]); var hinge = (b - a).normalized; float along = Mathf.Sqrt(1 - outward * outward); var put = cell != null && cell.Length > 1 ? new Vector2(cell[0], cell[1]) : Vector2.zero;
-                Vector2 Rim(float u) { float g = u * (k - 1); int i = Mathf.Min((int)g, k - 2); Vector2 O(int q) => q == 0 ? a : new Vector2(f[2 * (k - q)], f[2 * (k - q) + 1]); return Vector2.Lerp(O(i), O(i + 1), g - i); }
-                var grid = new Vector2[(wide + 1) * (far + 1)]; var middle = Vector2.zero; for (int i = 0; i <= wide; i++) { float u = i / (float)wide; var from = Vector2.Lerp(a, b, u); var to = from + (Rim(u) - from) * 1.04f; middle += (to - from) / (wide + 1); for (int j = 0; j <= far; j++) grid[i * (far + 1) + j] = Vector2.Lerp(from, to, j / (float)far); }
-                float Belly(float px) => Read(bottom, Mathf.InverseLerp(body0, body1, px)); float Angle(Vector2 d) => Mathf.Atan2(d.y, -d.x);   // 0 points to the tail, positive down
-                float axis = Angle(middle), slope = Mathf.Atan2(Belly(a.x - w * 0.08f) - Belly(a.x), w * 0.08f), swung = Mathf.Abs(axis - slope) < 0.5f ? axis : slope, close = Mathf.Abs(axis - slope) < 0.5f ? 0.8f : 0.5f;
-                Vector2 Folded(int i, int j) { var from = grid[i * (far + 1)]; var d = grid[i * (far + 1) + j] - from; float len = d.magnitude; if (len < 0.01f) return from; float turn = swung + Mathf.DeltaAngle(axis * Mathf.Rad2Deg, Angle(d) * Mathf.Rad2Deg) * Mathf.Deg2Rad * close; return from + new Vector2(-Mathf.Cos(turn), Mathf.Sin(turn)) * len; }
-                // Its lowest ray stays above the edge of the belly: it turns up a little, and what is still missing the whole fin moves up.
-                float Under() { float worst = -1e9f; for (int i = 0; i <= wide; i++) for (int j = 0; j <= far; j++) { var q = Folded(i, j); worst = Mathf.Max(worst, q.y - Belly(q.x) + most * 0.03f); } return worst; }
-                for (int tries = 0; tries < 5 && Under() > 0; tries++) swung -= 0.035f; float up = Mathf.Max(0, Under());
-                foreach (int side in new[] { -1, 1 })
-                {
-                    int start = s.P.Count; while (fold.Count < start) fold.Add(Vector3.zero);
-                    for (int i = 0; i <= wide; i++) for (int j = 0; j <= far; j++)
-                    {
-                        var q = grid[i * (far + 1) + j]; var on = a + hinge * Mathf.Clamp(Vector2.Dot(q - a, hinge), 0, (b - a).magnitude); var off = q - on; var p = on + off * along; var place = new Vector3(side * (Skin(on) * 0.94f + off.magnitude / whole * outward), Y(p.y), Z(p.x)); s.Point(place, new Vector3(side, 0.2f, 0.3f).normalized, At(q.x + put.x, q.y + put.y)); fin.Add(new Vector4(1, 0));
-                        var z = Folded(i, j); z.y -= up; float t = Mathf.InverseLerp(body0, body1, z.x), a0 = Read(top, t), b0 = Read(bottom, t), v = Mathf.Clamp((z.y - (a0 + b0) / 2) / Mathf.Max(1, (b0 - a0) / 2 * 1.015f), -1, 1), rise = j / (float)far; fold.Add(new Vector3(side * (Half(t) * Mathf.Sqrt(1 - v * v) + (j == 0 ? -0.001f : 0.0022f + 0.0015f * rise)), Y(z.y), Z(z.x)) - place);
-                    }
-                    for (int i = 0; i < wide; i++) for (int j = 0; j < far; j++) { int q = start + i * (far + 1) + j, z = q + far + 1; if (side > 0 == Vector3.Cross(s.P[q + 1] - s.P[q], s.P[z + 1] - s.P[q]).x > 0) { s.Tri(q, q + 1, z + 1); s.Tri(q, z + 1, z); } else { s.Tri(q, z + 1, q + 1); s.Tri(q, z, z + 1); } }
-                }
-            }
-            Pair(pectoral, pectoralAt, 0.45f); Pair(pelvic, pelvicAt, 0.3f);
-            // The eyes are balls that stand out of the skin a little.
-            if (eye != null && eye.Length == 3) foreach (int side in new[] { -1, 1 })
-            {
-                int start = s.P.Count; const int circles = 6, points = 20; float size = eye[2] * 1.12f; float On(Vector2 q) { float u = Mathf.InverseLerp(body0, body1, q.x), a0 = Read(top, u), b0 = Read(bottom, u), v = Mathf.Clamp((q.y - (a0 + b0) / 2) / Mathf.Max(1, (b0 - a0) / 2), -1, 1); return Half(u) * Mathf.Sqrt(1 - v * v); }
-                for (int i = 0; i <= circles; i++) for (int j = 0; j <= points; j++)
-                {
-                    float f = i / (float)circles, a = j * Mathf.PI * 2 / points; var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * f; var q = new Vector2(eye[0], eye[1]) + d * size; float up = Mathf.Sqrt(Mathf.Max(0, 1 - f * f * 0.92f)) - 0.32f;
-                    s.Point(new Vector3(side * (Mathf.Lerp(On(new Vector2(eye[0], eye[1])), On(q), 0.6f) + up * size / whole * 0.52f), Y(q.y), Z(q.x)), new Vector3(side * Mathf.Sqrt(1 - 0.72f * f * f), -d.y * 0.85f, d.x * 0.85f).normalized, At(q.x, q.y)); fin.Add(new Vector4(0, 1, 0, 0));
-                }
-                for (int i = 0; i < circles; i++) for (int j = 0; j < points; j++) { int a = start + i * (points + 1) + j, b = a + points + 1; if (side > 0) { s.Tri(a, b, a + 1); s.Tri(a + 1, b, b + 1); } else { s.Tri(a, a + 1, b); s.Tri(a + 1, b + 1, b); } }
-            }
-            while (fold.Count < s.P.Count) fold.Add(Vector3.zero); var m = s.Make(id); m.SetUVs(1, fin); m.SetUVs(2, fold); return m;
+            var s = Drawn; int n = s.P.Count; var p = new Vector3[n]; var o = new Vector3[n]; var u = new Vector2[n]; var more = new Vector4[n]; var fold = new Vector3[n]; for (int i = 0; i < n; i++) { p[i] = V(s.P[i]); o[i] = V(s.N[i]); u[i] = new Vector2(s.U[i].X, s.U[i].Y); var q = s.More[i]; more[i] = new Vector4(q.X, q.Y, q.Z, q.W); fold[i] = V(folded == null ? s.Fold[i] : folded[i]); }
+            var m = new Mesh { name = id, indexFormat = n > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16, vertices = p, normals = o, uv = u }; m.SetUVs(1, more); m.SetUVs(2, fold); m.SetTriangles(s.T, 0); m.RecalculateBounds(); m.UploadMeshData(true); return m;
         }
 
         static Texture2D Load(string name) { var f = Resources.Load<TextAsset>("Fish/" + name); if (f == null) return null; var t = new Texture2D(2, 2, TextureFormat.RGBA32, false); t.LoadImage(f.bytes); return t; }
@@ -248,9 +170,6 @@ namespace Fishing.View
             Plump = Mathf.Sqrt(Species.Plump(kg)); var r = new Rand((ulong)(uint)BitConverter.ToInt32(BitConverter.GetBytes(kg), 0)); r.Next(); r.Next(); skin.SetVector(own, new Vector4(Plump, r.Range(0.84f, 1.12f), r.Range(-0.055f, 0.065f), r.Next())); return this;
         }
 
-        /// <summary>How much of its fatness a fish shows at a place between its tail (-0.5) and its snout (0.5): the belly and the back all of it, the head and the tail little. Fish.shader does the same.</summary>
-        public static float Fat(float ahead, float plump) => 1 + (plump - 1) * Mathf.Lerp(0.30f, 1.25f, M.Smooth(-0.38f, -0.12f, ahead) * M.Smooth(0.42f, 0.16f, ahead));
-
         /// <param name="breath">How far the gills and the mouth open.</param>
         public void Show(Vector3 at, Vector3 way, float metres, float speed, float dt, float roll = 0, float breath = 0.35f)
         {
@@ -266,8 +185,18 @@ namespace Fishing.View
         /// <param name="hold">How far toward the tail (-0.5) the hands hold it still.</param>
         public void Lie(Vector3 at, Quaternion turn, float metres, float time, float hold = 1)
         {
-            if (!Thing.activeSelf) Thing.SetActive(true); float stir = Mathf.Pow(Mathf.Max(0, Mathf.Sin(time * 0.9f) * Mathf.Sin(time * 0.37f + 1)), 3); phase = time * 7; facing = turn * Vector3.forward; t.SetPositionAndRotation(at, turn); t.localScale = Vector3.one * metres; skin.SetFloat(held, hold); skin.SetVector(beat, new Vector4(-phase, 0.012f + 0.09f * stir, 0.03f * Mathf.Sin(time * 0.6f), 1));
+            if (!Thing.activeSelf) Thing.SetActive(true); var way = FishShape.Lying(time); phase = time * 7; facing = turn * Vector3.forward; t.SetPositionAndRotation(at, turn); t.localScale = Vector3.one * metres; skin.SetFloat(held, hold); skin.SetVector(beat, new Vector4(way.X, way.Y, way.Z, way.W));
         }
+
+        /// <summary>In mid-air: all fins spread as in water, the tail waving a little, the gills at rest.</summary>
+        public void Hang(Vector3 at, Quaternion turn, float time) { t.SetPositionAndRotation(at, turn); t.localScale = Vector3.one; skin.SetFloat(held, 1); skin.SetVector(beat, new Vector4(-time * 1.6f, 0.016f, 0.012f * Mathf.Sin(time * 0.5f), 0.25f)); }
+        /// <summary>From now on it is lit by an even light of its own.</summary>
+        public void Studio() => skin.EnableKeyword("_STUDIO");
+
+        Mesh own_; /// <summary>Lays its fins as they lie in these hands.</summary>
+        public void Fold(System.Numerics.Vector3[] fold) { if (fold == null || !(FishPicture.Find(Kind) is FishPicture f)) return; Gone(); own_ = f.Body(fold); Thing.GetComponent<MeshFilter>().sharedMesh = own_; }
+        /// <summary>Lets go of what was made for this one alone.</summary>
+        public void Gone() { if (own_ == null) return; UnityEngine.Object.Destroy(own_); own_ = null; Thing.GetComponent<MeshFilter>().sharedMesh = FishMaker.Shape(Kind); }
 
         public void Hide() { if (Thing.activeSelf) Thing.SetActive(false); }
     }

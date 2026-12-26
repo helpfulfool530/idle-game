@@ -44,20 +44,34 @@ Shader "Fishing/Fish"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_local_fragment _ _STUDIO
             struct V { float4 clip : SV_POSITION; float2 uv : TEXCOORD0; float3 pos : TEXCOORD1; float3 n : TEXCOORD2; float2 kind : TEXCOORD3; float side : TEXCOORD4; };
             V vert(A i) { V o; o.pos = TransformObjectToWorld(Swim(i.pos.xyz, i.more, i.fold)); o.n = TransformObjectToWorldNormal(i.n); o.clip = TransformWorldToHClip(o.pos); o.uv = i.uv; o.kind = i.more.xy; o.side = i.pos.x; return o; }
-            // Old scratches: a few short lines on one flank, of some fish only.
+            // Old scratches, long healed: a few thin lines on one flank, of some fish only. They are a little darker than the skin around them and run out at both ends.
             float Scars(float2 uv, float side)
             {
-                float own = _Own.w, all = 0; if (own < 0.45) return 0; float2 shape = float2(1, _MainTex_TexelSize.x / _MainTex_TexelSize.y);
+                float own = _Own.w, all = 0; if (own < 0.7) return 0; float2 shape = float2(1, _MainTex_TexelSize.x / _MainTex_TexelSize.y);
                 for (int k = 0; k < 3; k++)
                 {
                     float4 r = frac(own * float4(91.7, 57.3, 133.1, 211.9) + k * float4(0.37, 0.61, 0.23, 0.83)); if ((r.w > 0.5) != (side > 0) || r.w > own * 1.2) continue;
-                    float2 at = float2(lerp(0.24, 0.66, r.x), lerp(0.42, 0.62, r.y)), way = float2(cos((r.z - 0.5) * 2.2), sin((r.z - 0.5) * 2.2)); float2 d = (uv - at) * shape; float along = clamp(dot(d, way), 0, 0.02 + 0.045 * r.w);
-                    float far = length(d - way * along) + 0.0016 * (SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, uv * 9, 0).a - 0.5); all = max(all, smoothstep(0.0034, 0.0012, far));
+                    float2 at = float2(lerp(0.24, 0.66, r.x), lerp(0.42, 0.62, r.y)), way = float2(cos((r.z - 0.5) * 2.2), sin((r.z - 0.5) * 2.2)); float2 d = (uv - at) * shape; float whole = 0.02 + 0.045 * r.w, along = clamp(dot(d, way), 0, whole), thin = sin(along / whole * 3.1416);
+                    float far = length(d - way * along) + 0.0012 * (SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, uv * 9, 0).a - 0.5); all = max(all, smoothstep(0.0022, 0.0006, far) * thin);
                 }
                 return all;
             }
+            #ifdef _STUDIO
+            // Hanging in mid-air to be looked at: the soft, even light of a room with a wide window at the upper left, that reaches the belly and the far side too, whatever the hour is on the lake.
+            static const float3 Window = normalize(float3(-0.42, 0.72, -0.62)), Wall = normalize(float3(0.72, -0.18, -0.66)), Behind = normalize(float3(0.25, 0.55, 0.80));
+            float3 Room(float3 n) { return n.y > 0 ? lerp(float3(0.50, 0.51, 0.53), float3(0.72, 0.74, 0.78), n.y) : lerp(float3(0.50, 0.51, 0.53), float3(0.40, 0.385, 0.36), -n.y); }
+            float3 Mirrored(float3 d) { float w = dot(d, Window); return Room(d) * lerp(0.55, 1.0, smoothstep(-0.6, 0.5, d.y)) + float3(1.05, 1.02, 0.96) * smoothstep(0.55, 0.92, w) + float3(0.30, 0.31, 0.34) * smoothstep(0.75, 0.97, dot(d, Wall)); }
+            float3 Lit(float3 n, float3 view, float3 skin, float fin)
+            {
+                float3 light = Room(n) * 0.95 + float3(1.02, 0.98, 0.92) * saturate((dot(n, Window) + 0.30) / 1.30) + float3(0.20, 0.21, 0.23) * saturate((dot(n, Wall) + 0.3) / 1.3) + float3(0.30, 0.31, 0.33) * saturate(dot(n, Behind));
+                light += fin * float3(0.55, 0.50, 0.42) * saturate(-dot(n, Window) * 0.7 + 0.3); return skin * light;
+            }
+            // The way of the game's own film with light and shade, because this picture does not pass through it.
+            float3 Film(float3 c) { c *= 0.60; return saturate(c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14)); }
+            #endif
             half4 frag(V i, bool front : SV_IsFrontFace) : SV_Target
             {
                 float4 c = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
@@ -68,11 +82,18 @@ Shader "Fishing/Fish"
                 if (_Bump > 0)
                 {
                     float3 b = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv).rgb; float2 s = (b.rg - 0.5) * 2 * _Bump * (1 - eye);
-                    n = normalize(n + ahead * s.x + up * s.y); film = normalize(film + (ahead * s.x + up * s.y) * 0.22);
+                    /* the relief tilts the skin only along itself: at the snout, which looks ahead, it would turn it inside out */ ahead -= n * dot(n, ahead); up -= n * dot(n, up); n = normalize(n + ahead * s.x + up * s.y); film = normalize(film + (ahead * s.x + up * s.y) * 0.22);
                     silver = b.b * (1 - 0.7 * i.kind.x) * (1 - eye);
                 }
                 // This one is a little lighter or darker, warmer or colder than the next, and may carry scars.
-                float scar = Scars(i.uv, i.side) * (1 - fin) * (1 - eye); float3 tone = _Own.y * float3(1 + _Own.z, 1, 1 - _Own.z); c.rgb = lerp(c.rgb * lerp(tone, 1, eye), float3(0.42, 0.33, 0.29), scar * 0.55); silver *= 1 - scar;
+                float scar = Scars(i.uv, i.side) * (1 - fin) * (1 - eye); float3 tone = _Own.y * float3(1 + _Own.z, 1, 1 - _Own.z); c.rgb = lerp(c.rgb * lerp(tone, 1, eye), c.rgb * float3(0.60, 0.50, 0.48) + float3(0.035, 0.022, 0.020), scar * 0.75); silver *= 1 - 0.7 * scar;
+                #ifdef _STUDIO
+                {
+                    float3 lit = Lit(n, view, c.rgb, fin); lit += Mirrored(reflect(-view, n)) * c.rgb * silver * (1 - 0.8 * fin) * 0.75 * _Shine; float2 g = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, i.uv * float2(5, 2.4)).ga - 0.5; film = normalize(film + (ahead * g.x + up * g.y) * 0.22 * (1 - eye));
+                    float edge = pow(1 - saturate(dot(film, view)), 5); lit += Mirrored(reflect(-view, film)) * (0.026 + 0.24 * edge) * (1 - 0.5 * fin) + pow(saturate(dot(film, normalize(Window + view))), lerp(260, 1200, eye)) * (0.30 + eye) * _Shine;
+                    float soft = saturate((c.a - 0.35) / max(fwidth(c.a), 0.001) + 0.5); return half4(Film(lit), soft);
+                }
+                #endif
                 float air = step(0, i.pos.y);
                 float3 col = LitBy(i.pos, n, view, c.rgb, 0.40, 1, fin * float3(1.5, 1.25, 0.85));
                 // Light from behind shines through the skin between the rays of the fins.

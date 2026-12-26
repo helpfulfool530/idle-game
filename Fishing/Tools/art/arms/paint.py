@@ -36,7 +36,13 @@ palm=soft(pal,6)                                           # 1 palm, -1 back of 
 mesh=trimesh.Trimesh(X,TR,process=False);loc,ir,_=mesh.ray.intersects_location(X-N*1.0,-N,multiple_hits=False);thick=np.full(NS,40.);thick[ir]=np.minimum(40,np.linalg.norm(loc-X[ir],axis=1));thick=soft(thick,4)
 # hollows and crests of the mesh itself, for shade in the folds
 lap=soft(((A_@X)/dg[:,None]-X)@np.eye(3)[0]*0+(((A_@X)/dg[:,None]-X)*N).sum(1),2);curv=np.clip(lap*4,-1,1)
-F_=np.stack([X[:,0],X[:,1],X[:,2],N[:,0],N[:,1],N[:,2],S_,TH*0+LAT,R_,palm,thick,curv,hs,hu,hb,up_f,Hr['nc'][:,0],Hr['nc'][:,1],Hr['nc'][:,2],Hr['nail']],1).astype(np.float32)
+# Where a place lies on its finger's nail: across (-1..1), along (0 root .. 1 free edge), and how far over or under the nail's own bend. Taken from the places on the nail itself and
+# carried on past its rim, so that the rim can be drawn as a line of its own and does not follow the corners of the mesh.
+NAIL=np.array([[1,1],[15.2,15.5],[12.2,12.8],[12.8,13.2],[12.0,12.6],[9.8,10.6]]);NC=np.full((NS,3),9.);NC[:,2]=-99
+for f in range(1,6):
+    k=(who==f)&(np.abs(Hr['nc'][:NS,0])<1.2)&(np.abs(Hr['nc'][:NS,1]-.5)<.7)&(np.abs(Hr['nc'][:NS,2])<1.2);A=np.c_[X[k]-X[k].mean(0),np.ones(k.sum())];q=(who==f)&(np.linalg.norm(X-X[k].mean(0),axis=1)<17);Aq=np.c_[X[q]-X[k].mean(0),np.ones(q.sum())];ca=np.linalg.lstsq(A,Hr['nc'][:NS][k,:2],rcond=None)[0];at=Aq@ca
+    B=np.cross(ca[:3,0],ca[:3,1]);B/=np.linalg.norm(B);B*=np.sign((N[k]@B).mean());form=lambda u:np.c_[np.ones(len(u)),u[:,0]**2,u[:,1],u[:,1]**2];ch=np.linalg.lstsq(form(A@ca),A[:,:3]@B,rcond=None)[0];u=np.clip(at,[-1.3,-.3],[1.3,1.3]);NC[q]=np.c_[at,Aq[:,:3]@B-form(u)@ch]
+F_=np.stack([X[:,0],X[:,1],X[:,2],N[:,0],N[:,1],N[:,2],S_,TH*0+LAT,R_,palm,thick,curv,hs,hu,hb,up_f,NC[:,0],NC[:,1],NC[:,2],Hr['nail']],1).astype(np.float32)
 NM=['x','y','z','nx','ny','nz','s','lat','r','palm','thick','curv','hs','hu','hb','upf','na','nt','nh','nail']
 @nb.njit(parallel=True,fastmath=True,cache=True)
 def raster(p,f,F,W,H,out,own,who,Fv):
@@ -179,7 +185,7 @@ say('creases')
 # veins: raised, blue in the depth
 vk=g2(vd/(vr*1.25+.25))*(vr>0)*vf*(.8+.35*noise(P,.09,77,2));vk*=1-.75*smo(.35,.8,Q['palm'])*(Q['upf']<0);flat=1-.5*smo(-.1,.7,np.sum(NN*(-back),1))*smo(-4,14,Q['upf']);vk*=flat;hh+=vk*(.24+.15*vr);blue=flat*g2(vd/(vr*1.45+.35))*(vr>0)*vf*(1-.8*smo(.3,.8,Q['palm'])*(Q['upf']<-6))
 # nails
-na,nt,nz=Q['na'],Q['nt'],Q['nh'];nl=Q['nail'];plate=smo(.35,.75,nl);lun=plate*smo(.30,.18,nt-.05+.16*na**2);free=plate*smo(.90,.955,nt+.05*na**2);cut=np.exp(-((nl-.32)/.2)**2)*(np.abs(na)<1.5)*(nt>-.3)*(nt<1.05)
+na,nt,nz=Q['na'],Q['nt'],Q['nh'];ra=np.abs(na);wd=NAIL[w,0];ln=NAIL[w,1];inn=np.minimum(np.minimum((1-ra)*wd/2,(nt-(.12*ra**2-.02))*ln),(.935-.14*np.minimum(ra,1.2)**3-nt)*ln);on=smo(-6.5,-5.2,nz)*(w>0);plate=smo(-.10,.16,inn)*on;lun=plate*smo(.26,.14,nt-.05+.16*na**2);free=plate*smo(.845,.875,nt+.13*ra**3);cut=np.exp(-((inn+.22)/.24)**2)*on*(nt<.98)
 hh=hh*(1-plate)+plate*(.02*np.sin(na*31+2*wob2)*.4)
 # the finest relief: a net of furrows on the back, ridges on the palm
 PS=P+np.stack([noise(P,.7,31,1),noise(P,.7,32,1),noise(P,.7,33,1)],1)*.35;e1,c1,m1=cells(PS,.92,3);e2,c2,m2=cells(PS,2.1,17);net=-(g2(e1/.14)*.052+g2(e2/.2)*.022)
@@ -207,7 +213,7 @@ _,cm,mm=cells(P,.055,301);mo=(cm>.965)*smo(.075,.045,mm)*(dk>.5)*(plate<.1);col=
 # pores: small darker points where hair grows on the back and the forearm
 col*=1-(smo(.24,.10,m1)*dk*.055)[:,None]*(1-plate[:,None])
 # nails: rosy, pale at their moon and their free edge, a darker rim of skin around them
-nc=C(.835,.625,.555)*(1+.010*np.sin(na*23+3)[:,None])*(1-.05*np.abs(na)[:,None]**2);nc=nc*(1-lun[:,None]*.55)+C(.885,.745,.68)*lun[:,None]*.55;nc=nc*(1-free[:,None]*.75)+C(.87,.81,.72)*free[:,None]*.75;gr=plate*g2((nt+.05*na**2-.90)/.022);nc*=1-.10*gr[:,None]
+nc=C(.835,.625,.555)*(1+.010*np.sin(na*23+3)[:,None])*(1-.05*np.abs(na)[:,None]**2);nc=nc*(1-lun[:,None]*.55)+C(.885,.745,.68)*lun[:,None]*.55;nc=nc*(1-free[:,None]*.6)+C(.87,.80,.72)*free[:,None]*.6;gr=plate*g2((nt+.13*ra**3-.845)/.022);nc*=1-.10*gr[:,None]
 col=col*(1-plate[:,None])+nc*plate[:,None];col*=1-(cut*.55)[:,None]*C(.10,.24,.26)
 # hair: thin strokes along the arm toward the little finger, thickest on the back of the forearm
 def comb():

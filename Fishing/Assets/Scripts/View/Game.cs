@@ -33,7 +33,7 @@ namespace Fishing.View
             foreach (var c in FindObjectsByType<Camera>(FindObjectsSortMode.None)) Destroy(c.gameObject);
             var g = new GameObject("eye") { tag = "MainCamera" }; Eye = g.AddComponent<Camera>(); g.AddComponent<AudioListener>(); Eye.nearClipPlane = 0.06f; Eye.farClipPlane = 2200; Eye.clearFlags = CameraClearFlags.SolidColor; Eye.backgroundColor = Color.black; Eye.allowHDR = true; Eye.allowMSAA = true;
             var more = g.AddComponent<UniversalAdditionalCameraData>(); more.renderPostProcessing = true; more.requiresDepthOption = CameraOverrideOption.On; more.requiresColorOption = CameraOverrideOption.On; more.antialiasing = AntialiasingMode.None; more.dithering = true;
-            Land = new Landscape(); Sky = new SkyView(Eye); Water = new WaterView(Eye); FishMaker.Ready(); foreach (var n in Person.Folk) Person.Ready(n); Fish = new FishView(); Rod = new RodView(); Walker = new Walker(Eye, Land); Sound = new Sound(g.transform); Hud = new Hud(); Company = new Company(this); Menu = new Menu(this); Lesson = new Lesson(this); Wild = new Wildlife(this); Launch(); Drops(); Quality(PlayerPrefs.GetInt("look", 1));
+            Land = new Landscape(); Sky = new SkyView(Eye); Water = new WaterView(Eye); FishMaker.Ready(); foreach (var n in Person.Folk) Person.Ready(n); Fish = new FishView(); Rod = new RodView(); Walker = new Walker(Eye, Land); Sound = new Sound(g.transform); Hud = new Hud(); Company = new Company(this); Aloft = new Aloft(this); Menu = new Menu(this); Lesson = new Lesson(this); Wild = new Wildlife(this); Launch(); Drops(); Quality(PlayerPrefs.GetInt("look", 1));
             ball = Landscape.Still("feed", Grow.Rock(5).Meshes[0], Art.Plain(new Color(0.36f, 0.25f, 0.14f), 0.95f), null); ball.transform.localScale = Vector3.one * 0.035f; ball.SetActive(false);
             if (Tour != null) { Helps.Keep = false; foreach (var h in Helps.All) h.On = true; } if (Tour == null) Menu.Open(Page.Title); Walker.Go(default, 0.01f, false); Cursors();
         }
@@ -118,7 +118,7 @@ namespace Fishing.View
             if (!still) Trip.Step(dt, hands); if (k.BackIn && Trip.Doing == Doing.Waiting) Trip.BackIn(); Listen(); Feed(k, dt); if (k.Net && Trip.Doing != Doing.Fighting) Company.Net();
 
             if (Rows != null) { Rows.Sounds(Save.Sounder ? Echoes.Picture : null); Rows.Show(dt, AtOars && Walker.Oars > 0.35f, Water, Sound, Eye, (at, n, v) => Spray(at, n, v)); Rows.Sit(Aboard, Walker.Yaw, Walker.Lean, dt, Eye.transform.position); }
-            Rod.Hulls = Company.Boats; Rod.Show(dt, Trip, Eye, wind); Rings(dt); Fish.Show(Trip, Eye.transform.position, dt); Hold(dt); Sky.Show(World, Eye.transform, dt); if (Trip.Way == Way.Float && (Trip.Doing == Doing.Waiting || Trip.Doing == Doing.Fighting)) Water.Float(Trip.Doing == Doing.Fighting ? Rod.Bob : RodView.U(Trip.Float)); Water.Show(dt); Company.Step(dt); Land.Draw(Eye.transform.position, Sky.Night); Hud.Root.gameObject.SetActive((Menu.Now == Page.None || Menu.Now == Page.Catch) && !Wild.Watched); Lesson.Step(dt); Hud.Show(this, dt, casting); Sound.Show(this, Sky, dt, wind);
+            Rod.Hulls = Company.Boats; Rod.Show(dt, Trip, Eye, wind); Rings(dt); Fish.Show(Trip, Eye.transform.position, dt); Aloft.Step(dt, Menu.Card); Hold(dt); Sky.Show(World, Eye.transform, dt); if (Trip.Way == Way.Float && (Trip.Doing == Doing.Waiting || Trip.Doing == Doing.Fighting)) Water.Float(Trip.Doing == Doing.Fighting ? Rod.Bob : RodView.U(Trip.Float)); Water.Show(dt); Company.Step(dt); Land.Draw(Eye.transform.position, Sky.Night); Hud.Root.gameObject.SetActive((Menu.Now == Page.None || Menu.Now == Page.Catch) && !Wild.Watched); Lesson.Step(dt); Hud.Show(this, dt, casting); Sound.Show(this, Sky, dt, wind);
             if (Trip.Way == Way.Bottom && Trip.Biting && (ringing -= dt) < 0) { ringing = 0.7f; Sound.Bell(Rod.BentTip, 0.8f); }
             if (Trip.Doing == Doing.Waiting && Trip.Quiet > (spin ? 50 : 30)) { quiet -= dt; if (quiet < 0) { quiet = 45; if (Helps.Thoughts.On && !Lesson.On) Hud.Think(Trip.Clue()); } } else quiet = 0;
             storeIn -= dt; if (storeIn < 0) Store();
@@ -136,7 +136,7 @@ namespace Fishing.View
 
         void Screens(in Keys k)
         {
-            if (Menu.Now == Page.Catch) { if (k.Keep) Keep(true); else if (k.Release || k.Escape) Keep(false); return; }
+            if (Menu.Now == Page.Catch) { if (k.Keep) Keep(true); else if (k.Release) Keep(false); else if (k.Closer || k.Escape && Aloft.On) Hang(!Aloft.On); else if (k.Escape && Aloft.Since > 0.7f) Keep(false); return; }
             if (k.Escape) { if (Menu.Now == Page.Title) return; if (Menu.Now != Page.None) CloseMenu(); else Open(Page.Pause); return; }
             if (Menu.Now == Page.Title || Menu.Now == Page.Pause || Menu.Now == Page.Friends || Menu.Now == Page.Settings) return; if (Trip.Doing == Doing.Fighting) return;
             if (k.Tackle) Open(Page.Tackle); else if (k.Journal) Open(Page.Journal); else if (k.Map) Open(Page.Map); else if (k.Use) { if (Menu.Now == Page.Hut) CloseMenu(); else if (Aboard) StepOut(); else if (NearHut) Open(Page.Hut); else if (NearBoat) StepIn(); else if (Boat != null && Boat.Lies == Berth.Moored && Save.MayRow(World.Hours) && Lake.OnDock(Walker.Feet.x, Walker.Feet.z, 1)) Hud.Say($"Your boat lies {(System.Numerics.Vector2.Dot(Boat.At - Lake.DockStart, new System.Numerics.Vector2(Lake.DockDir.Y, -Lake.DockDir.X)) < 0 ? "on the left" : "on the right")} side of the dock. Go up to it and press E."); else Hud.Say((Lake.High ? "The packer's tent stands behind the granite. Go to it to " : "The hut stands behind the dock. Go to its door to ") + (Prices.On ? "sell, buy, mend and rest." : "hand in fish, take tackle, mend and rest.")); } else if (k.Help) Helps.Keys.On = !Helps.Keys.On;
@@ -254,29 +254,22 @@ namespace Fishing.View
         public void Keep(bool keep)
         {
             var c = Trip.InHand; if (c == null) return; if (keep) { if (Save.Net.Count >= Save.NetHolds) { Hud.Say(Prices.On ? "The keepnet is full. Sell at the hut, or release this one." : "The keepnet is full. Hand the fish in at the hut, or release this one.", Ui.Gold); return; } Save.Keep(c, World, Trip.From); Sound.Splash(Walker.Feet + Vector3.up, 0.2f); } else { float pay = Save.Release(c, World, Trip.From); Sound.Splash(Walker.Feet + Walker.Eye.transform.forward, 0.35f); if (Save.Marks(c)) { Sound.Coin(); Hud.Say(Prices.On ? $"Marked and let go. The lodge pays {Units.Money(pay)} for it." : "Marked and let go. You may meet it again.", Ui.Good); } }
-            Drop(); Turned = Tipped = wantTurned = wantTipped = 0; Trip.BackIn(); Menu.Close(); armed = false; Cursors(); Store();
-        }
-
-        /// <summary>How far the fish in the hands is turned away from its side view, and tipped around its own length, in degrees.</summary>
-        public float Turned, Tipped, Away; float wantTurned, wantTipped; bool dragged;
-
-        /// <summary>Drag with the left button to look at the fish from all sides.</summary>
-        void Turn(float dt)
-        {
-            var m = UnityEngine.InputSystem.Mouse.current; if (m == null || Tour != null && !Tour.Drags) return; var over = UnityEngine.EventSystems.EventSystem.current;
-            if (m.leftButton.wasPressedThisFrame) dragged = over == null || !over.IsPointerOverGameObject(); if (!m.leftButton.isPressed) dragged = false; if (dragged) { var d = m.delta.ReadValue(); wantTurned = Mathf.Clamp(wantTurned + d.x * 0.22f, Arms.LeastTurn, Arms.MostTurn); wantTipped = Mathf.Clamp(wantTipped - d.y * 0.22f, Arms.LeastTip, Arms.MostTip); }
-            float soft = 1 - Mathf.Exp(-dt * 14); Turned = Mathf.Lerp(Turned, wantTurned, soft); Tipped = Mathf.Lerp(Tipped, wantTipped, soft);
+            Drop(); Trip.BackIn(); Menu.Close(); armed = false; Cursors(); Store();
         }
 
         /// <summary>The fish that was landed, held before the eyes.</summary>
         void Hold(float dt)
         {
-            if (Trip.InHand == null) return; Turn(dt); var c = Trip.InHand; var e = Eye.transform; float m = c.Length / 100, far = Away > 0 ? Away : Mathf.Min(0.40f + 0.38f * m + Mathf.Max(0, m - 0.95f) * 0.5f, 0.95f), t = Time.time; if (heldFor != c) { Drop(); heldFor = c; held = new FishBody(c.Kind, c.Weight); }
-            var at = e.position + e.rotation * new Vector3(-0.30f * far + 0.002f * Mathf.Sin(t * 0.7f), (m < Arms.Small ? -0.22f : -0.07f) * far + 0.003f * Mathf.Sin(t * 1.2f), far); var turn = Quaternion.AngleAxis(Turned + 3 * Mathf.Sin(t * 0.5f), Vector3.up); var ahead = turn * -e.right; var back = Quaternion.AngleAxis(Tipped - (m < Arms.Small ? 24 : 0), ahead) * Vector3.up;
-            held.Lie(at, Quaternion.LookRotation(ahead, back), m, t, m < Arms.Small ? -0.04f - 0.045f / m : FishPicture.Find(c.Kind) is FishPicture f ? f.Ring(0, 1).ahead : -0.36f); held.Thing.layer = WaterView.HandLayer; Rod.Present(c.Kind, at, ahead, back, m, held.Plump);
+            if (Trip.InHand == null) return; var c = Trip.InHand; var e = Eye.transform; float m = c.Length / 100, t = Time.time, plump = Mathf.Sqrt(Species.Plump(c.Weight)); if (Tour == null && !Rod.Knows(c.Kind, m, plump)) return; var hold = Rod.Cradle(c.Kind, m, plump); if (heldFor != c) { Drop(); heldFor = c; held = new FishBody(c.Kind, c.Weight); held.Fold(hold.Fold); held.Thing.layer = WaterView.HandLayer; }
+            var (at0, ahead0, back0) = Arms.Shown(m); var sway = Quaternion.AngleAxis(3 * Mathf.Sin(t * 0.5f), Vector3.up); var at = e.position + e.rotation * (RodView.U(at0 - Arms.Eyes) + new Vector3(0.002f * Mathf.Sin(t * 0.7f), 0.003f * Mathf.Sin(t * 1.2f), 0)); at -= e.up * (0.75f * (0.4f + m) * Mathf.SmoothStep(0, 1, Aloft.Open)); var ahead = sway * (e.rotation * RodView.U(ahead0)); var back = sway * (Quaternion.Euler(0, e.eulerAngles.y, 0) * RodView.U(back0));
+            held.Lie(at, Quaternion.LookRotation(ahead, back), m, t, hold.Still); Rod.Present(c.Kind, at, ahead, back, m, plump);
         }
 
-        void Drop() { if (held != null) Destroy(held.Thing); held = null; heldFor = null; }
+        /// <summary>The fish in the hands, hanging in mid-air to be looked at from all sides.</summary>
+        public Aloft Aloft { get; private set; }
+        public void Hang(bool closer) { if (Trip.InHand == null || Menu.Now != Page.Catch) return; Aloft.Look(closer); Menu.Open(Page.Catch); }
+
+        void Drop() { Aloft?.Gone(); if (held != null) { held.Gone(); Destroy(held.Thing); } held = null; heldFor = null; }
 
         public float RollIn = 12; float breaks, big; Vector3 rolls;
         /// <summary>At its hour an old fish rolls at the surface now and then. That can be heard and seen from far along the shore.</summary>

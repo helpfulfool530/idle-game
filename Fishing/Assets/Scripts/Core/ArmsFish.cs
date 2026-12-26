@@ -12,24 +12,34 @@ namespace Fishing.Core
         /// </summary>
         public sealed class Body
         {
-            public readonly float Metres; readonly (float ahead, float axis, float deep, float wide)[] cut; readonly float first, whole;
+            /// <summary>Its length, how fat it is (1: as usual), and its shape with all fins as it is drawn, if that is known.</summary>
+            public readonly float Metres, Plump = 1; public readonly FishShape Shape; readonly (float ahead, float axis, float deep, float wide)[] cut; readonly float first, whole, cover0 = 9, cover1 = 9; /* where the gill cover lifts */
             public Body(float metres, Func<float, (float ahead, float axis, float deep, float wide)> at) { Metres = metres; cut = new (float, float, float, float)[49]; for (int i = 0; i < cut.Length; i++) { var c = at(i / 48f); cut[i] = (c.ahead * metres, c.axis * metres, c.deep * metres, c.wide * metres); } first = cut[0].ahead; whole = cut[48].ahead - first; }
+
+            public Body(float metres, float plump, FishShape shape) : this(metres, t => { var f = shape.Trace; return Ring(t, f.top, f.bottom, f.x0, f.x1, f.body0, f.body1, f.wide, z => FishShape.Fat(z, plump)); }) { Plump = plump; Shape = shape; (cover0, cover1) = (shape.Cover.from * metres, shape.Cover.to * metres); }
 
             /// <summary>The ring at a place between the root of the tail (0) and the snout (1).</summary>
             public (float ahead, float axis, float deep, float wide) At(float t) { float q = Math.Clamp(t, 0, 1) * 48; int i = Math.Min((int)q, 47); q -= i; var a = cut[i]; var b = cut[i + 1]; return (a.ahead + (b.ahead - a.ahead) * q, a.axis + (b.axis - a.axis) * q, a.deep + (b.deep - a.deep) * q, a.wide + (b.wide - a.wide) * q); }
 
+            /// <summary>Where the body ends and the fin of the tail begins, in metres ahead of the middle.</summary>
+            public float Root => first;
             /// <summary>The place that lies so many metres ahead of the tail's root.</summary>
             public float Whole(float metres) => metres / whole;
 
             /// <summary>How far a place is from its skin: negative inside.</summary>
             public float Far(Vector3 p)
             {
-                var c = At((p.Z - first) / whole); float tail = MathF.Max(0, first - p.Z), beyond = MathF.Max(p.Z - first - whole, 0);
-                // Behind its root the tail goes on as a fin, which is thin and spreads.
-                if (tail > 0) { c.wide = MathF.Max(0.0012f, c.wide * (1 - tail / 0.018f)); c.deep += 0.35f * tail; if (tail > Metres * 0.15f) return tail - Metres * 0.15f + 0.001f; } float deep = MathF.Max(0.0015f, c.deep), wide = MathF.Max(0.0012f, c.wide), x = MathF.Abs(p.X), y = MathF.Abs(p.Y - c.axis);
+                var c = At((p.Z - first) / whole); if (p.Z > cover0 - 0.02f * Metres && p.Z < cover1) c.wide += 0.0060f * Metres * MathF.Min(1, MathF.Min((p.Z - cover0) / (0.02f * Metres) + 1, (cover1 - p.Z) / (cover1 - cover0) * 1.3f)); float tail = MathF.Max(0, first - p.Z), beyond = MathF.Max(p.Z - first - whole, 0);
+                // Behind its root the body runs out flat.
+                float run = 0.032f * Metres, past = MathF.Max(0, tail - run); if (tail > 0) { float k = 1 - MathF.Min(1, tail / run); c.wide *= MathF.Pow(k, 0.8f); c.deep *= 0.7f + 0.3f * k; } beyond += past; float deep = MathF.Max(0.0015f, c.deep), wide = MathF.Max(0.0012f, c.wide), x = MathF.Abs(p.X), y = MathF.Abs(p.Y - c.axis);
                 // The nearest place on an ellipse, by three steps along its curve.
                 float a = 0.7071f, b = 0.7071f; for (int k = 0; k < 3; k++) { float ex = (wide * wide - deep * deep) * a * a * a / wide, ey = (deep * deep - wide * wide) * b * b * b / deep, rx = wide * a - ex, ry = deep * b - ey, qx = x - ex, qy = y - ey, r = MathF.Sqrt(rx * rx + ry * ry), q = MathF.Sqrt(qx * qx + qy * qy) + 1e-9f; a = Math.Clamp((qx * r / q + ex) / wide, 0, 1); b = Math.Clamp((qy * r / q + ey) / deep, 0, 1); float n = MathF.Sqrt(a * a + b * b) + 1e-9f; a /= n; b /= n; }
-                float dx = x - wide * a, dy = y - deep * b, off = MathF.Sqrt(dx * dx + dy * dy); if (x * x / (wide * wide) + y * y / (deep * deep) < 1) off = -off; return beyond > 0 ? MathF.Sqrt(beyond * beyond + MathF.Max(0, off) * MathF.Max(0, off)) : off;
+                float dx = x - wide * a, dy = y - deep * b, off = MathF.Sqrt(dx * dx + dy * dy); if (x * x / (wide * wide) + y * y / (deep * deep) < 1) off = -off; if (beyond > 0) off = MathF.Sqrt(beyond * beyond + MathF.Max(0, off) * MathF.Max(0, off)); return Shape == null || p.Z > first + 0.03f ? off : MathF.Min(off, Fin(p));
+            }
+            /// <summary>How far a place is from the fin of the tail, which has its true outline. It counts as a little thicker than it is, so that no side of the skin can lie across it.</summary>
+            float Fin(Vector3 p)
+            {
+                float fat = FishShape.Fat(p.Z / Metres, Plump), y = Shape.Tail.At(p.Z / Metres, p.Y / Metres / (p.Y < 0 ? 1 + (fat - 1) * 1.35f : fat)) * Metres - 0.0012f, x = MathF.Abs(p.X) - 0.0012f - 0.0040f * Metres; return x < 0 && y < 0 ? MathF.Max(x, y) : MathF.Sqrt(MathF.Max(x, 0) * MathF.Max(x, 0) + MathF.Max(y, 0) * MathF.Max(y, 0));
             }
             public Vector3 Out(Vector3 p) { const float e = 0.0004f; var n = new Vector3(Far(p + new Vector3(e, 0, 0)) - Far(p - new Vector3(e, 0, 0)), Far(p + new Vector3(0, e, 0)) - Far(p - new Vector3(0, e, 0)), Far(p + new Vector3(0, 0, e)) - Far(p - new Vector3(0, 0, e))); float l = n.Length(); return l > 1e-9f ? n / l : Vector3.UnitY; }
         }
@@ -43,31 +53,10 @@ namespace Fishing.Core
         }
 
         /// <summary>A fish shorter than this, in metres, lies in one hand.</summary>
-        public const float Small = 0.24f;
+        public const float Small = 0.33f;
 
-        /// <summary>How the hands hold one fish: found once, while it is still being fought, because it takes a tenth of a second.</summary>
-        public sealed class Cradle { public Body Fish; public Grip[] Grips = new Grip[2]; public Vector3[][] Own = new Vector3[2][]; /* which fingers lie on it */ public string[][] Holds = { new[] { "1", "2", "3", "4", "5" }, new[] { "1", "2", "3", "4", "5" } }; }
-        /// <summary>How far a held fish can be turned from its side view and tipped around its own length, in degrees, one way and the other: as far as the wrists go with it.</summary>
-        public const float LeastTurn = -42, MostTurn = 15, LeastTip = -15, MostTip = 42;
-
-        /// <summary>Lays the hands around a fish: the left one under its belly behind the gills and the right one around the root of the tail, or, if it is small, the left one alone.</summary>
-        public static Cradle Lay(Model m, Body fish)
-        {
-            var c = new Cradle { Fish = fish }; bool small = fish.Metres < Small; Vector3 back = Vector3.UnitY, ahead = Vector3.UnitZ;
-            // Each hand is worked out as a right one. The fish is the same in the mirror, only the eye is then on its other side.
-            var left = new Vector3(1, 0, 0); var right = new Vector3(-1, 0, 0);
-            if (small)
-            {
-                float thin = Math.Clamp((0.23f - fish.Metres) / 0.08f, 0, 1); var g = fish.At(0.46f); (c.Grips[0], c.Own[0]) = new Closing(m, fish).Close(ahead, back * 0.80f + left * 0.60f, new Vector3(0, g.axis, g.ahead), 0.070f + 0.016f * thin, 34, 46, 0.9f, new Vector3(0, 0.35f, 1));
-            }
-            else
-            {
-                var g = fish.At(0.62f); (c.Grips[0], c.Own[0]) = new Closing(m, fish).Close(ahead, back * 0.96f + left * 0.28f, new Vector3(left.X * g.wide * 0.15f, g.axis - g.deep, g.ahead), 0.060f, 75, 80, 1, new Vector3(0, 0.7f, 0.7f));
-                g = fish.At(fish.Whole(0.028f + 0.055f * MathF.Max(0, fish.Metres - 0.45f))); (c.Grips[1], c.Own[1]) = new Closing(m, fish).Close(-ahead, back * 0.94f + right * 0.34f, new Vector3(0, g.axis, g.ahead), 0.078f, 92, 108, 1, new Vector3(-right.X * 0.3f, 0.8f, -0.5f));
-            }
-            return c;
-        }
-
+        /// <summary>How the hands hold one fish: found once, while it is still being fought, because it takes a second.</summary>
+        public sealed class Cradle { public Body Fish; public Grip[] Grips = new Grip[2]; public Vector3[][] Own = new Vector3[2][]; /* How its fins lie, for each point of its shape; and how far toward the tail (-0.5) it is held still. */ public Vector3[] Fold; public float Still = 1; /* which fingers lie on it */ public string[][] Holds = { new[] { "1", "2", "3", "4", "5" }, new[] { "1", "2", "3", "4", "5" } }; }
         /// <summary>Holds a fish whose middle is here, whose head points ahead and whose back points back.</summary>
         public void Carry(Cradle c, Vector3 middle, Vector3 ahead, Vector3 back)
         {
@@ -75,7 +64,9 @@ namespace Fishing.Core
             for (int s = 0; s < 2; s++)
             {
                 var g = c.Grips[s]; if (g == null) { Rest(s); continue; } var a = Both[s]; if (a.Own != c.Own[s]) a.known = false;
-                Bring(s, Around(s, new Thing { Own = g, At = middle, Turn = turn }), new Vector3(s == 0 ? -0.5f : 0.6f, -1, -0.1f), true, 0.13f); for (int i = fingers; i < elbow; i++) a.Angles[i] = g.Angles[i]; Flesh(a, 1); a.Own = c.Own[s]; Follow(a);
+                var aim = Around(s, new Thing { Own = g, At = middle, Turn = turn }); Bring(s, aim, new Vector3(s == 0 ? -0.5f : 0.6f, -1, -0.1f), true, 0.13f); for (int i = fingers; i < elbow; i++) a.Angles[i] = g.Angles[i]; Flesh(a, 1); a.Own = c.Own[s];
+                // The arm comes to within half a millimetre of it. The hand itself lies on the fish to a hair, or it would sink into it.
+                a.Turn[hand] = aim.Turn; a.At[hand] = aim.Wrist; Follow(a);
             }
         }
 
@@ -88,7 +79,7 @@ namespace Fishing.Core
 
             public Closing(Model model, Body f)
             {
-                m = model; fish = f; knuckles = new[] { m.B("pp2"), m.B("pp3"), m.B("pp4"), m.B("pp5") }; q = new float[m.Turnings.Length]; turn = new Quaternion[m.Bones.Length]; at = new Vector3[m.Bones.Length]; hand = m.B("hand"); W = m.Bones[hand].Head; main = new int[m.Skin.Length]; for (int i = 0; i < main.Length; i++) { int b = 0; for (int k = 1; k < 4; k++) if (m.Share[i * 4 + k] > m.Share[i * 4 + b]) b = k; main[i] = m.Of[i * 4 + b]; }
+                m = model; fish = f; keep = new float[m.Skin.Length]; knuckles = new[] { m.B("pp2"), m.B("pp3"), m.B("pp4"), m.B("pp5") }; q = new float[m.Turnings.Length]; turn = new Quaternion[m.Bones.Length]; at = new Vector3[m.Bones.Length]; hand = m.B("hand"); W = m.Bones[hand].Head; main = new int[m.Skin.Length]; for (int i = 0; i < main.Length; i++) { int b = 0; for (int k = 1; k < 4; k++) if (m.Share[i * 4 + k] > m.Share[i * 4 + b]) b = k; main[i] = m.Of[i * 4 + b]; }
             }
 
             int[] Part(int step, params string[] bones) { var set = new HashSet<int>(); foreach (var b in bones) set.Add(m.B(b)); var l = new List<int>(); int n = 0; for (int i = 0; i < main.Length; i++) if (set.Contains(main[i]) && n++ % step == 0) l.Add(i); return l.ToArray(); }
@@ -106,7 +97,7 @@ namespace Fishing.Core
             /// <summary>The mean of the nearest eighth of a pad.</summary>
             float Rests(int[] pad) { Span<float> d = stackalloc float[pad.Length]; for (int i = 0; i < pad.Length; i++) d[i] = fish.Far(Place(m, 1, turn, at, m.Skin[pad[i]], pad[i])); int n = Math.Max(3, pad.Length / 8); float s = 0; for (int k = 0; k < n; k++) { int b = k; for (int i = k + 1; i < d.Length; i++) if (d[i] < d[b]) b = i; (d[k], d[b]) = (d[b], d[k]); s += d[k]; } return s / n; }
 
-            public (Grip, Vector3[]) Close(Vector3 thumb, Vector3 into, Vector3 point, float up, float mostKnuckle, float mostMiddle, float press, Vector3 lies)
+            public void Close(Vector3 thumb, Vector3 into, Vector3 point, float up, float mostKnuckle, float mostMiddle, float press, Vector3 lies)
             {
                 int T(string n) => m.T(n); void Couple(int f) { int p = T("pf" + f), d = p + 1; q[d] = MathF.Min(78, 0.62f * (q[p] + m.Turnings[p].Rest) - m.Turnings[d].Rest); } float Lim(string n, float v) { var t = m.Turnings[T(n)]; return Math.Clamp(v, t.Least + 1 - t.Rest, t.Most - 1 - t.Rest); }
                 thumb = Vector3.Normalize(thumb); into = Vector3.Normalize(into - thumb * Vector3.Dot(into, thumb));
@@ -129,7 +120,7 @@ namespace Fishing.Core
                     // A finger that still hangs in the air closes further, until it lies on the fish too.
                     if (Gap(f) > 0.0006f) { Bend(a, all, MathF.Max(limitA, 78 - m.Turnings[a].Rest), 0.0012f, near2, near3); Bend(b, rest, MathF.Max(limitB, 88 - m.Turnings[b].Rest), 0.0012f, near2, near3); }
                 }
-                Thumb(lies); return Press();
+                Thumb(lies);
 
                 void Thumb(Vector3 way)
                 {
@@ -137,9 +128,13 @@ namespace Fishing.Core
                     float Cost(float[] x)
                     {
                         float c = 0; for (int k = 0; k < 5; k++) { var t = m.Turnings[T(names[k])]; q[T(names[k])] = x[k]; float over = MathF.Max(0, MathF.Max(t.Least + 2 - x[k] - t.Rest, x[k] + t.Rest - t.Most + 2)); c += over * over * 0.3f + (x[k] - ease[k]) * (x[k] - ease[k]) / (wide[k] * wide[k]) * 0.5f; }
-                        Stand(); float deep = 0; foreach (int i in part) { float d = fish.Far(Place(m, 1, turn, at, m.Skin[i], i)) * 1000 + 0.9f; if (d < 0) deep += d * d; } c += deep * 0.10f; foreach (int b in new[] { mid, tip }) { float d = Clear(b) * 1000; if (d < 0) c += d * d * 0.8f; } float on = Rests(pad) * 1000 + 0.6f; c += on * on * (on > 0 ? 0.35f : 0.6f); on = MathF.Max(0, Rests(low) * 1000); c += MathF.Min(on, 12) * 0.08f;
+                        Stand(); float deep = 0; foreach (int i in part) { var p = Place(m, 1, turn, at, m.Skin[i], i); float d = fish.Far(p) * 1000 + 0.9f; if (d < 0) deep += d * d; if (Side == default || p.Z < fish.Root - 0.03f || p.Z > fish.Metres * 0.5f) continue; d = Vector3.Dot(p, Side) * 1000 - 1.5f; if (d < 0) { var g = fish.At(fish.Whole(p.Z - fish.Root)); if (p.Y > g.axis - g.deep && p.Y < g.axis + g.deep + 0.004f) deep += d * d; } } c += deep * 0.10f; foreach (int b in new[] { mid, tip }) { float d = Clear(b) * 1000; if (d < 0) c += d * d * 0.8f; } float on = Rests(pad) * 1000 + 0.6f; c += on * on * (on > 0 ? 0.35f : 0.6f); on = MathF.Max(0, Rests(low) * 1000); c += MathF.Min(on, 12) * 0.08f;
                         // The thumb keeps clear of the first finger.
                         Vector3 End(int b, Vector3 p) => at[b] + Vector3.Transform(p - m.Bones[b].Head, turn[b]); var a0 = at[mid]; var a1 = at[tip]; var a2 = End(tip, m.Bones[tip].Tail); foreach (int b in others) { var b0 = at[b]; var b1 = End(b, m.Bones[b].Tail); for (int i = 0; i <= 4; i++) { var p = i < 2 ? Vector3.Lerp(a0, a1, i / 2f) : Vector3.Lerp(a1, a2, (i - 2) / 2f); var e = b1 - b0; float t = Math.Clamp(Vector3.Dot(p - b0, e) / e.LengthSquared(), 0, 1), gap = Vector3.Distance(p, b0 + e * t) * 1000 - 20; if (gap < 0) c += gap * gap * 0.4f; } }
+                        // Nor does it lie on the fin of the tail, or in the eye.
+                        for (int i = 1; i <= 4; i++) { float z = (i < 2 ? Vector3.Lerp(a0, a1, i / 2f) : Vector3.Lerp(a1, a2, (i - 2) / 2f)).Z, off = MathF.Max(Least - z, z - Most) * 1000; if (off > 0) c += off * off * 0.06f; }
+                        // It stays on the side of the fish that is turned to the eyes.
+                        if (Side != default) for (int i = 1; i <= 4; i++) { var p = i < 2 ? Vector3.Lerp(a0, a1, i / 2f) : Vector3.Lerp(a1, a2, (i - 2) / 2f); var g = fish.At(fish.Whole(p.Z - fish.Root)); if (p.Y < g.axis - g.deep || p.Z < fish.Root - 0.03f || p.Z > fish.Metres * 0.5f) continue; float off = 9 + g.wide * 700 - Vector3.Dot(p, Side) * 1000; if (off > 0) c += off * off * 0.05f; }
                         c += (1 - Vector3.Dot(Vector3.Normalize(a2 - a1), way)) * 5; return c;
                     }
                     float[] best = null; float least = 1e9f; foreach (var start in new[] { new[] { 0f, 20, 0, 10, 10 }, new[] { 20f, 5, 6, 20, 20 }, new[] { -14f, 34, 0, 6, 4 } })
@@ -150,15 +145,25 @@ namespace Fishing.Core
                 }
             }
 
-            (Grip, Vector3[]) Press()
+            /// <summary>The thumb stays between these two places along the fish.</summary>
+            public float Least = -9, Most = 9; public Vector3 Side;
+            /// <summary>The place of the thumb that lies nearest to the tail, along the fish.</summary>
+            public float Hindmost() { Stand(); float z = 9; foreach (int i in Part(3, "pp1", "dp1")) z = MathF.Min(z, Place(m, 1, turn, at, m.Skin[i], i).Z); return z; }
+            /// <summary>How much further each place of the skin keeps from the fish.</summary>
+            readonly float[] keep;
+            public void Yield(HashSet<int> places) { foreach (int i in places) keep[i] += 0.0004f + keep[i] * 0.4f; }
+
+            /// <summary>Presses the flesh out of the way of the fish.</summary>
+            public (Grip, Vector3[]) Press()
             {
                 var shapes = new float[m.Shapes.Length]; Weigh(m, q, shapes, 0); var own = new Vector3[m.Skin.Length]; for (int k = 0; k < shapes.Length; k++) { var h = m.Shapes[k]; if (shapes[k] == 0 || h.Name == "down" || h.Name == "up" || h.Name == "rad" || h.Name == "uln") continue; for (int i = 0; i < h.Where.Length; i++) own[h.Where[i]] += h.Moved[i] * shapes[k]; }
                 Stand(); int n = own.Length; var place = new Vector3[n]; var move = new Vector3[n]; var next = new Vector3[n]; for (int i = 0; i < n; i++) place[i] = Place(m, 1, turn, at, m.Skin[i] + own[i], i);
                 // What lies inside the fish goes out of it, and draws along the skin around it.
-                const float skin = -0.00015f; for (int turns = 0; turns < 14; turns++)
+                const float skin = 0.00012f; var near = new List<int>(); for (int i = 0; i < n; i++) if (MathF.Abs(place[i].X) < 0.09f && fish.Far(place[i]) < 0.018f) near.Add(i);
+                for (int turns = 0; turns < 14; turns++)
                 {
-                    for (int i = 0; i < n; i++) { float d = fish.Far(place[i] + move[i]); if (d < skin) move[i] += fish.Out(place[i] + move[i]) * (skin - d); } if (turns == 13) break;
-                    for (int i = 0; i < n; i++) { int a = m.First[i], b = m.First[i + 1]; var s = Vector3.Zero; for (int k = a; k < b; k++) s += move[m.Next[k]]; next[i] = b > a ? Vector3.Lerp(move[i], s / (b - a), 0.75f) : move[i]; } (move, next) = (next, move);
+                    foreach (int i in near) { float d = fish.Far(place[i] + move[i]); if (d < skin + keep[i]) move[i] += fish.Out(place[i] + move[i]) * (skin + keep[i] - d); } if (turns == 13) break;
+                    foreach (int i in near) { int a = m.First[i], b = m.First[i + 1]; var s = Vector3.Zero; for (int k = a; k < b; k++) s += move[m.Next[k]]; next[i] = b > a ? Vector3.Lerp(move[i], s / (b - a), 0.75f) : move[i]; } (move, next) = (next, move);
                 }
                 for (int i = 0; i < n; i++) { if (move[i].LengthSquared() < 1e-12f) continue; var t = default(Quaternion); for (int k = 0; k < 4; k++) { var u = turn[m.Of[i * 4 + k]] * (m.Share[i * 4 + k] / 255f); t = Quaternion.Dot(t, u) < 0 ? t - u : t + u; } own[i] += Vector3.Transform(move[i], Quaternion.Conjugate(Quaternion.Normalize(t))); }
                 var inverse = Quaternion.Conjugate(R); return (new Grip { Name = "fish", Angles = (float[])q.Clone(), Turn = Matrix4x4.CreateFromQuaternion(inverse), At = W - Vector3.Transform(w, inverse) }, own);

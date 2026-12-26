@@ -41,26 +41,15 @@ static partial class Anatomy
         return 0;
     }
 
-    sealed class Traced { public float x0 { get; set; } public float x1 { get; set; } public float body0 { get; set; } public float body1 { get; set; } public float[] top { get; set; } public float[] bottom { get; set; } public float wide { get; set; } = 0.55f; }
-    /// <summary>The body of a fish of one kind and weight, as the game shows it.</summary>
-    public static Arms.Body Fish(string kind, float kg)
-    {
-        var t = System.Text.Json.JsonSerializer.Deserialize<Traced>(File.ReadAllText(Path.Combine(Root, "Assets/Resources/Fish/" + kind + ".json"))); float plump = MathF.Sqrt(Species.Plump(kg)); float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); } float Fat(float z) => 1 + (plump - 1) * (0.30f + 0.95f * Smooth(-0.38f, -0.12f, z) * Smooth(0.42f, 0.16f, z));
-        return new Arms.Body(Species.Find(kind).Length(kg) / 100, q => Arms.Ring(q, t.top, t.bottom, t.x0, t.x1, t.body0, t.body1, t.wide, Fat));
-    }
+    /// <summary>A fish of one kind and weight, as the game shows it.</summary>
+    public static Arms.Body Fish(string kind, float kg) => new Arms.Body(Species.Find(kind).Length(kg) / 100, MathF.Sqrt(Species.Plump(kg)), Drawn(kind));
     public static readonly (string, float)[] Catches = { ("shiner", 0.02f), ("shiner", 0.05f), ("bluegill", 0.12f), ("bluegill", 0.25f), ("perch", 0.2f), ("bullhead", 0.4f), ("crappie", 0.5f), ("rainbow", 0.5f), ("rainbow", 1.2f), ("bass", 2.2f), ("pikeminnow", 3), ("carp", 4), ("carp", 9) };
-    /// <summary>The fish where the game shows it (Game.Hold), in the angler's space.</summary>
-    public static (Vector3 at, Vector3 ahead, Vector3 back) Shown(float m, float turned = 0, float tipped = 0)
-    {
-        float far = MathF.Min(0.40f + 0.38f * m + MathF.Max(0, m - 0.95f) * 0.5f, 0.95f); var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turned * MathF.PI / 180); var ahead = Vector3.Transform(-Vector3.UnitX, turn);
-        return (Arms.Eyes + new Vector3(-0.30f, m < Arms.Small ? -0.22f : -0.07f, 1) * far, ahead, Vector3.Transform(Vector3.UnitY, Quaternion.CreateFromAxisAngle(ahead, (tipped - (m < Arms.Small ? 24 : 0)) * MathF.PI / 180)));
-    }
     public static int Fishes(string dump)
     {
         var m = Load(); var a = new Arms(m); BinaryWriter w = dump == null ? null : new BinaryWriter(File.Create(dump)); w?.Write(Catches.Length);
         foreach (var (kind, kg) in Catches)
         {
-            var f = Fish(kind, kg); var t = System.Diagnostics.Stopwatch.StartNew(); var c = Arms.Lay(m, f); double ms = t.Elapsed.TotalMilliseconds; var (at, ahead, back) = Shown(f.Metres); a.Anew(); a.Carry(c, at, ahead, back); Console.WriteLine($"{kind} {kg} kg, {f.Metres * 100:0} cm: {ms:0} ms");
+            var f = Fish(kind, kg); var t = System.Diagnostics.Stopwatch.StartNew(); var c = Arms.Lay(m, f); double ms = t.Elapsed.TotalMilliseconds; var (at, ahead, back) = Arms.Shown(f.Metres); a.Anew(); a.Carry(c, at, ahead, back); Console.WriteLine($"{kind} {kg} kg, {f.Metres * 100:0} cm: {ms:0} ms");
             var turn = Arms.Facing(ahead, back); w?.Write(f.Metres);
             for (int s = 0; s < 2; s++)
             {
@@ -71,18 +60,6 @@ static partial class Anatomy
             if (w != null) for (int i = 0; i <= 48; i++) { var r = f.At(i / 48f); for (int k = 0; k < 32; k++) { float b = k * MathF.PI / 16; var v = at + Vector3.Transform(new Vector3(MathF.Sin(b) * r.wide, r.axis + MathF.Cos(b) * r.deep, r.ahead), turn); w.Write(v.X); w.Write(v.Y); w.Write(v.Z); } }
         }
         w?.Dispose(); return 0;
-    }
-
-    /// <summary>How far each fish can be turned and tipped in the hands before a joint leaves its limits.</summary>
-    public static int Turning()
-    {
-        var m = Load(); var a = new Arms(m); string Out(int s) { for (int i = 0; i < m.Turnings.Length; i++) { var t = m.Turnings[i]; float q = a.Both[s].Angles[i] + t.Rest; if (q < t.Least - 0.5f || q > t.Most + 0.5f) return $"{"LR"[s]} {t.Name} {q:0}"; } return null; }
-        foreach (var (kind, kg) in Catches)
-        {
-            var f = Fish(kind, kg); var c = Arms.Lay(m, f); string say = $"{kind} {kg} ({f.Metres * 100:0} cm):"; foreach (var (x, y) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }) { a.Anew(); int k = 0; string why = ""; float minds = 0; for (; k <= 75; k += 3) { var (at, ahead, back) = Shown(f.Metres, x * k, y * k); a.Carry(c, at, ahead, back); minds = MathF.Max(a.Both[0].Minds, c.Grips[1] == null ? 0 : a.Both[1].Minds); why = Out(0) ?? (c.Grips[1] == null ? null : Out(1)); if (why != null || minds > 25) break; } say += $"  {(x != 0 ? "turn" : "tip")} {(x + y) * k} ({why} {minds:0})"; }
-            Console.WriteLine(say);
-        }
-        return 0;
     }
 
     public static int Oars()

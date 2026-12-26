@@ -50,7 +50,11 @@ namespace Fishing.View
             var bloom = profile.Add<Bloom>(true); bloom.intensity.Override(0.35f); bloom.threshold.Override(1.1f); bloom.scatter.Override(0.65f);
             grade = profile.Add<ColorAdjustments>(true); grade.postExposure.Override(0); grade.contrast.Override(2); grade.saturation.Override(4);
             var edge = profile.Add<Vignette>(true); edge.intensity.Override(0.17f); edge.smoothness.Override(0.5f);
+            soft = profile.Add<DepthOfField>(true); soft.mode.Override(DepthOfFieldMode.Gaussian); soft.gaussianStart.Override(0); soft.gaussianEnd.Override(0.5f); soft.gaussianMaxRadius.Override(1.5f); soft.highQualitySampling.Override(true); soft.active = false;
         }
+        DepthOfField soft;
+        /// <summary>Blurs everything before the eyes: 0 not at all, 1 fully.</summary>
+        public void Blur(float much) { bool on = much > 0.02f; if (soft.active != on) soft.active = on; if (on) { soft.gaussianMaxRadius.Override(Mathf.Lerp(0.5f, 1.5f, much)); soft.gaussianEnd.Override(Mathf.Lerp(40, 0.5f, Mathf.Sqrt(much))); } }
 
         /// <summary>Draws the clouds anew, a few columns of their picture each frame, or all of it when the hour has jumped.</summary>
         void Clouds(Vector3 sun, float cover)

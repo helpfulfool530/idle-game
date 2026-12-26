@@ -82,13 +82,17 @@ namespace Fishing.View
         static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
 
         /// <summary>Holds up a fish that was landed: its middle, the way of its head and of its back. Comes after <see cref="Show"/>.</summary>
-        public void Present(string kind, Vector3 middle, Vector3 ahead, Vector3 back, float metres, float plump) { Lay(kind, metres, plump); arms.Arms.Carry(laid.Result, arms.In(middle), arms.Way(ahead), arms.Way(back)); arms.Arms.Tense(1, firm); arms.Arms.Tense(0, turns); arms.Show(); }
+        public void Present(string kind, Vector3 middle, Vector3 ahead, Vector3 back, float metres, float plump) { arms.Arms.Carry(laid.Result, arms.In(middle), arms.Way(ahead), arms.Way(back)); arms.Arms.Tense(1, firm); arms.Arms.Tense(0, turns); arms.Show(); }
 
         // How the hands will lie on the fish is worked out beside the game while it is still on the line.
         System.Threading.Tasks.Task<Arms.Cradle> laid; (string, float, float) of;
+        /// <summary>Whether that is known already. A fish that is landed within a moment is taken into the hands a moment later.</summary>
+        public bool Knows(string kind, float metres, float plump) { Lay(kind, metres, plump); return laid.IsCompleted; }
+        /// <summary>How the hands lie on a fish, and how its fins lie in them.</summary>
+        public Arms.Cradle Cradle(string kind, float metres, float plump) { Lay(kind, metres, plump); return laid.Result; }
         void Lay(string kind, float metres, float plump)
         {
-            if (of == (kind, metres, plump)) return; of = (kind, metres, plump); var f = FishPicture.Find(kind); var m = ArmsView.Model; var body = new Arms.Body(metres, t => f != null ? f.Ring(t, plump) : (-0.32f + 0.80f * t, 0, 0.05f + 0.07f * Mathf.Sin(t * 2.4f), 0.02f + 0.04f * Mathf.Sin(t * 2.4f))); laid = System.Threading.Tasks.Task.Run(() => Arms.Lay(m, body));
+            if (of == (kind, metres, plump)) return; of = (kind, metres, plump); var f = FishPicture.Find(kind); var m = ArmsView.Model; var body = f != null ? new Arms.Body(metres, plump, f.Drawn) : new Arms.Body(metres, t => (-0.32f + 0.80f * t, 0, 0.05f + 0.07f * Mathf.Sin(t * 2.4f), 0.02f + 0.04f * Mathf.Sin(t * 2.4f))); laid = System.Threading.Tasks.Task.Run(() => Arms.Lay(m, body));
         }
 
         static GameObject MakeBait(Bait b, Transform parent)
