@@ -45,7 +45,7 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
 - **Bites** differ by kind: pecks, a sharp pull, a lift, a slow run. Striking at a peck pulls the bait away.
 - **The tarn** is reached from the hut, under Rest and travel, once the trail pass is paid. A packer buys and sells there
   as at the hut. The two waters keep their own old fish, marks and orders. Friends fish together at one water, the host's.
-- **A rowing boat** lies at the dock of Cedar Hollow Lake. An "old hand" at the lodge, the fourth of the six steps, can hire it by the day,
+- **A rowing boat** lies at the dock of Cedar Hollow Lake. An "old hand" at the lodge, the fourth of the steps, can hire it by the day,
   and later buy a boat and an echo sounder. It moves in strokes, has weight and glides on, rides the waves, drifts with the wind,
   and is held by an anchor on ten metres of rope, which finds no hold where the lake is deeper. Rowing, the angler looks ahead and
   pushes the oars. Every rod can be fished from the seat, in the hand or in a holder at the rail. A strong fish tows a boat that
@@ -64,13 +64,28 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
   have been worked out anew. `Prices.On` in `Core/Prices.cs` turns money back on; what this file says about money holds then. The balance
   of a save stays as it is, and a copy from before is kept beside it (`save.json.before-free`).
 - **For now nothing is locked either:** `Locks.On`, beside it, says whether the steps at the lodge open anything. The standing itself is counted as ever.
-- **Money** comes from fish: the market pays by kind, weight and class, the lodge kitchen asks for three things a day.
-  A kilogram of a fine fish brings half as much again, and one of a trophy three times as much. There is no shop for real money, and there will be none.
+- **Money** comes from fish: the market pays by kind, weight and class. Each water's shop asks for three things a day, and pays more for them than the market:
+  two are fish of its own water, and one, for whoever has the pass, is a fish of the other, to be carried there in the keepnet.
+  A kilogram of a fine fish brings three times what one of a good fish does, one of a trophy twelve times, and one of a young fish less than half.
+  With every step at the lodge the market pays eight percent more than to a newcomer, and the kitchen more still.
+  Better tackle hardly changes what an ordinary hour brings: it is the large fish it can hold that pay for it. There is no shop for real money, and there will be none.
+- **Every water's shop has two parts.** The common shelf holds all that the ordinary fish of that water need, cheap and for everybody. The case
+  beside it (`Case` in `Core/Tackle.cs`) holds a few dear things, shown from the first day with their price and what they are for: the plug rod, the heavy carp rods
+  and big reels, the sounder and a boat of one's own at Cedar Hollow, an ultralight rod and reel at Marten Tarn. `Sold` says which shop has a thing.
+  The game does not show the two parts apart yet. The pictures of the Wisp and the Firefly are still to be made.
+- **A lost fish costs hook and leader,** or the lure, and nothing else. Whoever has no bait and no money gets ten worms at the hut in the morning, with a hook,
+  a leader and a float if those are gone too.
+- **What it is tuned to:** the first rod or reel after about 25 minutes, the common shelf after some 8 hours, the first thing out of the case at about
+  hour 7, then one every 6 to 7 hours, a boat of one's own as the dearest (about 20 hours of saving), and all of it after some 90 hours. An hour brings about
+  four times as much at the end as in the beginning, mostly by old fish. `Tools/check career` plays it through and says which of these targets hold.
+  One does not yet: up to hour 40 the longest stretch without anything new is 2.3 hours in the middle career, and 2 were wanted. Whoever fishes only the tarn
+  has bought all that it offers after 25 hours. Bite alarms with a second rod, waders and a float tube need new rules: so far they exist only in that
+  simulation (`Coming` in `Tools/check/Career.cs`), as a price and so many more fish.
 - **Three houses make the tackle.** Wrenfield: cork, green lacquer, brass, and names with length and purpose. Mizunara: light and exact, one accent
   colour, model codes. Coldiron: black and steel, length and test curve. All three are invented, on the patterns of real catalogues.
-- **Standing at the lodge** grows with what one has caught, never with money or time alone. Six steps, each with three
-  deeds (kinds, fine fish, old fish, orders, a weight), of which any two are enough. They open the trail pass, the better
-  shelves of the shop, more talk, and orders for large fish. It is worked out from the journal, so older saves have it at once.
+- **Standing at the lodge** grows with what one has caught, never with money or time alone. Ten steps, each with three
+  deeds (kinds, fine fish, old fish, orders, a weight), of which any two are enough. They open the trail pass, the boats,
+  more talk, better pay, and larger orders, but never tackle. From Master on there is other talk in the evening than in the morning, about eight old fish instead of five. The last five are honours. It is worked out from the journal, so older saves have it at once.
 - **Days differ.** On about three days in four something feeds the fish for some hours: mayflies in the evening, flying ants
   at noon, small fish along the shore in the morning, worms after a night of rain, cottonwood fluff, crayfish after sunset.
   What looks like it is taken sooner and by larger fish, and other baits less. The lodge tells of it in the morning. Old fish keep to their own bait.
@@ -120,7 +135,9 @@ dotnet run --project Fishing/Tools/check -c Release lodge    # standing, orders 
 dotnet run --project Fishing/Tools/check -c Release animals  # the osprey, the deer and the otter: where they go, how fast, and that two computers agree
 dotnet run --project Fishing/Tools/check -c Release boat     # the rowing boat: rowing, drift, anchor, towing, saves, two players; parts: `row`, `fish`, `lodge`
 dotnet run --project Fishing/Tools/check -c Release hands    # the player's arms: bones against X-rays, joints, skin and bones in every hold, what bends keep of their volume; with `all` also the numbers. It also tries all 15 fish at 10 sizes, from the smallest that can be caught to the largest: no triangle of a hand may cross one of the fish, and at least two thirds of its side must be seen from the player's eye (`hands seen`). `hands fins 40` tries 40 sizes, `hands one perch 0.3` tells of one
-dotnet run --project Fishing/Tools/check -c Release career 18 3  # new anglers over many hours: what they earn, buy and reach
+dotnet run --project Fishing/Tools/check -c Release career 120 5  # five kinds of anglers on five lakes for 120 hours: what they earn, buy and reach, and whether the targets for the rewards hold; 7 minutes. A third word writes it to a file for `judge file`, a fourth is the number of the first lake
+dotnet run --project Fishing/Tools/check -c Release rates 64      # what an hour of every way of fishing brings with three grades of tackle, and that none pays 1.5 times another
+dotnet run --project Fishing/Tools/check -c Release shelves   # the shelf and the case of each shop, somebody without money, and that prices and locks are off in the game
 dotnet run --project Fishing/Tools/check -c Release fights   # who lands how large a fish with which tackle
 dotnet run --project Fishing/Tools/check -c Release days 6   # an ordinary player's first days: money and wear
 ```
