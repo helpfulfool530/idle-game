@@ -73,7 +73,7 @@ namespace Fishing.Core
 
         internal static float Toward(float angle, float at, float width)
         {
-            float d = (float)Math.IEEERemainder(angle - at, 2 * Math.PI);
+            float d = angle - at; if (d > 3.14f || d < -3.14f) d = (float)Math.IEEERemainder(d, 2 * Math.PI);
             return (float)Math.Exp(-0.5 * d * d / (width * width));
         }
 
@@ -89,6 +89,8 @@ namespace Fishing.Core
 
         /// <summary>Metres to the water's edge: above 0 on land, below 0 in the lake.</summary>
         public static float FromShore(float x, float z) => (float)Math.Sqrt(x * x + z * z) - ShoreRadius((float)Math.Atan2(z, x));
+        /// <summary>So far from the middle there is water in every direction, and nobody has to ask for the shore.</summary>
+        public static float Open => High ? 14 : 54;
 
         /// <summary>1 in the valley that opens behind the far shore, as seen from the dock, toward the snowy peak; 0 beside it.</summary>
         public static float Valley(float x, float z)
@@ -101,15 +103,15 @@ namespace Fishing.Core
         public static float Ground(float x, float z)
         {
             if (High) return Tarn.Ground(x, z);
-            float off = FromShore(x, z), bay = Bay(x, z), cliff = Cliff(x, z), creek = Creek(x, z);
+            float angle = (float)Math.Atan2(z, x), radius = ShoreRadius(angle), off = (float)Math.Sqrt(x * x + z * z) - radius, bay = Toward(angle, 3.14f, 0.55f), cliff = Toward(angle, 1.45f, 0.45f), creek = Toward(angle, 0.1f, 0.22f);
             if (off < 0)
             {
-                float middle = M.Smooth(0.25f, 0.85f, -off / ShoreRadius((float)Math.Atan2(z, x)));
+                float middle = M.Smooth(0.25f, 0.85f, -off / radius);
                 float slope = 0.13f - 0.085f * bay + 0.32f * cliff - 0.03f * creek;
                 float deepest = 6.5f - 4.7f * bay + 2.5f * cliff - 2.5f * creek;
                 slope += (0.3f - slope) * middle; deepest += (10.5f - deepest) * middle;
                 // In the very middle every direction must agree on the depth.
-                float into = off + (-92 - off) * M.Smooth(0.55f, 0.97f, -off / ShoreRadius((float)Math.Atan2(z, x)));
+                float into = off + (-92 - off) * M.Smooth(0.55f, 0.97f, -off / radius);
                 float depth = deepest * (1 - (float)Math.Exp(into * slope / deepest));
                 // Holes and humps, which matter to somebody who sets a depth in centimetres.
                 depth += (M.Fractal(x * 0.09f, z * 0.09f, 3) - 0.5f) * 1.3f * M.Smooth(2, 14, -off) * M.Smooth(0.2f, 2.5f, depth);
@@ -130,9 +132,11 @@ namespace Fishing.Core
         /// <summary>How thick the plants of the edge stand, from 0 to 1: reeds at the lake, sedge at the tarn.</summary>
         public static float Reeds(float x, float z) => M.Smooth(0.5f, 0.62f, M.Fractal(x * 0.07f + 15, z * 0.07f + 25, 3) + 0.14f * Bay(x, z)) * (1 - Cliff(x, z));
         /// <summary>Water plants, from 0 (bare) to 1 (a thick bed). They need light, so they stop at about 3.5 metres.</summary>
-        public static float Weed(float x, float z)
+        public static float Weed(float x, float z) => Weed(x, z, Depth(x, z));
+        /// <summary>The same for whoever knows the depth there already.</summary>
+        public static float Weed(float x, float z, float d)
         {
-            if (High) return Tarn.Weed(x, z); float d = Depth(x, z);
+            if (High) return Tarn.Weed(x, z, d);
             if (d < 0.25f || d > 4) return 0;
             float grows = M.Smooth(0.25f, 0.8f, d) * (1 - M.Smooth(2.4f, 3.8f, d));
             float patch = M.Smooth(0.46f, 0.68f, M.Fractal(x * 0.075f + 40, z * 0.075f + 80, 3) + 0.22f * Bay(x, z));

@@ -19,7 +19,7 @@ static partial class Program
         {
             var s = Save.New(3); s.Money = tin; void Take(string id, float price, int n = 1) { taken++; if (!s.Affords(price) || !s.Pay(price, id, n)) refused++; }
             foreach (var k in Shop.Baits) Take(k.Id, k.Price, k.Pieces); Take("feed", Shop.FeedPrice, Shop.FeedBalls); foreach (var k in Shop.Hooks) Take(k.Id, k.Price * 5, 5); foreach (var k in Shop.Lines) { Take(k.Id, k.LeaderPrice); Take(k.Id, k.Price); }
-            foreach (var k in Shop.Floats) Take(k.Id, k.Price); foreach (var k in Shop.Lures) Take(k.Id, k.Price); foreach (var k in Shop.Sinkers) Take(k.Id, k.Price); foreach (var k in Shop.Rods) Take(k.Id, k.Price); foreach (var k in Shop.Reels) Take(k.Id, k.Price);
+            foreach (var k in Shop.Floats) Take(k.Id, k.Price); foreach (var k in Shop.Lures) Take(k.Id, k.Price); foreach (var k in Shop.Sinkers) Take(k.Id, k.Price); foreach (var k in Shop.Rods) Take(k.Id, k.Price); foreach (var k in Shop.Reels) Take(k.Id, k.Price); foreach (var k in Shop.Gear) Take(k.Id, k.Price);
             foreach (var o in s.Rods) Take("repair", o.MendPrice); foreach (var o in s.Reels) Take("repair", o.MendPrice); Take("pass", Save.PassCosts);
             Check(!s.HireBoat(30) && !s.BuyBoat() && !s.BuySounder(), "the lodge still lends no boat to a newcomer");
             foreach (var k in Species.All) { var p = s.Page(k.Id); p.Caught = 3; p.Heaviest = k.Largest; } s.Delivered = 50; for (int i = 0; i < 20; i++) s.Tales.Add(new Tale { Number = i, Met = 1, Kind = "carp", Name = "x" }); taken += 3; if (!s.HireBoat(30)) refused++; if (!s.BuySounder()) refused++; if (!s.BuyBoat()) refused++;

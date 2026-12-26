@@ -432,6 +432,7 @@ namespace Fishing.View
                     foreach (var t in l) { float dx = to.x - t.x, dz = to.z - t.z, far = Mathf.Sqrt(dx * dx + dz * dz), min = t.y + body; if (far < min && far > 0.001f) { to.x = t.x + dx / far * min; to.z = t.z + dz / far * min; } }
             var q = Quaternion.Inverse(HutTurn) * (to - Hut); const float hw = 2.2f + body, hl = 1.8f + body;
             if (Mathf.Abs(q.x) < hw && Mathf.Abs(q.z) < hl) { if (hw - Mathf.Abs(q.x) < hl - Mathf.Abs(q.z)) q.x = Mathf.Sign(q.x) * hw; else q.z = Mathf.Sign(q.z) * hl; to = Hut + HutTurn * q; }
+            if (own != null) { q = Quaternion.Inverse(OwnTurn) * (to - Own); const float ow = 1.55f + body, ol = 1.45f + body; if (Mathf.Abs(q.x) < ow && Mathf.Abs(q.z) < ol) { if (ow - Mathf.Abs(q.x) < ol - Mathf.Abs(q.z)) q.x = Mathf.Sign(q.x) * ow; else q.z = Mathf.Sign(q.z) * ol; to = Own + OwnTurn * q; } }
             if (!Allowed(to.x, to.z)) { if (Allowed(to.x, from.z)) to.z = from.z; else if (Allowed(from.x, to.z)) to.x = from.x; else to = from; }
             return to;
         }
@@ -446,7 +447,7 @@ namespace Fishing.View
         {
             foreach (var c in crowds) c.Draw(eye);
             // Somebody has left a lamp on in the hut. The packer has one in his tent, and it shines through the canvas.
-            if (Water == 1) { pane.SetColor("_Glow", new Color(1, 0.55f, 0.22f) * (night * 0.42f)); return; }
+            if (Water == 1) { pane.SetColor("_Glow", new Color(1, 0.55f, 0.22f) * (night * 0.42f)); if (sheet != null) sheet.SetColor("_Glow", new Color(1, 0.48f, 0.16f) * (night * 0.30f)); return; }
             pane.SetColor("_Glow", new Color(1, 0.52f, 0.18f) * (night * 30) + new Color(1.0f, 1.25f, 1.45f) * (1.1f * (1 - night)));
         }
     }

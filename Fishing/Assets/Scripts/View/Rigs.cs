@@ -74,10 +74,31 @@ namespace Fishing.View
 
         static Color Mix(Color a, Color b, float q) => Color.Lerp(a, b, Mathf.Clamp01(q));
 
-        /// <summary>Builds a lure. The part named "blade" turns or flutters as it runs.</summary>
-        public static Transform Lure(Bait kind, Transform parent)
+        /// <summary>A fly from the tying box behind a small clear bubble, which gives it the weight to be thrown. In truth the leader between them is as long as an arm.</summary>
+        static Transform Fly(bool dry, Transform parent)
         {
-            var g = new GameObject("lure " + kind).transform; g.SetParent(parent, false); var s = new Shape(); Transform b;
+            var g = new GameObject(dry ? "sedge" : "nymph").transform; g.SetParent(parent, false); const float back = 0.13f; var r = new Core.Rand(dry ? 11u : 12u);
+            var bubble = Turned(28, 1, 1, 0.0010f, 0.0009f, -0.0015f, 0.0014f, -0.0030f, 0.0050f, -0.0080f, 0.0092f, -0.0150f, 0.0108f, -0.0220f, 0.0092f, -0.0270f, 0.0050f, -0.0285f, 0.0014f, -0.0310f, 0.0009f); Add("bubble", bubble, Art.Plain(new Color(0.50f, 0.58f, 0.60f), 0.05f), g);
+            var gut = new Shape(); gut.Tube(new[] { V(0, 0, -0.031f), V(0, -0.0015f, -0.08f), V(0, 0, -back) }, new[] { 0.00016f, 0.00016f, 0.00016f }, 5); Add("leader", gut, Art.Plain(new Color(0.45f, 0.47f, 0.46f), 0.2f), g);
+            var b = new GameObject("blade").transform; b.SetParent(g, false); b.localPosition = V(0, 0, -back); var hook = new Shape(); var a = new List<Vector3>(); var w = new List<float>(); a.Add(V(0, 0, 0)); w.Add(0.0004f); a.Add(V(0, 0, -0.011f)); w.Add(0.0004f); for (int i = 1; i <= 10; i++) { float q = Mathf.PI * i / 10; a.Add(V(0, -0.0032f * (1 - Mathf.Cos(q)), -0.011f - 0.0036f * Mathf.Sin(q))); w.Add(0.0004f); } a.Add(V(0, -0.0064f, -0.0085f)); w.Add(0.0001f); hook.Tube(a, w, 6); Ring(hook, V(0, 0, 0.0008f), Quaternion.Euler(0, 90, 0), 0.0009f, 0.0003f); Add("hook", hook, Metal(steel, 0.3f), b);
+            void Hairs(string name, int many, Vector3 root, System.Func<int, Vector3> way, float thick, Color light, Color dark) { var s = new Shape(); for (int i = 0; i < many; i++) { var d = way(i); int first = s.P.Count; s.Tube(new[] { root, root + d * 0.55f + V(0, d.magnitude * 0.03f, 0), root + d }, new[] { thick, thick, 0.00005f }, 4); float tone = r.Next(); s.Paint(first, (p, n) => Mix(dark, light, tone)); } var m = Art.Plain(Color.white, 0.9f); m.SetFloat("_Paint", 1); Add(name, s, m, b); }
+            var fur = dry ? Turned(16, 1, 1, -0.0012f, 0.0006f, -0.0025f, 0.0014f, -0.0070f, 0.0015f, -0.0110f, 0.0009f, -0.0118f, 0.0003f) : Turned(16, 1, 1, -0.0008f, 0.0006f, -0.0020f, 0.0020f, -0.0045f, 0.0025f, -0.0070f, 0.0015f, -0.0110f, 0.0009f, -0.0118f, 0.0003f); var tan = dry ? new Color(0.34f, 0.25f, 0.13f) : new Color(0.13f, 0.14f, 0.055f); fur.Paint(0, (p, n) => tan * (0.8f + 0.35f * Mathf.Repeat(p.z * 900, 1))); var wool = Art.Plain(Color.white, 0.95f); wool.SetFloat("_Paint", 1); Add("body", fur, wool, b);
+            if (dry)
+            {
+                // Elk hair lies back over the body like a small roof, and a hackle carries the fly on the water.
+                Hairs("wing", 60, V(0, 0.0012f, -0.0022f), i => V(r.Range(-0.0042f, 0.0042f), r.Range(0.0008f, 0.0052f), -r.Range(0.0125f, 0.0165f)), 0.00022f, new Color(0.74f, 0.62f, 0.42f), new Color(0.50f, 0.38f, 0.22f)); Hairs("hackle", 44, V(0, 0, -0.0045f), i => Quaternion.Euler(0, 0, i * 137.5f) * V(r.Range(0.0044f, 0.0056f), 0, r.Range(-0.0035f, 0.0025f)), 0.00012f, new Color(0.52f, 0.27f, 0.10f), new Color(0.30f, 0.14f, 0.05f)); Hairs("butts", 24, V(0, 0.0012f, -0.0022f), i => V(r.Range(-0.0014f, 0.0014f), r.Range(0.0006f, 0.0022f), r.Range(0.0016f, 0.0028f)), 0.00024f, new Color(0.66f, 0.54f, 0.36f), new Color(0.44f, 0.33f, 0.19f));
+            }
+            else
+            {
+                var bead = Turned(18, 1, 1, 0.0006f, 0.0004f, 0.0002f, 0.0013f, -0.0010f, 0.0018f, -0.0022f, 0.0013f, -0.0026f, 0.0006f); Add("bead", bead, Metal(new Color(0.72f, 0.38f, 0.22f), 0.2f), b); Hairs("legs", 36, V(0, 0, -0.0042f), i => Quaternion.Euler(0, 0, i * 137.5f) * V(r.Range(0.0024f, 0.0044f), 0, -r.Range(0.001f, 0.0048f)), 0.00012f, new Color(0.44f, 0.43f, 0.20f), new Color(0.13f, 0.14f, 0.06f)); Hairs("tail", 9, V(0, 0.0002f, -0.0112f), i => V(r.Range(-0.0016f, 0.0016f), r.Range(-0.0004f, 0.0012f), -r.Range(0.0050f, 0.0075f)), 0.00014f, new Color(0.36f, 0.26f, 0.15f), new Color(0.16f, 0.11f, 0.07f));
+            }
+            return g;
+        }
+
+        /// <summary>Builds a lure. The part named "blade" turns or flutters as it runs.</summary>
+        public static Transform Lure(Lure one, Transform parent)
+        {
+            if (one.Tied != null) return Fly(one.Sink <= 0, parent); var kind = one.Kind; var g = new GameObject("lure " + kind).transform; g.SetParent(parent, false); var s = new Shape(); Transform b;
             switch (kind)
             {
                 case Bait.Spinner:

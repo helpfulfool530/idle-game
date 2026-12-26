@@ -19,6 +19,8 @@ namespace Fishing.Core
         /// things, to be seen from the first day on, each of which opens another way to fish or a fish that was out of reach.
         /// </summary>
         public bool Case;
+        /// <summary>In a few words what a thing of the case opens.</summary>
+        public string Opens;
         /// <summary>Who sells it: the hut at the lake (1), the packer at the tarn (2), or both (3).</summary>
         public int Sold = 3;
         public bool SoldAt(int water) => (Sold >> water & 1) == 1;
@@ -78,7 +80,14 @@ namespace Fishing.Core
         /// <summary>Metres a second at which it runs best, and how much a steady run and stops and jerks are worth to it, from 0 to 1.</summary>
         public float Pace, Swims, Jerks;
         public Hook Hook;
+        /// <summary>From 0 to 1: how much it looks like something that lives. Shy fish look at the leader less then, and an old one takes it although it is not the one thing it loves.</summary>
+        public float True;
+        /// <summary>The box out of which its owner ties it. It is not for sale by the piece.</summary>
+        public string Tied;
     }
+
+    /// <summary>What is no tackle, but changes how or where one fishes. It is bought once.</summary>
+    public sealed class Gear : Ware { }
 
     /// <summary>The weight of a bottom rig. A feeder is a small cage that carries groundbait to the hook.</summary>
     public sealed class Sinker : Ware { public float Grams; public bool Feeds; }
@@ -97,15 +106,15 @@ namespace Fishing.Core
             new Rod { Id = "rod_alder", Maker = "Wrenfield", Name = "Alder 12ft Float", Price = 0, Length = 3.6f, Load = 2.2f, CastMin = 1, CastMax = 8, Give = 0.34f, Note = "A worn glass rod from the shed. Soft and forgiving." },
             new Rod { Id = "rod_heron", Maker = "Wrenfield", Name = "Heron 13ft Float", Price = 55, Length = 4, Load = 3.2f, CastMin = 2, CastMax = 12, Give = 0.32f, Note = "A light float rod for trout and panfish." },
             new Rod { Id = "rod_tamarack", Maker = "Wrenfield", Name = "Tamarack 14ft Match", Sold = 1, Price = 160, Length = 4.2f, Load = 4.4f, CastMin = 3, CastMax = 18, Give = 0.28f, Note = "Carbon. Casts far and picks up slack line quickly." },
-            new Rod { Id = "rod_kodiak", Maker = "Coldiron", Name = "Kodiak 13ft Power", Case = true, Sold = 1, Price = 640, Length = 3.9f, Load = 8, CastMin = 5, CastMax = 30, Give = 0.26f, Note = "For carp among the lilies: strong enough to turn one before it is in the stems." },
+            new Rod { Id = "rod_kodiak", Maker = "Coldiron", Name = "Kodiak 13ft Power", Case = true, Sold = 1, Price = 640, Length = 3.9f, Load = 8, CastMin = 5, CastMax = 30, Give = 0.26f, Opens = "Carp among the lilies", Note = "For carp among the lilies: strong enough to turn one before it is in the stems." },
             new Rod { Id = "rod_kestrel", Maker = "Mizunara", Name = "Kestrel S611L", Price = 60, Way = Way.Spin, Length = 2.1f, Load = 3, CastMin = 2, CastMax = 12, Give = 0.30f, Note = "Light and quick, for small lures and trout." },
-            new Rod { Id = "rod_cutbank", Maker = "Mizunara", Name = "Cutbank S710MH", Case = true, Sold = 1, Price = 165, Way = Way.Spin, Length = 2.4f, Load = 5.5f, CastMin = 6, CastMax = 30, Give = 0.26f, Note = "A plug rod. It puts plugs and spoons into the lilies, and a bass out of them." },
+            new Rod { Id = "rod_cutbank", Maker = "Mizunara", Name = "Cutbank S710MH", Case = true, Sold = 1, Price = 165, Way = Way.Spin, Length = 2.4f, Load = 5.5f, CastMin = 6, CastMax = 30, Give = 0.26f, Opens = "Bass in the lilies, on plugs", Note = "A plug rod. It puts plugs and spoons into the lilies, and a bass out of them." },
             new Rod { Id = "rod_dipper", Maker = "Wrenfield", Name = "Dipper 11ft Feeder", Price = 75, Way = Way.Bottom, Length = 3.3f, Load = 4.2f, CastMin = 20, CastMax = 70, Give = 0.30f, Note = "A fine tip that shows a bite on the bottom." },
-            new Rod { Id = "rod_basalt", Maker = "Coldiron", Name = "Basalt 12ft 3.00 lb", Case = true, Sold = 1, Price = 920, Way = Way.Bottom, Length = 3.6f, Load = 9, CastMin = 45, CastMax = 120, Give = 0.26f, Note = "The carp rod: heavy leads far out, and a blank that tires fish of ten kilos." },
-            new Rod { Id = "rod_talon", Maker = "Mizunara", Name = "Talon S86H", Case = true, Sold = 1, Price = 1800, Way = Way.Spin, Length = 2.6f, Load = 8.5f, CastMin = 5, CastMax = 40, Give = 0.24f, Note = "Throws a plug across half the bay, and holds the old bass that takes it." },
-            new Rod { Id = "rod_obsidian", Maker = "Coldiron", Name = "Obsidian 13ft 3.50 lb", Case = true, Sold = 1, Price = 2500, Way = Way.Bottom, Length = 3.9f, Load = 13, CastMin = 50, CastMax = 150, Give = 0.24f, Note = "Built for one fish in a lifetime: the oldest carp of the lake." },
+            new Rod { Id = "rod_basalt", Maker = "Coldiron", Name = "Basalt 12ft 3.00 lb", Case = true, Sold = 1, Price = 920, Way = Way.Bottom, Length = 3.6f, Load = 9, CastMin = 45, CastMax = 120, Give = 0.26f, Opens = "Carp far out, on heavy leads", Note = "The carp rod: heavy leads far out, and a blank that tires fish of ten kilos." },
+            new Rod { Id = "rod_talon", Maker = "Mizunara", Name = "Talon S86H", Case = true, Sold = 1, Price = 1750, Way = Way.Spin, Length = 2.6f, Load = 8.5f, CastMin = 5, CastMax = 40, Give = 0.24f, Opens = "Old bass, from across the bay", Note = "Throws a plug across half the bay, and holds the old bass that takes it." },
+            new Rod { Id = "rod_obsidian", Maker = "Coldiron", Name = "Obsidian 13ft 3.50 lb", Case = true, Sold = 1, Price = 5200, Way = Way.Bottom, Length = 3.9f, Load = 13, CastMin = 50, CastMax = 150, Give = 0.24f, Opens = "The oldest carp of the lake", Note = "Built for one fish in a lifetime: the oldest carp of the lake." },
             // New goods always go to the end: friends' computers speak of a rod by its place here.
-            new Rod { Id = "rod_wisp", Maker = "Mizunara", Name = "Wisp S74UL", Case = true, Sold = 2, Price = 165, Way = Way.Spin, Length = 2.25f, Load = 2, CastMin = 1, CastMax = 6, Give = 0.36f, Note = "Ultralight. Throws a two-gram midge as far as others throw a spinner, on line that trout do not see." },
+            new Rod { Id = "rod_wisp", Maker = "Mizunara", Name = "Wisp S74UL", Case = true, Sold = 2, Price = 165, Way = Way.Spin, Length = 2.25f, Load = 2, CastMin = 1, CastMax = 6, Give = 0.36f, Opens = "Tiny jigs, thrown far", Note = "Ultralight. Throws a two-gram midge as far as others throw a spinner, on line that trout do not see." },
         };
 
         public static readonly Reel[] Reels =
@@ -113,9 +122,9 @@ namespace Fishing.Core
             new Reel { Id = "reel_pebble", Maker = "Wrenfield", Name = "Pebble 1000", Price = 0, Brake = 2.5f, Turn = 58, Holds = 45, Tone = 0.72f, Loud = 1.15f, Note = "Plastic, and the brake sticks a little." },
             new Reel { Id = "reel_creek", Maker = "Wrenfield", Name = "Millrace 2000", Price = 28, Brake = 4, Turn = 66, Holds = 80, Tone = 0.95f, Note = "An honest small reel." },
             new Reel { Id = "reel_osprey", Maker = "Mizunara", Name = "Kinglet C2500", Price = 155, Brake = 6, Turn = 75, Holds = 140, Tone = 1.35f, Loud = 0.8f, LineId = "line_22", Note = "Smooth brake, sealed bearings." },
-            new Reel { Id = "reel_granite", Maker = "Coldiron", Name = "Granite 4000", Case = true, Sold = 1, Price = 820, Brake = 10, Turn = 86, Holds = 230, Tone = 1.12f, Loud = 1.05f, LineId = "line_28", Note = "Metal body and gears, and line enough for the first run of a big carp." },
-            new Reel { Id = "reel_glacier", Maker = "Mizunara", Name = "Glacier 6000PG", Case = true, Sold = 1, Price = 2950, Brake = 14, Turn = 94, Holds = 340, Tone = 1.7f, Loud = 0.12f, LineId = "line_32", Note = "Room for more line than any fish here has ever taken, and a brake that gives it without a sound." },
-            new Reel { Id = "reel_firefly", Maker = "Mizunara", Name = "Firefly C1000S", Case = true, Sold = 2, Price = 420, Brake = 3, Turn = 68, Holds = 90, LineId = "line_12", Note = "Goes with the Wisp: a shallow spool of hair-thin line, and a brake that starts at a breath." },
+            new Reel { Id = "reel_granite", Maker = "Coldiron", Name = "Granite 4000", Case = true, Sold = 1, Price = 820, Brake = 10, Turn = 86, Holds = 230, Tone = 1.12f, Loud = 1.05f, LineId = "line_28", Opens = "The first run of a big carp", Note = "Metal body and gears, and line enough for the first run of a big carp." },
+            new Reel { Id = "reel_glacier", Maker = "Mizunara", Name = "Glacier 6000PG", Case = true, Sold = 1, Price = 2900, Brake = 14, Turn = 94, Holds = 340, Tone = 1.7f, Loud = 0.12f, LineId = "line_32", Opens = "Runs that no other reel stops", Note = "Room for more line than any fish here has ever taken, and a brake that gives it without a sound." },
+            new Reel { Id = "reel_firefly", Maker = "Mizunara", Name = "Firefly C1000S", Case = true, Sold = 2, Price = 480, Brake = 3, Turn = 68, Holds = 90, Tone = 1.6f, Loud = 0.45f, LineId = "line_12", Opens = "Line that no trout sees", Note = "Goes with the Wisp: a shallow spool of hair-thin line, and a brake that starts at a breath." },
         };
 
         public static readonly Mono[] Lines =
@@ -140,7 +149,7 @@ namespace Fishing.Core
 
         public static readonly BaitTin[] Baits =
         {
-            Tin(Bait.RedWorm, "Red worms", 3, 40, "Nearly everything in the lake takes one."), Tin(Bait.Nightcrawler, "Nightcrawlers", 4, 25, "A big mouthful for trout, bass and bullheads."), Tin(Bait.Maggot, "Maggots", 3, 80, "For small hooks and small mouths."), Tin(Bait.Corn, "Sweet corn", 2, 50, "Sweet and bright. Carp know it well."),
+            Tin(Bait.RedWorm, "Red worms", 3, 40, "Nearly every fish takes one."), Tin(Bait.Nightcrawler, "Nightcrawlers", 4, 25, "A big mouthful for trout, bass and bullheads."), Tin(Bait.Maggot, "Maggots", 3, 80, "For small hooks and small mouths."), Tin(Bait.Corn, "Sweet corn", 2, 50, "Sweet and bright. Carp know it well."),
             Tin(Bait.Bread, "Bread", 1.5f, 40, "Soft and white. Carp suck it in, and shiners nibble at it."), Tin(Bait.Cricket, "Crickets", 4, 35, "High in the water, for trout and bluegill."), Tin(Bait.SalmonEgg, "Salmon eggs", 5, 40, "What trout wait for behind every spawning salmon."), Tin(Bait.Boilie, "Boilies", 5, 30, "Hard and round. Small fish cannot take them, and carp can."),
         };
 
@@ -152,6 +161,22 @@ namespace Fishing.Core
             new Lure { Id = "lure_jig", Kind = Bait.Jig, Maker = "Mizunara", Name = "Marten Shad 10 g Chartreuse", Many = "jigs", Price = 3, Grams = 10, Sink = 0.8f, Lift = 0.9f, Pace = 0.5f, Swims = 0.2f, Jerks = 1, Hook = Barb(12, 10), Note = "Let it sink, then lift and drop it. Taken as it falls." },
             new Lure { Id = "lure_midge", Kind = Bait.Midge, Maker = "Mizunara", Name = "Midge Marabou 2 g Pink", Many = "midge jigs", Price = 2.5f, Grams = 2, Sink = 0.22f, Lift = 0.5f, Pace = 0.35f, Swims = 0.5f, Jerks = 0.7f, Hook = Barb(5, 2.6f), Note = "Very slowly, with small stops. Crappie, bluegill, perch." },
             new Lure { Id = "lure_popper", Kind = Bait.Popper, Maker = "Mizunara", Name = "Dusk Popper 6F Red Head", Many = "poppers", Price = 8, Grams = 11, Pace = 0.4f, Swims = 0.15f, Jerks = 1, Hook = Barb(11, 8), Note = "Stays on top. Jerk, then wait. Along plants at dusk." },
+            // Tied by hand, and thrown with a small clear bubble half full of water, as people do at high lakes. New ones go to the end.
+            new Lure { Id = "lure_nymph", Kind = Bait.Midge, Tied = Flies, True = 0.8f, Maker = "Tied by hand", Name = "Hare's Ear Nymph", Many = "nymphs", Grams = 5, Sink = 0.16f, Lift = 0.45f, Pace = 0.28f, Swims = 0.8f, Jerks = 0.5f, Hook = Barb(6, 3.4f), Note = "Behind a clear bubble. Let it sink, then wind as slowly as you can. For shy fish that have seen every spinner." },
+            new Lure { Id = "lure_sedge", Kind = Bait.Cricket, Tied = Flies, True = 0.8f, Maker = "Tied by hand", Name = "Elk Hair Sedge", Many = "sedges", Grams = 5, Pace = 0.25f, Swims = 0.6f, Jerks = 0.8f, Hook = Barb(7, 3.6f), Note = "Behind a clear bubble, on top of the water. Twitch it, then let it lie. Best where rings show." },
+        };
+
+        /// <summary>The marks of the things that are asked for by name.</summary>
+        public const string Flies = "kit_flies", Camp = "camp", Mule = "mule";
+        /// <summary>So many of each kind lie ready every morning, for whoever has the tying box.</summary>
+        public const int FliesReady = 6;
+
+        /// <summary>What is no tackle. New things always go to the end.</summary>
+        public static readonly Gear[] Gear =
+        {
+            new Gear { Id = Flies, Maker = "Wrenfield", Name = "Fly tying box", Case = true, Sold = 2, Price = 880, Opens = "Large fish that shun spinners", Note = "A vise, thread, fur and feathers. Every morning six nymphs and six sedges lie ready, whatever was lost the day before. A spinning rod throws them behind a clear bubble. To shy fish they look alive." },
+            new Gear { Id = Camp, Maker = "Wrenfield", Name = "Canvas camp with a stove", Case = true, Sold = 2, Price = 370, Opens = "First and last light at the tarn", Note = "A tent of your own by the water, with a cot and an iron stove. Sleep at the tarn, and be there at first and at last light, when its large fish feed." },
+            new Gear { Id = Mule, Maker = "", Name = "Clementine, a pack mule", Case = true, Sold = 2, Price = 2900, Opens = "Orders of shops and a hotel", Note = "She knows the trail: one hour instead of two. She carries fish to whoever has asked for them, at the hut or at the tarn, and to a hotel in the valley, which wants one large fish from each water every day." },
         };
 
         public static readonly Sinker[] Sinkers =

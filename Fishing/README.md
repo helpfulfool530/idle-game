@@ -68,7 +68,8 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
 - **One day lasts one hour,** unless the settings say otherwise. Weather, wind, pressure and the warmth of the water follow the hour and the day.
 - **For now nothing has a price.** Everything at the hut is free and fish bring no money, until the rewards and the hours they take
   have been worked out anew. `Prices.On` in `Core/Prices.cs` turns money back on; what this file says about money holds then. The balance
-  of a save stays as it is, and a copy from before is kept beside it (`save.json.before-free`).
+  of a save stays as it is, and a copy from before is kept beside it (`save.json.before-free`). Started with the word `-prices`, the same build has prices and
+  locks. Give it a save folder of its own (`XDG_CONFIG_HOME`), as the menu entry "Cedar Hollow Fishing (with prices)" does.
 - **For now nothing is locked either:** `Locks.On`, beside it, says whether the steps at the lodge open anything. The standing itself is counted as ever.
 - **Money** comes from fish: the market pays by kind, weight and class. Each water's shop asks for three things a day, and pays more for them than the market:
   two are fish of its own water, and one, for whoever has the pass, is a fish of the other, to be carried there in the keepnet.
@@ -76,17 +77,16 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
   With every step at the lodge the market pays eight percent more than to a newcomer, and the kitchen more still.
   Better tackle hardly changes what an ordinary hour brings: it is the large fish it can hold that pay for it. There is no shop for real money, and there will be none.
 - **Every water's shop has two parts.** The common shelf holds all that the ordinary fish of that water need, cheap and for everybody. The case
-  beside it (`Case` in `Core/Tackle.cs`) holds a few dear things, shown from the first day with their price and what they are for: the plug rod, the heavy carp rods
-  and big reels, the sounder and a boat of one's own at Cedar Hollow, an ultralight rod and reel at Marten Tarn. `Sold` says which shop has a thing.
-  The game does not show the two parts apart yet. The pictures of the Wisp and the Firefly are still to be made.
+  beside it (`Case` in `Core/Tackle.cs`) holds a few dear things, shown from the first day with their price and what each of them opens: the plug rod, the heavy carp rods
+  and big reels, the sounder and a boat of one's own at Cedar Hollow; at Marten Tarn an ultralight rod and reel, a canvas camp to sleep in, a box for tying
+  flies, and a pack mule that carries fish to whoever ordered them. `Sold` says which shop has a thing.
 - **A lost fish costs hook and leader,** or the lure, and nothing else. Whoever has no bait and no money gets ten worms at the hut in the morning, with a hook,
   a leader and a float if those are gone too.
 - **What it is tuned to:** the first rod or reel after about 25 minutes, the common shelf after some 8 hours, the first thing out of the case at about
-  hour 7, then one every 6 to 7 hours, a boat of one's own as the dearest (about 20 hours of saving), and all of it after some 90 hours. An hour brings about
-  four times as much at the end as in the beginning, mostly by old fish. `Tools/check career` plays it through and says which of these targets hold.
-  One does not yet: up to hour 40 the longest stretch without anything new is 2.3 hours in the middle career, and 2 were wanted. Whoever fishes only the tarn
-  has bought all that it offers after 25 hours. Bite alarms with a second rod, waders and a float tube need new rules: so far they exist only in that
-  simulation (`Coming` in `Tools/check/Career.cs`), as a price and so many more fish.
+  hour 7, then one every 6 hours, a boat of one's own at about hour 60, and all of it after some 97 hours, the dearest rod last. An hour brings about
+  $70 in the beginning, $250 up to hour 20 and $420 after hour 100, mostly by orders and old fish. `Tools/check career` plays it through and says which of these
+  targets hold. One does not quite: after hour 40 the longest stretch without anything new is 4 hours in the middle career. Bite alarms with a second rod, waders
+  and a float tube need new rules: so far they exist only in that simulation (`Coming` in `Tools/check/Career.cs`), as a price and so many more fish.
 - **Three houses make the tackle.** Wrenfield: cork, green lacquer, brass, and names with length and purpose. Mizunara: light and exact, one accent
   colour, model codes. Coldiron: black and steel, length and test curve. All three are invented, on the patterns of real catalogues.
 - **Standing at the lodge** grows with what one has caught, never with money or time alone. Ten steps, each with three

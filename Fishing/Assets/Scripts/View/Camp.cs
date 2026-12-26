@@ -8,9 +8,10 @@ namespace Fishing.View
     /// <summary>The packer's camp at the tarn: a wall tent of canvas with a stove, his boxes, and a ring of stones for the fire.</summary>
     public sealed partial class Landscape
     {
-        void Camp()
+        /// <summary>A wall tent on peeled poles, with an iron stove in it, whose front is open. The packer's has his boxes beside the way in, an angler's own is a little smaller and has a cot.</summary>
+        Material Tent(Vector3 place, Quaternion turn, bool packer, Transform on)
         {
-            var r = new Rand(41); const float half = 1.75f, l = 3.3f, wall = 1.15f, ridge = 2.35f, eave = 0.22f; var cloth = new Shape(); var wood = new Shape(); var iron = new Shape(); var stuff = new Color(0.80f, 0.74f, 0.60f);
+            var r = new Rand(packer ? 41u : 43u); float half = packer ? 1.75f : 1.45f, l = packer ? 3.3f : 2.7f; const float wall = 1.15f, ridge = 2.35f, eave = 0.22f; var cloth = new Shape(); var wood = new Shape(); var iron = new Shape(); var stuff = packer ? new Color(0.80f, 0.74f, 0.60f) : new Color(0.66f, 0.68f, 0.60f);
             // A piece of canvas between four corners. Where it is held it is tight, in between it hangs a little and has folds.
             void Piece(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float hang, float dirt)
             {
@@ -37,10 +38,25 @@ namespace Fishing.View
             iron.Tube(new[] { V(-0.8f, wall + 0.3f, -1.0f), V(-0.8f, ridge + 0.45f, -1.0f), V(-0.8f, ridge + 0.46f, -1.0f), V(-0.8f, ridge + 0.52f, -1.0f) }, new[] { 0.06f, 0.06f, 0.10f, 0.02f }, 14, 1, 1, true); iron.Box(V(-0.8f, 0.36f, -1.0f), V(0.42f, 0.4f, 0.62f), Quaternion.identity); foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 }) iron.Box(V(-0.8f + a * 0.17f, 0.08f, -1.0f + b * 0.26f), V(0.03f, 0.2f, 0.03f), Quaternion.identity);
             // Pack boxes, as they hang in pairs on a mule: two beside the way in, and two that make a counter with a board on them.
             void Crate(Vector3 at, float turn) { var q = Quaternion.Euler(0, turn, 0); for (int k = 0; k < 3; k++) foreach (int s in new[] { -1, 1 }) { var tone = new Color(0.86f, 0.74f, 0.56f) * r.Range(0.85f, 1.05f); wood.Board(at + q * V(0, 0.075f + k * 0.145f, s * 0.17f), q * Quaternion.LookRotation(Vector3.up, Vector3.forward * s), 0.6f, 0.14f, 0.018f, r, tone); wood.Board(at + q * V(s * 0.3f, 0.075f + k * 0.145f, 0), q * Quaternion.LookRotation(Vector3.up, Vector3.right * s), 0.34f, 0.14f, 0.018f, r, tone); } for (int k = 0; k < 2; k++) wood.Board(at + q * V(0, 0.445f, -0.09f + k * 0.18f), q, 0.62f, 0.175f, 0.018f, r, new Color(0.86f, 0.74f, 0.56f) * r.Range(0.85f, 1.05f)); }
-            Crate(V(1.32f, 0, f + 0.62f), 6); Crate(V(1.36f, 0.455f, f + 0.60f), -9); Crate(V(-1.1f, 0, f + 0.55f), 90); Crate(V(-2.0f, 0, f + 0.60f), 86); for (int k = 0; k < 2; k++) wood.Board(V(-1.55f, 0.475f, f + 0.48f + k * 0.21f), Quaternion.Euler(0, 1.5f, 0), 1.5f, 0.2f, 0.03f, r, new Color(0.92f, 0.82f, 0.66f));
+if (packer)
+            {
+                Crate(V(1.32f, 0, f + 0.62f), 6); Crate(V(1.36f, 0.455f, f + 0.60f), -9); Crate(V(-1.1f, 0, f + 0.55f), 90); Crate(V(-2.0f, 0, f + 0.60f), 86); for (int k = 0; k < 2; k++) wood.Board(V(-1.55f, 0.475f, f + 0.48f + k * 0.21f), Quaternion.Euler(0, 1.5f, 0), 1.5f, 0.2f, 0.03f, r, new Color(0.92f, 0.82f, 0.66f));
+            }
+            else
+            {
+                // One box beside the way in, a cot of canvas on crossed legs along the wall, and a blanket on it.
+                Crate(V(1.05f, 0, f + 0.55f), 8); const float x = 0.72f, high = 0.42f, near = 0.95f, long_ = 1.0f; Piece(V(x - 0.36f, high, -long_), V(x + 0.36f, high, -long_), V(x + 0.36f, high, near), V(x - 0.36f, high, near), 0.05f, 0); foreach (int k in new[] { -1, 1 }) Stick(V(x + k * 0.36f, high, -long_ - 0.04f), V(x + k * 0.36f, high, near + 0.04f), 0.02f); for (int i = 0; i < 3; i++) { float z = Mathf.Lerp(-long_ + 0.12f, near - 0.12f, i / 2f); Stick(V(x - 0.36f, high, z), V(x + 0.34f, 0.02f, z), 0.015f); Stick(V(x + 0.36f, high, z), V(x - 0.34f, 0.02f, z), 0.015f); }
+                int wool = cloth.P.Count; Piece(V(x - 0.37f, high + 0.02f, -0.55f), V(x + 0.37f, high + 0.02f, -0.55f), V(x + 0.37f, high + 0.02f, near - 0.02f), V(x - 0.37f, high + 0.02f, near - 0.02f), 0.04f, 0); cloth.Paint(wool, (p, n) => Mathf.Abs(p.z - 0.62f) < 0.09f ? new Color(0.62f, 0.56f, 0.44f) : new Color(0.34f, 0.10f, 0.07f)); cloth.Tube(new[] { V(x - 0.27f, high + 0.07f, -0.84f), V(x - 0.25f, high + 0.07f, -0.84f), V(x + 0.25f, high + 0.07f, -0.84f), V(x + 0.27f, high + 0.07f, -0.84f) }, new[] { 0.03f, 0.075f, 0.075f, 0.03f }, 12, 1, 1, true);
+            }
 
-            var canvas = Art.Cloth(Color.white); canvas.SetFloat("_Cull", 0); canvas.SetFloat("_Rough", 0.95f); canvas.SetFloat("_Thin", 0.35f); pane = canvas; var black = Art.Plain(new Color(0.05f, 0.05f, 0.055f), 0.7f);
-            foreach (var (shape, m, name) in new[] { (cloth, canvas, "tent"), (wood, Art.Boards(), "tent poles"), (iron, black, "stove") }) { var o = Still(name, shape.Make(name, true), m, root); o.transform.SetPositionAndRotation(Hut + Vector3.down * 0.25f, HutTurn); }
+            var canvas = Art.Cloth(Color.white); canvas.SetFloat("_Cull", 0); canvas.SetFloat("_Rough", 0.95f); canvas.SetFloat("_Thin", 0.35f); var black = Art.Plain(new Color(0.05f, 0.05f, 0.055f), 0.7f);
+            foreach (var (shape, m, name) in new[] { (cloth, canvas, "tent"), (wood, Art.Boards(), "tent poles"), (iron, black, "stove") }) { var o = Still(name, shape.Make(name, true), m, on); o.transform.SetPositionAndRotation(place, turn); }
+            return canvas;
+        }
+
+        void Camp()
+        {
+            const float l = 3.3f, f = l / 2; Vector3 V(float x, float y, float z) => new Vector3(x, y, z); var r = new Rand(42); pane = Tent(Hut + Vector3.down * 0.25f, HutTurn, true, root);
 
             // The fire: a ring of stones with ash and burnt ends in it, a few steps before the tent.
             Vector3 fire = Hut + HutTurn * V(-0.6f, 0, 5.4f); fire.y = Lake.Ground(fire.x, fire.z); var stones = Some("rock", () => new[] { Grow.Rock(1), Grow.Rock(2), Grow.Rock(3) }); var ring = stones.Select(p => new Crowd(p, 20, 30, 12, 40, 90)).ToArray();
@@ -50,6 +66,15 @@ namespace Fishing.View
             // What an angler has left on the granite.
             void On(string use, float along, float across, float turn) { var at = dock + dockDir * along + dockSide * across; Set(use, new Vector3(at.x, Lake.Ground(at.x, at.z) + 0.005f, at.z), turn); }
             On("stool", Lake.DockLength - 1.9f, 0.9f, 200); On("bucket", Lake.DockLength - 2.2f, -1.0f, 20); Set("lantern", Hut + HutTurn * V(-1.7f, 0.245f, f + 0.55f), 0);
+        }
+
+        /// <summary>Where the angler's own tent stands, if there is one: on the other side of the way down to the water.</summary>
+        public Vector3 Own; public Quaternion OwnTurn; public bool Camped => own != null; Transform own; Material sheet;
+        /// <summary>Puts it up, or takes it down again.</summary>
+        public void Pitch(bool stands)
+        {
+            stands &= Water == 1; if (stands == Camped) return; if (own != null) { Object.Destroy(own.gameObject); own = null; sheet = null; return; }
+            own = new GameObject("own tent").transform; own.SetParent(root, false); Own = dock - dockDir * 8 - dockSide * 9; Own.y = Lake.Ground(Own.x, Own.z); var to = dock + dockDir * 3 - new Vector3(Own.x, 0, Own.z); OwnTurn = Quaternion.LookRotation(to); foreach (int k in new[] { -1, 1 }) foreach (int j in new[] { -1, 1 }) { var at = Own + OwnTurn * new Vector3(k * 1.3f, 0, j * 1.2f); Own.y = Mathf.Min(Own.y, Lake.Ground(at.x, at.z) + 0.03f); } sheet = Tent(Own, OwnTurn, false, own);
         }
 
         /// <summary>Puts one of the downloaded things down by itself.</summary>

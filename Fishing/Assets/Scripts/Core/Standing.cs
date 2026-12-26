@@ -40,13 +40,13 @@ namespace Fishing.Core
             new Standing { Name = "Good hand", Gives = "A daily order for a large fish, and better pay from the kitchen and the market", Asks = new[] { OfKinds(9), OfFine(3), OfOlds(1) } },
             new Standing { Name = "Known angler", Gives = "More talk about the old fish, and again better pay", Asks = new[] { OfFine(5), OfOrders(12), OfOlds(3) } },
             new Standing { Name = "Old hand", Gives = "A rowing boat by the day, an echo sounder for it, and a boat of your own if you like", Asks = new[] { OfKinds(13), OfWeight(8), OfOlds(6) } },
-            new Standing { Name = "Master", Gives = "A second large order every day, better pay, and a seat at the evening table", Asks = new[] { OfFine(11), OfOrders(35), OfOlds(10) } },
-            new Standing { Name = "Keeper of the Hollow", Gives = "Your name, cut into the beam over the lodge door", Asks = new[] { OfTrophies(10), OfWeight(13), OfOlds(20) } },
+            new Standing { Name = "Master", Gives = "A second large order every day, better pay, and a seat at the evening table", Asks = new[] { OfFine(12), OfOrders(45), OfOlds(13) } },
+            new Standing { Name = "Keeper of the Hollow", Gives = "Your name, cut into the beam over the lodge door", Asks = new[] { OfTrophies(10), OfOrders(65), OfOlds(24) } },
             // From here on it is honour, and still better pay: something to go for when the shelves are empty.
-            new Standing { Name = "Warden of both waters", Gives = "The key to the lodge, to come and go as you like", Asks = new[] { OfTrophies(12), OfOrders(75), OfOlds(30) } },
-            new Standing { Name = "Teller of tales", Gives = "The chair by the fire, and quiet when you speak", Asks = new[] { OfTrophies(13), OfOrders(100), OfOlds(40) } },
-            new Standing { Name = "Master of the old ones", Gives = "Your old fish, carved in wood along the lodge wall", Asks = new[] { OfTrophies(14), OfOrders(125), OfOlds(50) } },
-            new Standing { Name = "Legend of the Hollow", Gives = "A bench at the end of the dock with your name on it", Asks = new[] { OfTrophies(15), OfOrders(160), OfOlds(65) } },
+            new Standing { Name = "Warden of both waters", Gives = "The key to the lodge, to come and go as you like", Asks = new[] { OfTrophies(12), OfOrders(95), OfOlds(37) } },
+            new Standing { Name = "Teller of tales", Gives = "The chair by the fire, and quiet when you speak", Asks = new[] { OfTrophies(13), OfOrders(130), OfOlds(51) } },
+            new Standing { Name = "Master of the old ones", Gives = "Your old fish, carved in wood along the lodge wall", Asks = new[] { OfTrophies(14), OfOrders(175), OfOlds(70) } },
+            new Standing { Name = "Legend of the Hollow", Gives = "A bench at the end of the dock with your name on it", Asks = new[] { OfTrophies(15), OfOrders(215), OfOlds(90) } },
         };
         /// <summary>From this standing on people tell more, from the others on the kitchen asks for a large fish each day, and for a second one, and from the last on there is other talk in the evening.</summary>
         public const int Known = 3, ForTrail = 1, ForLarge = 2, ForSecond = 5, ForEvenings = 5;

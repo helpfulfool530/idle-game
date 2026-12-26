@@ -13,7 +13,7 @@ static partial class Program
     static Feel Right(Lure l, float reel) => l.Kind switch
     {
         Bait.Jig => new Feel { Wind = 0.7f, Sink = 6, Stops = 1.1f, Pause = 1.2f, Jerk = 0.5f }, Bait.Popper => new Feel { Wind = 0.6f, Sink = 1, Stops = 0.8f, Pause = 1.6f, Jerk = 0.8f }, Bait.Midge => new Feel { Wind = l.Pace / reel, Sink = 5, Stops = 2, Pause = 0.8f, Jerk = 0.1f },
-        Bait.Spoon => new Feel { Wind = l.Pace / reel, Sink = 4, Stops = 3, Pause = 0.8f, Jerk = 0.2f }, Bait.Plug => new Feel { Wind = l.Pace / reel, Sink = 0.5f, Stops = 3.5f, Pause = 0.7f, Jerk = 0.2f }, _ => new Feel { Wind = l.Pace / reel, Sink = 4, Stops = 99, Pause = 0.5f, Jerk = 0 },
+        Bait.Spoon => new Feel { Wind = l.Pace / reel, Sink = 4, Stops = 3, Pause = 0.8f, Jerk = 0.2f }, Bait.Cricket => new Feel { Wind = l.Pace / reel, Sink = 1, Stops = 1.6f, Pause = 1.4f, Jerk = 0.3f }, Bait.Plug => new Feel { Wind = l.Pace / reel, Sink = 0.5f, Stops = 3.5f, Pause = 0.7f, Jerk = 0.2f }, _ => new Feel { Wind = l.Pace / reel, Sink = 4, Stops = 99, Pause = 0.5f, Jerk = 0 },
     };
 
     /// <summary>Somebody who walks along the shore between two angles, casting every few steps in another direction.</summary>

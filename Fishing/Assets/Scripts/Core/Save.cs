@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Fishing.Core
 {
     [Serializable] public sealed class Stock { public string Id; public int Count; }
-    [Serializable] public sealed class Order { public string Kind; public float AtLeast, Pays; public int Count, Done; public bool Large; /* the water at whose shop it is asked for */ public int At; }
+    [Serializable] public sealed class Order { public string Kind; public float AtLeast, Pays; public int Count, Done; public bool Large; /* the water at whose shop it is asked for */ public int At; /* the hotel in the valley asks, and the mule carries it there */ public bool Valley; }
     [Serializable] public sealed class Best { public string Kind; public int Caught; public float Heaviest; }
 
     /// <summary>Everything that lasts between trips: money, tackle, the keepnet, the journal and the orders.</summary>
@@ -55,8 +55,15 @@ namespace Fishing.Core
 
         /// <summary>The day for which the lodge's rowing boat is hired, whether one has a boat of one's own, and the echo sounder that is clamped to either.</summary>
         public int BoatDay = -1; public bool OwnBoat, Sounder;
+        /// <summary>What was bought from <see cref="Shop.Gear"/>, by its marks.</summary>
+        public List<string> Gear = new List<string>(); public bool Owns(string id) => Gear.Contains(id);
+        public bool Buy(Gear k) { if (Owns(k.Id) || !Open(k.Rank) || !Pay(k.Price, k.Id)) return false; Gear.Add(k.Id); Tie(); if (OrderDay >= 0) DayBegins(OrderDay); return true; }
+        /// <summary>Whoever has the tying box replaces in the evening what the day has taken.</summary>
+        void Tie() { foreach (var l in Shop.Lures) if (l.Tied != null && Owns(l.Tied) && Has(l.Id) < Shop.FliesReady) Add(l.Id, Shop.FliesReady - Has(l.Id)); }
+        /// <summary>Whether one can spend the night at the water one is at. The packer has one cot, and that is his: up there it takes a tent of one's own.</summary>
+        public bool Sleeps => Water == 0 || !Prices.On || Owns(Shop.Camp);
         /// <summary>What a day with the boat costs, a boat of one's own, and the sounder.</summary>
-        public const float Hire = 40, BoatCosts = 6800, SounderCosts = 1250;
+        public const float Hire = 40, BoatCosts = 2600, SounderCosts = 950;
         public bool MayRow(double hours) => OwnBoat || BoatDay == Sky.Day(hours);
         /// <summary>Hires the boat until midnight. False if there is not enough money.</summary>
         public bool HireBoat(double hours) { if (MayRow(hours)) return true; if (!Open(Standing.ForBoat) || !Pay(Hire, "boat")) return false; BoatDay = Sky.Day(hours); return true; }
@@ -73,12 +80,13 @@ namespace Fishing.Core
 
         public static Save New(int seed)
         {
-            var s = new Save { Seed = seed, Drag = 0.6f };
+            var s = new Save { Seed = seed, Money = 12, Drag = 0.6f };
             s.Rods.Add(new OwnRod { Id = "rod_alder", Blank = 0.08f, Guides = 0.15f });
             var reel = new OwnReel { Id = "reel_pebble", Gears = 0.1f, Bearings = 0.15f, Brake = 0.12f, Grease = 0.2f };
             reel.FillLine(Shop.Find(Shop.Lines, "line_16")); s.Reels.Add(reel);
-            s.Add("hook_14", 5); s.Add("hook_12", 5); s.Add("hook_10", 3); s.Add("float_quill", 2); s.Add("float_reed", 1); s.Add("line_12", 6);
-            s.Add("bait_RedWorm", 25); s.Add("bait_Maggot", 40); s.Add("bait_Corn", 20); s.Add("feed", 4);
+            // The box from the shed holds enough for the first hours: what they bring is meant for the first rod or reel.
+            s.Add("hook_16", 4); s.Add("hook_14", 5); s.Add("hook_12", 8); s.Add("hook_10", 5); s.Add("hook_8", 3); s.Add("float_quill", 2); s.Add("float_reed", 2); s.Add("line_12", 10); s.Add("line_16", 3);
+            s.Add("bait_RedWorm", 60); s.Add("bait_Maggot", 40); s.Add("bait_Corn", 25); s.Add("bait_Cricket", 45); s.Add("bait_Nightcrawler", 25); s.Add("feed", 4);
             return s;
         }
 
@@ -183,10 +191,10 @@ namespace Fishing.Core
         }
 
         /// <summary>What the pass for the trail costs, once, and the hours of walking up to the tarn or down again.</summary>
-        public const float PassCosts = 30, Walk = 2;
+        public const float PassCosts = 30, Walk = 2; public float Trail => Owns(Shop.Mule) ? Walk / 2 : Walk;
 
         /// <summary>Walks to another water, and gives back what waits there. Nothing happens to what is in the keepnet.</summary>
-        public World Travel(World from, int to) { Hours = from.Hours + Walk; Water = to == 1 ? 1 : 0; return Wake(); }
+        public World Travel(World from, int to) { Hours = from.Hours + Trail; Water = to == 1 ? 1 : 0; return Wake(); }
 
         /// <summary>Makes a lake as this save knows it: with the old ones that were caught and the marked ones that swim in it.</summary>
         public World Wake()
@@ -209,13 +217,13 @@ namespace Fishing.Core
             if (!Array.Exists(Shop.Hooks, h => Has(h.Id) > 0)) Add("hook_12", 2); if (!Array.Exists(Shop.Lines, l => l.Strength < 2 && Has(l.Id) > 0)) Add("line_12", 2); if (!Array.Exists(Shop.Floats, f => Has(f.Id) > 0)) Add("float_quill", 1); return true;
         }
 
-        /// <summary>What the shop of the water one is at asks for today.</summary>
-        public List<Order> Asked => Orders.FindAll(o => o.At == Water);
+        /// <summary>What the shop of the water one is at asks for today. The mule carries fish to the other one, too.</summary>
+        public List<Order> Asked => Orders.FindAll(Reaches); bool Reaches(Order o) => o.At == Water || Owns(Shop.Mule);
 
         /// <summary>Each shop asks for three things a day, and pays more than the market: the hut for the kitchen of the lodge, the packer for the camps on the trail. They want fish of their own water, and of somebody who has the pass one fish of the other.</summary>
         public void DayBegins(int day)
         {
-            if (day != OrderDay) { Handful(); OrderDay = day; Orders.Clear(); } for (int at = 0; at < (Pass ? 2 : 1); at++) if (!Orders.Exists(o => o.At == at)) Ask(day, at);
+            if (day != OrderDay) { Handful(); Tie(); OrderDay = day; Orders.Clear(); } for (int at = 0; at < (Pass ? 2 : 1); at++) { if (!Orders.Exists(o => o.At == at)) Ask(day, at); if (Owns(Shop.Mule) && !Orders.Exists(o => o.At == at && o.Valley)) Valley(day, at); }
         }
 
         void Ask(int day, int at)
@@ -231,10 +239,20 @@ namespace Fishing.Core
             }
         }
 
+        /// <summary>The open order that pays most for a fish, or none.</summary>
+        public Order Best(Catch c) { Order best = null; foreach (var x in Orders) if (Reaches(x) && x.Kind == c.Kind && x.Done < x.Count && c.Weight >= x.AtLeast && (best == null || x.Pays > best.Pays)) best = x; return best; }
+
+        /// <summary>The hotel in the valley wants one large fish from each water, and pays more for it than the lodge.</summary>
+        void Valley(int day, int at)
+        {
+            var r = new Rand((ulong)(Seed * 1000 + day + at * 7001 + 500009)); var kinds = Array.FindAll(Species.All, q => q.Water == at && q.Trophy >= 0.5f && !Orders.Exists(o => o.At == at && o.Large && o.Kind == q.Id)); var k = kinds[r.Pick(kinds.Length)];
+            float big = (float)Math.Round((k.Usual + k.Trophy) / 2 * r.Range(1, 1.3f), 2); Orders.Add(new Order { At = at, Kind = k.Id, AtLeast = big, Count = 1, Large = true, Valley = true, Pays = (float)Math.Round((8 + k.Price * big * 10) * (1 + 0.35f * Standing.Of(this))) });
+        }
+
         /// <summary>Sells one fish, to an open order if it fits one, else to the market. Returns what it brought: nothing while nothing has a price.</summary>
         public float Sell(Catch c)
         {
-            var o = Orders.Find(x => x.At == Water && x.Kind == c.Kind && x.Done < x.Count && c.Weight >= x.AtLeast);
+            var o = Best(c);
             float price = Prices.On ? c.Price : 0;
             if (o != null) { o.Done++; Delivered++; if (Prices.On) price = Math.Max(price, o.Pays); }
             Net.Remove(c); Money += price; return price;

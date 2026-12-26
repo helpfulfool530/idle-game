@@ -122,7 +122,38 @@ namespace Fishing.Core
                     // A finger that still hangs in the air closes further, until it lies on the fish too.
                     if (Gap(f) > 0.0006f) { Bend(a, all, MathF.Max(limitA, 78 - m.Turnings[a].Rest), 0.0012f, near2, near3); Bend(b, rest, MathF.Max(limitB, 88 - m.Turnings[b].Rest), 0.0012f, near2, near3); }
                 }
+                if (!Alike(20)) Together();
                 Thumb(lies);
+
+                // In a hand at rest no finger stands up between bent ones, or lies bent between straight ones.
+                float Bend_(string j, int f) { int i = T(j + f); return q[i] + m.Turnings[i].Rest; }
+                bool Alike(float most) { foreach (var j in new[] { "mf", "pf", "df" }) for (int f = 2; f < 5; f++) if (MathF.Abs(Bend_(j, f) - Bend_(j, f + 1)) > most) return false; return true; }
+
+                // One by one the fingers close as far as the fish lets each of them, and that can be very different from finger to finger. But each can lie on the fish in many ways, more bent at
+                // the knuckle or more in the middle. So all ways are tried for every finger, and then the four of them choose together: neighbours have to bend alike, and all of them
+                // to lie as near as they can. Where both cannot be had, a finger opens and lies beside the fish.
+                void Together()
+                {
+                    const int na = 25, nb = 23; const float step = 4, lowA = -12, lowB = 2, most = 18.5f; var near = new float[4][,]; var parts = new int[4][];
+                    void Put(int f, float knuckle, float middle) { int a = T("mf" + f), b = T("pf" + f); q[a] = knuckle - m.Turnings[a].Rest; q[b] = middle - m.Turnings[b].Rest; Couple(f); }
+                    bool Free(int f) => Deep(parts[f - 2], m.B("pp" + f), m.B("dp" + f)) >= -0.0012f && Clear(m.B("mp" + f)) >= 0;
+                    float Lies(int f, float knuckle, float middle) { Stand(); return (MathF.Max(0, Rests(m.Pads["dp" + f])) + 0.6f * MathF.Max(0, Rests(m.Pads["mp" + f])) + 0.6f * MathF.Max(0, Rests(m.Pads["pp" + f]))) * 1000 + 0.08f * MathF.Max(0, knuckle - mostKnuckle) + 0.06f * MathF.Max(0, middle - mostMiddle); }
+                    for (int f = 2; f <= 5; f++)
+                    {
+                        var n = near[f - 2] = new float[na, nb]; parts[f - 2] = Part(3, "pp" + f, "mp" + f, "dp" + f, "pip" + f + "h", "dip" + f + "h"); float mostA = MathF.Min(MathF.Max(mostKnuckle, 78), m.Turnings[T("mf" + f)].Most - 1), mostB = MathF.Min(MathF.Max(mostMiddle, 88), m.Turnings[T("pf" + f)].Most - 1);
+                        for (int i = 0; i < na; i++) { bool on = lowA + step * i <= mostA; for (int j = 0; j < nb; j++) { float a = lowA + step * i, b = lowB + step * j; if (on && (b > mostB)) on = false; if (on) { Put(f, a, b); on = Free(f); } n[i, j] = on ? Lies(f, a, b) : 1e6f; } }
+                    }
+                    // A little more bent toward the little finger is what a hand does by itself; the other way round costs more.
+                    float Pair(float d) => (MathF.Abs(d) > most ? 500 + 50 * (MathF.Abs(d) - most) : 0) + 0.004f * d * d + (d < 0 ? 0.003f * d * d : 0); var pair = new float[2 * na + 1]; for (int k = 0; k < pair.Length; k++) pair[k] = Pair((k - na) * step);
+                    var sum = near[0]; var from = new int[4][,]; for (int f = 1; f < 4; f++)
+                    {
+                        var next = new float[na, nb]; var back = from[f] = new int[na, nb]; for (int i = 0; i < na; i++) for (int j = 0; j < nb; j++) { next[i, j] = 1e9f; if (near[f][i, j] >= 1e6f) continue; for (int k = 0; k < na; k++) { float p = pair[i - k + na]; if (p >= next[i, j]) continue; for (int l = 0; l < nb; l++) { float c = sum[k, l] + p + pair[j - l + na]; if (c < next[i, j]) { next[i, j] = c; back[i, j] = k * nb + l; } } } next[i, j] += near[f][i, j]; } sum = next;
+                    }
+                    int x = 0, y = 0; for (int i = 0; i < na; i++) for (int j = 0; j < nb; j++) if (sum[i, j] < sum[x, y]) (x, y) = (i, j); var bent = new (float a, float b)[4]; for (int f = 3; f >= 0; f--) { bent[f] = (lowA + step * x, lowB + step * y); if (f > 0) { int k = from[f][x, y]; (x, y) = (k / nb, k % nb); } } for (int f = 0; f < 4; f++) Put(f + 2, bent[f].a, bent[f].b);
+                    // From there each comes nearer in small steps, as long as it stays like the ones beside it.
+                    float Cost(int f, (float a, float b) v) { Put(f + 2, v.a, v.b); if (!Free(f + 2)) return 1e6f; float c = Lies(f + 2, v.a, v.b); foreach (int o in new[] { f - 1, f + 1 }) if (o >= 0 && o < 4) { float s = o < f ? 1 : -1; c += Pair(s * (v.a - bent[o].a)) + Pair(s * (v.b - bent[o].b)); } return c; }
+                    for (float s = 2; s > 0.3f; s /= 2) for (int turns = 0; turns < 5; turns++) { bool any = false; for (int f = 0; f < 4; f++) { float now = Cost(f, bent[f]); foreach (var (da, db) in new[] { (s, 0f), (0, s), (s, -s), (-s, s), (-s, 0), (0, -s) }) { var v = (bent[f].a + da, bent[f].b + db); if (v.Item2 < 0 || v.Item1 < lowA) continue; float c = Cost(f, v); if (c < now - 0.001f) { now = c; bent[f] = v; any = true; } } Put(f + 2, bent[f].a, bent[f].b); } if (!any) break; }
+                }
 
                 void Thumb(Vector3 way)
                 {

@@ -14,6 +14,10 @@ namespace Fishing.View
         /// <summary>The last catch was the heaviest of its kind, and what the lodge paid for reading its mark.</summary>
         public bool Record; public float Read; public int Look = 1; public Tour Tour;
         public bool NearHut => Vector3.Distance(Walker.Feet, Land.Door) < 3.2f;
+        /// <summary>Beside the tent of one's own at the tarn.</summary>
+        public bool NearCamp => Land.Camped && Vector3.Distance(Walker.Feet, Land.Own + Land.OwnTurn * new Vector3(0, 0, 1.6f)) < 2.8f;
+        /// <summary>Puts up what the angler owns and is no tackle.</summary>
+        public void Settle() => Land.Pitch(Save.Owns(Shop.Camp));
 
         /// <summary>The angler's own boat, how it looks, and its echo sounder. There is none at the tarn.</summary>
         public Boat Boat; public BoatView Rows; public EchoView Echoes; Sounder sounder; public bool Aboard => Walker.Boat != null; public bool AtOars => Aboard && Walker.Oars > 0;
@@ -25,7 +29,7 @@ namespace Fishing.View
 
         void Awake()
         {
-            Application.targetFrameRate = -1; Tour = Tour.FromCommandLine(); QualitySettings.vSyncCount = Tour != null ? 0 : 1; file = Path.Combine(Tour != null ? Tour.Folder : Application.persistentDataPath, Tour != null ? "tour.json" : "save.json"); if (Tour != null && File.Exists(file)) File.Delete(file); if (Tour?.Start != null) File.Copy(Tour.Start, file);
+            Prices.Ask(Environment.GetCommandLineArgs()); Application.targetFrameRate = -1; Tour = Tour.FromCommandLine(); QualitySettings.vSyncCount = Tour != null ? 0 : 1; file = Path.Combine(Tour != null ? Tour.Folder : Application.persistentDataPath, Tour != null ? "tour.json" : "save.json"); if (Tour != null && File.Exists(file)) File.Delete(file); if (Tour?.Start != null) File.Copy(Tour.Start, file);
             AudioListener.volume = Tour != null ? 0 : PlayerPrefs.GetFloat("volume", 0.8f); Keys.Sensitivity = PlayerPrefs.GetFloat("mouse", 1); Units.Metric = PlayerPrefs.GetInt("metric", 0) == 1;
             Save = Load() ?? Save.New(Tour != null ? 7 : Environment.TickCount & 0xFFFF); if (!(Prices.On && Locks.On)) Save.Unpriced = true; Save.DayBegins(Core.Sky.Day(Save.Hours));
             World = Save.Wake(); foreach (var o in Save.Reels) o.LineLeft = Mathf.Min(o.LineLeft, o.Full); Trip = new Trip(World, Environment.TickCount & 0xFFF); Tied();
@@ -33,7 +37,7 @@ namespace Fishing.View
             foreach (var c in FindObjectsByType<Camera>(FindObjectsSortMode.None)) Destroy(c.gameObject);
             var g = new GameObject("eye") { tag = "MainCamera" }; Eye = g.AddComponent<Camera>(); g.AddComponent<AudioListener>(); Eye.nearClipPlane = 0.06f; Eye.farClipPlane = 2200; Eye.clearFlags = CameraClearFlags.SolidColor; Eye.backgroundColor = Color.black; Eye.allowHDR = true; Eye.allowMSAA = true;
             var more = g.AddComponent<UniversalAdditionalCameraData>(); more.renderPostProcessing = true; more.requiresDepthOption = CameraOverrideOption.On; more.requiresColorOption = CameraOverrideOption.On; more.antialiasing = AntialiasingMode.None; more.dithering = true;
-            Land = new Landscape(); Sky = new SkyView(Eye); Water = new WaterView(Eye); FishMaker.Ready(); foreach (var n in Person.Folk) Person.Ready(n); Fish = new FishView(); Rod = new RodView(); Walker = new Walker(Eye, Land); Sound = new Sound(g.transform); Hud = new Hud(); Company = new Company(this); Aloft = new Aloft(this); Menu = new Menu(this); Lesson = new Lesson(this); Wild = new Wildlife(this); Launch(); Drops(); Quality(PlayerPrefs.GetInt("look", 1));
+            Land = new Landscape(); Sky = new SkyView(Eye); Water = new WaterView(Eye); FishMaker.Ready(); foreach (var n in Person.Folk) Person.Ready(n); Fish = new FishView(); Rod = new RodView(); Walker = new Walker(Eye, Land); Sound = new Sound(g.transform); Hud = new Hud(); Company = new Company(this); Aloft = new Aloft(this); Menu = new Menu(this); Lesson = new Lesson(this); Wild = new Wildlife(this); Settle(); Launch(); Drops(); Quality(PlayerPrefs.GetInt("look", 1));
             ball = Landscape.Still("feed", Grow.Rock(5).Meshes[0], Art.Plain(new Color(0.36f, 0.25f, 0.14f), 0.95f), null); ball.transform.localScale = Vector3.one * 0.035f; ball.SetActive(false);
             if (Tour != null) { Helps.Keep = false; foreach (var h in Helps.All) h.On = true; } if (Tour == null) Menu.Open(Page.Title); Walker.Go(default, 0.01f, false); Cursors();
         }
@@ -55,7 +59,7 @@ namespace Fishing.View
         public void Move(World to)
         {
             if (Menu.Now == Page.Catch) Keep(true); if (Rod.Rested) Rod.Take(); if (Aboard) Home(); World = to; Lake.Go(to.Water); var was = Trip; Trip = new Trip(World, Environment.TickCount & 0xFFF); Trip.Like(was); Tied();
-            if (Land.Water != Lake.Water) { Land.Drop(); Land = new Landscape(); Walker.Arrive(Land); casting = 0; Resources.UnloadUnusedAssets(); } Launch();
+            if (Land.Water != Lake.Water) { Land.Drop(); Land = new Landscape(); Settle(); Walker.Arrive(Land); casting = 0; Resources.UnloadUnusedAssets(); } Launch();
         }
 
         bool walking;
@@ -64,7 +68,7 @@ namespace Fishing.View
 
         System.Collections.IEnumerator Trail(int water)
         {
-            walking = true; var veil = Ui.Screen("trail", 60); var mid = new Vector2(0.5f, 0.5f); Ui.Panel(veil, mid, 0, 0, 6000, 3000, new Color(0.02f, 0.03f, 0.032f), false); Ui.Label(veil, mid, 0, 20, 900, 60, water == 1 ? $"Up the trail to {Lake.Names[water]}" : $"Down the trail to {Lake.Names[water]}", 40, Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold); Ui.Label(veil, mid, 0, -36, 900, 40, "Two hours on foot", 24, Ui.Quiet, TextAnchor.MiddleCenter);
+            walking = true; var veil = Ui.Screen("trail", 60); var mid = new Vector2(0.5f, 0.5f); Ui.Panel(veil, mid, 0, 0, 6000, 3000, new Color(0.02f, 0.03f, 0.032f), false); Ui.Label(veil, mid, 0, 20, 900, 60, water == 1 ? $"Up the trail to {Lake.Names[water]}" : $"Down the trail to {Lake.Names[water]}", 40, Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold); Ui.Label(veil, mid, 0, -36, 900, 40, Save.Trail < 2 ? "One hour, with Clementine ahead" : "Two hours on foot", 24, Ui.Quiet, TextAnchor.MiddleCenter);
             yield return null; yield return null; Move(Save.Travel(World, water)); Save.DayBegins(Core.Sky.Day(World.Hours)); Store(); yield return null; yield return null; yield return null;
             Destroy(veil.gameObject); walking = false; Hud.Say($"{Lake.Name}, {Core.Sky.Clock(World.Hours)}", null, 5);
         }
@@ -144,7 +148,7 @@ namespace Fishing.View
             if (Menu.Now == Page.Catch) { if (k.Keep) Keep(true); else if (k.Release) Keep(false); else if (k.Closer || k.Escape && Aloft.On) Hang(!Aloft.On); else if (k.Escape && Aloft.Since > 0.7f) Keep(false); return; }
             if (k.Escape) { if (Menu.Now == Page.Title) return; if (Menu.Now != Page.None) CloseMenu(); else Open(Page.Pause); return; }
             if (Menu.Now == Page.Title || Menu.Now == Page.Pause || Menu.Now == Page.Friends || Menu.Now == Page.Settings) return; if (Trip.Doing == Doing.Fighting || shows > 0) return;
-            if (k.Tackle) Open(Page.Tackle); else if (k.Journal) Open(Page.Journal); else if (k.Map) Open(Page.Map); else if (k.Use) { if (Menu.Now == Page.Hut) CloseMenu(); else if (Aboard) StepOut(); else if (NearHut) Open(Page.Hut); else if (NearBoat) StepIn(); else if (Boat != null && Boat.Lies == Berth.Moored && Save.MayRow(World.Hours) && Lake.OnDock(Walker.Feet.x, Walker.Feet.z, 1)) Hud.Say($"Your boat lies {(System.Numerics.Vector2.Dot(Boat.At - Lake.DockStart, new System.Numerics.Vector2(Lake.DockDir.Y, -Lake.DockDir.X)) < 0 ? "on the left" : "on the right")} side of the dock. Go up to it and press E."); else Hud.Say((Lake.High ? "The packer's tent stands behind the granite. Go to it to " : "The hut stands behind the dock. Go to its door to ") + (Prices.On ? "sell, buy, mend and rest." : "hand in fish, take tackle, mend and rest.")); } else if (k.Help) Helps.Keys.On = !Helps.Keys.On;
+            if (k.Tackle) Open(Page.Tackle); else if (k.Journal) Open(Page.Journal); else if (k.Map) Open(Page.Map); else if (k.Use) { if (Menu.Now == Page.Hut) CloseMenu(); else if (Aboard) StepOut(); else if (NearHut) Open(Page.Hut); else if (NearCamp) { Menu.Open(Page.Hut, Menu.Camp); Cursors(); } else if (NearBoat) StepIn(); else if (Boat != null && Boat.Lies == Berth.Moored && Save.MayRow(World.Hours) && Lake.OnDock(Walker.Feet.x, Walker.Feet.z, 1)) Hud.Say($"Your boat lies {(System.Numerics.Vector2.Dot(Boat.At - Lake.DockStart, new System.Numerics.Vector2(Lake.DockDir.Y, -Lake.DockDir.X)) < 0 ? "on the left" : "on the right")} side of the dock. Go up to it and press E."); else Hud.Say((Lake.High ? "The packer's tent stands behind the granite. Go to it to " : "The hut stands behind the dock. Go to its door to ") + (Prices.On ? "sell, buy, mend and rest." : "hand in fish, take tackle, mend and rest.")); } else if (k.Help) Helps.Keys.On = !Helps.Keys.On;
         }
 
         // ---- the boat ----

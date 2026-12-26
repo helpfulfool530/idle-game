@@ -54,7 +54,7 @@ namespace Fishing.View
             s = new Shape(); var j = new List<Vector3> { V(0, 0.012f, 0), V(0, 0, 0) }; for (int i = 0; i <= 8; i++) { float a = Mathf.PI * i / 8; j.Add(V(0.004f - 0.004f * Mathf.Cos(a), -0.004f - 0.004f * Mathf.Sin(a), 0)); } j.Add(V(0.008f, 0.001f, 0)); var jr = new List<float>(); for (int i = 0; i < j.Count; i++) jr.Add(i == j.Count - 1 ? 0.0001f : 0.0007f); s.Tube(j, jr, 6); s.Tube(new[] { V(0, 0.12f, 0), V(0, 0.122f, 0), V(0, 0.127f, 0), V(0, 0.129f, 0) }, new[] { 0.0008f, 0.0028f, 0.0028f, 0.0008f }, 8); Landscape.Still("hook", s.Make("hook"), metal, hook, false);
             baits = new GameObject[Shop.Naturals]; for (int i = 0; i < baits.Length; i++) baits[i] = MakeBait((Bait)i, hook);
             Hand(blank); Hand(grip); Hand(hook.gameObject);
-            lure = new GameObject("lure").transform; lures = new Transform[Shop.Lures.Length]; for (int i = 0; i < lures.Length; i++) lures[i] = Rigs.Lure(Shop.Lures[i].Kind, lure);
+            lure = new GameObject("lure").transform; lures = new Transform[Shop.Lures.Length]; for (int i = 0; i < lures.Length; i++) lures[i] = Rigs.Lure(Shop.Lures[i], lure);
             sticks = Rigs.Rest(null); bell = Rigs.Bell(null);
         }
 

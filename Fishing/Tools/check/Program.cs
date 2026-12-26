@@ -25,8 +25,9 @@ static partial class Program
     static int bad; static bool quick;
     static int One(string kind, float kg) { Anatomy.One(kind, kg); return 0; }
     static int Fins(int sizes) { Anatomy.Clear(Check, true, sizes); return bad; }
+    static int Alike() { Anatomy.Even(Check, true); return bad; }
     static int Sight() { Anatomy.Shows(Check, true); return bad; }
-    static int Prove(bool tell) { Anatomy.Prove(Check, tell); Anatomy.Clear(Check, tell); Anatomy.Shows(Check, tell); Console.WriteLine(bad == 0 ? "All good." : $"{bad} failed."); return bad == 0 ? 0 : 1; }
+    static int Prove(bool tell) { Anatomy.Prove(Check, tell); Anatomy.Clear(Check, tell); Anatomy.Shows(Check, tell); Anatomy.Even(Check, tell); Console.WriteLine(bad == 0 ? "All good." : $"{bad} failed."); return bad == 0 ? 0 : 1; }
     static void Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) bad++; }
 
     sealed class Tally { public int Bites, Strikes, Hooked, Landed, Broke, Threw, Tore; public float Kg, Money, Seconds, FightSeconds, FirstTouch; public int Casts, Turned, Weed; public readonly Dictionary<string, int> By = new Dictionary<string, int>(); public readonly List<Catch> Fish = new List<Catch>(); public Dictionary<string, int> Parts = new Dictionary<string, int>(); }
@@ -186,7 +187,7 @@ static partial class Program
     static int Main(string[] a)
     {
         OffAtFirst = (!Prices.On, !Locks.On); Prices.On = Locks.On = true;   // What the simulations are about. In the game itself nothing has a price or is locked for now.
-        if (a.Length > 0 && a[0] == "hands") return a.Length > 1 && a[1] == "seek" ? Anatomy.Seek() : a.Length > 1 && a[1] == "fish" ? Anatomy.Fishes(a.Length > 2 ? a[2] : null) : a.Length > 1 && a[1] == "oars" ? Anatomy.Oars() : a.Length > 1 && a[1] == "where" ? Anatomy.Where(a.Length > 2 ? float.Parse(a[2]) : 0) : a.Length > 1 && a[1] == "middle" ? Anatomy.Middle(float.Parse(a[2]), a.Length > 3 ? float.Parse(a[3]) : 0) : a.Length > 1 && a[1] == "look" ? Anatomy.Look() : a.Length > 3 && a[1] == "one" ? One(a[2], a[3][0] == (char)35 ? Anatomy.Sizes(Species.Find(a[2]), a[3].Contains('/') ? int.Parse(a[3].Split('/')[1]) : 10).ElementAt(int.Parse(a[3].Substring(1).Split('/')[0])) : float.Parse(a[3])) : a.Length > 1 && a[1] == "seen" ? Sight() : a.Length > 1 && a[1] == "fins" ? Fins(a.Length > 2 ? int.Parse(a[2]) : 10) : Prove(a.Length > 1);
+        if (a.Length > 0 && a[0] == "hands") return a.Length > 1 && a[1] == "seek" ? Anatomy.Seek() : a.Length > 1 && a[1] == "fish" ? Anatomy.Fishes(a.Length > 2 ? a[2] : null) : a.Length > 1 && a[1] == "oars" ? Anatomy.Oars() : a.Length > 1 && a[1] == "where" ? Anatomy.Where(a.Length > 2 ? float.Parse(a[2]) : 0) : a.Length > 1 && a[1] == "middle" ? Anatomy.Middle(float.Parse(a[2]), a.Length > 3 ? float.Parse(a[3]) : 0) : a.Length > 1 && a[1] == "look" ? Anatomy.Look() : a.Length > 3 && a[1] == "one" ? One(a[2], a[3][0] == (char)35 ? Anatomy.Sizes(Species.Find(a[2]), a[3].Contains('/') ? int.Parse(a[3].Split('/')[1]) : 10).ElementAt(int.Parse(a[3].Substring(1).Split('/')[0])) : float.Parse(a[3])) : a.Length > 1 && a[1] == "seen" ? Sight() : a.Length > 1 && a[1] == "even" ? Alike() : a.Length > 1 && a[1] == "fins" ? Fins(a.Length > 2 ? int.Parse(a[2]) : 10) : Prove(a.Length > 1);
         string mode = a.Length > 0 ? a[0] : "";
         if (mode == "map") { Map(); return 0; }
         if (mode == "kinds") { Kinds(); return 0; }
@@ -204,6 +205,7 @@ static partial class Program
         if (mode == "lodge") { Lodge(a.Length > 1 ? a[1] : "", a.Length > 2 ? int.Parse(a[2]) : 1); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "rates") { Rates(a.Length > 1 ? int.Parse(a[1]) : 16, a.Length > 2 ? a[2] : null); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "career") { Careers(a.Length > 1 ? int.Parse(a[1]) : 120, a.Length > 2 ? int.Parse(a[2]) : 5, a.Length > 3 ? a[3] : null, a.Length > 4 ? int.Parse(a[4]) : 1); return bad; }
+        if (mode == "kit") { Kit(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "shelves") { Shelves(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "judge") { Judge(a[1], a.Length > 2 && a[2] == "all"); return bad; }
         if (mode == "days") { Days(a.Length > 1 ? int.Parse(a[1]) : 6); return 0; }

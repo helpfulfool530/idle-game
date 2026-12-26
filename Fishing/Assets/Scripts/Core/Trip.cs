@@ -59,10 +59,12 @@ namespace Fishing.Core
         public Species Species => Fishing.Core.Species.Find(Kind);
         /// <summary>0 young, 1 good, 2 fine, 3 trophy.</summary>
         public int Class { get { var s = Species; return Weight >= s.Trophy ? 3 : Weight >= (s.Usual + s.Trophy) / 2 ? 2 : Weight >= s.Usual * 0.6f ? 1 : 0; } }
-        public float Price { get { var s = Species; return s.Price * Weight * Worth[Class] * (1 + 0.08f * Fame); } }
+        public float Price { get { var s = Species; return s.Price * Weight * Worth[Class] * Name; } }
+        /// <summary>What the angler's name adds to the price of a fish. The first steps count for more than the last ones: a tenth more after one, a third after three, two thirds at the top.</summary>
+        float Name => 1 + 0.16f * (float)Math.Pow(Fame, 0.63);
         /// <summary>A kilogram of a young, a good, a fine fish and of a trophy, as a share of what the kind is worth.</summary>
         public static readonly float[] Worth = { 0.4f, 1, 3, 12 };
-        /// <summary>The angler's step at the lodge when it was landed. The market pays eight percent more for each step: people ask whose fish it is.</summary>
+        /// <summary>The angler's step at the lodge when it was landed. The market pays more for each step: people ask whose fish it is.</summary>
         public int Fame;
         public static readonly string[] Classes = { "Young", "Good", "Fine", "Trophy" };
     }
@@ -290,7 +292,7 @@ namespace Fishing.Core
             // Wound in as far as it goes, the rig hangs from the tip again and is ready for the next cast.
             if (h.Wind > 0 && (Vector2.Distance(new Vector2(Float.X, Float.Z), new Vector2(h.Tip.X, h.Tip.Z)) < 1 || LineOut < Math.Abs(h.Tip.Y) + 0.5f)) { BackIn(); return; }
             var feet = h.Feet; feet.Y = 0;
-            if (Vector3.Distance(Float, h.Tip) < 2.2f || Lake.FromShore(Float.X, Float.Z) > -0.3f || Vector3.Distance(Float, feet) < 1.4f) { BackIn(); return; }
+            if (Vector3.Distance(Float, h.Tip) < 2.05f || Lake.FromShore(Float.X, Float.Z) > -0.3f || Vector3.Distance(Float, feet) < 1.4f) { BackIn(); return; }
 
             // The hook sinks under the shot; the float stands up once it hangs.
             float target = Math.Min(set, bed - 0.02f);
@@ -313,13 +315,13 @@ namespace Fishing.Core
         /// <summary>How well the bait, hook and line suit a fish, from 0 to 1.</summary>
         public float Tempts(Species k, float kg, Shoal of = null)
         {
-            int offer = Offer; float mouth = k.MouthMm(kg), size = Math.Max(Shop.BaitSize[offer] * 0.8f, Barb.Gape);
+            int offer = Offer; float alive = Way == Way.Spin ? Rig.Lure.True : 0, mouth = k.MouthMm(kg), size = Math.Max(Shop.BaitSize[offer] * 0.8f, Barb.Gape);
             float fits = 1 - M.Smooth(0.75f, 1.25f, size / mouth);
-            float seen = M.Clamp01((Rig.Leader.Thick - 0.1f) / 0.2f) * k.Wary * (0.35f + 0.65f * M.Clamp01(Sky.Light(Hours, Sky.At(Hours)) * 2)) * (Way == Way.Spin ? 0.4f : 1);
-            // A large mouth is not opened for a crumb.
-            float worth = kg < k.Trophy * 0.9f ? 1 : 0.12f + 0.88f * M.Smooth(0.08f, 0.2f, size / mouth);
+            float seen = M.Clamp01((Rig.Leader.Thick - 0.1f) / 0.2f) * k.Wary * (0.35f + 0.65f * M.Clamp01(Sky.Light(Hours, Sky.At(Hours)) * 2)) * (Way == Way.Spin ? 0.4f * (1 - 0.7f * alive) : 1);
+            // A large mouth is not opened for a crumb, unless the crumb is alive.
+            float worth = kg < k.Trophy * 0.9f ? 1 : M.Lerp(0.12f + 0.88f * M.Smooth(0.08f, 0.2f, size / mouth), 1, 0.6f * alive);
             // Every old fish has one food that it cannot leave alone, and looks twice at everything else.
-            float likes = of != null && of.Old ? ((int)of.Loves == offer ? 1 : 0.35f * k.Likes[offer]) : Shoals.Taste(k, offer, Hours);
+            float likes = of != null && of.Old ? ((int)of.Loves == offer ? 1 : 0.35f * (1 + alive) * k.Likes[offer]) : Shoals.Taste(k, offer, Hours);
             return likes * fits * worth * (1 - 0.85f * seen);
         }
 

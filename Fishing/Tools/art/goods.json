@@ -42,5 +42,15 @@
  "sink_30": {"file": "sink_30_v1_s11.png", "zoom": 1.1, "at": [0.55, 0.5]},
  "sink_60": {"file": "sink_60_v2_s222.png"},
  "sink_90": {"file": "sink_90_v1_s222.png", "zoom": 1.15, "at": [0.52, 0.5]},
- "pass": {"file": "pass_v1_s11.png", "zoom": 1.1, "at": [0.55, 0.5]}
+ "pass": {"file": "pass_v1_s11.png", "zoom": 1.1, "at": [0.55, 0.5]},
+ "rod_wisp": {"file": "rod_wisp_v1_s222.png"},
+ "reel_firefly": {"file": "reel_firefly_v1_s11.png"},
+ "kit_flies": {"file": "kit_flies_v1_s11.png"},
+ "lure_nymph": {"file": "lure_nymph_v1_s222.png"},
+ "lure_sedge": {"file": "lure_sedge_v1_s11.png"},
+ "camp": {"file": "camp_v1_s11.png"},
+ "mule": {"file": "mule_v1_s11.png"},
+ "waders": {"file": "waders_v1_s11.png"},
+ "alarms": {"file": "alarms_v1_s222.png"},
+ "tube": {"file": "tube_v1_s11.png"}
 }

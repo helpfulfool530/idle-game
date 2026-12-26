@@ -100,7 +100,7 @@ namespace Fishing.View
         static string List(Game g)
         {
             if (g.AtOars) return "W / S   Row ahead or back\nA / D   Turn\nShift   Pull hard\nQ   Anchor\nLeft button   Take the rod" + (g.NearLand ? "\nE   Step ashore" : "");
-            var way = g.Trip.Way; string first = g.NearHut ? "E   Enter the hut\n" : g.NearBoat ? "E   Step into the boat\n" : g.Aboard ? $"W A S D   Row    Q   Anchor{(g.Boat.Anchor == Core.Anchor.Up ? "" : " up")}{(g.NearLand ? "    E   Step ashore" : "")}\n" : "", boat = g.NearHut ? "" : g.NearBoat ? "E   Step into the boat\n" : g.NearLand ? "E   Step ashore\n" : ""; if (way == Way.Spin) switch (g.Trip.Doing)
+            var way = g.Trip.Way; string first = g.NearHut ? Core.Lake.High ? "E   Enter the packer's tent\n" : "E   Enter the hut\n" : g.NearCamp ? "E   Enter your tent\n" : g.NearBoat ? "E   Step into the boat\n" : g.Aboard ? $"W A S D   Row    Q   Anchor{(g.Boat.Anchor == Core.Anchor.Up ? "" : " up")}{(g.NearLand ? "    E   Step ashore" : "")}\n" : "", boat = g.NearHut ? "" : g.NearBoat ? "E   Step into the boat\n" : g.NearLand ? "E   Step ashore\n" : ""; if (way == Way.Spin) switch (g.Trip.Doing)
             {
                 case Doing.Ready: return first + "Hold and release left button   Cast\nWheel   Winding speed\nT   Other lures and rods    M   Depth map\nH   Hide these hints";
                 case Doing.Waiting: return boat + "Wait a little   Let the lure sink\nLeft button   Wind it in, and stop now and then\nRight button   Jerk the lure, and strike at a bite\nWheel   Winding speed    Shift   Fastest";

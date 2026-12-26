@@ -32,6 +32,8 @@ static partial class Program
         new Plan { Name = "tarn, cricket", Leader = "line_10", Bait = Bait.Cricket, Up = 0.7f, Tarn = true }, new Plan { Name = "tarn, maggot, deep", Leader = "line_12", Hook = "hook_16", Bait = Bait.Maggot, Tarn = true, Float = "float_reed" }, new Plan { Name = "tarn, worm", Leader = "line_12", Bait = Bait.RedWorm, Up = 1.4f, Tarn = true },
         new Plan { Name = "tarn, salmon egg", Leader = "line_12", Hook = "hook_12", Bait = Bait.SalmonEgg, Up = 3, Tarn = true }, new Plan { Name = "tarn, spinner", Way = Way.Spin, Lure = "lure_spinner", Tarn = true }, new Plan { Name = "tarn, midge jig", Way = Way.Spin, Lure = "lure_midge", Tarn = true }, new Plan { Name = "tarn, spoon", Way = Way.Spin, Lure = "lure_spoon", Tarn = true },
         new Plan { Name = "tarn, feeder, worms", Way = Way.Bottom, Leader = "line_14", Hook = "hook_12", Bait = Bait.RedWorm, Reach = 16, Feeds = true, Tarn = true }, new Plan { Name = "tarn, feeder, eggs", Way = Way.Bottom, Leader = "line_14", Hook = "hook_12", Bait = Bait.SalmonEgg, Reach = 20, Feeds = true, Tarn = true },
+        // The two flies out of the tying box, behind a clear bubble.
+        new Plan { Name = "tarn, nymph", Way = Way.Spin, Lure = "lure_nymph", Tarn = true }, new Plan { Name = "tarn, sedge", Way = Way.Spin, Lure = "lure_sedge", Tarn = true }, new Plan { Name = "nymph", Way = Way.Spin, Lure = "lure_nymph" }, new Plan { Name = "sedge", Way = Way.Spin, Lure = "lure_sedge" },
         // From the boat: out over the deep, and wherever it is best. A fifth of the time goes to rowing.
         new Plan { Name = "salmon egg from the boat", Leader = "line_16", Hook = "hook_10", Bait = Bait.SalmonEgg, Up = 4.2f, Boat = true, Float = "float_waggler" }, new Plan { Name = "feeder from the boat", Way = Way.Bottom, Leader = "line_22", Hook = "hook_8", Bait = Bait.Nightcrawler, Feeds = true, Boat = true },
         new Plan { Name = "plug from the boat", Way = Way.Spin, Lure = "lure_plug", Boat = true },
@@ -66,10 +68,13 @@ static partial class Program
 
     static OwnReel NewReel(string id) { var o = new OwnReel { Id = id }; o.FillLine(Shop.Find(Shop.Lines, id == "reel_pebble" ? "line_16" : o.Kind.LineId)); return o; }
 
+    /// <summary>Only the plans whose names fit this pattern are tried, if there is one: PLANS="nymph|sedge".</summary>
+    static readonly string Named = Environment.GetEnvironmentVariable("PLANS");
+
     /// <summary>All outings of one grade at one water. Each plan is tried on so many lakes, at four hours of the day.</summary>
     static List<(string Plan, Way Way, int Seed, Outing Did)> Try(int grade, int water, int many, Manner m)
     {
-        var g = Grades[grade]; Lake.Go(water); var jobs = Plans.Where(p => p.Tarn == (water == 1) && (p.Needs == null || grade > 1) && (p.Way == Way.Float || grade > 0) && !(p.Boat && grade < 2)).SelectMany(p => Enumerable.Range(1, many).Select(i => (p, i))).ToList();
+        var g = Grades[grade]; Lake.Go(water); var jobs = Plans.Where(p => p.Tarn == (water == 1) && (Named == null || System.Text.RegularExpressions.Regex.IsMatch(p.Name, Named)) && (p.Needs == null || grade > 1) && (p.Way == Way.Float || grade > 0) && !(p.Boat && grade < 2)).SelectMany(p => Enumerable.Range(1, many).Select(i => (p, i))).ToList();
         return jobs.AsParallel().AsOrdered().Select(j =>
         {
             var p = j.p; bool light = p.Way == Way.Spin && Shop.Find(Shop.Lures, p.Lure).Grams < 8; var rod = new OwnRod { Id = p.Way == Way.Float ? water == 1 && grade == 2 ? "rod_tamarack" : g.Float : p.Way == Way.Bottom ? water == 1 ? "rod_dipper" : g.Bottom : light ? g.Light : g.Spin }; var reel = NewReel(light ? g.Small : water == 1 ? grade > 0 ? "reel_osprey" : g.Small : g.Reel);

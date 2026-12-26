@@ -51,7 +51,7 @@ namespace Fishing.Core
 
         public static float Ground(float x, float z)
         {
-            float a = Angle(x, z), radius = ShoreRadius(a), off = (float)Math.Sqrt(x * x + z * z) - radius, bay = Bay(x, z), cliff = Cliff(x, z), creek = Creek(x, z);
+            float a = Angle(x, z), radius = ShoreRadius(a), off = (float)Math.Sqrt(x * x + z * z) - radius, bay = Lake.Toward(a, Meadow, 0.3f), cliff = Lake.Toward(a, Wall, 0.6f), creek = Lake.Toward(a, Brook, 0.3f);
             if (off < 0)
             {
                 // Beside the tongue the rock goes down steeply, and under the wall the fallen blocks do.
@@ -79,9 +79,9 @@ namespace Fishing.Core
         }
 
         /// <summary>Little grows in water that is under ice for half of the year.</summary>
-        public static float Weed(float x, float z)
+        public static float Weed(float x, float z, float d)
         {
-            float d = Lake.Depth(x, z); if (d < 0.35f || d > 3.6f) return 0;
+            if (d < 0.35f || d > 3.6f) return 0;
             float patch = M.Smooth(0.52f, 0.72f, M.Fractal(x * 0.11f + 12, z * 0.11f + 90, 3) + 0.25f * Bay(x, z));
             return 0.85f * patch * M.Smooth(0.35f, 0.9f, d) * (1 - M.Smooth(2.4f, 3.5f, d)) * (1 - Cliff(x, z)) * (1 - 0.9f * Creek(x, z)) * (1 - OnTongue(Angle(x, z), 2));
         }

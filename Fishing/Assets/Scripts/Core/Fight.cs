@@ -119,7 +119,7 @@ namespace Fishing.Core
         void Move(float dt, Vector3 tip, Vector3 axis, Vector3 angler, float wind, float brake)
         {
             var toTip = tip - At; float far = Math.Max(0.05f, toTip.Length()); var along = toTip / far;
-            float bed = Lake.Depth(At.X, At.Z), weed = Lake.Weed(At.X, At.Z); Snagged = false;
+            float bed = Lake.Depth(At.X, At.Z), weed = Lake.Weed(At.X, At.Z, bed); Snagged = false;
 
             // Rod and line are two springs in a row. A rod that points at the fish does not bend, and so does not cushion. Held low, some 25 degrees from the line, it gives with its upper half; raised, with all of it.
             float side = Math.Min(Whole, (float)Math.Sqrt(Math.Max(0, 1 - Math.Pow(Vector3.Dot(axis, -along), 2))) / 0.42f);

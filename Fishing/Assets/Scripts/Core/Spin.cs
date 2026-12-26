@@ -41,13 +41,13 @@ namespace Fishing.Core
         /// <summary>Hunters near the lure notice it, the sooner the more alive it looks.</summary>
         void Chase(float dt)
         {
-            if (Visitors.Count >= 2 || Life < 0.1f) return; var here = new Vector2(Hook.X, Hook.Z); var w = Sky.At(Hours);
+            if (Visitors.Count >= 2 || Life < 0.1f) return; float alive = Rig.Lure.True; var here = new Vector2(Hook.X, Hook.Z); var w = Sky.At(Hours);
             foreach (var s in Shoals.All)
             {
                 float far = Vector2.Distance(s.At, here); if (far > 14 || s.Fish.Count == 0) continue;
-                // The larger ones push ahead.
-                int i = OneOf(s); for (int k = 0; k < 2; k++) { int other = r.Pick(s.Fish.Count); if (s.Fish[other] > s.Fish[i]) i = other; }
-                float rate = 0.55f * Shy(s) * (float)Math.Pow(s.Fish.Count, 0.4) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 5) * Sees(s) * Tempts(s.Kind, s.Fish[i], s) * Life;
+                // The larger ones push ahead, and most of all where something looks like food and not like iron.
+                int i = OneOf(s); for (int k = 0; k < (alive > 0 ? 5 : 2); k++) { int other = r.Pick(s.Fish.Count); if (s.Fish[other] > s.Fish[i]) i = other; }
+                float rate = 0.55f * Shy(s) * (float)Math.Pow(s.Fish.Count, 0.4) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 5) * Sees(s) * Tempts(s.Kind, s.Fish[i], s) * Life * (1 + alive);
                 if (s.Old) rate *= 0.5f * Core.Shoals.Willing(s, Hours, w);
                 if (!r.Chance(rate, dt)) continue;
                 float a = r.Range(0, 6.283f); var at = Hook + new Vector3((float)Math.Cos(a), 0, (float)Math.Sin(a)) * r.Range(2, 3.5f); at.Y = M.Clamp(-(s.Depth + sunk) / 2, -Lake.Depth(at.X, at.Z) + 0.05f, -0.1f);

@@ -49,9 +49,12 @@ namespace Fishing.Core
 
         float PressureAt(double hours) => 1014 + 22 * (0.7f * N(hours / 34, 1) + 0.3f * N(hours / 11, 2) - 0.5f);
 
+        /// <summary>The weather, the light and the warmth of the surface that were asked for last. Within one moment they are asked for many times.</summary>
+        double seenAt = double.NaN, litAt = double.NaN, warmAt = double.NaN; Weather seen; float litUnder, lit, warm;
+
         public Weather At(double hours)
         {
-            var w = new Weather();
+            if (hours == seenAt) return seen; var w = new Weather();
             float h = (float)HourOfDay(hours);
             w.Pressure = PressureAt(hours);
             w.Trend = w.Pressure - PressureAt(hours - 3);
@@ -63,15 +66,15 @@ namespace Fishing.Core
             w.WindAngle = 6.283f * (N(hours / 26, 6) * 1.2f);
             w.Air = 14 + 6.5f * (float)Math.Sin((h - 9.5f) / 24 * 6.283f) - 3 * (w.Cloud - 0.4f) + 5 * (N(hours / 60, 7) - 0.5f) - (high ? 6 : 0);
             w.Mist = M.Smooth(3, 5, h) * (1 - M.Smooth(6.5f, 9, h)) * (1 - M.Smooth(0.8f, 2.2f, w.Wind)) * M.Smooth(0.3f, 0.7f, N(hours / 24, 8));
-            return w;
+            seenAt = hours; return seen = w;
         }
 
         /// <summary>Daylight at the surface: 1 is a clear noon, about 0.02 is dusk, and night never quite reaches 0.</summary>
         public float Light(double hours, in Weather w)
         {
-            Sun(hours, out float height, out _);
+            if (hours == litAt && w.Cloud == litUnder) return lit; litAt = hours; litUnder = w.Cloud; Sun(hours, out float height, out _);
             float twilight = 0.03f * M.Smooth(-0.2f, 0.02f, height);
-            return 0.0006f + (twilight + Math.Max(0, (float)Math.Sin(height)) * 1.12f) * (1 - 0.72f * w.Cloud);
+            return lit = 0.0006f + (twilight + Math.Max(0, (float)Math.Sin(height)) * 1.12f) * (1 - 0.72f * w.Cloud);
         }
 
         /// <summary>
@@ -81,7 +84,7 @@ namespace Fishing.Core
         public float Water(double hours, float bed, float depth, in Weather w)
         {
             float h = (float)HourOfDay(hours);
-            float top = 17.2f + 0.02f * (float)(hours / 24) + 3 * (N(hours / 70, 9) - 0.5f);
+            if (hours != warmAt) { warmAt = hours; warm = 17.2f + 0.02f * (float)(hours / 24) + 3 * (N(hours / 70, 9) - 0.5f); } float top = warm;
             float swing = (float)Math.Sin((h - 11) / 24 * 6.283f);
             top += swing * (0.7f + 2.6f * (1 - M.Smooth(0.6f, 3, bed))) * (1 - 0.5f * w.Cloud);
             if (high) { top = 1.3f + 0.66f * top; return 5 + (top - 5) / (1 + (float)Math.Exp((depth - 3.4f) / 0.8f)); }

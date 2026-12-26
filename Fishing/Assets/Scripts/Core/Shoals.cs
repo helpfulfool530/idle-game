@@ -200,7 +200,7 @@ namespace Fishing.Core
             float bed = Lake.Depth(p);
             if (bed < 0.35f) return 0;
             float fits = M.Within(bed, k.Shallow, k.Deep, 0.8f);
-            float cover = 1 + k.Plants * (Lake.Weed(p.X, p.Y) * 1.6f - (k.Plants > 0 ? 0.35f : 0));
+            float cover = 1 + k.Plants * (Lake.Weed(p.X, p.Y, bed) * 1.6f - (k.Plants > 0 ? 0.35f : 0));
             cover += (0.5f + 0.5f * k.Plants) * Lake.Shelter(p);
             float worth = fits * Math.Max(0.05f, cover) * (0.15f + Comfort(k, bed, SwimDepth(k, bed, hours, w, light), hours, w, light));
             foreach (var f in Feeds) worth *= 1 + 5 * f.Left * TasteForFeed(k) * M.Bell(Vector2.Distance(p, f.At), 0, 5);
@@ -257,7 +257,7 @@ namespace Fishing.Core
         /// <summary>Moves everything on by real seconds.</summary>
         public void Step(double hours, float dt)
         {
-            var w = sky.At(hours); Move(hours, true);
+            var w = sky.At(hours); Move(hours, true); float open = Lake.Open;
             for (int i = Feeds.Count - 1; i >= 0; i--) if ((Feeds[i].Left -= dt / 900) <= 0) Feeds.RemoveAt(i);
             foreach (var s in All)
             {
@@ -269,7 +269,7 @@ namespace Fishing.Core
                 {
                     var step = s.At + to / far * Math.Min(far, speed * dt);
                     // Fish follow the shore around a headland instead of crossing it.
-                    if (Lake.FromShore(step.X, step.Y) > -0.8f) step *= 0.97f;
+                    if (step.LengthSquared() > open * open && Lake.FromShore(step.X, step.Y) > -0.8f) step *= 0.97f;
                     s.At = step;
                 }
                 else s.Rest -= dt;
