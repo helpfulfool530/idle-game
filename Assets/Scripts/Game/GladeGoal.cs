@@ -45,7 +45,7 @@ namespace LiberSilvae
                 if (i >= aim.Tasks.Count) continue;
                 var task = aim.Tasks[i];
                 bool closed = task.Needs is Power power && !w.Can(power), done = task.Done(w);
-                float count = goalSize * (closed && !done ? 5.4f : 2.9f);
+                float count = goalSize * (closed && !done ? 5.4f : task.Sugar ? 5f : 2.9f);
                 Quill.Place(goalWords[i].rectTransform, from, 6 + i * Row, wide - from - 22 - count, Row);
                 Quill.Place(goalCounts[i].rectTransform, wide - 16 - count, 6 + i * Row, count, Row);
                 Quill.Snug(goalWords[i], task.Words, goalSize);

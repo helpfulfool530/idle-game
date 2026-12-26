@@ -12,10 +12,13 @@ namespace LiberSilvae
         public readonly int Want;
         /// <summary>The riddle that must be answered before it can be done, or null.</summary>
         public readonly Power? Needs;
+        /// <summary>Whether it counts the sugar of one day, not trees or kinds.</summary>
+        public readonly bool Sugar;
         readonly Func<Wood, int> have;
 
-        public Task(string words, int want, Func<Wood, int> count, Power? needs = null)
+        public Task(string words, int want, Func<Wood, int> count, Power? needs = null, bool sugar = false)
         {
+            Sugar = sugar;
             Words = words;
             Want = want;
             have = count;
@@ -32,6 +35,8 @@ namespace LiberSilvae
         /// <summary>Rings that every tree of the goal must have.</summary>
         public int Need => Site == Site.Glade ? Kind.Mature : Site < Site.Slope ? Kind.Ancient : 4;
         public IReadOnlyList<Task> Tasks => tasks[Site];
+        /// <summary>Whether a day's sugar is asked for as well as rings.</summary>
+        public bool AsksSugar { get { foreach (var task in Tasks) if (task.Sugar) return true; return false; } }
 
         /// <summary>Whether every riddle is answered that the goal has need of.</summary>
         public bool Open(Wood w)
@@ -89,6 +94,9 @@ namespace LiberSilvae
             return left;
         }
 
+        /// <summary>So much sugar, left over in the whole wood on one day after all that the trees burn.</summary>
+        static Task OneDay(string when, int sugar, Func<Wood, int> best) => new Task(sugar + " sugar left over " + when, sugar, best, Power.Hands, true);
+
         static bool Drops(Place p) => Great(p) && !p.tree.Kind.Evergreen;
 
         static readonly Dictionary<Site, Task[]> tasks = new Dictionary<Site, Task[]>
@@ -136,6 +144,18 @@ namespace LiberSilvae
                 new Task("1 larch with 4 rings", 1, w => Trees(w, p => Great(p) && Is(p, "larch")), Power.Larch),
                 new Task("1 spruce with 4 rings", 1, w => Trees(w, p => Great(p) && Is(p, "spruce")), Power.Spruce),
                 new Task("3 more trees with 4 rings each, of any kind", 3, w => Beside(w, ("larch", 1), ("spruce", 1))) },
+
+            [Site.Mist] = new[] {
+                new Task("5 trees with 4 rings each", 5, w => Trees(w, Great)),
+                OneDay("on one day", MistDay, w => w.S.best) },
+            [Site.Wall] = new[] {
+                new Task("1 lime with 4 rings", 1, w => Trees(w, p => Great(p) && Is(p, "lime")), Power.Lime),
+                new Task("4 more trees with 4 rings each, of any kind", 4, w => Beside(w, ("lime", 1))),
+                OneDay("on one day", WallDay, w => w.S.best) },
+            [Site.Court] = new[] {
+                new Task("6 trees with 4 rings each", 6, w => Trees(w, Great)),
+                OneDay("on one day of mist", CourtMist, w => w.S.bestMist),
+                OneDay("on one day of glare", CourtGlare, w => w.S.bestGlare) },
         };
     }
 }

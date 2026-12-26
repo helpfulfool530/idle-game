@@ -22,7 +22,7 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")
 ART = "Assets/Resources/Art/"
 CREATURES = {"owl", "hare", "squirrel", "fox", "deer", "knight"}
 EDGE = 0.022       # the thin gold line FLUX paints round most pictures
-FRAMED = {"lesson_nurse", "lesson_siege", "scene_gap", "scene_nurse", "scene_purse", "scene_threads", "scene_raise", "scene_siege", "scene_storeys2", "scene_sunshade", "wood_hollow", "wood_rock"}
+FRAMED = {"lesson_nurse", "lesson_siege", "lesson_workshops", "scene_gap", "scene_nurse", "scene_purse", "scene_threads", "scene_raise", "scene_siege", "scene_storeys2", "scene_sunshade", "wood_hollow", "wood_mist", "wood_rock", "card_veil"}
 # These were painted with a dark frame a little further in, so more is trimmed, from both pictures of a scene alike.
 LAND_FOOT = 0.02   # how much of a land's empty meadow is cut away below; the game's own earth hides most of the rest
 CLEAR, SOLID, OWN = 10, 26, 7  # how far a colour lies from a tree's ground: still ground; all tree; not a mix of the two
@@ -85,10 +85,10 @@ def joined(mask):
     return np.isin(parts, ends[ends > 0])
 
 
-def lift(im, loose=False):
+def lift(im, loose=False, skin=False):
     """Lifts whatever is painted off its plain pink ground. Same size as the picture, clear where the ground was.
     Ground that shows through, as in a crown, goes too.
-    loose: small things that stand apart, as bees round a hive, stay."""
+    loose: small things that stand apart, as bees round a hive, stay. skin: a person, whose rosy cheeks are no ground, so only the edge loses the ground's hue."""
     rgb = np.asarray(im.convert("RGB")).astype(np.float32) / 255
     h, w = rgb.shape[:2]
     lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)
@@ -141,6 +141,8 @@ def lift(im, loose=False):
     cast = (ink[..., 1:] * tint).sum(2) / (tint * tint).sum(2)
     off = np.linalg.norm(ink[..., 1:] - cast[..., None] * tint, axis=2)
     spill = np.where((cast < 1.3) & (off < 9), np.clip(cast - 0.35, 0, None), 0) * np.clip((ink[..., 0] - 45) / 15, 0, 1)
+    if skin:
+        spill = spill * (cv2.distanceTransform((~clear).astype(np.uint8), cv2.DIST_L2, 5) < 5)
     ink[..., 1:] -= spill[..., None] * tint
     ink[..., 0] -= spill * 25
     paint = np.clip(cv2.cvtColor(ink, cv2.COLOR_LAB2RGB), 0, 1)
@@ -367,7 +369,7 @@ def game_files(home, name, file, bare):
         out = [fit(lifted, box, tall=GAME_TALL.get(rest.split("_")[-1], 200)) for lifted in both]
         return [done(im, small(im), end) for im, end in zip(out, ("", "_bare"))]
     if kind == "thing":
-        lifted = lift(load(file), loose=rest in ("bees", "cover"))
+        lifted = lift(load(file), loose=rest in ("bees", "cover"), skin=rest.startswith("hand_"))
         if rest.startswith("roots"):
             im = fit(lifted, frame([lifted], "top"), wide=640 if rest.endswith(("mature", "ancient")) else 420)
         else:
@@ -384,7 +386,7 @@ def game_files(home, name, file, bare):
     if kind == "earth":
         # The dry hill's soil is pale and the dark valley's black; both begin a quarter down. The valley's sky is cream at its foot.
         line, edge = (128, 16 if rest.startswith("valley") else None) if rest.startswith(("hill", "valley")) else (None, None)
-        if rest.startswith(("sand", "frost")):
+        if rest.startswith(("sand", "frost", "garden")):
             im = cut_rim(load(file).resize((1536, 512), Image.LANCZOS), 128, (60, 100) if rest.endswith("winter") else None)
             return [done(im, small(im))]
         im = cut_sky(load(file).resize((1536, 512), Image.LANCZOS), rest.endswith("winter"), rest.startswith("stony"), line, edge)
@@ -431,7 +433,7 @@ def main():
     home = os.path.expanduser(folders[0] if folders else "~/AI/workflows/liber_silvae")
     total = count = 0
     if "--game" in sys.argv:
-        new = re.compile("(tree|winter(?!_v)|thing|card|glade|earth)_|lesson_(storeys2?|gap|nitrogen|threads|deadwood|cover|deep|siege|wax|nurse|sunshade|lean|raise|race|food|aspen|mull|purse|store|spruce|signs|buds)_|storm|black_earth|riddle|stands|wood_|scene_|map_|icon_(air|shelter|food|frost)_")
+        new = re.compile("(tree|winter(?!_v)|thing|card|glade|earth)_|lesson_(storeys2?|gap|nitrogen|threads|deadwood|cover|deep|siege|wax|nurse|sunshade|lean|raise|race|food|aspen|mull|purse|store|spruce|signs|buds|workshops|lime|shield|maple|thrift)_|storm|black_earth|riddle|stands|wood_|scene_|map_|leafhouse|icon_(air|shelter|food|frost)_")
         rows = [r for r in csv.DictReader(open(os.path.join(home, "picks.csv"), encoding="utf-8")) if r["status"].strip() == "picked" and new.match(r["name"])]
         only = [a[7:] for a in sys.argv if a.startswith("--only=")]
         return game(home, {re.sub(r"_v\d+$", "", r["name"]): r["file"] for r in rows if not only or re.match(only[0], r["name"])})
