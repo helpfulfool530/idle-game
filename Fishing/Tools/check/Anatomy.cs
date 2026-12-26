@@ -16,7 +16,7 @@ static partial class Anatomy
     public static int Seek()
     {
         var m = Load(); var a = new Arms(m); float[] R(params float[] v) => v; float shoulder = 0;
-        string Best(string what, (float pitch, float raised, float back, float low)[] poses, IEnumerable<(string, Action)> ways)
+        string Best(string what, (float pitch, float raised, float back, float length)[] poses, IEnumerable<(string, Action)> ways)
         {
             var all = new List<(float, string)>();
             foreach (var (name, put) in ways)
@@ -24,7 +24,7 @@ static partial class Anatomy
                 put(); Arms.Home = new Vector3(0.198f, shoulder, 0.016f); float r = 0, l = 0, slide = 0, right = 0; string say = "";
                 foreach (var p in poses)
                 {
-                    var (at, turn) = Arms.RodAt(p.pitch, p.raised, p.back, 0, p.low); a.Anew(); a.Rod(at, turn); r = MathF.Max(r, a.Both[1].Minds); right = MathF.Max(right, Vector3.Distance(a.Both[1].Shoulder, Arms.Home)); say += $"  {a.Read(1, "pro"):0}/{a.Read(1, "wflex"):0}/{a.Read(1, "wdev"):0}/{a.Read(1, "elbow"):0}";
+                    var (at, turn) = Arms.RodAt(p.pitch, p.raised, p.back, 0, p.length); a.Anew(); a.Rod(at, turn); r = MathF.Max(r, a.Both[1].Minds); right = MathF.Max(right, Vector3.Distance(a.Both[1].Shoulder, Arms.Home)); say += $"  {a.Read(1, "pro"):0}/{a.Read(1, "wflex"):0}/{a.Read(1, "wdev"):0}/{a.Read(1, "elbow"):0}";
                     void Left(int k) { l = MathF.Max(l, a.Both[0].Minds); slide = MathF.Max(slide, Vector3.Distance(a.Both[0].Shoulder, Arms.Home * new Vector3(-1, 1, 1))); if (k == 0) say += $" | {a.Read(0, "pro"):0}/{a.Read(0, "wflex"):0}/{a.Read(0, "wdev"):0}/{a.Read(0, "elbow"):0}"; }
                     if (p.back > 0.3f) { a.Draw(at, turn); Left(0); } else for (int k = 0; k < 360; k += 120) { a.Wind(Arms.KnobAt(at, turn, k), turn); Left(k); }
                 }
@@ -36,7 +36,7 @@ static partial class Anatomy
         foreach (float end in R(.24f, .29f, .345f)) foreach (float most in R(95, 108, 120))
         {
             IEnumerable<(string, Action)> Backs() { foreach (float lean in R(0, 15, 30)) foreach (float x in R(.06f, .12f, .18f, .24f)) foreach (float y in R(-.05f, -.10f, -.15f)) foreach (float z in R(.32f, .38f, .44f)) { var v = new Vector3(x, y, z); float le = lean; yield return ($"{v} lean {lean}", () => { Arms.End = end; Arms.Yaw = -12; Arms.Behind = v; Arms.Most = most; Arms.Lean = le; }); } }
-            Console.WriteLine($"-- end {end} most {most}\n" + Best("back", new[] { (0f, 0f, 1f, 38f), (20, 0, 1, 34), (0, 0, 0.35f, 38), (0, 0, 0.65f, 38) }, Backs()));
+            Console.WriteLine($"-- end {end} most {most}\n" + Best("back", new[] { (0f, 0f, 1f, 3f), (20, 0, 1, 4), (0, 0, 0.35f, 3), (0, 0, 0.65f, 2.1f) }, Backs()));
         }
         return 0;
     }
@@ -83,12 +83,29 @@ static partial class Anatomy
         }
     }
 
+    /// <summary>Tries places of the hand for a rod that is held low (0) or raised (1), over all lengths and ways to look.</summary>
+    public static int Where(float raised)
+    {
+        var m = Load(); var a = new Arms(m); var all = new List<(float, string)>(); bool high = raised > 0; Arms.Low = new Vector3(0.21f, -0.31f, 0.54f);
+        foreach (var elbow in new[] { new Vector3(0.45f, -0.9f, -0.35f), new Vector3(0.7f, -0.7f, -0.35f), new Vector3(0.9f, -0.45f, -0.35f) }) foreach (float x in new[] { .20f, .25f }) foreach (float y in high ? new[] { -.20f, -.24f, -.28f } : new[] { -.25f, -.28f, -.31f }) foreach (float z in high ? new[] { .46f, .54f } : new[] { .52f, .56f }) foreach (float cant in high ? new[] { Arms.Cant } : new[] { 12f, 25 })
+        {
+            if (high) Arms.High = new Vector3(x, y, z); else Arms.Low = new Vector3(x, y, z); Arms.Cant = cant; Arms.RightElbow = elbow; float right = 0, left = 0, dev = 0, flex = 0; string worst = "", wl = "";
+            foreach (float pitch in new[] { -75f, -30, 0, 35, 75 }) foreach (float length in new[] { 2.1f, 4.2f })
+            {
+                var (at, turn) = Arms.RodAt(pitch, raised, 0, 0, length, -22); a.Anew(); a.Rod(at, turn); if (a.Both[1].Minds > right) { right = a.Both[1].Minds; worst = $"{pitch} {length}"; } dev = MathF.Min(dev, a.Read(1, "wdev")); flex = MathF.Min(flex, a.Read(1, "wflex")); if (right > 9) break;
+                if (pitch != -30 && pitch != 75) for (int k = 0; k < 360; k += 90) { a.Wind(Arms.KnobAt(at, turn, k), turn); if (a.Both[0].Minds > left) { left = a.Both[0].Minds; wl = $"{pitch} {length} knob {k}"; } }
+            }
+            all.Add((right + left, $"{x:0.00} {y:0.00} {z:0.00} cant {cant} elbow {elbow.X}: right {right:0.0} ({worst}; dev {dev:0} flex {flex:0}) left {left:0.0} ({wl})"));
+        }
+        foreach (float y in all.Select(q => float.Parse(q.Item2.Split(' ')[1])).Distinct()) Console.WriteLine(string.Join("\n", all.Where(q => q.Item2.Split(' ')[1] == $"{y:0.00}").OrderBy(q => q.Item1).Take(5).Select(q => $"{q.Item1:0.0} {q.Item2}"))); return 0;
+    }
+
     public static int Look()
     {
         var m = Load(); var a = new Arms(m); string Say(int s) => $"pro {a.Read(s, "pro"),6:0} flex {a.Read(s, "wflex"),5:0} dev {a.Read(s, "wdev"),5:0} elbow {a.Read(s, "elbow"),5:0} elbow at {a.Both[s].At[m.B("ulna")] - Arms.Eyes:0.00} minds {a.Both[s].Minds:0.0} off {Vector3.Distance(a.Both[s].Shoulder, Arms.Home * new Vector3(s == 1 ? 1 : -1, 1, 1)) * 1000,4:0} mm";
-        foreach (var (pitch, raised, back, low) in new[] { (0f, 0f, 0f, 40f), (0, 0, 0, 38), (25, 0, 0, 38), (-30, 0, 0, 38), (0, 0, -0.5f, 38), (0, 0, -0.2f, 38), (0, 0, -0.8f, 38), (0, 1, 0, 38), (0, 0.5f, 0, 38), (30, 1, 0, 38), (0, 0, 0.35f, 40), (0, 0, 0.7f, 40), (0, 0, 1, 40) })
+        foreach (var (pitch, raised, back, length) in new[] { (0f, 0f, 0f, 2.1f), (0, 0, 0, 3.96f), (25, 0, 0, 2.1f), (45, 0, 0, 3.96f), (70, 0, 0, 2.1f), (-30, 0, 0, 2.1f), (-60, 0, 0, 2.1f), (0, 0, -0.5f, 3), (0, 0, -0.2f, 3), (0, 0, -0.8f, 3), (0, 1, 0, 2.1f), (0, 1, 0, 3.96f), (0, 0.5f, 0, 3), (30, 1, 0, 3), (-40, 1, 0, 3), (0, 0, 0.35f, 3), (0, 0, 0.7f, 3), (0, 0, 1, 3) })
         {
-            var (at, turn) = Arms.RodAt(pitch, raised, MathF.Max(0, back), MathF.Max(0, -back), low); a.Anew(); a.Rod(at, turn); Console.WriteLine($"pitch {pitch,4} raised {raised} back {back} | right {Say(1)}"); if (back > 0) { a.Draw(at, turn); Console.WriteLine($"        butt | left {Say(0)}"); }
+            var (at, turn) = Arms.RodAt(pitch, raised, MathF.Max(0, back), MathF.Max(0, -back), length); a.Anew(); a.Rod(at, turn); Console.WriteLine($"pitch {pitch,4} raised {raised} back {back} | right {Say(1)}"); if (back > 0) { a.Draw(at, turn); Console.WriteLine($"        butt | left {Say(0)}"); }
             else for (int k = 0; k < 360; k += 60) { a.Wind(Arms.KnobAt(at, turn, k), turn); Console.WriteLine($"        knob {k,3} | left {Say(0)}"); }
         }
         a.Anew(); foreach (var (name, s, at, way) in Strokes()) { a.Grasp(s, a.Oar(s, at, way), s == 1 ? Arms.RightRows : Arms.LeftRows); if (s == 1) Console.WriteLine($"{name} at {at:0.00} right {Say(1)}"); }

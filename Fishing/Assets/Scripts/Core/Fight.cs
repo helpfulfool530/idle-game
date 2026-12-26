@@ -41,6 +41,10 @@ namespace Fishing.Core
         public bool InPlants, Snagged, Airborne;
         /// <summary>Metres a second at which the brake is giving line.</summary>
         public float Slip;
+        /// <summary>It is not the brake that gives line now, but the hand on the spool, because the brake is set beyond what the tackle bears.</summary>
+        public bool Eased; bool easing;
+        /// <summary>The softest that a rod becomes: raised, and across the line.</summary>
+        const float Whole = 1.1f;
         public float Seconds;
         /// <summary>Metres of line that hang loose between the tip and the fish, and for how many seconds they have.</summary>
         public float Loose, Slack;
@@ -98,12 +102,12 @@ namespace Fishing.Core
         /// <param name="brake">The brake's setting, from 0 to 1.</param>
         public void Step(float dt, Vector3 tip, Vector3 axis, Vector3 angler, float wind, float brake)
         {
-            Seconds += dt; tick += dt; Slip = 0;
+            Seconds += dt; tick += dt; Slip = 0; Eased = false;
             float peak = 0; Part part = Part.None;
             while (tick >= Tick && Over == End.None)
             {
                 tick -= Tick;
-                Move(Tick, tip, axis, angler, wind, brake);
+                easing = false; Move(Tick, tip, axis, angler, wind, brake); Eased |= easing;
                 if (Load > peak) { peak = Load; part = Weakest; }
             }
             if (peak > 0) { Load = peak; Weakest = part; }
@@ -117,8 +121,8 @@ namespace Fishing.Core
             var toTip = tip - At; float far = Math.Max(0.05f, toTip.Length()); var along = toTip / far;
             float bed = Lake.Depth(At.X, At.Z), weed = Lake.Weed(At.X, At.Z); Snagged = false;
 
-            // Rod and line are two springs in a row. A rod that points at the fish does not bend, and so does not cushion.
-            float side = (float)Math.Sqrt(Math.Max(0, 1 - Math.Pow(Vector3.Dot(axis, -along), 2)));
+            // Rod and line are two springs in a row. A rod that points at the fish does not bend, and so does not cushion. Held low, some 25 degrees from the line, it gives with its upper half; raised, with all of it.
+            float side = Math.Min(Whole, (float)Math.Sqrt(Math.Max(0, 1 - Math.Pow(Vector3.Dot(axis, -along), 2))) / 0.42f);
             float line = reel.Line.Strength * G / (0.22f * Math.Max(1, LineOut));
             float bend = rod.Kind.Load * G / (rod.Kind.Give * rod.Kind.Length);
             float spring = 1 / (1 / line + side * side / bend);
@@ -127,8 +131,8 @@ namespace Fishing.Core
 
             // The brake holds until its setting is passed. A worn one sticks and lets go in jerks.
             float hold = reel.MaxBrake * brake * G * (1 + reel.Brake * 0.35f * (float)Math.Sin(Seconds * 31));
-            // Close to the angler, a hand on the spool gives line long before anything breaks: nobody hoists a fish out by the leader.
-            float beside = LineOut / rod.Kind.Length; if (Afloat ? LineOut < Math.Max(7, 2.2f * rod.Kind.Length) : beside < 3 && At.Y > -2.5f) hold = Math.Min(hold, (0.5f + 0.4f * M.Clamp01((beside - (Afloat ? 1.1f : 1.6f)) / (Afloat ? 1.1f : 1.4f))) * G * Math.Min(Math.Min(leader.Strength * 0.92f, hook.Strength), Math.Min(Math.Min(rod.Load, reel.Load), Math.Min(reel.LineLoad, grip))));
+            // Close to the angler the wheel decides as well. Only where it is set beyond what the tackle bears, a hand on the spool gives line just before something breaks: nobody hoists a fish out by the leader.
+            float beside = LineOut / rod.Kind.Length; if (Afloat ? LineOut < Math.Max(7, 2.2f * rod.Kind.Length) : beside < 3 && At.Y > -2.5f) { float bears = 0.9f * G * Math.Min(Math.Min(leader.Strength * 0.92f, hook.Strength), Math.Min(Math.Min(rod.Load, reel.Load), Math.Min(reel.LineLoad, grip))); if (hold > bears) { hold = bears; easing = Pull > hold; } }
             if (Pull > hold)
             {
                 float give = Math.Min((Pull - hold) / spring, 14 * dt);
@@ -144,7 +148,7 @@ namespace Fishing.Core
                 WearByTurning(reel, wind * dt);
             }
 
-            Loads(side);
+            Loads(Math.Min(1, side));
             Fray(dt, weed);
             if (Over != End.None) return;
 

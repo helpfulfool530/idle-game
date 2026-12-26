@@ -41,25 +41,23 @@ static partial class Program
         if (Vector2.Distance(shore, spot) > t.Reach) spot = shore + Vector2.Normalize(spot - shore) * t.Reach * 0.95f;
         var feet = new Vector3(shore.X, Math.Max(0.1f, Lake.Ground(shore.X, shore.Y)), shore.Y);
         var outward = Vector3.Normalize(new Vector3(spot.X - shore.X, 0, spot.Y - shore.Y));
-        const float dt = 1 / 60f; float strikeIn = -1, pause = 0, waited = 0, fight = 0; var rodAxis = Vector3.Normalize(outward + new Vector3(0, 0.55f, 0)); bool touched = false;
+        const float dt = 1 / 60f; float strikeIn = -1, pause = 0, waited = 0, fight = 0; var (rodTip, rodAxis) = Held(feet, new Vector3(spot.X, 0, spot.Y), t.Rod.Kind.Length, 0); bool touched = false;
         if (feed) for (int i = 0; i < 3; i++) t.ThrowFeed(spot);
         for (float s = 0; s < seconds; s += dt)
         {
             tally.Seconds += dt;
-            var h = new Hands { Feet = feet, Brake = brake, Axis = Vector3.Normalize(outward + new Vector3(0, 0.55f, 0)) };
+            var h = new Hands { Feet = feet, Brake = brake }; var held = Held(feet, new Vector3(spot.X, 0, spot.Y), t.Rod.Kind.Length, 0);
             if (t.Doing == Doing.Fighting)
             {
                 fight += dt; tally.FightSeconds += dt; var f = t.Fight;
-                var way = f.At - feet; way.Y = 0; way = Vector3.Normalize(way);
-                h.Axis = Vector3.Normalize(way + new Vector3(0, 1.1f, 0));
+                held = Held(feet, f.At, t.Rod.Kind.Length, 1);
                 h.Wind = f.Load > 0.85f ? 0 : f.Slip > 0.02f ? 0 : 0.8f;
                 h.Net = f.Nettable(feet) && r.Next() < dt * 2;
                 // A careful angler loosens the brake near the limit.
                 if (f.Load > 0.8f) h.Brake *= 0.8f;
             }
             // Arms take a moment to follow.
-            h.Axis = rodAxis = Vector3.Normalize(Vector3.Lerp(rodAxis, h.Axis, dt * (quick ? 14 : 3)));
-            h.Tip = feet + new Vector3(0, 1.4f, 0) + h.Axis * t.Rod.Kind.Length;
+            Follows(ref rodTip, ref rodAxis, held, dt * (quick ? 14 : 3)); h.Axis = rodAxis; h.Tip = rodTip;
             if (t.Doing == Doing.Ready)
             {
                 if ((pause -= dt) > 0) { t.World.Step(dt); t.Step(dt, h); continue; }
@@ -188,12 +186,13 @@ static partial class Program
     static int Main(string[] a)
     {
         OffAtFirst = (!Prices.On, !Locks.On); Prices.On = Locks.On = true;   // What the simulations are about. In the game itself nothing has a price or is locked for now.
-        if (a.Length > 0 && a[0] == "hands") return a.Length > 1 && a[1] == "seek" ? Anatomy.Seek() : a.Length > 1 && a[1] == "fish" ? Anatomy.Fishes(a.Length > 2 ? a[2] : null) : a.Length > 1 && a[1] == "oars" ? Anatomy.Oars() : a.Length > 1 && a[1] == "look" ? Anatomy.Look() : a.Length > 3 && a[1] == "one" ? One(a[2], a[3][0] == (char)35 ? Anatomy.Sizes(Species.Find(a[2]), a[3].Contains('/') ? int.Parse(a[3].Split('/')[1]) : 10).ElementAt(int.Parse(a[3].Substring(1).Split('/')[0])) : float.Parse(a[3])) : a.Length > 1 && a[1] == "seen" ? Sight() : a.Length > 1 && a[1] == "fins" ? Fins(a.Length > 2 ? int.Parse(a[2]) : 10) : Prove(a.Length > 1);
+        if (a.Length > 0 && a[0] == "hands") return a.Length > 1 && a[1] == "seek" ? Anatomy.Seek() : a.Length > 1 && a[1] == "fish" ? Anatomy.Fishes(a.Length > 2 ? a[2] : null) : a.Length > 1 && a[1] == "oars" ? Anatomy.Oars() : a.Length > 1 && a[1] == "where" ? Anatomy.Where(a.Length > 2 ? float.Parse(a[2]) : 0) : a.Length > 1 && a[1] == "look" ? Anatomy.Look() : a.Length > 3 && a[1] == "one" ? One(a[2], a[3][0] == (char)35 ? Anatomy.Sizes(Species.Find(a[2]), a[3].Contains('/') ? int.Parse(a[3].Split('/')[1]) : 10).ElementAt(int.Parse(a[3].Substring(1).Split('/')[0])) : float.Parse(a[3])) : a.Length > 1 && a[1] == "seen" ? Sight() : a.Length > 1 && a[1] == "fins" ? Fins(a.Length > 2 ? int.Parse(a[2]) : 10) : Prove(a.Length > 1);
         string mode = a.Length > 0 ? a[0] : "";
         if (mode == "map") { Map(); return 0; }
         if (mode == "kinds") { Kinds(); return 0; }
         if (mode == "free") { Free(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "party") { Friends(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
+        if (mode == "brakes") { Brakes(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "fights") { Table(); return 0; }
         if (mode == "scale") { Hoist(new Rand(9)); Scale(); Olds(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "lives") { Olds(); Lives(); Losses(); Taught(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
@@ -201,7 +200,7 @@ static partial class Program
         if (mode == "boat") { Afloat(a.Length > 1 ? a[1] : ""); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "animals") { Wild(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "ways") { Ways(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
-        if (mode == "lodge") { Lodge(a.Length > 1 ? a[1] : ""); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
+        if (mode == "lodge") { Lodge(a.Length > 1 ? a[1] : "", a.Length > 2 ? int.Parse(a[2]) : 1); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "rates") { Rates(a.Length > 1 ? int.Parse(a[1]) : 16, a.Length > 2 ? a[2] : null); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "career") { Careers(a.Length > 1 ? int.Parse(a[1]) : 120, a.Length > 2 ? int.Parse(a[2]) : 5, a.Length > 3 ? a[3] : null, a.Length > 4 ? int.Parse(a[4]) : 1); return bad; }
         if (mode == "shelves") { Shelves(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
@@ -283,9 +282,9 @@ static partial class Program
         foreach (var (kind, kg) in new[] { ("shiner", 0.01f), ("perch", 0.2f), ("bluegill", 0.3f), ("bullhead", 0.45f), ("bass", 0.9f), ("rainbow", 1.6f) })
             for (int i = 0; i < 60; i++)
             {
-                var save = Save.New(1); var rod = save.Rods[0]; var reel = save.Reels[0]; var feet = new Vector3(ByDock.X, Lake.DockHeight, ByDock.Y - 1); var at = new Vector3(ByDock.X, -0.3f, ByDock.Y + 1.5f); var axis = Vector3.Normalize(new Vector3(0, 3.2f, 1)); var tip = feet + new Vector3(0, 1.5f, 0) + axis * rod.Kind.Length;
+                var save = Save.New(1); var rod = save.Rods[0]; var reel = save.Reels[0]; var feet = new Vector3(ByDock.X, Lake.DockHeight, ByDock.Y - 1); var at = new Vector3(ByDock.X, -0.3f, ByDock.Y + 1.5f); var (tip, axis) = Held(feet, at, rod.Kind.Length, 1);
                 var f = new Fight(Species.Find(kind), kg, at, Vector3.Distance(tip, at), rod, reel, save.Rig.Leader, save.Rig.Hook, r) { Strength = 0.35f }; bool landed = false; n++;
-                while (!landed && f.Over == Fight.End.None && f.Seconds < 20) { f.Step(1 / 60f, tip, axis, feet, 1, 1); landed = f.LineOut < rod.Kind.Length * 1.1f && f.Liftable || f.Nettable(feet) && f.LineOut < f.Least(tip) + 0.35f; }
+                while (!landed && f.Over == Fight.End.None && f.Seconds < 20) { Follows(ref tip, ref axis, Held(feet, f.At, rod.Kind.Length, 1), 8 / 60f); f.Step(1 / 60f, tip, axis, feet, 1, 1); landed = f.LineOut < rod.Kind.Length * 1.1f && f.Liftable || f.Nettable(feet) && f.LineOut < f.Least(tip) + 0.35f; }
                 if (f.Over == Fight.End.Broke || f.Over == Fight.End.ToreOut) broke++; else if (!landed) stuck++;
             }
         Check(broke == 0 && stuck < n / 20, $"of {n} fish hoisted up at the dock with the brake closed, {broke} broke something and {stuck} did not come in");

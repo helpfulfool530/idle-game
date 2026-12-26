@@ -7,7 +7,7 @@ using Fishing.Core;
 /// <summary>The standing at the lodge, the orders that grow with it, and the days that bring something to eat.</summary>
 static partial class Program
 {
-    static void Lodge(string only = "")
+    static void Lodge(string only = "", int often = 1)
     {
         // Each kind of rise, with a bait that looks like it and one that does not, on the day itself and as if it were an ordinary one.
         var found = new Dictionary<string, List<(int Seed, int Day, Rise What)>>(); int none = 0, days = 0; for (int seed = 1; seed <= 30; seed++) { var sky = new Sky(seed); for (int d = 1; d < 25; d++) { days++; var x = Rise.Of(seed, d, sky); if (x == null) { none++; continue; } if (!found.TryGetValue(x.Name, out var l)) found[x.Name] = l = new List<(int, int, Rise)>(); l.Add((seed, d, x)); } }
@@ -16,8 +16,7 @@ static partial class Program
         // A single trophy is worth more than a morning of other fish. So the few best stretches count no more than the next one, or chance would decide.
         float Pay(List<Tally> l) { float most = l.OrderByDescending(t => t.Money).ElementAt(l.Count / 16).Money; return l.Sum(t => Math.Min(t.Money, most)) / (l.Sum(t => t.Seconds) / 3600); }
         // The angler stands where fish of a kind that eats it are within reach, as somebody does who sees the rings.
-        List<Tally> Fish(string rise, bool plain, Bait like, Bait bait, string hook, float up) => found[rise].Take(48).AsParallel().Select((q, i) =>
-        {
+        List<Tally> Fish(string rise, bool plain, Bait like, Bait bait, string hook, float up) => Enumerable.Range(0, rise[0] == 'W' ? Math.Max(3, often) /* the closest of them, which 48 days leave to chance */ : often).SelectMany(n => found[rise].Take(48)).Select((q, i) => (q, i)).AsParallel().Select(o => { var (q, i) = o;
             var world = new World(q.Seed, q.Day * 24 + q.What.From + 0.4); world.Shoals.Ordinary = plain; world.Shoals.Settle(world.Hours); var near = world.Shoals.All.Where(s => !s.Old && s.Fish.Count > 0 && q.What.Feeds(s.Kind) && s.Kind.Likes[(int)like] >= 0.5f).OrderBy(s => Vector2.Distance(s.At, Lake.ShorePoint((float)Math.Atan2(s.At.Y, s.At.X)))).Skip(i % 4).First(); float a = (float)Math.Atan2(near.At.Y, near.At.X); var spot = near.At; float bed = Lake.Depth(spot);
             if ((int)bait >= Shop.Naturals) { var reel = new OwnReel { Id = "reel_creek" }; reel.FillLine(Shop.Find(Shop.Lines, "line_18")); var lure = Shop.Lures.First(l => l.Kind == bait); return Spin(new Trip(world, i) { Rod = new OwnRod { Id = lure.Grams > 8 ? "rod_cutbank" : "rod_kestrel" }, Reel = reel, Rig = new Rig { LureId = lure.Id, LeaderId = "line_18" } }, Right, null, a - 0.3f, a + 0.3f, 480, new Rand((ulong)i)); }
             var t = Trip(q.Seed, 30, "rod_heron", "reel_creek", "line_18", "line_14", hook, "float_quill", bait, Math.Max(0.3f, up > 0 ? Math.Min(up, bed - 0.06f) : bed - 0.06f)); var own = new Trip(world, i) { Rod = t.Rod, Reel = t.Reel, Rig = t.Rig, Baited = true }; return Go(own, spot, 480, 0.45f, 0.5f, new Rand((ulong)i));

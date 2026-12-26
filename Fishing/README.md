@@ -17,8 +17,12 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
   at the tip of the rod, and a bell rings. The rod may stand on a rest while its angler walks about. Boilies are for carp.
 - **Some old fish** want a lure or a boilie, so that a new rod opens a new part of the lake.
 - **The friction brake** gives line when the pull passes its setting. Closed, the leader breaks; open, the fish takes
-  all the line or the slack lets it shake the hook out. Within a few metres of the angler a
-  hand on the spool gives line in time, so nothing breaks while a fish is lifted out or brought to the net.
+  all the line or the slack lets it shake the hook out. A notch of the wheel is a tenth of what the weakest part of the
+  tackle bears, from almost free to more than that part holds, at every distance and with any reel. A white mark on the load bar shows where
+  the brake gives line. Within three rod lengths of the angler a hand on the spool gives line just before something
+  would break, at nine tenths, so nothing breaks while a fish is lifted out or brought to the net.
+- **The rod** goes with the eyes: its tip stays a little above and to the right of the middle of the picture. Raised, it cushions
+  more, and its bend stays in view.
 - **Fish tire.** A fresh one runs until it is out of breath, then pauses, and every run is shorter than the one before. A
   firm brake wears it down, and a rod held to the side of its run turns its head. A spool holds only so much line: a fish
   too large for the brake can take all of it. The tackle page says how heavy a fish the tackle holds in steady hands; a

@@ -27,7 +27,7 @@ static partial class Program
     static Tally Spin(Trip t, Func<Lure, float, Feel> how, Shoal goal, float from, float to, float seconds, Rand r, bool only = false)
     {
         var tally = new Tally(); var hand = how(t.Rig.Lure, t.Reel.Speed * 2.1f);
-        const float dt = 1 / 60f; float pause = 0, clock = 0, jerk = 0, strikeIn = -1, up = 0; var feet = Vector3.Zero; var outward = Vector2.UnitX; int casts = 0; t.Baited = false;
+        const float dt = 1 / 60f; float pause = 0, clock = 0, jerk = 0, strikeIn = -1, up = 0; Vector3 feet = Vector3.Zero, top = default, along = Vector3.UnitY; var outward = Vector2.UnitX; int casts = 0; t.Baited = false;
         for (float s = 0; s < seconds; s += dt)
         {
             tally.Seconds += dt; if (t.Doing == Doing.Ready && (pause -= dt) <= 0)
@@ -35,14 +35,14 @@ static partial class Program
                 float a = from + (to - from) * ((casts / 5) % 9) / 8f; var shore = Lake.ShorePoint(a) * 1.012f; feet = new Vector3(shore.X, Math.Max(0.1f, Lake.Ground(shore.X, shore.Y)), shore.Y); float fan = (casts % 5 - 2) * 0.32f; var inward = -Vector2.Normalize(shore); outward = Vector2.Transform(inward, Matrix3x2.CreateRotation(fan)); if (goal != null) outward = Vector2.Normalize(goal.Home - shore + new Vector2(r.Range(-3, 3), r.Range(-3, 3)));
                 casts++; tally.Casts++; t.Cast(feet + new Vector3(outward.X, 3, outward.Y), outward, goal != null ? Math.Min(1, (Vector2.Distance(goal.Home, shore) + 5) / t.Reach) : r.Range(0.75f, 1)); clock = -hand.Sink; jerk = 0;
             }
-            var h = new Hands { Feet = feet, Brake = 0.45f, Axis = Vector3.Normalize(new Vector3(outward.X, 0.35f + up, outward.Y)) };
+            var h = new Hands { Feet = feet, Brake = 0.45f, Axis = Vector3.Normalize(new Vector3(outward.X, 0.35f + up, outward.Y)) }; (Vector3, Vector3) held = default;
             if (t.Doing == Doing.Waiting)
             {
                 clock += dt; float round = hand.Stops + hand.Pause, at = clock < 0 ? 0 : clock % round; h.Wind = clock < 0 || at > hand.Stops ? 0 : hand.Wind; jerk = clock > 0 && at > hand.Stops && at < hand.Stops + 0.3f ? hand.Jerk : 0; if (strikeIn > 0 && (strikeIn -= dt) <= 0) { h.Strike = true; tally.Strikes++; }
             }
             up += (jerk * 1.4f - up) * Math.Min(1, dt * 9);
-            if (t.Doing == Doing.Fighting) { tally.FightSeconds += dt; var f = t.Fight; var way = f.At - feet; way.Y = 0; way = Vector3.Normalize(way); h.Axis = Vector3.Normalize(way + new Vector3(0, 0.9f, 0)); h.Wind = f.Load > 0.85f || f.Slip > 0.02f ? 0 : 0.9f; h.Net = f.Nettable(feet) && r.Next() < dt * 2; if (f.Load > 0.8f) h.Brake *= 0.8f; }
-            h.Tip = feet + new Vector3(0, 1.4f, 0) + h.Axis * t.Rod.Kind.Length; t.World.Step(dt); t.Step(dt, h);
+            if (t.Doing == Doing.Fighting) { tally.FightSeconds += dt; var f = t.Fight; held = Held(feet, f.At, t.Rod.Kind.Length, 1); h.Wind = f.Load > 0.85f || f.Slip > 0.02f ? 0 : 0.9f; h.Net = f.Nettable(feet) && r.Next() < dt * 2; if (f.Load > 0.8f) h.Brake *= 0.8f; }
+            if (t.Doing == Doing.Fighting) { Follows(ref top, ref along, held, dt * 8); h.Tip = top; h.Axis = along; } else { along = h.Axis; h.Tip = top = feet + new Vector3(0, 1.4f, 0) + h.Axis * t.Rod.Kind.Length; } t.World.Step(dt); t.Step(dt, h);
             while (t.News.Count > 0)
             {
                 var n = t.News.Dequeue(); if (n.What == What.Taken) { tally.Bites++; strikeIn = r.Range(0.35f, 0.8f); } if (n.What == What.Turned) tally.Turned++; if (n.What == What.Weed) tally.Weed++; if (n.What == What.Hooked) { tally.Hooked++; if (only && goal != null && t.From == goal) { tally.Seconds = -s; return tally; } } if (n.What == What.Broke) { tally.Broke++; pause = 25; } if (n.What == What.Lost) { tally.Threw++; pause = 6; }

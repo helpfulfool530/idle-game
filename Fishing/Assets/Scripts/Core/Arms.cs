@@ -190,19 +190,37 @@ namespace Fishing.Core
 
         // ---- what an angler does with them ----
 
+        static float Mix(float a, float b, float t) => a + (b - a) * Math.Clamp(t, 0, 1); static float Ease(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+
+        /// <summary>How far the shoulders turn down (or up) with the head, in degrees. With a rod they follow it nearly, so that the hands hold it alike wherever one looks; with a fish on the hands, by half.</summary>
+        public static float Trunk(float pitch, float rod = 1) => Math.Clamp(pitch, -60, 65) * (0.55f + 0.30f * rod);
+        /// <summary>Where in the picture the tip of the rod stands, in degrees above its middle: held low, and raised.</summary>
+        public const float TipLow = 13, TipHigh = 25;
+        /// <summary>
+        /// Degrees that a rod of some length points above the horizon while its angler looks down by "pitch". Its tip stays a little above the middle of the picture, wherever one
+        /// looks, and near the upper edge when it is raised. A long rod is held flatter for that than a short one, because the hand is below the eyes.
+        /// </summary>
+        public static float Up(float pitch, float raised, float length)
+        {
+            raised = Math.Clamp(raised, 0, 1); var hand = Vector3.Transform(Low + (High - Low) * raised, Quaternion.CreateFromAxisAngle(Vector3.UnitX, Rad(Trunk(pitch) - pitch))); float tip = Mix(TipLow, TipHigh, Ease(raised)) + 0.05f * pitch, t = MathF.Tan(Rad(tip));
+            return MathF.Min(88, tip + MathF.Asin(Math.Clamp((t * hand.Z - hand.Y) * MathF.Cos(Rad(tip)) / length, -0.9f, 0.9f)) / Rad(1) - pitch);
+        }
+
+        /// <summary>Who raises a rod leans back with it. Along one's own gaze that is hardly seen, but it draws the line in: metres, for the water.</summary>
+        public static Vector3 Leant(Vector3 tip, Vector3 axis, float raised) { axis.Y = 0; float flat = axis.Length(); return flat < 0.05f ? tip : tip - axis / flat * (0.6f * Ease(raised)); }
+
         /// <summary>
         /// Where the rod's handle is before the angler, in the angler's space, and how it is turned: z along the rod, y away from the reel. The pitch of the head, how far the rod is
-        /// raised, drawn back for a cast and swung forward in it (each 0 to 1), and how steeply it is held when it is low.
+        /// raised, drawn back for a cast and swung forward in it (each 0 to 1), its length, and how steeply it has to point at least, so that its tip stays out of the water. "More" are the degrees that a bent rod is lifted beyond that.
         /// </summary>
-        public static (Vector3 at, Quaternion turn) RodAt(float pitch, float raised, float back, float forward, float low)
+        public static (Vector3 at, Quaternion turn) RodAt(float pitch, float raised, float back, float forward, float length, float least = -90, float more = 0)
         {
-            float Mix(float a, float b, float t) => a + (b - a) * Math.Clamp(t, 0, 1); float Ease(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
-            float angle = Mix(low, 74, Ease(raised)); angle = Mix(angle, Most, Ease(back)); float throws = MathF.Sin(Math.Clamp(forward, 0, 1) * MathF.PI); angle = Mix(angle, 30, throws); var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitX, Rad(-0.2f * Math.Clamp(pitch, 0, 55))) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, Rad(Yaw)) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Rad(-Lean * back)) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, Rad(-angle));
+            float angle = MathF.Min(88, MathF.Max(least, Up(pitch, raised, length)) + more) + Trunk(pitch); angle = Mix(angle, Most, Ease(back)); float throws = MathF.Sin(Math.Clamp(forward, 0, 1) * MathF.PI); angle = Mix(angle, 22, throws); var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, Rad(Mix(Yaw, -12, Ease(back)))) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Rad(-Lean * back)) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, Rad(-angle)) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Rad(-Mix(Cant, 0, back)));
             return (Eyes + Low + (High - Low) * raised + (Behind - Low) * back + (Thrown - Low) * throws, turn);
         }
         /// <summary>Where the rod's seat is from the eyes: low, raised in a fight, and drawn back for a cast.</summary>
-        public static float Yaw = -12, Most = 100, Lean = 30;
-        public static Vector3 Low = new Vector3(0.19f, -0.23f, 0.50f), High = new Vector3(0.16f, -0.19f, 0.43f), Behind = new Vector3(0.13f, -0.08f, 0.36f), Thrown = new Vector3(0.18f, -0.19f, 0.58f);
+        public static float Yaw = 0, Most = 100, Lean = 30, Cant = 22;
+        public static Vector3 Low = new Vector3(0.23f, -0.29f, 0.56f), High = new Vector3(0.22f, -0.25f, 0.54f), Behind = new Vector3(0.13f, -0.08f, 0.36f), Thrown = new Vector3(0.23f, -0.27f, 0.61f);
         /// <summary>Where the eyes are in the angler's space.</summary>
         public static readonly Vector3 Eyes = new Vector3(0, 1.66f, 0.02f);
 
@@ -227,7 +245,7 @@ namespace Fishing.Core
         }
 
         /// <summary>The side to which each elbow points while its hand holds something.</summary>
-        public static readonly Vector3 RightElbow = new Vector3(0.45f, -0.9f, -0.35f), LeftElbow = new Vector3(-0.55f, -0.9f, -0.25f);
+        public static Vector3 RightElbow = new Vector3(0.7f, -0.7f, -0.35f); public static readonly Vector3 LeftElbow = new Vector3(-0.55f, -0.9f, -0.25f);
         /// <summary>The right hand around the seat of the rod, with the reel's foot between middle and ring finger.</summary>
         public void Rod(Vector3 at, Quaternion turn) => Grasp(1, Seat(at, turn), RightElbow);
         /// <summary>The left hand on the knob of the reel.</summary>

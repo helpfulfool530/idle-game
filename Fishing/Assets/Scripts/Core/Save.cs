@@ -25,6 +25,21 @@ namespace Fishing.Core
         public int OrderDay = -1;
         public List<Best> Journal = new List<Best>();
         public float Brake = 0.45f;
+        /// <summary>
+        /// The wheel: at which share of what the weakest part of the tackle bears the brake gives line, in tenths, from almost free to more than that part holds. So a notch
+        /// is felt with any reel and any leader. A save from before has none: then it is worked out from "Brake", the share of the reel's own force that was set there.
+        /// </summary>
+        public float Drag; public const float Notch = 0.1f;
+        /// <summary>Kilograms that the weakest part of the tackle in use bears, and which part that is.</summary>
+        public float Bears => Shop.Bears(Rods[Rod], Reels[Reel], Rig.Leader, Rig.Barb(Rods[Rod].Kind.Way)); public Part Weakest => Shop.Weakest(Rods[Rod], Reels[Reel], Rig.Leader, Rig.Barb(Rods[Rod].Kind.Way));
+        /// <summary>The highest notch: a small reel cannot hold as much as a strong leader.</summary>
+        float Shut => Math.Clamp((float)Math.Ceiling(Reels[Reel].MaxBrake / Bears * 10 - 0.01f) / 10, 2 * Notch, 1.3f);
+        /// <summary>The share that is set.</summary>
+        public float Tight { get { if (Drag <= 0) Drag = Math.Max(Notch, (float)Math.Round(Brake * Reels[Reel].MaxBrake / Bears * 10) / 10); return Math.Clamp(Drag, Notch, Shut); } }
+        /// <summary>Kilograms at which the brake gives line.</summary>
+        public float Slips => Math.Min(Reels[Reel].MaxBrake, Tight * Bears);
+        /// <summary>Turns the wheel by some notches.</summary>
+        public void Turn(int notches) { Drag = Math.Clamp((float)Math.Round(Tight * 10 + notches) / 10, Notch, Shut); Brake = Slips / Reels[Reel].MaxBrake; }
         /// <summary>The old fish that were caught, see <see cref="Shoals.Elders"/>, and how older versions of the game wrote that down.</summary>
         public List<Elder> Elders = new List<Elder>(); public List<int> Gone = new List<int>();
         /// <summary>What this angler knows of old fish, and the fish that were marked and let go.</summary>
@@ -58,7 +73,7 @@ namespace Fishing.Core
 
         public static Save New(int seed)
         {
-            var s = new Save { Seed = seed };
+            var s = new Save { Seed = seed, Drag = 0.6f };
             s.Rods.Add(new OwnRod { Id = "rod_alder", Blank = 0.08f, Guides = 0.15f });
             var reel = new OwnReel { Id = "reel_pebble", Gears = 0.1f, Bearings = 0.15f, Brake = 0.12f, Grease = 0.2f };
             reel.FillLine(Shop.Find(Shop.Lines, "line_16")); s.Reels.Add(reel);

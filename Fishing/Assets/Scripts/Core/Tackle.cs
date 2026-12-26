@@ -188,6 +188,11 @@ namespace Fishing.Core
             return kg;
         }
 
+        /// <summary>Kilograms that the weakest part of a tackle bears, a tied knot included. The brake is set as a share of it.</summary>
+        public static float Bears(OwnRod rod, OwnReel reel, Mono leader, Hook hook) => Math.Min(Math.Min(leader.Strength * 0.92f, hook.Strength), Math.Min(rod.Load, Math.Min(reel.Load, reel.LineLoad)));
+
+        public static Part Weakest(OwnRod rod, OwnReel reel, Mono leader, Hook hook) { float b = Bears(rod, reel, leader, hook) * 1.0001f; return leader.Strength * 0.92f <= b ? Part.Leader : hook.Strength <= b ? Part.Hook : reel.LineLoad <= b ? Part.Line : rod.Load <= b ? Part.Rod : Part.Reel; }
+
         public static T Find<T>(T[] list, string id) where T : Ware => Array.Find(list, w => w.Id == id) ?? list[0];
     }
 
