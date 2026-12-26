@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Fishing.Core
 {
     [Serializable] public sealed class Stock { public string Id; public int Count; }
-    [Serializable] public sealed class Order { public string Kind; public float AtLeast, Pays; public int Count, Done; public bool Large; }
+    [Serializable] public sealed class Order { public string Kind; public float AtLeast, Pays; public int Count, Done; public bool Large; /* the water at whose shop it is asked for */ public int At; }
     [Serializable] public sealed class Best { public string Kind; public int Caught; public float Heaviest; }
 
     /// <summary>Everything that lasts between trips: money, tackle, the keepnet, the journal and the orders.</summary>
@@ -194,26 +194,32 @@ namespace Fishing.Core
             if (!Array.Exists(Shop.Hooks, h => Has(h.Id) > 0)) Add("hook_12", 2); if (!Array.Exists(Shop.Lines, l => l.Strength < 2 && Has(l.Id) > 0)) Add("line_12", 2); if (!Array.Exists(Shop.Floats, f => Has(f.Id) > 0)) Add("float_quill", 1); return true;
         }
 
-        /// <summary>The lodge kitchen asks for three things each day, and pays more than the market. Of somebody who has the pass it wants something from the tarn, too.</summary>
+        /// <summary>What the shop of the water one is at asks for today.</summary>
+        public List<Order> Asked => Orders.FindAll(o => o.At == Water);
+
+        /// <summary>Each shop asks for three things a day, and pays more than the market: the hut for the kitchen of the lodge, the packer for the camps on the trail. They want fish of their own water, and of somebody who has the pass one fish of the other.</summary>
         public void DayBegins(int day)
         {
-            if (day == OrderDay) return;
-            Handful(); OrderDay = day; Orders.Clear(); var r = new Rand((ulong)(Seed * 1000 + day));
-            int rank = Standing.Of(this); while (Orders.Count < 3)
+            if (day != OrderDay) { Handful(); OrderDay = day; Orders.Clear(); } for (int at = 0; at < (Pass ? 2 : 1); at++) if (!Orders.Exists(o => o.At == at)) Ask(day, at);
+        }
+
+        void Ask(int day, int at)
+        {
+            var r = new Rand((ulong)(Seed * 1000 + day + at * 7001)); int rank = Standing.Of(this), n = 0; while (n < 3)
             {
-                int from = Pass && Orders.Count == 2 ? 1 : 0; var kinds = Array.FindAll(Species.All, q => q.Water == from); var k = kinds[r.Pick(kinds.Length)];
-                if (k.Id == "shiner" || Orders.Exists(o => o.Kind == k.Id)) continue;
-                // Whom the kitchen knows, it trusts with something large.
-                if (Open(Standing.Known) && Orders.Count == 0) { if (k.Trophy < 0.5f) continue; float big = (float)Math.Round((k.Usual + k.Trophy) / 2 * r.Range(0.95f, 1.35f), 2); Orders.Add(new Order { Kind = k.Id, AtLeast = big, Count = 1, Large = true, Pays = (float)Math.Round((14 + k.Price * big * 3.4f) * (1 + 0.1f * rank)) }); continue; }
-                float at = (float)Math.Round(k.Usual * r.Range(0.6f, 1.5f), 2); int n = k.Usual < 0.25f ? 2 + r.Pick(3) : 1 + r.Pick(2);
-                Orders.Add(new Order { Kind = k.Id, AtLeast = at, Count = n, Pays = (float)Math.Round((4 + k.Price * at * 2.4f) * (1 + 0.12f * rank)) });
+                int from = Pass && n == 2 ? 1 - at : at; var kinds = Array.FindAll(Species.All, q => q.Water == from); var k = kinds[r.Pick(kinds.Length)];
+                if (k.Id == "shiner" || Orders.Exists(o => o.At == at && o.Kind == k.Id)) continue;
+                // Whom a shop knows, it trusts with something large, and a master with two such things.
+                if (n == 0 && Open(Standing.ForLarge) || n == 1 && rank >= Standing.ForSecond) { if (k.Trophy < 0.5f) continue; float big = (float)Math.Round((k.Usual + k.Trophy) / 2 * r.Range(0.95f, 1.35f), 2); Orders.Add(new Order { At = at, Kind = k.Id, AtLeast = big, Count = 1, Large = true, Pays = (float)Math.Round((6 + k.Price * big * 9) * (1 + 0.35f * rank)) }); n++; continue; }
+                float least = (float)Math.Round(k.Usual * r.Range(0.6f, 1.5f), 2); int count = k.Usual < 0.25f ? 2 + r.Pick(3) : 1 + r.Pick(2);
+                Orders.Add(new Order { At = at, Kind = k.Id, AtLeast = least, Count = count, Pays = (float)Math.Round((1 + k.Price * least * 2.6f) * (1 + 0.4f * rank)) }); n++;
             }
         }
 
         /// <summary>Sells one fish, to an open order if it fits one, else to the market. Returns what it brought: nothing while nothing has a price.</summary>
         public float Sell(Catch c)
         {
-            var o = Orders.Find(x => x.Kind == c.Kind && x.Done < x.Count && c.Weight >= x.AtLeast);
+            var o = Orders.Find(x => x.At == Water && x.Kind == c.Kind && x.Done < x.Count && c.Weight >= x.AtLeast);
             float price = Prices.On ? c.Price : 0;
             if (o != null) { o.Done++; Delivered++; if (Prices.On) price = Math.Max(price, o.Pays); }
             Net.Remove(c); Money += price; return price;
