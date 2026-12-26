@@ -11,7 +11,7 @@ static partial class Program
     /// <summary>An hour of the first days at which the wind is as asked for.</summary>
     static double When(int seed, Func<float, bool> wind) { var sky = new Sky(seed); for (double h = 6; h < 2000; h += 0.5) if (wind(sky.At(h).Wind) && wind(sky.At(h + 0.3).Wind)) return h; throw new Exception("no such wind"); }
 
-    static Boat Out(World w, Vector2 at, float head = 0) { var b = new Boat(w) { At = at, Head = head, Lies = Berth.Afloat }; return b; }
+    static Boat Out(World w, Vector2 at, float head = 0) { var b = new Boat(w, 0, Lake.High) { At = at, Head = head, Lies = Berth.Afloat }; return b; }
 
     /// <summary>Is the boat somewhere where no boat can be? Says what it touches.</summary>
     static string Stuck(Boat b)

@@ -248,7 +248,7 @@ namespace Fishing.Core
         /// <summary>Moves this angler's tackle on. The world is stepped separately, once for everybody.</summary>
         public void Step(float dt, in Hands h)
         {
-            low = M.Smooth(0.7f, 1, -h.Feet.Y); switch (Doing)
+            low = Afloat && Boat.Tube ? 1.6f : M.Smooth(0.7f, 1, -h.Feet.Y); switch (Doing)
             {
                 case Doing.Casting: Fly(dt, h); break;
                 case Doing.Waiting: if (Way == Way.Spin) Swim(dt, h); else Wait(dt, h); break;
@@ -354,10 +354,10 @@ namespace Fishing.Core
             for (int more = 0; more < 3; more++) { int o = r.Pick(s.Fish.Count); if (s.Fish[o] > s.Fish[i]) i = o; } return i;
         }
 
-        /// <summary>Somebody on the bank stands against the sky. One who stands in the water up to the chest is noticed late: 0 on land and in boots, 1 there.</summary>
+        /// <summary>Somebody on the bank stands against the sky. One who stands in the water up to the chest is noticed late: 0 on land and in boots, 1 there, and more in the float tube.</summary>
         float low;
         /// <summary>A boat overhead makes fish careful, most of all in shallow water. Low in the water one is hardly seen, and the shyest kinds make most of that.</summary>
-        float Shy(Shoal s) => Boat == null || Boat.Lies == Berth.Moored ? 1 + low * (0.6f + 1.4f * s.Kind.Wary) : Boat.Quiet(s.Kind, new Vector2(Hook.X, Hook.Z), Lake.Depth(Hook.X, Hook.Z));
+        float Shy(Shoal s) => Boat == null || Boat.Lies == Berth.Moored || Boat.Tube ? 1 + low * (0.6f + 1.4f * s.Kind.Wary) : Boat.Quiet(s.Kind, new Vector2(Hook.X, Hook.Z), Lake.Depth(Hook.X, Hook.Z));
 
         void Invite(float dt, in Weather w, float bed)
         {

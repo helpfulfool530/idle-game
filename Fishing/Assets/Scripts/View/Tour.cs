@@ -115,7 +115,7 @@ namespace Fishing.View
         {
             var b = g.Boat; if (b == null) { Debug.Log("TOUR there is no boat here"); return; } switch (s[1])
             {
-                case "in": { g.Save.BoatDay = Core.Sky.Day(g.World.Hours); var d = Lake.DockStart + Lake.DockDir * (System.Numerics.Vector2.Dot(b.At - Lake.DockStart, Lake.DockDir)); if (b.Lies == Berth.Moored) g.Walker.Put(d.X, d.Y, b.Head * Mathf.Rad2Deg); Keys.Use = true; break; }
+                case "in": { g.Save.BoatDay = Core.Sky.Day(g.World.Hours); var d = Lake.DockStart + Lake.DockDir * (System.Numerics.Vector2.Dot(b.At - Lake.DockStart, Lake.DockDir)); if (b.Tube) { var by = b.At - b.Bow * 0.9f; g.Walker.Put(by.X, by.Y, b.Head * Mathf.Rad2Deg); } else if (b.Lies == Berth.Moored) g.Walker.Put(d.X, d.Y, b.Head * Mathf.Rad2Deg); Keys.Use = true; break; }
                 case "out": Keys.Use = true; break; case "home": g.Home(); break;
                 case "at": b.At = new System.Numerics.Vector2(F(s, 2), F(s, 3)); b.Head = F(s, 4) * Mathf.Deg2Rad; b.Speed = default; break;
                 case "look": g.Walker.Yaw = b.Head * Mathf.Rad2Deg + F(s, 2); g.Walker.Pitch = F(s, 3, 8); break;

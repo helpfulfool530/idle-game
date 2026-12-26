@@ -10,7 +10,7 @@ namespace Fishing.View
     /// A rowing boat as one sees it: lapped planks over bent ribs, thwarts, oars, two rod holders, the anchor on its rope and the echo sounder. All of it is made here, from the
     /// lines of <see cref="Core.Boat"/>, so that the picture, the hole in the water and the simulation are one hull. The root stands in the middle of the boat, at the height of the water.
     /// </summary>
-    public sealed class BoatView
+    public sealed partial class BoatView
     {
         public readonly Boat Of; public readonly Transform Root; readonly Transform[] oars = new Transform[2], holders = new Transform[2]; readonly Transform anchor, coil, sounder; readonly GameObject roped; readonly Mesh rope = new Mesh { name = "rope" }; readonly Shape strands = new Shape(); readonly float[] dipped = new float[2], swirl = new float[2], drip = new float[2]; readonly Material paint; readonly int slot;
         float laid = 1; Person body; float legs;
@@ -152,7 +152,7 @@ namespace Fishing.View
 
         public BoatView(Boat boat, int wake)
         {
-            if (outside == null) Build(); Of = boat; slot = wake; Root = new GameObject("boat").transform; paint = Art.Boards(0.50f); Paint(); Landscape.Still("hull", outside, paint, Root); Landscape.Still("boards", inside, wood, Root); Landscape.Still("iron", iron, metal, Root);
+            Of = boat; slot = wake; if (boat.Tube) { Root = Ring(); return; } if (outside == null) Build(); Root = new GameObject("boat").transform; paint = Art.Boards(0.50f); Paint(); Landscape.Still("hull", outside, paint, Root); Landscape.Still("boards", inside, wood, Root); Landscape.Still("iron", iron, metal, Root);
             for (int i = 0; i < 2; i++) { oars[i] = Landscape.Still("oar", oar, wood, Root).transform; holders[i] = Landscape.Still("holder", holder, plastic, Root).transform; }
             anchor = Landscape.Still("anchor", claw, metal, Root).transform; coil = Landscape.Still("coil", wound, line, Root).transform; coil.localPosition = V(-0.17f, 0.196f, 1.14f); sounder = Landscape.Still("sounder", box, plastic, Root).transform; sounder.localPosition = V(-0.475f, 0.535f, 0.90f); sounder.localRotation = Quaternion.LookRotation(sounder.localPosition - V(0, 0.95f, -0.14f)); rope.MarkDynamic(); roped = Landscape.Still("rope", rope, line, null, false); sounder.gameObject.SetActive(false);
         }
@@ -186,7 +186,7 @@ namespace Fishing.View
         /// <summary>Puts everything where the simulation has it, and lets the water know. "Spray" throws drops: where, how many, how fast.</summary>
         public void Show(float dt, bool atOars, WaterView water, Sound sound, Camera eye, Action<Vector3, int, float> spray)
         {
-            Paint(); Root.SetPositionAndRotation(V(Of.At.X, Of.Heave, Of.At.Y), Turn(Of)); laid = Mathf.MoveTowards(laid, atOars ? 0 : 1, dt / 0.6f); Row(0); Row(1); bool near = Vector3.Distance(eye.transform.position, Root.position) < 70; water.Hull(Of);
+            if (Of.Tube) { Float(dt, water, sound); return; } Paint(); Root.SetPositionAndRotation(V(Of.At.X, Of.Heave, Of.At.Y), Turn(Of)); laid = Mathf.MoveTowards(laid, atOars ? 0 : 1, dt / 0.6f); Row(0); Row(1); bool near = Vector3.Distance(eye.transform.position, Root.position) < 70; water.Hull(Of);
             for (int i = 0; i < 2; i++) { int side = i * 2 - 1; var turn = Holds == i ? Held : Quaternion.Euler(-48, side * 163, 0); holders[i].localPosition = Holder(side); holders[i].localRotation = turn; }
             float speed = Of.Speed.Length(); if (dt > 0 && Of.Lies != Berth.Afloat) speed = 0; var bow = U(Of.Out(new N3(0, 0, 1.50f))); bow.y = 0; water.Wake(bow, Of.Lies == Berth.Afloat ? Mathf.Clamp01(speed / 1.25f) * 2.3f : 0, slot);
             if (near && laid < 0.5f) Strokes(dt, water, sound, spray); Ropes(near, eye);
@@ -247,12 +247,12 @@ namespace Fishing.View
         /// <summary>The angler's own body, seen when one looks down: the legs and the belly. The arms are those of <see cref="RodView"/>.</summary>
         public void Sit(bool on, float yaw, float lean, float dt, Vector3 eye)
         {
-            if (!on) { if (body != null) body.Seen = false; return; } if (body == null) { body = new Person("tom", Root); body.Headless(); body.Layer(WaterView.HandLayer); } body.Seen = true; float rel = Mathf.DeltaAngle(Of.Head * Mathf.Rad2Deg, yaw); var (hips, back, feet, reach) = Seated(ref legs, rel, dt);
-            body.Root.localPosition = U(Boat.Seat) - V(0, 0, 0.02f); body.Root.localRotation = Quaternion.Euler(0, hips, 0); body.Bones.Sit(lean, back, 0, 0, 0.268f, reach, feet); body.Show();
+            if (!on) { if (body != null) body.Seen = false; return; } if (body == null) { body = new Person("tom", Root); body.Headless(); body.Layer(WaterView.HandLayer); } body.Seen = true; float rel = Mathf.DeltaAngle(Of.Head * Mathf.Rad2Deg, yaw); var (hips, back, feet, reach) = Seated(ref legs, rel, dt); if (Of.Tube) { hips = Mathf.Clamp(rel, -50, 50); back = Mathf.Clamp(rel - hips, -62, 62); feet = 0; }
+            body.Root.localPosition = U(Of.Sits) - V(0, 0, 0.02f); body.Root.localRotation = Quaternion.Euler(0, hips, 0); body.Bones.Sit(lean, back, 0, 0, Of.Tube ? 0.52f : 0.268f, Of.Tube ? 0.24f : reach, feet); body.Show();
         }
 
         /// <summary>The picture on the echo sounder, or nothing where there is none.</summary>
-        public void Sounds(Texture picture) { bool on = picture != null; if (sounder.gameObject.activeSelf != on) sounder.gameObject.SetActive(on); if (!on || screen != null) return; var m = Art.Thing((Texture2D)picture, null, 0.25f); m.SetFloat("_Vary", 0); m.SetColor("_Glow", new Color(0.9f, 0.9f, 0.9f)); screen = Landscape.Still("glass", glass, m, sounder, false); }
+        public void Sounds(Texture picture) { if (Of.Tube) return; bool on = picture != null; if (sounder.gameObject.activeSelf != on) sounder.gameObject.SetActive(on); if (!on || screen != null) return; var m = Art.Thing((Texture2D)picture, null, 0.25f); m.SetFloat("_Vary", 0); m.SetColor("_Glow", new Color(0.9f, 0.9f, 0.9f)); screen = Landscape.Still("glass", glass, m, sounder, false); }
         GameObject screen;
     }
 }

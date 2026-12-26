@@ -37,9 +37,9 @@ namespace Fishing.View
 
         void Seated(in Keys k, float dt)
         {
-            // Who rows turns with the boat. Who fishes keeps looking at the float while the boat swings.
-            float now = Boat.Head * Mathf.Rad2Deg; Yaw += Mathf.DeltaAngle(turned, now) * Oars; turned = now; Step = 0; speed = Vector3.zero; stride = 0; breath += dt; float swing = (Boat.Swing[0] + Boat.Swing[1]) / 2; Lean = Mathf.Lerp(Lean, Mathf.Lerp(3, 5 - 20 * swing, Oars), 1 - Mathf.Exp(-dt * 9));
-            float a = Lean * Mathf.Deg2Rad; var seat = Boat.Seat; Feet = RodView.U(Boat.Out(seat)); height = Feet.y; var eyes = RodView.U(Boat.Out(seat + new System.Numerics.Vector3(0, 0.80f * Mathf.Cos(a), 0.80f * Mathf.Sin(a) - 0.01f))) + Vector3.up * (0.003f * Mathf.Sin(breath * 1.3f));
+            // Who rows turns with the boat. Who fishes keeps looking at the float while the boat swings. A float tube turns its angler with it.
+            float now = Boat.Head * Mathf.Rad2Deg; Yaw += Mathf.DeltaAngle(turned, now) * (Boat.Tube ? 1 : Oars); turned = now; Step = 0; speed = Vector3.zero; stride = 0; breath += dt; float swing = (Boat.Swing[0] + Boat.Swing[1]) / 2; Lean = Mathf.Lerp(Lean, Mathf.Lerp(3, 5 - 20 * swing, Oars), 1 - Mathf.Exp(-dt * 9));
+            float a = Lean * Mathf.Deg2Rad; var seat = Boat.Sits; Feet = RodView.U(Boat.Out(seat)); height = Feet.y; var eyes = RodView.U(Boat.Out(seat + new System.Numerics.Vector3(0, 0.80f * Mathf.Cos(a), 0.80f * Mathf.Sin(a) - 0.01f))) + Vector3.up * (0.003f * Mathf.Sin(breath * 1.3f));
             // The neck takes up a part of the rocking.
             fov = Mathf.Lerp(fov, k.Zoom ? Narrow : Wide, 1 - Mathf.Exp(-dt * 10)); Eye.fieldOfView = fov; var rocks = Quaternion.Slerp(Quaternion.identity, BoatView.Turn(Boat) * Quaternion.Euler(0, -now, 0), 0.45f); Eye.transform.SetPositionAndRotation(Settled(eyes, dt), rocks * Quaternion.Euler(Pitch - Tilt, Yaw, 0));
         }

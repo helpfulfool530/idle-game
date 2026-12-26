@@ -22,6 +22,13 @@ static partial class Program
 
     /// <summary>What the weakest part of a tackle bears, in kilograms.</summary>
     static float Bears(Trip t) => Math.Min(Math.Min(t.Rig.Leader.Strength * 0.92f, t.Barb.Strength), Math.Min(t.Rod.Load, Math.Min(t.Reel.Load, t.Reel.LineLoad)));
+
+    /// <summary>What the fins do for somebody who wants to stay in a place in the float tube: with the back to it kick back, else turn.</summary>
+    static Row Stay(Boat b, Vector2 at)
+    {
+        var d = at - b.At; if (d.Length() < 1.5f) return default; d = Vector2.Normalize(d); float along = -Vector2.Dot(d, b.Bow), across = Vector2.Dot(d, b.Right); return new Row { Ahead = along > 0.5f ? -1 : 0, Turn = along > 0.9f ? 0 : across > 0 ? -1 : 1 };
+    }
+
     /// <summary>How deep in the water the model angler stands, or 0 for the bank.</summary>
     [ThreadStatic] static float Stands;
 
@@ -35,12 +42,12 @@ static partial class Program
         float pause = 0, strikeIn = -1, waited = 0, up = 0, off = 0, high = 0, side = 1, react = 0, aim = 0; var lift = new Lift(); int fan = r.Pick(8); t.Boat = boat; t.LostHook = t.LostFloat = false; t.Baited = false; t.Filled = false; int packed = 0;
         Vector3 feet = default, axis = Vector3.UnitY, top = default; Vector2 way = Vector2.UnitX; float owed = 0; void Pass(float dt) { if ((owed += dt) < 0.1f) return; t.World.Step(owed); owed = 0; }
         if (!spin && boat == null) { float a = MathF.Atan2(spot.Y, spot.X); var shore = Lake.ShorePoint(a) * 1.015f; if (Stands > 0) { var out_ = Vector2.Normalize(spot - shore); while (Lake.Depth(shore) < Stands && Vector2.Distance(shore, spot) > 9) shore += out_ * 0.1f; } if (Vector2.Distance(shore, spot) > t.Reach) spot = shore + Vector2.Normalize(spot - shore) * t.Reach * 0.95f; feet = new Vector3(shore.X, Stands > 0 ? Lake.Ground(shore.X, shore.Y) : Math.Max(0.1f, Lake.Ground(shore.X, shore.Y)), shore.Y); way = Vector2.Normalize(spot - shore); }
-        if (boat != null) { boat.Lies = Berth.Afloat; if (boat.Anchor == Anchor.Up && Lake.Depth(boat.At) < 9) boat.Weigh(); }
+        if (boat != null) { boat.Lies = Berth.Afloat; if (!boat.Tube && boat.Anchor == Anchor.Up && Lake.Depth(boat.At) < 9) boat.Weigh(); } var stays = boat?.At ?? default;
         if (t.Doing == Doing.Fighting) (top, axis) = Held(feet, t.Fight.At, t.Rod.Kind.Length, 0, 0, 1.68f);   // The rod is taken from its rest with the fish on.
         if (feed && t.Way == Way.Float) { for (int i = 0; i < 2; i++) t.ThrowFeed(spot); o.Balls += 2; }
         while (o.Seconds < seconds || t.Doing == Doing.Fighting && o.Seconds < seconds + 600)
         {
-            bool fights = t.Doing == Doing.Fighting; float dt = fights ? 1 / 60f : t.Doing == Doing.Ready || !spin ? 1 / 20f : 1 / 30f; o.Seconds += dt; if (boat != null) { boat.Step(dt, new Swell(t.World.Weather, o.Seconds), default, t.Haul); feet = boat.Out(Boat.Seat); }
+            bool fights = t.Doing == Doing.Fighting; float dt = fights ? 1 / 60f : t.Doing == Doing.Ready || !spin ? 1 / 20f : 1 / 30f; o.Seconds += dt; if (boat != null) { boat.Step(dt, new Swell(t.World.Weather, o.Seconds), boat.Tube ? Stay(boat, stays) : default, t.Haul); feet = boat.Out(boat.Sits); }
             if (Two != null) { Two.Step(dt); if (Two.Wants && !fights && o.Seconds < seconds && !t.Biting) { if (t.Doing != Doing.Ready) t.BackIn(); t.News.Clear(); o.Seconds += Two.Tend(o.Seconds); pause = 2; continue; } }
             if (t.Doing == Doing.Ready)
             {

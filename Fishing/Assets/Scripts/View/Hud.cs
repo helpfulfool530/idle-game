@@ -34,7 +34,7 @@ namespace Fishing.View
         public void Turned(Save s) => ring.Show(s.Step / (float)Wheel.Steps, s.Step.ToString(), "", Warns(s.Tight), 1.5f, s.Step == Wheel.Steps ? $"Brake locked, holds {Units.Pull(s.Slips)}" : $"Brake gives line at {Units.Pull(s.Slips)}");
         static readonly string[] Parts = { "tackle", "rod", "reel", "main line", "leader", "hook", "hook hold" };
         /// <summary>The echo sounder, while the angler sits in the boat.</summary>
-        void Echo(Game g) { bool on = g.Aboard && g.Save.Sounder && !Loss.Open && g.Menu.Now != Page.Catch; if (echo.gameObject.activeSelf != on) echo.gameObject.SetActive(on); if (!on) return; sounds.texture = g.Echoes.Picture; var e = g.Ping; depth.text = e.Deep < 0.45f ? "Too shallow for an echo" : $"{Units.Deep(e.Deep)} deep, {Sounder.Ground(e.Hard)} bed{(e.Plants > 0.5f ? ", plants" : "")}"; }
+        void Echo(Game g) { bool on = g.Aboard && !g.Boat.Tube && g.Save.Sounder && !Loss.Open && g.Menu.Now != Page.Catch; if (echo.gameObject.activeSelf != on) echo.gameObject.SetActive(on); if (!on) return; sounds.texture = g.Echoes.Picture; var e = g.Ping; depth.text = e.Deep < 0.45f ? "Too shallow for an echo" : $"{Units.Deep(e.Deep)} deep, {Sounder.Ground(e.Hard)} bed{(e.Plants > 0.5f ? ", plants" : "")}"; }
 
         public void Say(string text, Color? c = null, float seconds = 4) { if (string.IsNullOrEmpty(text) || say.text == text && left > 0) return; waiting.Enqueue((text, c ?? Ui.Paper, seconds)); if (waiting.Count > 3) waiting.Dequeue(); if (left > 1.2f) left = 1.2f; }
         /// <summary>Takes a line away that no longer holds.</summary>
@@ -92,6 +92,7 @@ namespace Fishing.View
             var fade = say.color; fade.a = Mathf.Clamp01(left * 2); say.color = fade; strip.color = new Color(0.03f, 0.045f, 0.05f, 0.6f * fade.a); strip.rectTransform.sizeDelta = new Vector2(say.preferredWidth + 44, 46); thoughtLeft -= dt; fade = thought.color; fade.a = Mathf.Clamp01(thoughtLeft) * 0.95f; thought.color = fade;
         }
 
+        static string Enters(Game g) => g.Boat.Tube ? "E   Sit down in the float tube\n" : "E   Step into the boat\n";
         /// <summary>How the lure moves, as the hand on the rod feels it.</summary>
         static string Runs(Trip t)
         {
@@ -101,7 +102,7 @@ namespace Fishing.View
         static string List(Game g)
         {
             if (g.AtOars) return "W / S   Row ahead or back\nA / D   Turn\nShift   Pull hard\nQ   Anchor\nLeft button   Take the rod" + (g.NearLand ? "\nE   Step ashore" : "");
-            var way = g.Trip.Way; string first = g.NearHut ? Core.Lake.High ? "E   Enter the packer's tent\n" : "E   Enter the hut\n" : g.NearCamp ? "E   Enter your tent\n" : g.NearBoat ? "E   Step into the boat\n" : g.Aboard ? $"W A S D   Row    Q   Anchor{(g.Boat.Anchor == Core.Anchor.Up ? "" : " up")}{(g.NearLand ? "    E   Step ashore" : "")}\n" : "", boat = g.NearHut ? "" : g.NearBoat ? "E   Step into the boat\n" : g.NearLand ? "E   Step ashore\n" : "";
+            var way = g.Trip.Way; string first = g.NearHut ? Core.Lake.High ? "E   Enter the packer's tent\n" : "E   Enter the hut\n" : g.NearCamp ? "E   Enter your tent\n" : g.NearBoat ? Enters(g) : g.Aboard && g.Boat.Tube ? "S   Kick back    W   Ahead    A D   Turn" + (g.NearLand ? "    E   Stand up" : "") + "\n" : g.Aboard ? $"W A S D   Row    Q   Anchor{(g.Boat.Anchor == Core.Anchor.Up ? "" : " up")}{(g.NearLand ? "    E   Step ashore" : "")}\n" : "", boat = g.NearHut ? "" : g.NearBoat ? Enters(g) : g.NearLand ? g.Boat.Tube ? "E   Stand up\n" : "E   Step ashore\n" : "";
             if (g.NearBank && g.Trip.Doing != Doing.Fighting) { boat = "R   Take up the rod from its rest\n" + boat; first = "R   Take up the rod from its rest\n" + first; }
             if (way == Way.Spin) switch (g.Trip.Doing)
             {
@@ -111,7 +112,7 @@ namespace Fishing.View
             if (way == Way.Bottom) switch (g.Trip.Doing)
             {
                 case Doing.Ready: return first + "Hold and release left button   Cast\nT   Tackle    M   Depth map    G   Groundbait\nH   Hide these hints";
-                case Doing.Waiting: return boat + "Watch the tip of the rod\nRight button   Strike, when it bends and stays bent\nLeft button   Hold to wind in\nR   Put the rod on its rest, or take it up" + (g.Aboard ? "\nQ   Anchor" : "");
+                case Doing.Waiting: return boat + "Watch the tip of the rod\nRight button   Strike, when it bends and stays bent\nLeft button   Hold to wind in\nR   Put the rod on its rest, or take it up" + (g.Aboard && !g.Boat.Tube ? "\nQ   Anchor" : "");
             }
             switch (g.Trip.Doing)
             {

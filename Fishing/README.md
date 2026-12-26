@@ -78,15 +78,21 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
   Better tackle hardly changes what an ordinary hour brings: it is the large fish it can hold that pay for it. There is no shop for real money, and there will be none.
 - **Every water's shop has two parts.** The common shelf holds all that the ordinary fish of that water need, cheap and for everybody. The case
   beside it (`Case` in `Core/Tackle.cs`) holds a few dear things, shown from the first day with their price and what each of them opens: the plug rod, the heavy carp rods
-  and big reels, the sounder and a boat of one's own at Cedar Hollow; at Marten Tarn an ultralight rod and reel, a canvas camp to sleep in, a box for tying
-  flies, and a pack mule that carries fish to whoever ordered them. `Sold` says which shop has a thing.
+  and big reels, bite alarms, the sounder and a boat of one's own at Cedar Hollow; at Marten Tarn an ultralight rod and reel, a canvas camp to sleep in, a box for tying
+  flies, chest waders, a float tube, and a pack mule that carries fish to whoever ordered them. `Sold` says which shop has a thing.
+- **Waders** (`Lake.Waders`) take one out to 1.1 m of water instead of 0.65 m, with slower steps the deeper it gets. Whoever stands that low is noticed less by wary fish.
+- **A second rod** needs bite alarms, a bottom rod and a second reel. R puts the rod on its rest, and the other rod comes into the hands with what was tied to it.
+  The one on the bank waits with a hard bait: only fish from 1.5 kg on take it, old ones gladly. Its alarm sounds from where it lies, and R there takes it up; the right
+  button strikes at once. Only one rod fights at a time, and a friend sees both. `Trip.Runs` holds the rules, `Tools/check second` the numbers.
+- **The float tube** (`Core/Tube.cs`) lies at the edge of the tarn, beside the granite. One sits in it with the hands free for the rod and kicks with fins: 0.45 m/s
+  ahead, 0.64 backwards. Wind carries it off and turns its back to itself, and there is no rest for a rod. The great trout of the middle hardly notice it.
 - **A lost fish costs hook and leader,** or the lure, and nothing else. Whoever has no bait and no money gets ten worms at the hut in the morning, with a hook,
   a leader and a float if those are gone too.
-- **What it is tuned to:** the first rod or reel after about 25 minutes, the common shelf after some 8 hours, the first thing out of the case at about
-  hour 7, then one every 6 hours, a boat of one's own at about hour 60, and all of it after some 97 hours, the dearest rod last. An hour brings about
-  $70 in the beginning, $250 up to hour 20 and $420 after hour 100, mostly by orders and old fish. `Tools/check career` plays it through and says which of these
-  targets hold. One does not quite: after hour 40 the longest stretch without anything new is 4 hours in the middle career. Bite alarms with a second rod, waders
-  and a float tube need new rules: so far they exist only in that simulation (`Coming` in `Tools/check/Career.cs`), as a price and so many more fish.
+- **What it is tuned to:** the first rod or reel after about 25 minutes, the common shelf after some 7 or 8 hours, the first thing out of the case at about
+  hour 7, then one every 6 hours, waders at about hour 34, bite alarms at 44, a boat of one's own at 52, the float tube at 78, and all of it after some 96 hours,
+  the dearest rod last. An hour brings about $130 in the first ten, $270 up to hour 20 and $450 after hour 100, mostly by orders and old fish; a second rod on the
+  bank brings half as much again as one alone. `Tools/check career` plays it through and says which of these targets hold. The middle career keeps to all of them;
+  single ones, by luck with the first big fish, have the shelf complete after 4 hours or only after 15.
 - **Three houses make the tackle.** Wrenfield: cork, green lacquer, brass, and names with length and purpose. Mizunara: light and exact, one accent
   colour, model codes. Coldiron: black and steel, length and test curve. All three are invented, on the patterns of real catalogues.
 - **Standing at the lodge** grows with what one has caught, never with money or time alone. Ten steps, each with three
@@ -143,6 +149,9 @@ dotnet run --project Fishing/Tools/check -c Release boat     # the rowing boat: 
 dotnet run --project Fishing/Tools/check -c Release hands    # the player's arms: bones against X-rays, joints, skin and bones in every hold, what bends keep of their volume; with `all` also the numbers. It also tries all 15 fish at 10 sizes, from the smallest that can be caught to the largest: no triangle of a hand may cross one of the fish, and at least two thirds of its side must be seen from the player's eye (`hands seen`). `hands fins 40` tries 40 sizes, `hands one perch 0.3` tells of one
 dotnet run --project Fishing/Tools/check -c Release career 120 5  # five kinds of anglers on five lakes for 120 hours: what they earn, buy and reach, and whether the targets for the rewards hold; 7 minutes. A third word writes it to a file for `judge file`, a fourth is the number of the first lake
 dotnet run --project Fishing/Tools/check -c Release rates 64      # what an hour of every way of fishing brings with three grades of tackle, and that none pays 1.5 times another
+dotnet run --project Fishing/Tools/check -c Release waders   # what waders bring: the same mornings from the bank, in boots and in waders
+dotnet run --project Fishing/Tools/check -c Release second   # a second rod on its rest: rules, messages, and what it brings beside the one in the hands
+dotnet run --project Fishing/Tools/check -c Release tube     # the float tube: kicking, wind, the shore, and what it brings against the bank
 dotnet run --project Fishing/Tools/check -c Release shelves   # the shelf and the case of each shop, somebody without money, and that prices and locks are off in the game
 dotnet run --project Fishing/Tools/check -c Release fights   # who lands how large a fish with which tackle
 dotnet run --project Fishing/Tools/check -c Release days 6   # an ordinary player's first days: money and wear

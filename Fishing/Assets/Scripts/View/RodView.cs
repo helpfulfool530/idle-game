@@ -279,7 +279,7 @@ namespace Fishing.View
         {
             if (Hulls == null) return; foreach (var h in Hulls)
             {
-                if (h.Lies == Berth.Landed && Lake.High) continue; for (int i = rings.Count / 2 + 2; i < path.Count; i++) { if (path[i].y > 0.9f) continue; var q = h.In(N(path[i])); if (Mathf.Abs(q.Z) > Boat.Long / 2 + 0.02f) continue; float z = Mathf.Clamp(q.Z, -Boat.Long / 2, Boat.Long / 2); if (Mathf.Abs(q.X) > Boat.Half(z) + 0.035f) continue; float over = Boat.Rail(z) + 0.03f; if (q.Y < over) { q.Y = over; path[i] = U(h.Out(q)); } }
+                if (h.Tube) continue; for (int i = rings.Count / 2 + 2; i < path.Count; i++) { if (path[i].y > 0.9f) continue; var q = h.In(N(path[i])); if (Mathf.Abs(q.Z) > Boat.Long / 2 + 0.02f) continue; float z = Mathf.Clamp(q.Z, -Boat.Long / 2, Boat.Long / 2); if (Mathf.Abs(q.X) > Boat.Half(z) + 0.035f) continue; float over = Boat.Rail(z) + 0.03f; if (q.Y < over) { q.Y = over; path[i] = U(h.Out(q)); } }
             }
         }
         /// <summary>The boats that lie here, whose planks no line goes through.</summary>

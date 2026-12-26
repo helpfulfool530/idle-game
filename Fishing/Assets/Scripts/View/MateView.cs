@@ -31,7 +31,7 @@ namespace Fishing.View
 
         void Rows(float dt, Game g)
         {
-            if (Lake.High && Who.Now.BoatAt == default) { rows?.Gone(); rows = null; Boat = null; return; } if (Boat == null || Boat.World != g.World) { rows?.Gone(); Boat = new Boat(g.World, Who.Id); rows = new BoatView(Boat, 2); }
+            if (Lake.High && Who.Now.BoatAt == default) { rows?.Gone(); rows = null; Boat = null; return; } if (Boat == null || Boat.World != g.World) { rows?.Gone(); Boat = new Boat(g.World, Who.Id, Lake.High); rows = new BoatView(Boat, 2); }
             Boat.Number = Who.Id; var was = Boat.At; if (Who.Now.BoatAt != default) Boat.Follow(Who); if (dt > 0) Boat.Speed = (Boat.At - was) / dt; if (Boat.Speed.Length() > 4) Boat.Speed = default; Boat.Rock(dt, new Swell(g.World.Weather, g.Sky.Seconds), Who.Now.Doing == Doing.Fighting ? System.Numerics.Vector3.Normalize(Who.Now.Fish - Who.Now.Feet + new System.Numerics.Vector3(0, 0.01f, 0)) * Who.Now.Pull : default);
             oars = Mathf.MoveTowards(oars, Who.Now.Aboard && Who.Now.AtOars ? 1 : 0, dt / 0.95f); rows.Show(dt, oars > 0.35f, g.Water, g.Sound, g.Eye, (at, n, v) => g.Spray(at, n, v));
         }
@@ -46,8 +46,8 @@ namespace Fishing.View
             else
             {
                 // On the thwart: the back turns as far as it can, and the head does the rest.
-                on = RodView.U(Boat.Out(Core.Boat.Seat)); height = on.y; float swing = (Boat.Swing[0] + Boat.Swing[1]) / 2, bends = Mathf.Lerp(fights ? -6 - 5 * b.Raised : 5 - 6 * b.Back, 5 - 20 * swing, rowing), rel = Mathf.DeltaAngle(Boat.Head * Mathf.Rad2Deg, yaw); var (feet_, back, planted, reach) = BoatView.Seated(ref legs, rowing > 0.3f ? 0 : rel, dt); if (rowing > 0) back *= 1 - rowing;
-                person.Root.SetPositionAndRotation(on, BoatView.Turn(Boat) * Quaternion.Euler(0, feet_, 0)); person.Bones.Sit(bends, back, Mathf.Clamp(look, -30, 45) - bends, Mathf.Clamp(Mathf.DeltaAngle(feet_ + back, rel), -55, 55), 0.268f, reach, planted);
+                on = RodView.U(Boat.Out(Boat.Sits)); height = on.y; float swing = (Boat.Swing[0] + Boat.Swing[1]) / 2, bends = Mathf.Lerp(fights ? -6 - 5 * b.Raised : 5 - 6 * b.Back, 5 - 20 * swing, rowing), rel = Mathf.DeltaAngle(Boat.Head * Mathf.Rad2Deg, yaw); var (feet_, back, planted, reach) = BoatView.Seated(ref legs, rowing > 0.3f ? 0 : rel, dt); if (rowing > 0) back *= 1 - rowing;
+                person.Root.SetPositionAndRotation(on, BoatView.Turn(Boat) * Quaternion.Euler(0, feet_, 0)); person.Bones.Sit(bends, back, Mathf.Clamp(look, -30, 45) - bends, Mathf.Clamp(Mathf.DeltaAngle(feet_ + back, rel), -55, 55), Boat.Tube ? 0.52f : 0.268f, Boat.Tube ? 0.24f : reach, Boat.Tube ? 0 : planted);
             }
 
             // The rod, held in the right hand at the hip and bent by what is on the line. With a big fish in both hands it lies aside.

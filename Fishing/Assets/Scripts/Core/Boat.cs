@@ -5,7 +5,7 @@ using System.Numerics;
 namespace Fishing.Core
 {
     /// <summary>What the rower asks for: ahead (1) or back (-1), to the right (1) or the left (-1), and whether to put the back into it.</summary>
-    public struct Row { public float Ahead, Turn; public bool Hard; }
+    public struct Row { public float Ahead, Turn; public bool Hard; /* where somebody with fins wants to go, in radians to the right of the bow */ public float Aside; }
     /// <summary>Tied up at the lodge's dock, out on the lake with the angler in it, or left somewhere along the bank.</summary>
     public enum Berth : byte { Moored, Afloat, Landed }
     public enum Anchor : byte { Up, Sinking, Down, Rising }
@@ -15,7 +15,7 @@ namespace Fishing.Core
     /// an anchor on ten metres of rope keeps it in its place. Land, wood, the dock and thick lilies stop it. Metres, seconds and newtons; in the boat's own space
     /// x is to the right, y up from the water that it floats in, and z ahead. The angler sits facing the bow and pushes the oars, as people do in the drift boats of the rivers here.
     /// </summary>
-    public sealed class Boat
+    public sealed partial class Boat
     {
         // ---- the hull ----
 
@@ -86,15 +86,15 @@ namespace Fishing.Core
             float y1 = y * cp - z * sp; z = z * cp + y * sp; return new Vector3(x * cq - y1 * sq, y1 * cq + x * sq, z);
         }
         /// <summary>True where the boat is, seen from above.</summary>
-        public bool Over(Vector2 p, float margin = 0) { var d = p - At; float x = Math.Abs(Vector2.Dot(d, Right)), z = Vector2.Dot(d, Bow); return Math.Abs(z) < Long / 2 + margin && x < Half(M.Clamp(z, -Long / 2, Long / 2)) + margin; }
+        public bool Over(Vector2 p, float margin = 0) { var d = p - At; float x = Math.Abs(Vector2.Dot(d, Right)), z = Vector2.Dot(d, Bow); return Math.Abs(z) < End + margin && x < Side(M.Clamp(z, -End, End)) + margin; }
         /// <summary>Puts something that floats beside the boat, if it is where the boat is. True if it had to be moved.</summary>
         public bool Aside(ref Vector3 p, float margin = 0.06f)
         {
-            var d = new Vector2(p.X, p.Z) - At; float x = Vector2.Dot(d, Right), z = Vector2.Dot(d, Bow); if (Math.Abs(z) > Long / 2 + margin) return false; float half = Half(M.Clamp(z, -Long / 2, Long / 2)) + margin; if (Math.Abs(x) >= half) return false;
+            var d = new Vector2(p.X, p.Z) - At; float x = Vector2.Dot(d, Right), z = Vector2.Dot(d, Bow); if (Math.Abs(z) > End + margin) return false; float half = Side(M.Clamp(z, -End, End)) + margin; if (Math.Abs(x) >= half) return false;
             var to = At + Bow * z + Right * (x < 0 ? -half : half); p.X = to.X; p.Z = to.Y; return true;
         }
         /// <summary>Metres from a place to the boat's side.</summary>
-        public float Beside(Vector2 p) { var d = p - At; float z = Vector2.Dot(d, Bow), on = M.Clamp(z, -Long / 2, Long / 2), x = Math.Abs(Vector2.Dot(d, Right)); return new Vector2(Math.Max(0, x - Half(on)), z - on).Length(); }
+        public float Beside(Vector2 p) { var d = p - At; float z = Vector2.Dot(d, Bow), on = M.Clamp(z, -End, End), x = Math.Abs(Vector2.Dot(d, Right)); return new Vector2(Math.Max(0, x - Side(on)), z - on).Length(); }
 
         // ---- the dock ----
 
@@ -105,13 +105,13 @@ namespace Fishing.Core
         }
 
         /// <summary>Brings it back to its place at the dock, however far away it was.</summary>
-        public void Moor() { At = Place(Number, out Head); Lies = Berth.Moored; Still(); }
+        public void Moor() { At = Tube ? Edge(Number, out Head) : Place(Number, out Head); Lies = Berth.Moored; Still(); }
         void Still() { Speed = Vector2.Zero; Spin = 0; Anchor = Anchor.Up; Bites = Drags = false; Strain = 0; Rope = 0; stage = Stage.Rest; Effort = 0; Swing[0] = Swing[1] = Dip[0] = Dip[1] = 0; }
 
         /// <summary>Close enough to step in: from the dock over its whole width, beside the boat and two metres before its bow or behind its stern; from the bank within two metres.</summary>
         public bool Reachable(Vector2 feet)
         {
-            if (Lies == Berth.Afloat) return false; if (!Lake.OnDock(feet.X, feet.Y, 0.1f)) return Beside(feet) < 2; var d = feet - At; return Math.Abs(Vector2.Dot(d, Bow)) < Long / 2 + 2 && Math.Abs(Vector2.Dot(d, Right)) < Lake.DockWidth + 1.2f;
+            if (Lies == Berth.Afloat) return false; if (Tube || !Lake.OnDock(feet.X, feet.Y, 0.1f)) return Beside(feet) < 2; var d = feet - At; return Math.Abs(Vector2.Dot(d, Bow)) < Long / 2 + 2 && Math.Abs(Vector2.Dot(d, Right)) < Lake.DockWidth + 1.2f;
         }
 
         /// <summary>The angler steps in, and pushes off from whatever is near.</summary>
@@ -120,13 +120,13 @@ namespace Fishing.Core
         /// <summary>A place where the angler can step out: the dock, or ground under no more than knee-deep water.</summary>
         public bool Ashore(out Vector2 to)
         {
-            to = At; if (Speed.Length() > 0.8f || Lake.High) return false; var sits = At + Bow * Seat.Z; var d = Lake.DockDir; var side = new Vector2(d.Y, -d.X); var p = sits - Lake.DockStart;
+            to = At; if (Tube) return Stands(out to); if (Speed.Length() > 0.8f || Lake.High) return false; var sits = At + Bow * Seat.Z; var d = Lake.DockDir; var side = new Vector2(d.Y, -d.X); var p = sits - Lake.DockStart;
             var on = Lake.DockStart + d * M.Clamp(Vector2.Dot(p, d), 0.4f, Lake.DockLength - 0.4f) + side * M.Clamp(Vector2.Dot(p, side), -0.7f, 0.7f); if (Beside(on) < 1.9f) { to = on; return true; }
             for (float r = 0.6f; r < 3.6f; r += 0.3f) for (int i = 0; i < 24; i++) { float a = i * 0.2618f; var q = sits + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * r; if (Lake.Ground(q.X, q.Y) > -0.42f && Beside(q) is > 0.15f and < 1.5f && !Lake.OnDock(q.X, q.Y, 0.3f)) { to = q; return true; } }
             return false;
         }
         /// <summary>The angler has stepped out: the boat is tied up where it is. If that is at the dock, near its own place, it is drawn along to it.</summary>
-        public void Leave() { Still(); Lies = Berth.Landed; rolls -= 0.2f; var place = Place(Number, out _); var side = new Vector2(Lake.DockDir.Y, -Lake.DockDir.X); drawn = Vector2.Distance(place, At) < 6 && Vector2.Dot(place - Lake.DockStart, side) * Vector2.Dot(At - Lake.DockStart, side) > 0; }
+        public void Leave() { Still(); Lies = Berth.Landed; if (Tube) return; rolls -= 0.2f; var place = Place(Number, out _); var side = new Vector2(Lake.DockDir.Y, -Lake.DockDir.X); drawn = Vector2.Distance(place, At) < 6 && Vector2.Dot(place - Lake.DockStart, side) * Vector2.Dot(At - Lake.DockStart, side) > 0; }
         bool drawn;
         void Draw(float dt)
         {
@@ -137,7 +137,7 @@ namespace Fishing.Core
         // ---- the anchor ----
 
         /// <summary>Lets the anchor go, or begins to haul it in.</summary>
-        public void Weigh() { if (Anchor == Anchor.Up) { Anchor = Anchor.Sinking; AnchorAt = Out(Cleat); Rope = 0; Bites = Drags = false; Plunged = true; Scare(6, 0.35f); } else if (Anchor != Anchor.Rising) Anchor = Anchor.Rising; else { Anchor = Anchor.Sinking; } }
+        public void Weigh() { if (Tube) return; if (Anchor == Anchor.Up) { Anchor = Anchor.Sinking; AnchorAt = Out(Cleat); Rope = 0; Bites = Drags = false; Plunged = true; Scare(6, 0.35f); } else if (Anchor != Anchor.Rising) Anchor = Anchor.Rising; else { Anchor = Anchor.Sinking; } }
         /// <summary>It keeps the boat in its place.</summary>
         public bool Held => Anchor == Anchor.Down && Bites;
 
@@ -243,7 +243,7 @@ namespace Fishing.Core
         /// <summary>Moves the boat on. <paramref name="line"/> is the pull of a fish on the rod, in newtons.</summary>
         public void Step(float dt, in Swell sea, in Row row = default, Vector3 line = default)
         {
-            Plunged = Touched = false; Bumped = 0; var w = World.Weather; Pull(dt, row); if (Lies == Berth.Afloat) { float bump = 0; left += Math.Min(dt, 0.25f); while (left >= Tick) { left -= Tick; Move(Tick, w, new Vector2(line.X, line.Z)); bump = Math.Max(bump, Bumped); } Bumped = bump; } else { Speed = Vector2.Zero; Spin = 0; line = Vector3.Zero; if (Lies == Berth.Landed && drawn) Draw(dt); } Rock(dt, sea, line);
+            Plunged = Touched = false; Bumped = 0; var w = World.Weather; if (Tube) Fins(dt, row); else Pull(dt, row); if (Lies == Berth.Afloat) { float bump = 0; left += Math.Min(dt, 0.25f); while (left >= Tick) { left -= Tick; if (Tube) Paddle(Tick, w, new Vector2(line.X, line.Z)); else Move(Tick, w, new Vector2(line.X, line.Z)); bump = Math.Max(bump, Bumped); } Bumped = bump; } else { Speed = Vector2.Zero; Spin = 0; line = Vector3.Zero; if (Lies == Berth.Landed && drawn) Draw(dt); } Rock(dt, sea, line);
         }
 
         void Move(float dt, in Weather w, Vector2 line)
@@ -278,7 +278,7 @@ namespace Fishing.Core
         /// <summary>Lies on the waves: they lift the hull, tilt it, and it swings on for a while.</summary>
         public void Rock(float dt, in Swell sea, Vector3 line = default)
         {
-            var f = Bow; var r = Right; var waves = sea; float High(float x, float z) { var p = At + r * x + f * z; return waves.At(p.X, p.Y); } float bow = High(0, 1.5f), stern = High(0, -1.5f), side = High(0.6f, 0) - High(-0.6f, 0) + High(0.45f, 0.9f) - High(-0.45f, 0.9f), mid = High(0, 0), calm = Lies == Berth.Afloat ? 1 : Lies == Berth.Moored ? 0.75f : 0.5f;
+            var f = Bow; var r = Right; var waves = sea; float High(float x, float z) { if (Tube) { x *= 0.4f; z *= 0.35f; } var p = At + r * x + f * z; return waves.At(p.X, p.Y); } float bow = High(0, 1.5f), stern = High(0, -1.5f), side = High(0.6f, 0) - High(-0.6f, 0) + High(0.45f, 0.9f) - High(-0.45f, 0.9f), mid = High(0, 0), calm = Lies == Berth.Afloat ? 1 : Lies == Berth.Moored ? 0.75f : 0.5f;
             var pull = new Vector2(line.X, line.Z); float lean = Vector2.Dot(pull, r) * 0.0011f, nod = -Vector2.Dot(pull, f) * 0.0003f + Effort * 0.007f - (stage == Stage.Reach ? 0.004f : 0);
             float wantRoll = M.Clamp(-side / 2.1f * 1.7f * calm + lean, -0.14f, 0.14f), wantPitch = M.Clamp((bow - stern) / 3 * 1.5f * calm + nod, -0.09f, 0.09f), wantHeave = (bow + stern + 2 * mid) / 4 * calm; left2 += Math.Min(dt, 0.25f);
             while (left2 >= Tick) { left2 -= Tick; rolls += (-11 * (Roll - wantRoll) - 1.05f * rolls) * Tick; Roll += rolls * Tick; pitches += (-25 * (Pitch - wantPitch) - 3 * pitches) * Tick; Pitch += pitches * Tick; heaves += (-30 * (Heave - wantHeave) - 5 * heaves) * Tick; Heave += heaves * Tick; }

@@ -112,7 +112,7 @@ namespace Fishing.Core
             new Rod { Id = "rod_dipper", Maker = "Wrenfield", Name = "Dipper 11ft Feeder", Price = 75, Way = Way.Bottom, Length = 3.3f, Load = 4.2f, CastMin = 20, CastMax = 70, Give = 0.30f, Note = "A fine tip that shows a bite on the bottom." },
             new Rod { Id = "rod_basalt", Maker = "Coldiron", Name = "Basalt 12ft 3.00 lb", Case = true, Sold = 1, Price = 920, Way = Way.Bottom, Length = 3.6f, Load = 9, CastMin = 45, CastMax = 120, Give = 0.26f, Opens = "Carp far out, on heavy leads", Note = "The carp rod: heavy leads far out, and a blank that tires fish of ten kilos." },
             new Rod { Id = "rod_talon", Maker = "Mizunara", Name = "Talon S86H", Case = true, Sold = 1, Price = 1750, Way = Way.Spin, Length = 2.6f, Load = 8.5f, CastMin = 5, CastMax = 40, Give = 0.24f, Opens = "Old bass, from across the bay", Note = "Throws a plug across half the bay, and holds the old bass that takes it." },
-            new Rod { Id = "rod_obsidian", Maker = "Coldiron", Name = "Obsidian 13ft 3.50 lb", Case = true, Sold = 1, Price = 5200, Way = Way.Bottom, Length = 3.9f, Load = 13, CastMin = 50, CastMax = 150, Give = 0.24f, Opens = "The oldest carp of the lake", Note = "Built for one fish in a lifetime: the oldest carp of the lake." },
+            new Rod { Id = "rod_obsidian", Maker = "Coldiron", Name = "Obsidian 13ft 3.50 lb", Case = true, Sold = 1, Price = 6800, Way = Way.Bottom, Length = 3.9f, Load = 13, CastMin = 50, CastMax = 150, Give = 0.24f, Opens = "The oldest carp of the lake", Note = "Built for one fish in a lifetime: the oldest carp of the lake." },
             // New goods always go to the end: friends' computers speak of a rod by its place here.
             new Rod { Id = "rod_wisp", Maker = "Mizunara", Name = "Wisp S74UL", Case = true, Sold = 2, Price = 165, Way = Way.Spin, Length = 2.25f, Load = 2, CastMin = 1, CastMax = 6, Give = 0.36f, Opens = "Tiny jigs, thrown far", Note = "Ultralight. Throws a two-gram midge as far as others throw a spinner, on line that trout do not see." },
         };
@@ -123,7 +123,7 @@ namespace Fishing.Core
             new Reel { Id = "reel_creek", Maker = "Wrenfield", Name = "Millrace 2000", Price = 28, Brake = 4, Turn = 66, Holds = 80, Tone = 0.95f, Note = "An honest small reel." },
             new Reel { Id = "reel_osprey", Maker = "Mizunara", Name = "Kinglet C2500", Price = 155, Brake = 6, Turn = 75, Holds = 140, Tone = 1.35f, Loud = 0.8f, LineId = "line_22", Note = "Smooth brake, sealed bearings." },
             new Reel { Id = "reel_granite", Maker = "Coldiron", Name = "Granite 4000", Case = true, Sold = 1, Price = 820, Brake = 10, Turn = 86, Holds = 230, Tone = 1.12f, Loud = 1.05f, LineId = "line_28", Opens = "The first run of a big carp", Note = "Metal body and gears, and line enough for the first run of a big carp." },
-            new Reel { Id = "reel_glacier", Maker = "Mizunara", Name = "Glacier 6000PG", Case = true, Sold = 1, Price = 2900, Brake = 14, Turn = 94, Holds = 340, Tone = 1.7f, Loud = 0.12f, LineId = "line_32", Opens = "Runs that no other reel stops", Note = "Room for more line than any fish here has ever taken, and a brake that gives it without a sound." },
+            new Reel { Id = "reel_glacier", Maker = "Mizunara", Name = "Glacier 6000PG", Case = true, Sold = 1, Price = 3300, Brake = 14, Turn = 94, Holds = 340, Tone = 1.7f, Loud = 0.12f, LineId = "line_32", Opens = "Runs that no other reel stops", Note = "Room for more line than any fish here has ever taken, and a brake that gives it without a sound." },
             new Reel { Id = "reel_firefly", Maker = "Mizunara", Name = "Firefly C1000S", Case = true, Sold = 2, Price = 480, Brake = 3, Turn = 68, Holds = 90, Tone = 1.6f, Loud = 0.45f, LineId = "line_12", Opens = "Line that no trout sees", Note = "Goes with the Wisp: a shallow spool of hair-thin line, and a brake that starts at a breath." },
         };
 
@@ -167,7 +167,7 @@ namespace Fishing.Core
         };
 
         /// <summary>The marks of the things that are asked for by name.</summary>
-        public const string Flies = "kit_flies", Camp = "camp", Mule = "mule", Waders = "waders", Alarms = "alarms";
+        public const string Flies = "kit_flies", Camp = "camp", Mule = "mule", Waders = "waders", Alarms = "alarms", Tube = "tube";
         /// <summary>So many of each kind lie ready every morning, for whoever has the tying box.</summary>
         public const int FliesReady = 6;
 
@@ -178,7 +178,8 @@ namespace Fishing.Core
             new Gear { Id = Camp, Maker = "Wrenfield", Name = "Canvas camp with a stove", Case = true, Sold = 2, Price = 370, Opens = "First and last light at the tarn", Note = "A tent of your own by the water, with a cot and an iron stove. Sleep at the tarn, and be there at first and at last light, when its large fish feed." },
             new Gear { Id = Mule, Maker = "", Name = "Clementine, a pack mule", Case = true, Sold = 2, Price = 2900, Opens = "Orders of shops and a hotel", Note = "She knows the trail: one hour instead of two. She carries fish to whoever has asked for them, at the hut or at the tarn, and to a hotel in the valley, which wants one large fish from each water every day." },
             new Gear { Id = Waders, Maker = "Wrenfield", Name = "Chest waders", Case = true, Sold = 2, Price = 1450, Opens = "Water up to the chest", Note = "Five layers, wool socks and felt soles. Where boots stop at the knee, they walk out to where the water reaches the chest, at both waters. Low in the water, shy fish notice you late and large ones come sooner. Each step is slow." },
-            new Gear { Id = Alarms, Maker = "Mizunara", Name = "Bite alarms", Case = true, Sold = 1, Price = 1900, Opens = "A second rod on the bank", Note = "Two heads for the rod rest and a receiver for the pocket. A bottom rod lies on its rest with a hard bait that small mouths leave alone, and you fish on with another rod and reel. When the alarm calls, something large has the bait, and now and then it is one of the old ones." },
+            new Gear { Id = Alarms, Maker = "Mizunara", Name = "Bite alarms", Case = true, Sold = 1, Price = 2300, Opens = "A second rod on the bank", Note = "Two heads for the rod rest and a receiver for the pocket. A bottom rod lies on its rest with a hard bait that small mouths leave alone, and you fish on with another rod and reel. When the alarm calls, something large has the bait, and now and then it is one of the old ones." },
+            new Gear { Id = Tube, Maker = "Wrenfield", Name = "Float tube and fins", Case = true, Sold = 2, Price = 5600, Opens = "The deep middle of the tarn", Note = "A ring of air with a seat, a back and an apron. You hang in the water to the belly and kick, slowly, with the hands free for the rod. The wind carries you and turns you about. The great trout of the middle hardly notice." },
         };
 
         public static readonly Sinker[] Sinkers =
