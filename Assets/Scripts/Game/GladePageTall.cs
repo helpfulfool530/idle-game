@@ -226,7 +226,7 @@ namespace LiberSilvae
                 i++;
                 int cost = w.SowCost(k);
                 c.Picture.sprite = Quill.Art(TreeView.Portrait(k, Kind.Mature));
-                c.Name.text = Kind.All[k].Name;
+                Quill.Snug(c.Name, Kind.All[k].Name, 22);
                 c.Cost.text = cost == 0 ? "free" : cost.ToString();
                 c.Cost.color = w.CanSow(k, Book.Chosen, under) ? Quill.Ink : Quill.Rubric;
                 c.Sow.Choose("", k == picked);
