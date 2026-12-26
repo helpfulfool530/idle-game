@@ -64,7 +64,7 @@ Shader "Fishing/Fish"
                 clip(c.a - 0.35);
                 float3 n = normalize(i.n), view = normalize(_WorldSpaceCameraPos - i.pos), ahead = normalize(TransformObjectToWorldDir(float3(0, 0, 1))), up = normalize(TransformObjectToWorldDir(float3(0, 1, 0)));
                 if (!front) n = -n;
-                float eye = i.kind.y, silver = 0.55, fin = max(i.kind.x, step(c.a, 0.9)) * (1 - eye); float3 film = n;
+                float eye = i.kind.y, silver = 0.55, fin = (_Bump > 0 ? i.kind.x : max(i.kind.x, step(c.a, 0.9))) * (1 - eye); float3 film = n;
                 if (_Bump > 0)
                 {
                     float3 b = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv).rgb; float2 s = (b.rg - 0.5) * 2 * _Bump * (1 - eye);
@@ -84,7 +84,8 @@ Shader "Fishing/Fish"
                 {
                     // Out of the water a film of it lies over everything, smoother than the scales, and the eye is wetter still.
                     float2 q = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, i.uv * float2(5, 2.4)).ga - 0.5; film = normalize(film + (ahead * q.x + up * q.y) * 0.30 * (1 - eye));
-                    float3 m = reflect(-view, film); float edge = pow(1 - saturate(dot(film, view)), 5), coat = (0.028 + 0.75 * edge) * (1 - 0.5 * fin); m.y = abs(m.y) + 0.02;
+                    // What points down mirrors hands and dark water, not the sky.
+                    float3 m = reflect(-view, film); float edge = pow(1 - saturate(dot(film, view)), 5), coat = (0.028 + 0.42 * edge) * (1 - 0.5 * fin) * lerp(0.10, 1, smoothstep(-0.30, 0.12, m.y)); m.y = abs(m.y) + 0.02;
                     Light sun = GetMainLight(TransformWorldToShadowCoord(i.pos), i.pos, half4(1, 1, 1, 1)); float3 h = normalize(sun.direction + view); float nh = saturate(dot(film, h)), sharp = lerp(420, 1400, eye);
                     col += (SkyAt(normalize(m), false) * coat + sun.color * sun.shadowAttenuation * saturate(dot(film, sun.direction) * 4) * pow(nh, sharp) * (0.55 + eye)) * _Shine;
                     // The wet lamp of the sky in the eye.

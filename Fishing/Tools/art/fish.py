@@ -5,6 +5,7 @@ Turns side pictures of fish into what the game builds its fish from (class FishP
     Assets/Resources/Fish/<id>.json          the tracing
     Assets/Resources/Fish/<id>_colour.bytes  JPEG, head to the right, colours spread past the outline
     Assets/Resources/Fish/<id>_mask.bytes    grey PNG of the outline; fins are thinner than the body
+                                             (below the fish in each of them: the fins that are pairs, cut out along their own outline and rays)
     Assets/Resources/Fish/<id>_bump.bytes    JPEG: red = slope toward the head, green = slope toward the back, blue = silver
 
 Where the pictures come from and that they are free: fish-sources.md.
@@ -164,6 +165,45 @@ def scales(w, h, x, top, bottom, k):
     return hgt
 
 
+def rounded(points, w, n=30):
+    """A fin's outline: its root (two points), then a smooth line from the root's second point around the fin and back to the first."""
+    p = np.array(points, np.float64).reshape(-1, 2) * w / 1000; q = np.concatenate([p[1:], p[:1]]); q = np.concatenate([[2 * q[0] - q[1]], q, [2 * q[-1] - q[-2]]]); out = []
+    for i in range(1, len(q) - 2):
+        a, b, c, d = q[i - 1:i + 3]; k = [np.linalg.norm(v) ** 0.5 + 1e-6 for v in (b - a, c - b, d - c)]; t = np.linspace(0, 1, 12, endpoint=False)[:, None]
+        m0 = ((b - a) / k[0] - (c - a) / (k[0] + k[1]) + (c - b) / k[1]) * k[1]; m1 = ((c - b) / k[1] - (d - b) / (k[1] + k[2]) + (d - c) / k[2]) * k[1]
+        out.append((2 * t**3 - 3 * t**2 + 1) * b + (t**3 - 2 * t**2 + t) * m0 + (-2 * t**3 + 3 * t**2) * c + (t**3 - t**2) * m1)
+    o = np.concatenate(out + [q[-2:-1]]); g = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(o, axis=0), axis=1))]); e = np.linspace(0, g[-1], n); o = np.stack([np.interp(e, g, o[:, j]) for j in (0, 1)], 1)
+    return np.concatenate([p[:1], o[:-1]])
+
+
+def patch(shape, points):
+    m = np.zeros(shape, np.uint8); cv2.fillPoly(m, [np.round(np.array(points) * 16).astype(np.int32)], 255, cv2.LINE_AA, 4); return m.astype(np.float32) / 255
+
+
+def loose(c, points, real, body):
+    """One fin of a pair, cut out of the finished colours: its colours spread past its outline, and how thick it is. Where the picture shows it before the background, the true edge counts."""
+    m = patch(c.shape[:2], points); m = m * np.maximum(blur(real.astype(np.float32), 0.8), cv2.dilate(body.astype(np.uint8), np.ones((5, 5), np.uint8))); on = m > 0.5; v = c.max(axis=2); near = blur(v, 9); ray = np.clip(0.5 + (blur(v, 1) - near) / np.maximum(near, 0.06) * 1.3, 0, 1)
+    far = cv2.distanceTransform(on.astype(np.uint8), cv2.DIST_L2, 5); root = (np.array(points[0]) + points[1]) / 2; y, x = np.mgrid[:c.shape[0], :c.shape[1]]; out = np.hypot(x - root[0], y - root[1]); out = smooth(0.55, 0.95, out / max(1, out[on].max()))
+    # The skin between the rays ends a little before them, so the edge is not a straight cut.
+    thin = (0.60 + 0.28 * ray) * (0.62 + 0.38 * smooth(1, 14, far)) * smooth(0, 1.5, far - out * (1 - ray) * 5); sure = cv2.erode(on.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=2) > 0
+    # Where it crosses the edge of the belly, the part before the skin takes the tone of the part before the dark.
+    over, free = on & body, on & ~body
+    if free.sum() > 0.2 * on.sum() and over.sum() > 0.05 * on.sum():
+        # Each part is measured by itself, or the bright edge of the belly stays behind as a streak.
+        tone = c[free & sure].mean(axis=0); o = over.astype(np.float32); low = blur(c * o[..., None], 5) / np.maximum(blur(o, 5), 0.02)[..., None]; k = blur(cv2.dilate(over.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32), 1)[..., None] * 0.9; c = np.clip(c * (1 + (tone / np.maximum(low, 0.03) - 1) * k), 0, 1)
+    return spread(c, sure), thin
+
+
+def healed(c, points, x, top, bottom, w, more=19):
+    """The body without a fin that lies on it: the skin from further toward the tail, laid along the body's own lines, takes its place."""
+    m = patch(c.shape[:2], points) > 0.4; m = cv2.dilate(m.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (more, more))); root = np.array(points[:2]); q = np.arange(c.shape[1]); h = c.shape[0]
+    m[:, int(max(root[0][0], root[1][0])) - 6 + (more - 19):] = 0; y, z = np.mgrid[:h, :c.shape[1]].astype(np.float32); t, b = np.interp(q, x, top), np.interp(q, x, bottom); m[(y < t + 6) | (y > b - 2)] = 0
+    if m.sum() < 60: return c
+    xs = np.where(m.any(axis=0))[0]; back = xs.max() - xs.min() + 14; from_ = np.clip(z - back, x[0] + 4, None); t2, b2 = np.interp(from_, x, top), np.interp(from_, x, bottom); v = (y - t) / np.maximum(1, b - t)
+    src = cv2.remap(c.astype(np.float32), from_.astype(np.float32), (t2 + v * (b2 - t2)).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); u8 = lambda a: (np.clip(a, 0, 1) * 255).round().astype(np.uint8); ys = np.where(m.any(axis=1))[0]
+    new = cv2.seamlessClone(u8(src), u8(c), m * 255, (int(xs.min() + xs.max()) // 2, int(ys.min() + ys.max()) // 2), cv2.NORMAL_CLONE).astype(np.float32) / 255; soft = blur(cv2.erode(m, np.ones((3, 3), np.uint8)).astype(np.float32), 2)[..., None]; return c * (1 - soft) + new * soft
+
+
 def make(id, folder, look=None):
     k = FISH[id]; rgb, solid, a = cut(level(k, folder), k); h, w = solid.shape
     if look:
@@ -186,16 +226,19 @@ def make(id, folder, look=None):
                 if f in k: cv2.polylines(im, [(np.array(k[f]).reshape(-1, 2) * w / 1000).round().astype(np.int32)], True, (255, 0, 255), 2, cv2.LINE_AA)
         Image.fromarray(im).save(os.path.join(look, id + '.png'));
     if 'top' not in k: print(id, w, h, 'not traced yet'); return
-    outline = filled(solid > 0.5)
+    outline = filled(solid > 0.5); real = outline.copy(); pairs = {f: rounded(k[f], w) for f in ('pectoral', 'pelvic') if len(k.get(f, [])) >= 6}
     for f in k.get('erase', []):
         # Fins of the far side that peep out: the game makes its own.
         gone = np.zeros((h, w), np.uint8); cv2.fillPoly(gone, [(np.array(f).reshape(-1, 2) * w / 1000).round().astype(np.int32)], 1); outline = outline & (gone == 0)
+    for f in pairs.values(): outline = outline & (cv2.dilate((patch((h, w), f) > 0.1).astype(np.uint8), np.ones((19, 19), np.uint8)) == 0)
     # Slivers along the back and the belly are no fins: they would stand out as a pale rim when the fish is turned.
     apart = (outline & ~body).astype(np.uint8); fins = cv2.morphologyEx(apart, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17))); outline = outline & (cv2.dilate(fins, np.ones((9, 9), np.uint8)) > 0)
-    outline = outline | body; skin = blur(body.astype(np.float32), 2)
+    fins = outline & ~body; outline = outline | body; skin = blur(body.astype(np.float32), 2)
     # Fins: bright rays let less light through than the skin between them. Thin edges fade.
     v = rgb.max(axis=2); near = blur(v, 14); ray = np.clip(0.5 + (blur(v, 1) - near) / np.maximum(near, 0.06) * 0.9, 0, 1); far = cv2.distanceTransform(outline.astype(np.uint8), cv2.DIST_L2, 5)
     thin = (0.62 + 0.26 * ray) * (0.62 + 0.38 * smooth(1, 16, far)); mask = np.where(outline, thin, 0); mask = mask * (1 - skin) + skin; mask = mask * np.maximum(smooth(0.35, 0.65, blur(outline.astype(np.float32), 0.8)), skin)
+    # Nothing of the body's soft edge stands out where there is no fin.
+    mask[~(body | (cv2.dilate(fins.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0))] = 0
     sure = cv2.erode(outline.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=2) > 0
     # The rim of the body turns away from the lamp and darkens: there the colours come from further in.
     sure &= ~((skin > 0.5) & (cv2.distanceTransform(outline.astype(np.uint8), cv2.DIST_L2, 5) < k.get('rim', 8)))
@@ -203,7 +246,17 @@ def make(id, folder, look=None):
     if sum(k.get('back', [0, 0, 0])) < 300:
         # Fins before black are darker than fins in daylight: give them back what the background took.
         f = k.get('fins', 1.5); lift = 1 + (f - 1) * (1 - skin); c = np.clip(c * lift[..., None], 0, 1)
-    c = np.clip(c, 0, 1); c = spread(c, sure)
+    # The root of the tail: whatever evened out the body stops there. The tail takes it up and lets it fade.
+    e = int(x[0]); reach = 0.07 * w; a0, a1 = blur(c[:, e + 3:e + 15].mean(axis=1, keepdims=True), 5), blur(c[:, e - 15:e - 3].mean(axis=1, keepdims=True), 5); in_ = smooth(-4, 8, np.arange(h) - top[0]) * smooth(-4, 8, bottom[0] - np.arange(h)); rate = 1 + (np.clip(a0 / np.maximum(a1, 0.02), 0.35, 1.7) - 1) * blur(in_[:, None].astype(np.float32), 3)[..., None]
+    fade = smooth(e - reach, e, np.arange(w)) * (np.arange(w) < e); fade = np.where(np.arange(w) < e, fade, 0)[None, :, None]; c = c * (1 + (rate - 1) * fade); m = np.exp(-((np.arange(w) - e) / 5.0) ** 2)[None, :, None] * in_[:, None, None]; c = c * (1 - m) + cv2.GaussianBlur(c, (0, 0), sigmaX=5, sigmaY=0.6) * m
+    c = np.clip(c, 0, 1); cells = {}
+    for f, o in pairs.items(): cells[f] = (o, *loose(np.clip(c * np.array(k.get('fintint', [1, 1, 1]), np.float32), 0, 1), o, real, body))
+    if 'pelvic_from' in k:
+        # The picture hides this fin: a near relative lends it.
+        other, px, py, size, light = k['pelvic_from']; k2 = FISH[other]; c2, s2, _ = cut(level(k2, folder), k2); x2, t2, b2 = trace(k2, w, s2); body2 = inside(x2, t2, b2, w, len(c2)); o2 = rounded(k2['pelvic'], w); c2 = grade(c2, k2, body2); c2 = np.clip(c2 * (1 + 0.5 * (1 - blur(body2.astype(np.float32), 2)))[..., None], 0, 1); c2, thin2 = loose(c2, o2, filled(s2 > 0.5), body2)
+        A = np.float32([[size, 0, px * w / 1000 - o2[0][0] * size], [0, size, py * w / 1000 - o2[0][1] * size]]); to = lambda q: cv2.warpAffine(q.astype(np.float32), A, (w, h + 240), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT); cells['pelvic'] = (o2 * size + A[:, 2], np.clip(to(c2) * np.array(light, np.float32), 0, 1), to(thin2))
+    for o in pairs.values(): c = healed(c, o, x, top, bottom, w, k.get('heal', 19))
+    c = spread(c, sure)
     # The relief: the fine detail of the picture, and scales where the picture is too soft for them.
     g = blur(c.mean(axis=2), 1.0); detail = g - blur(g, 7); amount = k.get('relief', 3.0); hgt = detail * amount * 6
     sx, sy = np.gradient(blur(hgt, 0.8), axis=1), np.gradient(blur(hgt, 0.8), axis=0); r, gr = -sx, sy
@@ -212,15 +265,24 @@ def make(id, folder, look=None):
         r = r + -np.gradient(q, axis=1) * on; gr = gr + np.gradient(q, axis=0) * on
     enc = lambda s: np.clip(0.5 + 0.5 * np.tanh(s), 0, 1)
     t, b = np.interp(np.arange(w), x, top), np.interp(np.arange(w), x, bottom); down = np.clip((np.arange(h)[:, None] - t) / np.maximum(1, b - t), 0, 1); lo, hi = k.get('silver', [0.2, 0.5])
-    lum = c.mean(axis=2); bright = np.clip(blur(lum, 3) / max(0.05, np.percentile(lum[body], 80)), 0, 1.15); silver = (lo + (hi - lo) * smooth(0.12, 0.45, down) * (1 - 0.5 * smooth(0.82, 1, down))) * bright * np.where(body, 1, 0.5)
+    lum = c.mean(axis=2); bright = np.clip(blur(lum, 3) / max(0.05, np.percentile(lum[body], 80)), 0, 1.15); silver = (lo + (hi - lo) * smooth(0.12, 0.45, down) * (1 - 0.5 * smooth(0.82, 1, down))) * bright * np.where(body, 1, 0.5 + 0.5 * fade[..., 0] * in_[:, None])
     # The eye is wet and smooth.
     if 'eye' in k:
         ex, ey, er = [q * w / 1000 for q in k['eye']]; e = smooth(1.15, 0.85, np.hypot(np.arange(w)[None] - ex, np.arange(h)[:, None] - ey) / er); r, gr = r * (1 - 0.9 * e), gr * (1 - 0.9 * e); dx, dy = (np.arange(w)[None] - ex) / er, (np.arange(h)[:, None] - ey) / er; r = r + e * dx * 0.55; gr = gr - e * dy * 0.55; silver = silver * (1 - e) + e * 0.9
     os.makedirs(OUT, exist_ok=True); u8 = lambda q: (np.clip(q, 0, 1) * 255 + 0.5).astype(np.uint8); p = os.path.join(OUT, id)
+    bump = np.stack([enc(r), enc(gr), silver], 2); left, row, tall, at = 8, h + 8, 0, {}
+    for f, (o, ink, thin) in cells.items():
+        # Each loose fin gets a place of its own below the fish.
+        x0, y0 = np.floor(o.min(axis=0)).astype(int) - 10; x1, y1 = np.ceil(o.max(axis=0)).astype(int) + 10; bw, bh = x1 - x0, y1 - y0
+        if left + bw > w - 8: left, row, tall = 8, row + tall + 8, 0
+        need = int(np.ceil((row + bh + 8) / 4)) * 4 - len(c)
+        if need > 0: c, bump = [np.pad(q, ((0, need), (0, 0), (0, 0)), 'edge') for q in (c, bump)]; mask = np.pad(mask, ((0, need), (0, 0)))
+        take = lambda q: q[np.clip(np.arange(y0, y1), 0, len(q) - 1)][:, np.clip(np.arange(x0, x1), 0, w - 1)]; ink, thin = take(ink), take(thin); g = blur(ink.mean(axis=2), 0.8); up = blur((g - blur(g, 5)) * amount * 6, 0.6)
+        c[row:row + bh, left:left + bw] = ink; mask[row:row + bh, left:left + bw] = thin; bump[row:row + bh, left:left + bw] = np.stack([enc(-np.gradient(up, axis=1)), enc(np.gradient(up, axis=0)), np.full(up.shape, 0.12)], 2); at[f] = (o, [float(left - x0), float(row - y0)]); left += bw + 8; tall = max(tall, bh)
     Image.fromarray(u8(c)).save(p + '_colour.bytes', 'JPEG', quality=90, subsampling=0); Image.fromarray(u8(mask)).save(p + '_mask.bytes', 'PNG', optimize=True)
-    Image.fromarray(u8(np.stack([enc(r), enc(gr), silver], 2))).save(p + '_bump.bytes', 'JPEG', quality=90, subsampling=0)
+    Image.fromarray(u8(bump)).save(p + '_bump.bytes', 'JPEG', quality=90, subsampling=0)
     ys, xs = np.where(outline); R = lambda s: [round(float(q), 1) for q in s]
-    json.dump(dict(w=w, h=h, x0=float(xs.min()), x1=float(max(xs.max(), x[-1])), body0=round(float(x[0]), 1), body1=round(float(x[-1]), 1), top=R(top), bottom=R(bottom), wide=k['wide'], pectoral=R(np.array(k['pectoral']) * w / 1000), pelvic=R(np.array(k.get('pelvic', [])) * w / 1000), eye=R(np.array(k.get('eye', [])) * w / 1000)), open(p + '.json', 'w'))
+    json.dump(dict(w=w, h=len(c), deep=h, x0=float(xs.min()), x1=float(max(xs.max(), x[-1])), body0=round(float(x[0]), 1), body1=round(float(x[-1]), 1), top=R(top), bottom=R(bottom), wide=k['wide'], **{f: R(at[f][0].ravel()) if f in at else [] for f in ('pectoral', 'pelvic')}, **{f + 'At': at[f][1] if f in at else [] for f in ('pectoral', 'pelvic')}, eye=R(np.array(k.get('eye', [])) * w / 1000)), open(p + '.json', 'w'))
     print(id, w, h, 'KB', [os.path.getsize(p + e) // 1024 for e in ('_colour.bytes', '_mask.bytes', '_bump.bytes')])
 
 
