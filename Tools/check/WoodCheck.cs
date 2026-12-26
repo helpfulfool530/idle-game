@@ -91,9 +91,10 @@ static class WoodCheck
     /// <summary>A book as it is when a chapter opens: every riddle before it answered, and nearly all help written that can be had by then.</summary>
     static Codex Opened(int chapter, Random rng)
     {
-        var s = new CodexState { found = Discovery.First(chapter), standing = chapter * Goal.PerChapter, told = chapter, woods = 6 * chapter, earth = 60,
-            siege = rng.Next(2) + 1, race = rng.Next(2) + 1, purse = rng.Next(2) + 1, buds = rng.Next(2) + 1, make = chapter > 5 ? rng.Next(2) + 1 : 0 };
-        s.leaves = Leaf.All.Select(l => l.Needs >= s.standing - 2 || l.Prices.Length == 3 && rng.Next(3) == 0 ? 0 : l.Prices.Length).ToArray();
+        var s = Codex.Opening(chapter);
+        int Way(int taken) => taken == 0 ? 0 : rng.Next(2) + 1;
+        s.siege = Way(s.siege); s.race = Way(s.race); s.purse = Way(s.purse); s.buds = Way(s.buds); s.make = Way(s.make);
+        for (int l = 0; l < s.leaves.Length; l++) if (Leaf.All[l].Prices.Length == 3 && rng.Next(3) == 0) s.leaves[l] = 0;
         return new Codex(s);
     }
 

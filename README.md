@@ -6,7 +6,7 @@ A game of growing a forest, in the shape of an illuminated manuscript. You start
 
 Every push to `main` builds WebGL with [GameCI](https://game.ci) and deploys it to https://helpfulfool530.github.io/idle-game/. Pull requests are built too, but not deployed. The loading screens of both games show the version, such as "Alpha · revision 88": the revision is the number of commits on `main`, and `Tools/stamp.sh` writes it into every build.
 
-Add `?speed=20` to the address (up to 200) to run the days faster. That uses its own save, so your real forest is safe. `?speed=3&gift=900` also starts every wood with 900 more sugar.
+Add `?speed=20` to the address (up to 200) to run the days faster. That uses its own save, so your real forest is safe. `?speed=3&gift=900` also starts every wood with 900 more sugar. `?chapter=6` opens the book at that chapter, as if everything before it were done, again with its own save.
 
 ## How it plays
 

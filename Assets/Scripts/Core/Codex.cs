@@ -88,6 +88,18 @@ namespace LiberSilvae
             if (S.growing) Take(new Wood(S.wood));
         }
 
+        /// <summary>A book as it is when a chapter opens, counted from none, for whoever looks into a later chapter first:
+        /// every riddle before it is answered, and the help that can be had by then is written, except what the last woods brought.</summary>
+        public static CodexState Opening(int chapter)
+        {
+            int standing = chapter * Goal.PerChapter, found = Discovery.First(chapter);
+            int Way(Power of) => (int)of < found ? 1 : 0;
+            var s = new CodexState { found = found, standing = standing, told = chapter, woods = 6 * chapter, earth = 60, leaves = new int[Leaf.All.Count],
+                siege = Way(Power.Juniper), race = Way(Power.Beech), purse = Way(Power.Purse), buds = Way(Power.Buds), make = Way(Power.Make) };
+            for (int l = 0; l < Leaf.All.Count; l++) s.leaves[l] = Leaf.All[l].Needs < standing - 2 ? Leaf.All[l].Prices.Length : 0;
+            return s;
+        }
+
         int Times(int leaf) => S.leaves[leaf];
 
         public bool Can(Power power) => (int)power < S.found;

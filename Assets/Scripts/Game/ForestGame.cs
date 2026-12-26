@@ -9,6 +9,7 @@ namespace LiberSilvae
     /// Runs the game: keeps time, saves and loads, and hands the rules to the book that shows them.
     /// Add ?speed=20 to the address to playtest faster; that uses its own save.
     /// Then &gift=900 also starts every wood with that much more sugar.
+    /// ?chapter=6 opens the book at that chapter, with everything before it done; that too has its own save.
     /// </summary>
     public sealed class ForestGame : MonoBehaviour
     {
@@ -34,6 +35,7 @@ namespace LiberSilvae
         double haste = 1, lastFrame, owed;
         Skip skip;
         float sinceSave;
+        int opensAt;
         string saveKey = "liber_silvae_v4";
         Book book;
 
@@ -48,7 +50,9 @@ namespace LiberSilvae
                 saveKey += "_fast";
                 Gift = (int)FromAddress(Application.absoluteURL, "gift", 0, 1e6);
             }
-            Codex = new Codex(Load());
+            opensAt = (int)FromAddress(Application.absoluteURL, "chapter", 1, Chapter.Written) - 1;
+            if (opensAt > 0) saveKey += "_from" + (opensAt + 1);
+            Codex = new Codex(Load() ?? Fresh());
             if (Pace < 0 || Pace > 2) Pace = 1;
             lastFrame = Now;
             book = gameObject.AddComponent<Book>();
@@ -131,6 +135,9 @@ namespace LiberSilvae
             }
         }
 
+        /// <summary>The book at its very beginning, or where the page's address says that it opens.</summary>
+        CodexState Fresh() => opensAt > 0 ? Codex.Opening(opensAt) : new CodexState();
+
         public void Save()
         {
             sinceSave = 0;
@@ -142,7 +149,9 @@ namespace LiberSilvae
 
         public void BeginAnew()
         {
-            Codex = new Codex { S = { mute = Codex.S.mute } };
+            var fresh = Fresh();
+            fresh.mute = Codex.S.mute;
+            Codex = new Codex(fresh);
             owed = 0;
             skip = null;
             Save();
