@@ -13,7 +13,7 @@ namespace Fishing.Core
     {
         public int Seed = 1;
         public double Hours = 5.5;
-        public float Money = 25;
+        public float Money = 20;
         public List<OwnRod> Rods = new List<OwnRod>();
         public List<OwnReel> Reels = new List<OwnReel>();
         public int Rod, Reel;
@@ -41,7 +41,7 @@ namespace Fishing.Core
         /// <summary>The day for which the lodge's rowing boat is hired, whether one has a boat of one's own, and the echo sounder that is clamped to either.</summary>
         public int BoatDay = -1; public bool OwnBoat, Sounder;
         /// <summary>What a day with the boat costs, a boat of one's own, and the sounder.</summary>
-        public const float Hire = 16, BoatCosts = 520, SounderCosts = 380;
+        public const float Hire = 40, BoatCosts = 6800, SounderCosts = 1250;
         public bool MayRow(double hours) => OwnBoat || BoatDay == Sky.Day(hours);
         /// <summary>Hires the boat until midnight. False if there is not enough money.</summary>
         public bool HireBoat(double hours) { if (MayRow(hours)) return true; if (!Open(Standing.ForBoat) || !Pay(Hire, "boat")) return false; BoatDay = Sky.Day(hours); return true; }
@@ -140,7 +140,7 @@ namespace Fishing.Core
         /// <summary>A fish is in the net. Knows old and marked ones again, and returns what the lodge pays for reading a mark.</summary>
         public float Landed(Catch c, World w, Shoal from)
         {
-            if (from != null && from.Old) { c.Called = from.Called; var t = About(from, w.Seed); if (t.Met++ == 0) t.First = c.Weight; else c.Was = t.Last; if (c.Was > 0) c.Since = t.When; t.Last = c.Weight; t.When = w.Hours; }
+            c.Fame = Standing.Of(this); if (from != null && from.Old) { c.Called = from.Called; var t = About(from, w.Seed); if (t.Met++ == 0) t.First = c.Weight; else c.Was = t.Last; if (c.Was > 0) c.Since = t.When; t.Last = c.Weight; t.When = w.Hours; }
             else if (TagOf(c, w) is Tag g) { c.Was = g.Weight; c.Since = g.Free; }
             if (c.Was <= 0 || !Prices.On) return 0; float pay = c.Price * ForReading; Money += pay; return pay;
         }
@@ -184,11 +184,21 @@ namespace Fishing.Core
             return w;
         }
 
+        /// <summary>
+        /// Nobody goes home for want of money. Whoever has neither bait nor the price of a tin finds a few worms at the hut in the morning, and a hook and a leader if
+        /// there are none left: with the first rod that is enough to earn the next tin. True if something was given.
+        /// </summary>
+        public bool Handful()
+        {
+            if (!Prices.On || Money >= Shop.Baits[0].Price || Has(Shop.Baits[0].Id) >= 10) return false; Add(Shop.Baits[0].Id, 10 - Has(Shop.Baits[0].Id));
+            if (!Array.Exists(Shop.Hooks, h => Has(h.Id) > 0)) Add("hook_12", 2); if (!Array.Exists(Shop.Lines, l => l.Strength < 2 && Has(l.Id) > 0)) Add("line_12", 2); if (!Array.Exists(Shop.Floats, f => Has(f.Id) > 0)) Add("float_quill", 1); return true;
+        }
+
         /// <summary>The lodge kitchen asks for three things each day, and pays more than the market. Of somebody who has the pass it wants something from the tarn, too.</summary>
         public void DayBegins(int day)
         {
             if (day == OrderDay) return;
-            OrderDay = day; Orders.Clear(); var r = new Rand((ulong)(Seed * 1000 + day));
+            Handful(); OrderDay = day; Orders.Clear(); var r = new Rand((ulong)(Seed * 1000 + day));
             int rank = Standing.Of(this); while (Orders.Count < 3)
             {
                 int from = Pass && Orders.Count == 2 ? 1 : 0; var kinds = Array.FindAll(Species.All, q => q.Water == from); var k = kinds[r.Pick(kinds.Length)];

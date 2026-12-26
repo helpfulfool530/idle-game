@@ -12,8 +12,16 @@ namespace Fishing.Core
         /// Mizunara (light and exact, one colour as an accent; model codes), Coldiron (black and steel; length and test curve). All three are invented.</summary>
         public string Maker = "";
         public float Price;
-        /// <summary>The standing at the lodge from which on it is for sale.</summary>
+        /// <summary>The standing at the lodge from which on it is for sale. Tackle asks for none: the lodge opens boats, orders and talk.</summary>
         public int Rank;
+        /// <summary>
+        /// Every water has a shop of two parts. On the common shelf lies what its ordinary fish need, at prices that a day or two bring in. In the case lie a few dear
+        /// things, to be seen from the first day on, each of which opens another way to fish or a fish that was out of reach.
+        /// </summary>
+        public bool Case;
+        /// <summary>Who sells it: the hut at the lake (1), the packer at the tarn (2), or both (3).</summary>
+        public int Sold = 3;
+        public bool SoldAt(int water) => (Sold >> water & 1) == 1;
     }
 
     public sealed class Rod : Ware
@@ -41,7 +49,7 @@ namespace Fishing.Core
         /// <summary>Millimetres, and kilograms when new.</summary>
         public float Thick, Strength;
         /// <summary>A leader is sold as a short spool, a main line by 150 metres.</summary>
-        public float LeaderPrice => Price * 0.3f;
+        public float LeaderPrice => Price * 0.15f;
     }
 
     public sealed class Hook : Ware
@@ -85,24 +93,27 @@ namespace Fishing.Core
         public static readonly Rod[] Rods =
         {
             new Rod { Id = "rod_alder", Maker = "Wrenfield", Name = "Alder 12ft Float", Price = 0, Length = 3.6f, Load = 2.2f, CastMin = 1, CastMax = 8, Give = 0.34f, Note = "A worn glass rod from the shed. Soft and forgiving." },
-            new Rod { Id = "rod_heron", Maker = "Wrenfield", Name = "Heron 13ft Float", Price = 58, Length = 4, Load = 3.2f, CastMin = 2, CastMax = 12, Give = 0.32f, Note = "A light float rod for trout and panfish." },
-            new Rod { Id = "rod_tamarack", Maker = "Wrenfield", Name = "Tamarack 14ft Match", Rank = 2, Price = 150, Length = 4.2f, Load = 4.4f, CastMin = 3, CastMax = 18, Give = 0.28f, Note = "Carbon. Casts far and picks up slack line quickly." },
-            new Rod { Id = "rod_kodiak", Maker = "Coldiron", Name = "Kodiak 13ft Power", Rank = 4, Price = 340, Length = 3.9f, Load = 8, CastMin = 5, CastMax = 30, Give = 0.26f, Note = "A strong rod for carp among the plants." },
-            new Rod { Id = "rod_kestrel", Maker = "Mizunara", Name = "Kestrel S611L", Price = 70, Way = Way.Spin, Length = 2.1f, Load = 3, CastMin = 2, CastMax = 12, Give = 0.30f, Note = "Light and quick, for small lures and trout." },
-            new Rod { Id = "rod_cutbank", Maker = "Mizunara", Name = "Cutbank S710MH", Rank = 2, Price = 170, Way = Way.Spin, Length = 2.4f, Load = 5.5f, CastMin = 6, CastMax = 30, Give = 0.26f, Note = "For plugs and spoons, and for bass in the lilies." },
-            new Rod { Id = "rod_dipper", Maker = "Wrenfield", Name = "Dipper 11ft Feeder", Price = 85, Way = Way.Bottom, Length = 3.3f, Load = 4.2f, CastMin = 20, CastMax = 70, Give = 0.30f, Note = "A fine tip that shows a bite on the bottom." },
-            new Rod { Id = "rod_basalt", Maker = "Coldiron", Name = "Basalt 12ft 3.00 lb", Rank = 3, Price = 320, Way = Way.Bottom, Length = 3.6f, Load = 9, CastMin = 45, CastMax = 120, Give = 0.26f, Note = "Throws heavy leads far, and tires large carp." },
-            new Rod { Id = "rod_talon", Maker = "Mizunara", Name = "Talon S86H", Rank = 5, Price = 460, Way = Way.Spin, Length = 2.6f, Load = 8.5f, CastMin = 5, CastMax = 40, Give = 0.24f, Note = "Throws a plug across half the bay, and holds what takes it." },
-            new Rod { Id = "rod_obsidian", Maker = "Coldiron", Name = "Obsidian 13ft 3.50 lb", Rank = 5, Price = 580, Way = Way.Bottom, Length = 3.9f, Load = 13, CastMin = 50, CastMax = 150, Give = 0.24f, Note = "Built for one fish in a lifetime." },
+            new Rod { Id = "rod_heron", Maker = "Wrenfield", Name = "Heron 13ft Float", Price = 55, Length = 4, Load = 3.2f, CastMin = 2, CastMax = 12, Give = 0.32f, Note = "A light float rod for trout and panfish." },
+            new Rod { Id = "rod_tamarack", Maker = "Wrenfield", Name = "Tamarack 14ft Match", Sold = 1, Price = 160, Length = 4.2f, Load = 4.4f, CastMin = 3, CastMax = 18, Give = 0.28f, Note = "Carbon. Casts far and picks up slack line quickly." },
+            new Rod { Id = "rod_kodiak", Maker = "Coldiron", Name = "Kodiak 13ft Power", Case = true, Sold = 1, Price = 640, Length = 3.9f, Load = 8, CastMin = 5, CastMax = 30, Give = 0.26f, Note = "For carp among the lilies: strong enough to turn one before it is in the stems." },
+            new Rod { Id = "rod_kestrel", Maker = "Mizunara", Name = "Kestrel S611L", Price = 60, Way = Way.Spin, Length = 2.1f, Load = 3, CastMin = 2, CastMax = 12, Give = 0.30f, Note = "Light and quick, for small lures and trout." },
+            new Rod { Id = "rod_cutbank", Maker = "Mizunara", Name = "Cutbank S710MH", Case = true, Sold = 1, Price = 165, Way = Way.Spin, Length = 2.4f, Load = 5.5f, CastMin = 6, CastMax = 30, Give = 0.26f, Note = "A plug rod. It puts plugs and spoons into the lilies, and a bass out of them." },
+            new Rod { Id = "rod_dipper", Maker = "Wrenfield", Name = "Dipper 11ft Feeder", Price = 75, Way = Way.Bottom, Length = 3.3f, Load = 4.2f, CastMin = 20, CastMax = 70, Give = 0.30f, Note = "A fine tip that shows a bite on the bottom." },
+            new Rod { Id = "rod_basalt", Maker = "Coldiron", Name = "Basalt 12ft 3.00 lb", Case = true, Sold = 1, Price = 920, Way = Way.Bottom, Length = 3.6f, Load = 9, CastMin = 45, CastMax = 120, Give = 0.26f, Note = "The carp rod: heavy leads far out, and a blank that tires fish of ten kilos." },
+            new Rod { Id = "rod_talon", Maker = "Mizunara", Name = "Talon S86H", Case = true, Sold = 1, Price = 1800, Way = Way.Spin, Length = 2.6f, Load = 8.5f, CastMin = 5, CastMax = 40, Give = 0.24f, Note = "Throws a plug across half the bay, and holds the old bass that takes it." },
+            new Rod { Id = "rod_obsidian", Maker = "Coldiron", Name = "Obsidian 13ft 3.50 lb", Case = true, Sold = 1, Price = 2500, Way = Way.Bottom, Length = 3.9f, Load = 13, CastMin = 50, CastMax = 150, Give = 0.24f, Note = "Built for one fish in a lifetime: the oldest carp of the lake." },
+            // New goods always go to the end: friends' computers speak of a rod by its place here.
+            new Rod { Id = "rod_wisp", Maker = "Mizunara", Name = "Wisp S74UL", Case = true, Sold = 2, Price = 165, Way = Way.Spin, Length = 2.25f, Load = 2, CastMin = 1, CastMax = 6, Give = 0.36f, Note = "Ultralight. Throws a two-gram midge as far as others throw a spinner, on line that trout do not see." },
         };
 
         public static readonly Reel[] Reels =
         {
             new Reel { Id = "reel_pebble", Maker = "Wrenfield", Name = "Pebble 1000", Price = 0, Brake = 2.5f, Turn = 58, Holds = 45, Note = "Plastic, and the brake sticks a little." },
-            new Reel { Id = "reel_creek", Maker = "Wrenfield", Name = "Millrace 2000", Price = 45, Brake = 4, Turn = 66, Holds = 80, Note = "An honest small reel." },
-            new Reel { Id = "reel_osprey", Maker = "Mizunara", Name = "Kinglet C2500", Rank = 2, Price = 140, Brake = 6, Turn = 75, Holds = 140, LineId = "line_22", Note = "Smooth brake, sealed bearings." },
-            new Reel { Id = "reel_granite", Maker = "Coldiron", Name = "Granite 4000", Rank = 4, Price = 360, Brake = 10, Turn = 86, Holds = 230, LineId = "line_28", Note = "Metal body and gears for long fights." },
-            new Reel { Id = "reel_glacier", Maker = "Mizunara", Name = "Glacier 6000PG", Rank = 5, Price = 640, Brake = 14, Turn = 94, Holds = 340, LineId = "line_32", Note = "It gives line without a sound, and never too much." },
+            new Reel { Id = "reel_creek", Maker = "Wrenfield", Name = "Millrace 2000", Price = 28, Brake = 4, Turn = 66, Holds = 80, Note = "An honest small reel." },
+            new Reel { Id = "reel_osprey", Maker = "Mizunara", Name = "Kinglet C2500", Price = 155, Brake = 6, Turn = 75, Holds = 140, LineId = "line_22", Note = "Smooth brake, sealed bearings." },
+            new Reel { Id = "reel_granite", Maker = "Coldiron", Name = "Granite 4000", Case = true, Sold = 1, Price = 820, Brake = 10, Turn = 86, Holds = 230, LineId = "line_28", Note = "Metal body and gears, and line enough for the first run of a big carp." },
+            new Reel { Id = "reel_glacier", Maker = "Mizunara", Name = "Glacier 6000PG", Case = true, Sold = 1, Price = 2950, Brake = 14, Turn = 94, Holds = 340, LineId = "line_32", Note = "Room for more line than any fish here has ever taken, and a brake that gives it without a sound." },
+            new Reel { Id = "reel_firefly", Maker = "Mizunara", Name = "Firefly C1000S", Case = true, Sold = 2, Price = 420, Brake = 3, Turn = 68, Holds = 90, LineId = "line_12", Note = "Goes with the Wisp: a shallow spool of hair-thin line, and a brake that starts at a breath." },
         };
 
         public static readonly Mono[] Lines =
@@ -127,8 +138,8 @@ namespace Fishing.Core
 
         public static readonly BaitTin[] Baits =
         {
-            Tin(Bait.RedWorm, "Red worms", 3, 25, "Nearly everything in the lake takes one."), Tin(Bait.Nightcrawler, "Nightcrawlers", 4, 15, "A big mouthful for trout, bass and bullheads."), Tin(Bait.Maggot, "Maggots", 3, 40, "For small hooks and small mouths."), Tin(Bait.Corn, "Sweet corn", 2, 40, "Sweet and bright. Carp know it well."),
-            Tin(Bait.Bread, "Bread", 1.5f, 30, "Soft and white. Carp suck it in, and shiners nibble at it."), Tin(Bait.Cricket, "Crickets", 4, 20, "High in the water, for trout and bluegill."), Tin(Bait.SalmonEgg, "Salmon eggs", 5, 25, "What trout wait for behind every spawning salmon."), Tin(Bait.Boilie, "Boilies", 5, 20, "Hard and round. Small fish cannot take them, and carp can."),
+            Tin(Bait.RedWorm, "Red worms", 3, 40, "Nearly everything in the lake takes one."), Tin(Bait.Nightcrawler, "Nightcrawlers", 4, 25, "A big mouthful for trout, bass and bullheads."), Tin(Bait.Maggot, "Maggots", 3, 80, "For small hooks and small mouths."), Tin(Bait.Corn, "Sweet corn", 2, 50, "Sweet and bright. Carp know it well."),
+            Tin(Bait.Bread, "Bread", 1.5f, 40, "Soft and white. Carp suck it in, and shiners nibble at it."), Tin(Bait.Cricket, "Crickets", 4, 35, "High in the water, for trout and bluegill."), Tin(Bait.SalmonEgg, "Salmon eggs", 5, 40, "What trout wait for behind every spawning salmon."), Tin(Bait.Boilie, "Boilies", 5, 30, "Hard and round. Small fish cannot take them, and carp can."),
         };
 
         public static readonly Lure[] Lures =
@@ -189,7 +200,9 @@ namespace Fishing.Core
         public bool Broken;
         public Rod Kind => Shop.Find(Shop.Rods, Id);
         public float Load => Kind.Load * (1 - 0.5f * Blank);
-        public float MendPrice => (6 + Kind.Price * 0.25f) * Guides;
+        public float MendPrice => (5 + Kind.Price * 0.05f) * Guides;
+        /// <summary>The three houses stand behind their rods: a tip that broke on a fish is replaced for next to nothing, whatever the rod has cost.</summary>
+        public float SplicePrice => 1;
     }
 
     /// <summary>A reel somebody owns, with the line that is on it.</summary>
@@ -207,7 +220,7 @@ namespace Fishing.Core
         public float Load => Kind.Brake * 1.5f * (1 - 0.6f * Gears);
         public float Speed => Kind.Turn / 100 * (1 - 0.4f * Bearings);
         public float LineLoad => Line.Strength * 0.9f * (1 - 0.6f * LineWear);
-        public float MendPrice => (5 + Kind.Price * 0.35f) * (0.4f * Gears + 0.25f * Bearings + 0.25f * Brake) + 2 * Grease + (Broken ? 5 + Kind.Price * 0.3f : 0);
+        public float MendPrice => (5 + Kind.Price * 0.07f) * (0.4f * Gears + 0.25f * Bearings + 0.25f * Brake) + 2 * Grease + (Broken ? 1 : 0);
         public void FillLine(Mono m) { LineId = m.Id; LineWear = 0; LineLeft = Full; }
         /// <summary>Metres of the line in use that fit on the spool. Thin line gives a running fish more room, thick line holds it better.</summary>
         public float Full => Math.Min(200, Kind.Holds * 0.04f / (Line.Thick * Line.Thick));

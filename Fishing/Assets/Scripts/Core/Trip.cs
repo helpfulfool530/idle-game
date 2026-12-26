@@ -59,7 +59,11 @@ namespace Fishing.Core
         public Species Species => Fishing.Core.Species.Find(Kind);
         /// <summary>0 young, 1 good, 2 fine, 3 trophy.</summary>
         public int Class { get { var s = Species; return Weight >= s.Trophy ? 3 : Weight >= (s.Usual + s.Trophy) / 2 ? 2 : Weight >= s.Usual * 0.6f ? 1 : 0; } }
-        public float Price { get { var s = Species; return s.Price * Weight * new[] { 0.45f, 1, 1.5f, 3 }[Class]; } }
+        public float Price { get { var s = Species; return s.Price * Weight * Worth[Class] * (1 + 0.08f * Fame); } }
+        /// <summary>A kilogram of a young, a good, a fine fish and of a trophy, as a share of what the kind is worth.</summary>
+        public static readonly float[] Worth = { 0.4f, 1, 3, 12 };
+        /// <summary>The angler's step at the lodge when it was landed. The market pays eight percent more for each step: people ask whose fish it is.</summary>
+        public int Fame;
         public static readonly string[] Classes = { "Young", "Good", "Fine", "Trophy" };
     }
 
@@ -500,19 +504,20 @@ namespace Fishing.Core
 
         void Lose()
         {
-            var f = Fight; string text; if (From != null && From.Old) World.Do(new Deed { What = Deed.Kind.Back, Shoal = Shoals.All.IndexOf(From), A = f.Weight }); LastLoss = Loss.Of(f, Rod, Reel, Rig.Leader, Barb, Hours); bool spin = Way == Way.Spin; string rig = spin ? "lure" : Way == Way.Bottom ? "weight" : "float";
+            var f = Fight; string text; if (From != null && From.Old) World.Do(new Deed { What = Deed.Kind.Back, Shoal = Shoals.All.IndexOf(From), A = f.Weight }); LastLoss = Loss.Of(f, Rod, Reel, Rig.Leader, Barb, Hours); bool spin = Way == Way.Spin; 
+            // Whatever gives way, a lost fish costs a hook and a leader at most, or the lure: the main line parts at the knot above the leader, where it is weakest.
             switch (f.Over)
             {
                 case Fight.End.ThrewHook: text = "The line went slack and it shook the hook out."; break;
                 case Fight.End.ToreOut: text = $"The hook tore out. {(f.Kind.Lips < 2 ? "This kind has a thin mouth." : "The pull was too hard for its mouth.")}"; break;
-                case Fight.End.Spooled: text = "It took all the line and broke off. New line is wound on at the hut."; Reel.LineLeft = 20; LostHook = true; LostFloat = !spin; break;
+                case Fight.End.Spooled: text = $"It took all the line, and then the leader broke{(spin ? ", and the lure is gone" : "")}."; LostHook = true; break;
                 default:
                     switch (f.BrokePart)
                     {
                         case Part.Leader: text = spin ? "The leader broke, and the lure is gone." : "The leader broke."; LostHook = true; break;
                         case Part.Hook: text = spin ? "The hook of the lure bent open. It is spoiled." : "The hook bent open."; LostHook = true; break;
-                        case Part.Line: text = $"The main line broke, and the {rig} is gone."; LostHook = true; LostFloat = !spin; Reel.LineLeft = Math.Max(20, Reel.LineLeft - f.LineOut); break;
-                        case Part.Reel: text = "The reel's gears broke."; Reel.Broken = true; Reel.Gears = Math.Max(Reel.Gears, 0.6f); break;
+                        case Part.Line: text = $"The main line broke at the knot{(spin ? ", and the lure is gone" : "")}."; LostHook = true; break;
+                        case Part.Reel: text = "The reel's gears broke."; Reel.Broken = true; break;
                         default: text = "The rod broke."; Rod.Broken = true; break;
                     }
                     break;

@@ -163,7 +163,7 @@ namespace Fishing.View
                 case 0: Sell(); break;
                 case 1: case 2: case 3: case 4: Counter(rank); break;
                 case 5:
-                    foreach (var r in S.Rods) { var k = r; if (r.Broken) { Good(r.Id, r.Kind.Name, "Broken. A new tip section is spliced in.", 4 + r.Kind.Price * 0.35f, () => { k.Broken = false; k.Blank = Mathf.Min(0.95f, k.Blank + 0.15f); }, "Splice"); continue; } Good(r.Id, r.Kind.Name, $"Guides {Wear(r.Guides)}. Blank {Wear(r.Blank)}, for good.", r.MendPrice, () => k.Guides = 0, "Mend"); }
+                    foreach (var r in S.Rods) { var k = r; if (r.Broken) { Good(r.Id, r.Kind.Name, "Broken. A new tip section is spliced in.", r.SplicePrice, () => { k.Broken = false; k.Blank = Mathf.Min(0.95f, k.Blank + 0.15f); }, "Splice"); continue; } Good(r.Id, r.Kind.Name, $"Guides {Wear(r.Guides)}. Blank {Wear(r.Blank)}, for good.", r.MendPrice, () => k.Guides = 0, "Mend"); }
                     // The reels stand beside the rods. When there are more rods than one row down has room for, they follow below them.
                     if (S.Rods.Count <= 8) { x = 688; y = -190; } foreach (var r in S.Reels) { var k = r; Good(r.Id, r.Kind.Name, $"{(r.Broken ? "Broken gears. " : "")}Gears {Wear(r.Gears)}, brake {Wear(r.Brake)}, grease {Wear(r.Grease)}.", r.MendPrice, () => { k.Gears = k.Bearings = k.Brake = k.Grease = 0; k.Broken = false; }, "Service"); } break;
                 case 7: Rowing(rank); break;
