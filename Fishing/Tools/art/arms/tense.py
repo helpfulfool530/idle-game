@@ -11,9 +11,10 @@ belly={'BR':1.0,'ECRL':1.0,'ECRB':.8,'ED':.9,'EDM':.6,'ECUa':.9,'ECUb':.9,'FCR':
 am=np.array([belly.get(k,0.) for k in names]);wt=1/(D_+.8)**3;wt/=wt.sum(1)[:,None];sw_=(wt*am).sum(1)
 part=np.exp(-((o[:,1]-o[:,0])/1.6)**2)*(o[:,0]<7)                           # 1 where two muscles meet under the skin
 up_=smo(70,125,s)*(1-smo(235,268,s));groove=soften(part,3)*smo(45,100,s)*(1-smo(225,260,s))
-u=2.3*soften(sw_,6)*up_-1.5*(groove-soften(groove,60)*.6)
+# a living arm: the bellies swell, but broad and soft, and what parts them hardly shows
+u=2.3*soften(sw_,14)*up_-.8*soften(groove-soften(groove,60)*.6,14)
 ten=sum(c*z_['r_'+k] for k,c in dict(PL=2.0,FCR=1.5,FCUh=1.1,FCUu=1.1,ED=.9,EDM=.7,EI=.6,EPL=1.5,EPB=1.0,APL=.9,ECRL=1,ECUa=.8,ECUb=.8,FDSa=.35).items());hand=np.clip(sum((SW*(SI==IX[k])).sum(1) for k in ('hand','mc4','mc5') if k in IX),0,1)
-near=smo(-75,-40,s);u+=soften(ten,1)*near*(1-smo(95,140,s))
+near=smo(-75,-40,s);u+=soften(ten,2)*(1.0*(1-hand)+.75*hand)*near*(1-smo(70,125,s))
 # the thumb pressing: its ball, and the muscle between thumb and first finger
 for k,c in (('APB',1.3),('FPBa',1.1),('OP',.8),('DI',1.5),('ADM',.9),('ADPt',.8)):
     q=np.exp(-(Cs[k].query(v,workers=-1)[0]/5.5)**2);u+=c*soften(q,8)*(1-fa)*(.0 if k!='DI' else 1.)*smo(-.1,.5,n@back)+c*soften(q,8)*(1-fa)*(k!='DI')*smo(-.1,.5,-(n@back))

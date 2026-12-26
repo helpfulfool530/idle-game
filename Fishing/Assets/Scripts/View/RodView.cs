@@ -82,7 +82,7 @@ namespace Fishing.View
         static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
 
         /// <summary>Holds up a fish that was landed: its middle, the way of its head and of its back. Comes after <see cref="Show"/>.</summary>
-        public void Present(string kind, Vector3 middle, Vector3 ahead, Vector3 back, float metres, float plump) { Lay(kind, metres, plump); arms.Arms.Carry(laid.Result, arms.In(middle), arms.Way(ahead), arms.Way(back)); arms.Show(); }
+        public void Present(string kind, Vector3 middle, Vector3 ahead, Vector3 back, float metres, float plump) { Lay(kind, metres, plump); arms.Arms.Carry(laid.Result, arms.In(middle), arms.Way(ahead), arms.Way(back)); arms.Arms.Tense(1, firm); arms.Arms.Tense(0, turns); arms.Show(); }
 
         // How the hands will lie on the fish is worked out beside the game while it is still on the line.
         System.Threading.Tasks.Task<Arms.Cradle> laid; (string, float, float) of;
@@ -183,11 +183,11 @@ namespace Fishing.View
         }
 
         float firm, turns; // how hard each hand works, 0 to 1
-        /// <summary>The muscles of the forearms and the tendons at the wrists tighten with the load: a strike, a fish that pulls, a cast, winding, rowing.</summary>
+        /// <summary>The muscles of the forearms and the tendons at the wrists tighten with the load and only with it: a strike, a fish that pulls, a cast, winding, rowing, the weight of a fish in the hands. A rod at rest or a shiner on the palm asks for next to nothing.</summary>
         void Firm(float dt, Trip trip, float wind, float oar)
         {
             float load = Mathf.Clamp01(pull / Mathf.Max(0.05f, trip.Rod.Kind.Load)), cast = Mathf.Max(Back, Mathf.Sin(forward * Mathf.PI)); bool fights = trip.Doing == Doing.Fighting;
-            float right = Mathf.Max(0.12f + 0.75f * load + (fights ? 0.15f : 0) + (sweep > 0 && Raised > 0.05f ? 0.4f : 0), cast * 0.8f), left = Mathf.Max(wind > 0 ? 0.35f + 0.55f * load : fights ? 0.25f : 0.08f, Back * 0.7f); if (oar > 0) { float rows = Aboard != null && Aboard.Of.Rowing ? 0.75f : 0.3f; right = Mathf.Lerp(right, rows, oar); left = Mathf.Lerp(left, rows, oar); }
+            float right = Mathf.Max(0.03f + 0.92f * load + (fights ? 0.05f : 0) + (sweep > 0 && Raised > 0.05f ? 0.3f : 0), cast * 0.55f), left = Mathf.Max(wind > 0 ? 0.10f + 0.65f * load : 0.02f, Back * 0.4f); if (trip.InHand != null) { float bears = Mathf.Pow(trip.InHand.Weight / 11, 0.8f); right = left = bears; } if (oar > 0) { float rows = Aboard != null && Aboard.Of.Rowing ? 0.65f : 0.12f; right = Mathf.Lerp(right, rows, oar); left = Mathf.Lerp(left, rows, oar); }
             firm = Mathf.MoveTowards(firm, Mathf.Clamp01(right), dt * 5); turns = Mathf.MoveTowards(turns, Mathf.Clamp01(left), dt * 5); arms.Arms.Tense(1, firm); arms.Arms.Tense(0, turns);
         }
 

@@ -7,7 +7,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); work=$(realpath -m "$here/../../../build/arms"); mkdir -p "$work"; cd "$work"
 [ -x env/bin/python ] || { python3 -m venv env; env/bin/pip install -q -r "$here/requirements.txt"; }
-#      the net  the hand's skin, in four steps  the forearm  tendons, nails  flesh  holds  how it bends        charts  under load  paint  sleeve  the game's files
-steps=(template fit5 fit6 fit7 fit8             forearm      relief          tets   holds  shapes mendshapes   unwrap  tense       paint  sleeve  export)
+#      the net  the hand's skin, in four steps  the forearm  tendons, nails  flesh  holds  how it bends        quieter  charts  under load  paint  sleeve  the game's files
+steps=(template fit5 fit6 fit7 fit8             forearm      relief          tets   holds  shapes mendshapes   calm     unwrap  tense       paint  sleeve  export)
 [ $# -gt 0 ] && steps=("$@")
 for s in "${steps[@]}"; do t=$(date +%s); if [ "$s" = paint ]; then env/bin/python "$here/$s.py" 1 > "$s.log" 2>&1; else env/bin/python "$here/$s.py" > "$s.log" 2>&1; fi || { tail -5 "$s.log"; exit 1; }; echo "$s: $(( $(date +%s) - t )) s"; done

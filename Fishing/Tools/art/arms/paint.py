@@ -142,13 +142,16 @@ for k,c in enumerate(VE):
 vd,vr=far(VE,8.,VR);_,vf=far(VE,8.,VF)
 # the lines of the palm
 PC=[];PD=[]
-def crease(p,deep,wob=.35,face=-back):
+def crease(p,deep,wob=.35,face=-back,ends=.22,vary=0.):
     c=on([H(*a) for a in p],wob=wob,seed=len(PC)+50,face=face,step=.3);gap=np.linalg.norm(np.diff(c,axis=0),axis=1)
     if deep<.2 and (len(gap)<4 or gap.max()>.9): return
-    c,d_=even(c,deep*taper(len(c),.22));PC.append(c);PD.append(d_)
-crease([(-41,69),(-30,73),(-17,75),(-3,78),(9,86),(16,97)],.62);crease([(34,71),(28,70),(14,65),(0,58),(-13,51),(-26,46)],.58);crease([(33,68),(28,64),(20,56),(12,43),(8,28),(8,14),(10,5)],.66)
+    t_=smo(0,1,taper(len(c),ends));c,d_=even(c,deep*t_*(1+vary*np.interp(np.linspace(0,9,len(c)),np.arange(10),np.random.default_rng(len(PC)+9).uniform(-1,.6,10))));PC.append(c);PD.append(d_)
+crease([(-41,69),(-30,73),(-17,75),(-3,78),(9,86),(16,97)],.50,ends=.4,vary=.25);crease([(34,71),(28,70),(14,65),(0,58),(-13,51),(-26,46)],.46,ends=.4,vary=.25)
+# the line around the ball of the thumb: strongest near the web, and gone before the wrist
+crease([(38,69),(33,68),(28,64),(20,56),(12,43),(8,29),(8,16),(11,4)],.40,ends=.5,vary=.3)
 crease([(-2,70),(-4,54),(-5,38),(-3,20)],.22,.6);crease([(-20,72),(-17,58),(-19,44)],.16,.6);crease([(22,96),(12,91),(0,90),(-9,93)],.15)
-for z,d in ((-1.5,.30),(-8.5,.22),(4.5,.14)): crease([(-24,z+1),(-12,z-.6),(0,z-1),(12,z-.5),(23,z+1.5)],d,.3)
+# the folds of the wrist, where the hand meets the arm. They run around it, uneven and shallow: the eye sees this side only when the wrist is bent back and the skin is drawn out
+for z,d,k in ((4.5,.25,1.2),(-4.5,.18,1.5),(-11.,.09,1.8)): crease([(-29,z-3),(-24,z-.5),(-14,z+.6),(-4,z+1.4),(6,z+.9),(16,z-.4),(24,z-1.2),(29,z-3.5)],d,.5*k,ends=.55,vary=.75)
 r=np.random.default_rng(8)
 for _ in range(64): a,b=r.uniform(-36,24),r.uniform(10,86);t=r.normal(.9 if r.random()<.55 else 2.4,.5);l=r.uniform(4,13);crease([(a,b),(a+np.cos(t)*l*.5+r.normal(0,.6),b+np.sin(t)*l*.5),(a+np.cos(t)*l,b+np.sin(t)*l)],r.uniform(.03,.085),.2)
 big_=[k for k in range(len(PC)) if PD[k].max()>.28];few=[k for k in range(len(PC)) if PD[k].max()<=.28];cd,cdp=far([PC[k] for k in big_],3.2,[PD[k] for k in big_]);cd2,cdp2=far([PC[k] for k in few],3.2,[PD[k] for k in few]);say(len(PC),'lines in the palm')
@@ -182,19 +185,19 @@ hh=hh*(1-plate)+plate*(.02*np.sin(na*31+2*wob2)*.4)
 PS=P+np.stack([noise(P,.7,31,1),noise(P,.7,32,1),noise(P,.7,33,1)],1)*.35;e1,c1,m1=cells(PS,.92,3);e2,c2,m2=cells(PS,2.1,17);net=-(g2(e1/.14)*.052+g2(e2/.2)*.022)
 ang=noise(P,.035,41,2);phi=np.where(w>0,s+.028*lat**2+1.4*wob,(.45*Q['hu']+.88*Q['hs'])+ang*16+2*wob)
 for f in range(1,6): m=np.where((w==f)&(s>SEG[f][-1]-17))[0];c=SEG[f][-1]-8.5;d=np.sqrt((lat[m]/.82)**2+(s[m]-c)**2)+.6*wob[m];k=smo(SEG[f][-1]-17,SEG[f][-1]-13,s[m]);phi[m]=phi[m]*(1-k)+(d+(phi[m]-phi[m]))*k if len(m) else phi[m]
-rid=np.sin(phi*2*np.pi/.52)*.013;hh+=(net*dk*(1-.4*smo(20,60,Q['upf']))+rid*pk)*(1-plate)
+rid=np.sin(phi*2*np.pi/.52)*.013;hh+=(net*dk*(1-.4*smo(20,60,Q['upf']))+rid*pk*(1-smo(-14,2,Q['upf'])))*(1-plate)
 say('relief')
 # ---- colour ----
 n30=noise(P,.035,61,3);n8=noise(P,.12,71,3);n3=noise(P,.34,81,2);n1=noise(P,1.1,91,2)
 C=lambda *a:np.array(a,np.float32)
 inner=smo(-.95,.95,np.sum(NN*(-back*.86+side*-.15),1))       # the forearm's pale side
-arm=smo(0,26,Q['upf'])[:,None]
+arm=smo(-16,36,Q['upf']+3*noise(P,.05,63,2))[:,None]        # palm and arm go over into each other within five centimetres
 dors=C(.725,.535,.428);pale=C(.780,.602,.492);pcol=C(.772,.572,.482)
 bk=dors[None]*(1-arm)+(C(.725,.540,.425)*(1-inner[:,None])+pale*inner[:,None])*arm
 col=bk*dk[:,None]+(pcol*(1-arm)+pale*arm)*pk[:,None]
 mel=.055*n30+.038*n8+.022*n3+.026*(c1-.5)*2+.016*n1+.045*g2(e1/.16)*dk-.02;col*=(1-mel[:,None]*C(.75,1.0,1.18)*(1-.45*pk[:,None]))
 # blood: fuller in the palm in patches, at the knuckles and the ends of the fingers
-flush=red+(.19*np.clip(n8*1.6+.1,-1,1)+.09*n3)*(.62+.48*pk)*(1-.5*smo(0,30,Q['upf']))+.10*n30-.10*smo(.5,1,pk)*g2((Q['hu']-60)/30)*0
+flush=red+(.19*np.clip(n8*1.6+.1,-1,1)*(1-.65*g2((Q['upf']-4)/34))+.09*n3)*(.62+.48*pk)*(1-.5*smo(-16,40,Q['upf']))+.10*n30-.10*smo(.5,1,pk)*g2((Q['hu']-60)/30)*0
 col*=1-np.clip(flush,-.5,1.15)[:,None]*C(.030,.205,.215)
 col*=1-np.clip(dark,0,1)[:,None]*C(.14,.27,.29)
 col=col*(1-(blue*(.50+.22*(Q['upf']>0)*inner))[:,None]*C(.235,.105,.075));col*=1+(vk*(1-blue))[:,None]*0

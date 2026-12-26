@@ -4,7 +4,7 @@ sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'))
 WHO={'sex': 'male', 'race': 'caucasian', 'age': 0.42, 'weight': 0.2, 'muscle': 0.35, 'tall': -0.08}
 import person as pe
 def arm(side='R'):
-    who=dict(WHO);b=pe.Body(who);a=b.a;w=b.weights();names=[x['name'] for x in b.meta['bones']]
+    pe.fetch();who=dict(WHO);b=pe.Body(who);a=b.a;w=b.weights();names=[x['name'] for x in b.meta['bones']]
     sizes=a['faceSizes'].astype(int) if 'faceSizes' in a else np.full(len(a['faceVerts'])//4,4);assert (sizes==4).all()
     q=a['faceVerts'].astype(int).reshape(-1,4);u=a['faceUVs'].astype(int).reshape(-1,4);uv=a['uvs'].reshape(-1,2)
     on=w[:,[i for i,n in enumerate(names) if n.endswith('.'+side) and n.startswith(('upperarm','lowerarm','wrist','metacarpal','finger'))]].sum(1)>.5;on[13380:]=False
