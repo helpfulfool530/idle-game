@@ -8,7 +8,7 @@ namespace LiberSilvae
     /// <summary>What the almanac says of a year.</summary>
     public enum Omen { Fair, Dry, Wet, Mild, Late }
     /// <summary>What a plant was short of today.</summary>
-    public enum Short { Nothing, Light, Water, Leaves, Branches, Roots, Trunk, Air, Shelter, Food, Store, Frost }
+    public enum Short { Nothing, Light, Water, Leaves, Branches, Roots, Trunk, Air, Shelter, Food, Store, Frost, Kitchen }
 
     [Serializable]
     public class Plant
@@ -71,7 +71,7 @@ namespace LiberSilvae
     }
 
     /// <summary>What a piece of ground is like. Each asks for another kind of wood. There are three for each chapter.</summary>
-    public enum Site { Glade, Stony, Windy, Slope, Rock, Drought, Roof, Cleft, Giant, Raked, Drift, Needles, Meadow, Saddle, Ridge }
+    public enum Site { Glade, Stony, Windy, Slope, Rock, Drought, Roof, Cleft, Giant, Raked, Drift, Needles, Meadow, Saddle, Ridge, Mist, Wall, Court }
 
     /// <summary>What one plant did today, for the picture to show.</summary>
     [Serializable]
@@ -86,6 +86,8 @@ namespace LiberSilvae
         public int Skin;
         /// <summary>On hungry soil: leaves that the soil can feed.</summary>
         public int Fed;
+        /// <summary>In the garden: jars of light that the attic filled, jars that the kitchen could empty, and sugar that the glare burnt.</summary>
+        public int Jars, Bakes, Scorched;
     }
 
     [Serializable]
@@ -116,6 +118,9 @@ namespace LiberSilvae
         public int barrows, freeBarrow;
         /// <summary>The year in which the leaves were called in before the frost, and the year in which straw kept a frost away, counted from one. And how often frost, snow or a frozen winter has done harm.</summary>
         public int called, callDay, straw, frosted, snowed, browned;
+        /// <summary>For each kind of tree: green and golden hands in a leaf, and the day on which they were last shared out, counted from one. And the most sugar that the wood has made in one day, in mist, and in glare.</summary>
+        public int[] green = new int[0], gold = new int[0], sharedOn = new int[0];
+        public int best, bestMist, bestGlare;
         /// <summary>A choice that waits: 0 none, 1 a boon for the plant at (offerPlace, offerUnder), 2 a friend, 3 a portent.</summary>
         public int offer, offerPlace;
         public bool offerUnder;
@@ -128,11 +133,11 @@ namespace LiberSilvae
     /// Each day the sun sends the same rays down on every place. Taller neighbours take some first, then the tree, then what grows
     /// beneath, and the last reach the ground. A leaf with a ray and a drink of water makes one sugar.
     /// </summary>
-    public sealed class Wood
+    public sealed partial class Wood
     {
         public const int SeasonDays = 5, YearDays = 4 * SeasonDays;
         /// <summary>Water that the soil of each ground can hold.</summary>
-        static readonly int[] Holds = { BaseHold, 45, BaseHold, 50, 30, 60, 90, 80, 90, 55, 45, 60, 80, 80, 65 };
+        static readonly int[] Holds = { BaseHold, 45, BaseHold, 50, 30, 60, 90, 80, 90, 55, 45, 60, 80, 80, 65, 90, 90, 90 };
         public const int BaseHold = 80, RichHold = 8, Richest = 8, MostLiving = 24, MostRings = 5;
         /// <summary>Water that a trunk can carry up in a day, by its rings. Leaves beyond that wilt, however wet the soil is.</summary>
         static readonly int[] Pipes = { 9, 15, 23, 32, 42, 54 };
@@ -168,7 +173,7 @@ namespace LiberSilvae
         /// <summary>The poor sand: the soil can feed only so many leaves, and the others stay pale.</summary>
         public bool Hungry => Site >= Site.Raked && Site <= Site.Needles;
         /// <summary>The high frost: leaves hang until they are called in or the frost takes them, spring opens only what was stored, and in winter the ground is frozen.</summary>
-        public bool Cold => Site >= Site.Meadow;
+        public bool Cold => Site >= Site.Meadow && Site <= Site.Ridge;
         bool Fated(int portent) => S.portent == portent + 1;
 
         public Deed[] TreeDeeds => S.treeDeeds;
@@ -282,6 +287,7 @@ namespace LiberSilvae
         {
             if (!p.Here || !InLeaf(p) || Frozen) return 0;
             int burn = ((p.shade ? LeavesOf(p) / 2 : LeavesOf(p)) + BranchesOf(p) + RootsOf(p)) / (p.Kind.Frugal ? 18 : 9);
+            if (Inner) burn += (Fated(Portent.TwoHelpers) ? HelpersBurn : 0) - (Make == 1 && p.Kind.Evergreen ? ToughSpares : 0);
             return Math.Max(0, burn - (p.Has(Boon.SlowHeart) ? Boon.Spares : 0) - (p.age > Kind.Sapling && Friendly(Friend.Woodpecker) ? 1 : 0));
         }
         public int LetsOf(Plant p) => p.Kind.Lets + (p.Has(Boon.HighBranches) ? Boon.Lets : 0);
@@ -318,7 +324,7 @@ namespace LiberSilvae
         // ---------- a day ----------
 
         public int Rays(Sky sky) => Math.Max(1, SunBySeason[(int)Season] + (!Cold ? 0 : Season != Season.Autumn ? ThinAir : ThinAir - DaysShorten * (Held.HasValue ? 0 : DayOfSeason)) + (Omen == Omen.Mild && Season == Season.Winter ? 8 : 0) + (sky == Sky.Cloud ? -6 : sky == Sky.Rain ? -8 : sky == Sky.Heat ? 4 : 0)
-            + (Dark ? -6 : 0) + (Fated(Portent.BrightYears) ? 4 : Fated(Portent.WetYears) ? -3 : 0));
+            + (Dark ? -6 : 0) - (Misty ? MistTakes : 0) - (Fated(Portent.SoftVeil) ? VeilTakes : 0) + (Fated(Portent.BrightYears) ? 4 : Fated(Portent.WetYears) ? -3 : 0));
         /// <summary>In the cleft, the shadow of the cliff lies on the places at the left.</summary>
         public int RaysAt(int place, Sky sky) => Math.Max(1, Rays(sky) - (Site == Site.Cleft && place < CliffPlaces ? CliffTakes : 0));
         /// <summary>High up the air is thin and clear, and lets more light through. But each day of autumn is shorter there than the last.</summary>
@@ -326,7 +332,7 @@ namespace LiberSilvae
         public const int CliffTakes = 10, CliffPlaces = 3, WildTakes = 7;
 
         /// <summary>Water that each place gathers in a day without rain.</summary>
-        public int Dew => 9 + MoreDew + (Fated(Portent.WetYears) ? 6 : Fated(Portent.BrightYears) || Fated(Portent.MushroomYear) ? -3 : 0);
+        public int Dew => 9 + MoreDew + (Inner ? WellBrings : 0) + (Fated(Portent.WetYears) ? 6 : Fated(Portent.BrightYears) || Fated(Portent.MushroomYear) ? -3 : 0);
         /// <summary>What the sun takes from bare ground at the end of a day, and what heat takes from any.</summary>
         public const int SunDries = 6, HeatDries = 8;
         int DriesFrom(Place p, Sky sky) => p.cover > 0 ? 0 : (Dry && Season != Season.Winter ? SunDries : 0) + (sky == Sky.Heat ? HeatDries : 0);
@@ -420,6 +426,7 @@ namespace LiberSilvae
             if (Friendly(Friend.Fungus)) BurntToday += Friend.FungusTakes;
             if (S.sugar < 20) BurntToday = Math.Min(BurntToday, MadeToday / 2); // when the store is low, all live on less
             S.made += MadeToday;
+            Record();
             S.sugar = Math.Max(0, S.sugar + MadeToday - BurntToday);
             if (S.before >= 0) { S.vain |= MadeToday > 0 && MadeToday <= S.before; S.before = -1; }
 
@@ -451,6 +458,7 @@ namespace LiberSilvae
                     int next = NextRing(LastGift);
                     if (next == i && !under && Grow(i, false, Part.Trunk)) continue;
                     var what = (under ? UnderDeeds[i] : TreeDeeds[i]).Short;
+                    if (what == Short.Kitchen) what = Short.Leaves; // more leaves have more kitchens
                     if (what != Short.Leaves && what != Short.Branches && what != Short.Roots) continue;
                     var part = what == Short.Leaves ? Part.Leaves : what == Short.Branches ? Part.Branches : Part.Roots;
                     int keeps = (next < 0 ? 0 : GrowCost(At(next, false), Part.Trunk)) + (OpenPlaces < Places ? OpenCost : 0);
@@ -494,7 +502,15 @@ namespace LiberSilvae
             int fed = !Hungry ? int.MaxValue : ReferenceEquals(p, S.places[i].tree) ? FedAt(i) : Math.Max(LeastFed, FedAt(i) - (S.places[i].tree.Here ? LeavesOf(S.places[i].tree) : 0));
             bool pale = fed < caught; // a leaf without food for its green cannot use the light it has
             caught = Math.Min(caught, fed);
-            var d = new Deed { Light = light, Reached = reached, Leaves = open, Caught = caught, Burnt = open == 0 ? 0 : BurnOf(p), Fed = Hungry ? fed : 0 };
+            int rays = caught;
+            var leaf = default(Yield);
+            if (Inner && open > 0)
+            {
+                bool glare = GlareUnder(Now);
+                leaf = Work(Nimble(p.Kind) ? Best(p.Kind, rays, open, glare) : ShareOf(p.kind), rays, open, glare);
+                caught = leaf.Sugar;
+            }
+            var d = new Deed { Light = light, Reached = reached, Leaves = open, Caught = rays, Burnt = open == 0 ? 0 : BurnOf(p) + leaf.Scorched, Fed = Hungry ? fed : 0, Jars = leaf.Jars, Bakes = leaf.Bakes, Scorched = leaf.Scorched };
             // Wide pores let a leaf use every ray, for one water each. Narrow ones use half the rays, for a quarter of the water.
             int wide = Costs(p, false), needWide = Need(caught, wide);
             d.Narrow = Wary ? S.places[i].water < Math.Min(needWide, Math.Min(RootsOf(p), PipeOf(p))) : S.narrow;
@@ -506,7 +522,7 @@ namespace LiberSilvae
             if (works > 0)
             {
                 if (p.Kind.Nature == Nature.ShadeWorker && shaded) made += works;
-                if (p.Has(Boon.ShadeLeaves) && caught * 2 <= open) made += Boon.ShadeGives;
+                if (p.Has(Boon.ShadeLeaves) && rays * 2 <= open) made += Boon.ShadeGives;
                 if (p.shade) made += Math.Min(works, ShadeBest) / 2;
                 made += MoreSugar + (Fated(Portent.Fellowship) ? 0 : (S.places[i].rich + 1) / 2);
                 if (p.Kind.Nature == Nature.Hospitable && p.age >= Kind.Mature) made += p.age == Kind.Ancient ? 2 * S.friends.Count : S.friends.Count;
@@ -525,6 +541,7 @@ namespace LiberSilvae
                 : works < most ? (draw < need && d.Drank >= draw ? PipeOf(p) < RootsOf(p) ? Short.Trunk : Short.Roots : Short.Water)
                 : d.Narrow && caught > most ? S.places[i].water >= needWide ? Short.Air : Short.Water
                 : pale ? Short.Food
+                : leaf.Spilt > 0 ? Short.Kitchen
                 : light <= Math.Min(open, BranchesOf(p)) ? Short.Light
                 : open < LeavesOf(p) && open <= BranchesOf(p) ? Short.Store
                 : open <= BranchesOf(p) ? Short.Leaves : Short.Branches;
@@ -541,6 +558,7 @@ namespace LiberSilvae
         int Costs(Plant p, bool narrow)
         {
             int each = Dry && Now == Sky.Heat ? 8 : 4;
+            if (Inner) each /= 2; // no wind blows behind the wall, and moist air takes less out of a leaf
             if (narrow) each /= 2;
             if (p.Has(Boon.WaxedLeaves)) each /= 2;
             if (p.Kind.Nature == Nature.Hardy) each /= 2;
@@ -828,7 +846,7 @@ namespace LiberSilvae
 
         /// <summary>Sugar for a new set of leaves, made for shade or for the sun.</summary>
         public int TurnCost(Plant p) => GrowCost(p, Part.Leaves) / 2;
-        public bool CanTurn(int place, bool under) => Free(place, under, Power.Shade) && S.sugar >= TurnCost(At(place, under));
+        public bool CanTurn(int place, bool under) => !Inner && Free(place, under, Power.Shade) && S.sugar >= TurnCost(At(place, under));
         public bool Turn(int place, bool under)
         {
             if (!CanTurn(place, under)) return false;

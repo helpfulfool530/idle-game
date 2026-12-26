@@ -153,7 +153,22 @@ namespace LiberSilvae
                 Story = "A carter was caught by the snow on the pass, and lived, because he had crept in under the lowest boughs of a spruce. It was dry there, he said, and almost warm, and somebody had been there before him. It was a hare." },
             new Goal { Name = "The Bare Ridge", Site = Site.Ridge, Years = 3, Land = "Frost, as on the meadow. And each winter, needles without a coat of wax dry out and fall.", Words = "five trees of four rings, among them a larch and a spruce", Count = w => (Best(w, 1, p => Is(p, "larch") ? Rings(p.tree, 4) : 0) + Best(w, 1, p => Is(p, "spruce") ? Rings(p.tree, 4) : 0) + Best(w, 3, p => Others(w, p) ? Rings(p.tree, 4) : 0), 20),
                 Story = "From up here one sees all fifteen woods at once. The novice drew them on the back of a letter, and carried it down through the first snow, to show it to Brother Anselm before the evening." },
+
+            new Goal { Name = "The Misty Beds", Site = Site.Mist, Years = 4, Land = "Mist from the river takes a part of the light. But behind the garden wall no wind blows, and water lasts twice as long. Here thou seest into the leaves, and a ray is only worth what the hands in them make of it.",
+                Words = $"five trees of four rings, and a day on which {MistDay} sugar is left over", Count = w => (Greatest(w, 5, 4) + Reached(w.S.best, MistDay), 24),
+                Story = "The mist still comes up from the river every morning, but it no longer gets as far as the chapel. The cook found the novice asleep on the garden wall, with the reading stone in one hand and a lime leaf in the other. She took neither of them away, and spread a blanket over all three." },
+            new Goal { Name = "The White Wall", Site = Site.Wall, Years = 4, Land = "On bright days the white wall throws the light back, and every ray falls on a leaf twice. Such glare can burn.",
+                Words = $"five trees of four rings, one of them a lime, and a day on which {WallDay} sugar is left over", Count = w => (With(w, "lime", 4, 4) + Reached(w.S.best, WallDay), 24),
+                Story = "The mason who had painted the wall came to see how it was keeping. There was nothing left of it to see. He was not angry. He sat down in the shade before it, took off his cap, and said that it was the best wall he had ever built." },
+            new Goal { Name = "The Court of Two Skies", Site = Site.Court, Years = 5, Land = "In summer the white walls throw the light back. In every other season the court is full of mist.",
+                Words = $"six trees of four rings, a day of mist that leaves {CourtMist} sugar over, and a day of glare that leaves {CourtGlare}", Count = w => (Greatest(w, 6, 4) + Reached(w.S.bestMist, CourtMist) + Reached(w.S.bestGlare, CourtGlare), 32),
+                Story = "On feast days the whole abbey now eats out here at one long table. “Which is the best of all these trees?” asked the abbot. “That depends on the hour,” said the novice. The abbot thought about it all through the soup, and then had it carved above the door." },
         };
+
+        /// <summary>Sugar that has to be left over in the garden on one day.</summary>
+        public const int MistDay = 150, WallDay = 420, CourtMist = 280, CourtGlare = 540;
+        /// <summary>How near the best day has come to what is asked, counted like the rings of one tree.</summary>
+        static int Reached(int best, int asked) => Math.Min(4, 4 * best / asked);
     }
 
     /// <summary>One of the eight chapters of the valley, whether it is written yet or not.</summary>
@@ -168,7 +183,7 @@ namespace LiberSilvae
         public string Opens, Ends;
 
         /// <summary>Chapters that can be played.</summary>
-        public const int Written = 5;
+        public const int Written = 6;
 
         public static readonly IReadOnlyList<Chapter> All = new[]
         {
@@ -190,7 +205,11 @@ namespace LiberSilvae
                 Opens = "The path up to the mountains is steep, and Brother Anselm will not see it again. He is ninety, and his hands are cold even in the sun.\n\n"
                     + "“Go up there in autumn,” he tells the novice, “and watch the trees when the first frost is coming. They cannot keep everything. See what they save first. I should like to know whether I have done it right.”",
                 Ends = "Brother Anselm died in the night of the first snow. On his table lay everything he knew about trees, written out fair, ninety-one pages of it, and on top a note for the novice. “I have called my leaves in,” it said. “It was time, and nothing is lost. The last page is about the inside of a leaf. I never got further than the door.”" },
-            new Chapter { Name = "Inside the Leaf", Land = new[] { 0.58f, 0.50f, 0.94f, 0.73f } },
+            new Chapter { Name = "Inside the Leaf", Heading = "The Sixth Chapter", Art = "wood_garden", Land = new[] { 0.58f, 0.50f, 0.94f, 0.73f },
+                Opens = "The last page lay on the desk all winter before anyone dared to touch it. It shows a leaf, as large as a hand, and in the leaf a door, as small as the prick of a needle. What lies behind it, Brother Anselm did not draw.\n\n"
+                    + "In his drawer the novice has found his reading stone, a drop of clear glass that makes small things great. “Come into the garden,” says the novice, “and pick a leaf. We are going to knock.”",
+                Ends = "The last page is full now. It shows a leaf cut open like a house, with a hand at every window. Beneath it the novice has written: “Thou wast at the right door, Brother Anselm. It was open.”\n\n"
+                    + "In the evening something hums along the garden wall. It is a wild bee, the first of the year. It looks into every tree, one after another, and finds nothing there that it could use. Then it flies over the wall, into the meadow." },
             new Chapter { Name = "The Living Wood", Land = new[] { 0.58f, 0.32f, 0.94f, 0.50f } },
             new Chapter { Name = "Old Growth", Land = new[] { 0.50f, 0.02f, 0.95f, 0.32f } },
         };

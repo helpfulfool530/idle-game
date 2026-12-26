@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace LiberSilvae
 {
     /// <summary>What sets one kind of tree apart from another. Each is something the real tree is known for.</summary>
-    public enum Nature { Evergreen, Litter, Nitrogen, Hospitable, RainLover, DeepShade, ShadeWorker, EarlyLeaf, Berries, Hardy, OneRoot, Golden, Spire }
+    public enum Nature { Evergreen, Litter, Nitrogen, Hospitable, RainLover, DeepShade, ShadeWorker, EarlyLeaf, Berries, Hardy, OneRoot, Golden, Spire, Broad, Nimble }
 
     /// <summary>The four parts of a plant that sugar can grow.</summary>
     public enum Part { Leaves, Branches, Roots, Trunk }
@@ -75,6 +75,12 @@ namespace LiberSilvae
             new Kind { Id = "spruce", Name = "Spruce", Latin = "Picea", Nature = Nature.Spire, Evergreen = true, Lets = 2, Height = 5,
                 First = new[] { 3, 5, 3 }, Adds = new[] { 0, 0, 0 }, Price = 10,
                 Words = $"Narrow as a church spire. Snow slides off it, and when the sun stands low, in every season but summer, it catches {LowSun} more rays." },
+            new Kind { Id = "lime", Name = "Lime", Latin = "Tilia", Nature = Nature.Broad, Lets = 2, Height = 3,
+                First = new[] { 2, 4, 3 }, Adds = new[] { 1, 1, 0 }, Price = 12,
+                Words = $"Broad thin leaves, that lie side by side like tiles. There is room in each for {Wood.Hands + Wood.BroadHands} hands, not {Wood.Hands}." },
+            new Kind { Id = "maple", Name = "Maple", Latin = "Acer", Nature = Nature.Nimble, Lets = 4, Height = 2,
+                First = new[] { 3, 5, 3 }, Adds = new[] { 0, 0, 0 }, Price = 11,
+                Words = "Its leaves are never caught napping. Every day their hands change places by themselves, just as the light asks." },
         };
 
         public static int Find(string id)

@@ -10,10 +10,10 @@ namespace LiberSilvae
         public readonly Power Needs;
         /// <summary>The first and the last ground on which it can come up.</summary>
         readonly Site from, to;
-        Portent(string id, string name, string words, Power needs = Power.Rings, Site from = Site.Glade, Site to = Site.Ridge) { Id = id; Name = name; Words = words; Needs = needs; this.from = from; this.to = to; }
+        Portent(string id, string name, string words, Power needs = Power.Rings, Site from = Site.Glade, Site to = Site.Court) { Id = id; Name = name; Words = words; Needs = needs; this.from = from; this.to = to; }
         public bool Fits(Wood w) => w.Site >= from && w.Site <= to;
 
-        public const int HermitsPurse = 0, LateBell = 1, OldClearing = 2, BrightYears = 3, WetYears = 4, OldStock = 5, BlackSoil = 6, TwoGifts = 7, ThinBark = 8, Fellowship = 9, Hares = 10, KindReeve = 11, MushroomYear = 12, LongAutumn = 13, DeepSnow = 14;
+        public const int HermitsPurse = 0, LateBell = 1, OldClearing = 2, BrightYears = 3, WetYears = 4, OldStock = 5, BlackSoil = 6, TwoGifts = 7, ThinBark = 8, Fellowship = 9, Hares = 10, KindReeve = 11, MushroomYear = 12, LongAutumn = 13, DeepSnow = 14, SoftVeil = 15, TwoHelpers = 16;
 
         public static readonly IReadOnlyList<Portent> All = new[]
         {
@@ -30,8 +30,10 @@ namespace LiberSilvae
             new Portent("hares", "The Year of Hares", "All seeds are free. Growing leaves costs a third more.", Power.Company),
             new Portent("reeve", "The Kind Reeve", $"The soil feeds {Wood.ReeveFeeds} more leaves in every place. Leaf mould costs twice as much.", Power.Food, Site.Raked, Site.Needles),
             new Portent("mushrooms", "The Mushroom Year", "Every place is joined to the threads from the start. Each gathers 3 less water.", Power.Threads, Site.Raked, Site.Needles),
-            new Portent("autumn", "The Long Autumn", "No frost comes before the last night of autumn. In spring it comes twice as often.", Power.Fall, Site.Meadow),
-            new Portent("snow", "Deep Snow", "Under it the ground never freezes. Each winter it breaks boughs of every tree but the spruce.", Power.Store, Site.Meadow),
+            new Portent("autumn", "The Long Autumn", "No frost comes before the last night of autumn. In spring it comes twice as often.", Power.Fall, Site.Meadow, Site.Ridge),
+            new Portent("snow", "Deep Snow", "Under it the ground never freezes. Each winter it breaks boughs of every tree but the spruce.", Power.Store, Site.Meadow, Site.Ridge),
+            new Portent("veil", "The Soft Veil", $"Glare burns nothing. {Wood.VeilTakes} fewer rays fall on every place.", Power.Shield, Site.Wall),
+            new Portent("helpers", "Two Helpers at the Door", $"Every leaf has one hand more. Every tree burns {Wood.HelpersBurn} more sugar a day.", Power.Hands, Site.Mist),
         };
     }
 }

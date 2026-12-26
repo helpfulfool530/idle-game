@@ -20,7 +20,9 @@ static class Program
         if (args.Length > 0 && args[0] == "worth") { WoodCheck.Worth(args.Length > 1 ? int.Parse(args[1]) : 12); return 0; }
         if (args.Length > 0 && args[0] == "cut") { WoodCheck.Cutting(args.Length > 1 ? int.Parse(args[1]) : 200); return 0; }
         if (args.Length > 0 && args[0] == "chapter") { WoodCheck.Chapter(args.Length > 1 ? int.Parse(args[1]) : 60, Expect); return 0; }
+        if (args.Length > 0 && args[0] == "from") { WoodCheck.From(int.Parse(args[1]) - 1, args.Length > 2 ? int.Parse(args[2]) : 60); return 0; }
         if (args.Length > 0 && args[0] == "goals") { Goals(); return failures; }
+        if (args.Length > 0 && args[0] == "trials") { Trials(); return failures; }
         Rules();
         Goals();
         Trials();
@@ -39,7 +41,7 @@ static class Program
         foreach (var goal in Goal.All)
         {
             int stood = 0, fell = 0, wrong = 0;
-            string[] asked = { "beech", "larch", "spruce", "birch", "pine", "rowan", "hazel" };
+            string[] asked = { "beech", "larch", "spruce", "birch", "pine", "rowan", "hazel", "lime" };
             for (int n = 0; n < 10000; n++)
             {
                 var w = Wood.Begin(7, 1);
@@ -54,11 +56,12 @@ static class Program
                     p.rich = Lucky() ? chance.Next(5, 9) : chance.Next(0, 5);
                     p.threads = Lucky() || chance.Next(3) > 0;
                 }
+                if (goal.AsksSugar) { w.S.best = chance.Next(60, 700); w.S.bestMist = chance.Next(60, 700); w.S.bestGlare = chance.Next(60, 700); }
                 var (have, want) = goal.Count(w);
                 bool stands = have >= want;
                 if (stands) stood++; else fell++;
                 if (stands != goal.Tasks.All(t => t.Done(w))) wrong++;
-                if (goal.Tasks.Any(t => t.Have(w) < 0) || stands && w.S.places.Count(goal.Ready) < goal.Tasks.Max(t => t.Want)) wrong++;
+                if (goal.Tasks.Any(t => t.Have(w) < 0) || stands && w.S.places.Count(goal.Ready) < goal.Tasks.Max(t => t.Sugar ? 0 : t.Want)) wrong++;
             }
             Expect(wrong == 0 && stood > 100 && fell > 100, $"{goal.Name}: its lines say the same as its rings, in {stood} woods that stand and {fell} that do not" + (wrong > 0 ? $", but not in {wrong}" : ""));
         }
@@ -95,10 +98,11 @@ static class Program
         var signs = d.Clues.Select(c => c.Sign).ToArray();
         // The story and the question speak of the same numbers as the bed.
         string[] words = { "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen" };
-        string In(int n) => n < 20 ? words[n] : new Dictionary<int, string> { [20] = "twenty", [24] = "twenty-four", [27] = "twenty-seven", [30] = "thirty", [120] = "a hundred and twenty" }.TryGetValue(n, out var w) ? w : n.ToString();
+        string In(int n) => n < 20 ? words[n] : new Dictionary<int, string> { [20] = "twenty", [29] = "twenty-nine", [52] = "fifty-two", [24] = "twenty-four", [27] = "twenty-seven", [30] = "thirty", [120] = "a hundred and twenty" }.TryGetValue(n, out var w) ? w : n.ToString();
         var told = d.Power == Power.Prune ? new[] { Sign.Light, Sign.Leaves, Sign.Burnt } : signs.Contains(Sign.Kind) || signs.Contains(Sign.Rich) || d.Power == Power.Nurse || d.Power == Power.Beneath ? new Sign[0]
             : signs.Contains(Sign.Dries) ? new[] { Sign.Dries } : signs.Contains(Sign.Deep) ? new[] { Sign.Soil, Sign.Leaves, Sign.Deep } : signs.Contains(Sign.Skin) ? new[] { Sign.Skin, Sign.Leaves }
             : signs.Contains(Sign.Air) || signs.Contains(Sign.Sand) ? new Sign[0] : signs.Contains(Sign.Fed) ? new[] { Sign.Leaves, Sign.Fed } : signs.Contains(Sign.Store) ? new[] { Sign.Leaves, Sign.Store }
+            : signs.Contains(Sign.Kitchen) ? d.Power == Power.Make ? new[] { Sign.Kitchen } : signs.Contains(Sign.Jars) ? new[] { Sign.Attic, Sign.Kitchen, Sign.Jars } : signs.Contains(Sign.Glare) ? new[] { Sign.Glare, Sign.Attic, Sign.Kitchen } : new[] { Sign.Attic, Sign.Kitchen }
             : signs.Contains(Sign.Snow) ? new[] { Sign.Branches } : signs.Contains(Sign.Night) || signs.Contains(Sign.Frozen) ? new[] { Sign.Leaves }
             : new[] { Sign.Leaves, signs.OrderBy(s => t.Count(s)).First() };
         Expect(told.All(s => (d.Story + d.Ask).ToLowerInvariant().Contains(In(t.Count(s)))), $"{d.Scene}: its story counts as the bed does");
