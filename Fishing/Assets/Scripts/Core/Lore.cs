@@ -53,6 +53,11 @@ namespace Fishing.Core
             ["golden"] = new[] { "First Light", "The Nugget", "Alpenglow", "Old Sunrise", "The Forty-Niner", "Brass Lamp" },
             ["grayling"] = new[] { "The Sailmaker", "Blue Fan", "Thyme", "Peacock" },
             ["whitefish"] = new[] { "The Needle's Eye", "Old Pewter", "Frost", "The Surveyor" },
+            ["steelhead"] = new[] { "Chrome Mary", "The Commuter", "Cold Iron", "Second Winter", "The Trapeze", "Old Tidewater" },
+            ["coho"] = new[] { "The Cartwheel", "Old Hooknose", "October", "The Silver Clerk" },
+            ["chinook"] = new[] { "The Freight Train", "Old Kingdom", "The Alderman", "Broadside", "The Long Haul", "King Lear" },
+            ["sturgeon"] = new[] { "Great-Grandmother", "The Submarine", "Methuselah", "Armor Plate", "The Dredge", "Eighteen Ninety", "Old Timber", "The Archbishop", "The Bell Buoy" },
+            ["smallmouth"] = new[] { "The Bricklayer", "Red Eye", "Old Quarry", "The Bailiff", "Gravel Voice", "Sergeant Bronze" },
         };
 
         /// <param name="which">Its place among the old ones of its kind.</param>
@@ -67,8 +72,8 @@ namespace Fishing.Core
             return again < 2 ? name : name + " " + (again < 9 ? new[] { "II", "III", "IV", "V", "VI", "VII", "VIII" }[again - 2] : again.ToString());
         }
 
-        public static string When(float h) => h < 4 || h > 22 ? "in the middle of the night" : h < 7 ? "at first light" : h < 11 ? "in the morning" : h < 16 ? "in the middle of the day" : h < 19 ? "late in the afternoon" : "at dusk";
-        public static string BaitWord(int bait) => bait < 0 || bait >= Shop.BaitSize.Length ? "" : bait >= Shop.Naturals ? Array.Find(Shop.Lures, l => (int)l.Kind == bait).Many : Array.Find(Shop.Baits, b => (int)b.Bait == bait).Name.ToLowerInvariant();
+        public static string When(float h) => h < 4 || h > 22 ? "in the middle of the night" : h < 7 ? "at first light" : h < 11 ? "in the morning" : h < 16 ? "in the middle of the day" : h < 19 ? "late in the afternoon" : "at dusk"; 
+        public static string BaitWord(int bait) => bait < 0 || bait >= Shop.BaitSize.Length ? "" : Shop.IsLure(bait) ? Array.Find(Shop.Lures, l => (int)l.Kind == bait).Many : Array.Find(Shop.Baits, b => (int)b.Bait == bait).Name.ToLowerInvariant();
 
         /// <summary>One sentence about a fish. It names the fish, so that the sentences of several days can be put together.</summary>
         public static string Tell(Shoal s, Clue c, Rand r)

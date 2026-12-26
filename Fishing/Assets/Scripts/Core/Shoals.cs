@@ -18,6 +18,8 @@ namespace Fishing.Core
         /// <summary>How full it is, from 0 to 1.</summary>
         public float Fed;
         internal float Rest;
+        /// <summary>For kinds that come up from the sea: this group is in the river now.</summary>
+        internal bool Here = true;
         /// <summary>An old, very large fish that lives alone at one place: where that is, how people speak of it, and the hour at which it feeds best.</summary>
         public bool Old; public Vector2 Home; public string Where; public float Hour;
         /// <summary>Its name, the bait that it cannot leave alone, how many lived here before it, and by which number the lake knows it.</summary>
@@ -52,9 +54,9 @@ namespace Fishing.Core
         public Shoals(int seed, Sky sky)
         {
             r = new Rand((ulong)seed + 11); this.sky = sky; this.seed = seed;
-            int water = World.WaterOf(seed); var kinds = Array.FindAll(Species.All, k => k.Water == water);
+            int water = World.WaterOf(seed); var kinds = Array.FindAll(Species.All, k => k.LivesAt(water));
             foreach (var kind in kinds)
-                for (int i = 0; i < kind.Shoals; i++)
+                for (int i = 0; i < (kind.Water == water ? kind.Shoals : kind.Guests); i++)
                 {
                     var s = new Shoal { Kind = kind };
                     int n = kind.ShoalMin + r.Pick(kind.ShoalMax - kind.ShoalMin + 1);
@@ -64,7 +66,7 @@ namespace Fishing.Core
                     s.At = s.Goal = RandomWater();
                     All.Add(s);
                 }
-            foreach (var kind in kinds) for (int i = 0; i < kind.Olds; i++) All.Add(new Shoal { Kind = kind, Old = true, Number = All.Count + 1000 * water, Which = i });
+            foreach (var kind in kinds) for (int i = 0; i < (kind.Water == water ? kind.Olds : 0); i++) All.Add(new Shoal { Kind = kind, Old = true, Number = All.Count + 1000 * water, Which = i });
         }
 
         /// <summary>The stretch of days in which the old ones keep their places.</summary>
@@ -100,9 +102,9 @@ namespace Fishing.Core
             var q = new Rand((ulong)(seed * 977 + s.Number * 7919 + s.Life * 104729)); var k = s.Kind; float kg = k.OldWeight(q); s.Called = Lore.Name(k, seed, s.Which, s.Life);
             float bed = M.Lerp(k.Shallow, k.Deep, q.Range(0.25f, 0.6f)), best = -1; for (int h = 0; h < 24; h++) { float light = sky.Light(24 + h, plain), c = Comfort(k, bed, SwimDepth(k, bed, 24 + h, plain, light), 24 + h, plain, light) * q.Range(0.8f, 1); if (c > best) { best = c; s.Hour = h; } }
             // Nothing small enough for a crumb: an old mouth is large.
-            var likes = new List<int>(); for (int i = 0; i < (int)Bait.Boilie; i++) if (k.Likes[i] >= 0.6f && i != (int)Bait.Maggot) likes.Add(i);
+            var likes = new List<int>(); for (int i = 0; i < (int)Bait.Boilie; i++) if (k.Likes[i] >= 0.6f && i != (int)Bait.Maggot) likes.Add(i); if (k.Water == 2) for (int i = (int)Bait.Roe; i < k.Likes.Length; i++) if (k.Likes[i] >= 0.8f) likes.Add(i);
             // The second of its kind has its mind on something that only another rod can offer.
-            if (s.Which == 1) { var other = new List<int>(); for (int i = (int)Bait.Boilie; i < k.Likes.Length; i++) if (k.Likes[i] >= 0.85f) other.Add(i); if (other.Count > 0) likes = other; } s.Loves = (Bait)likes[q.Pick(likes.Count)];
+            if (s.Which == 1) { var other = new List<int>(); for (int i = (int)Bait.Boilie; i < Shop.Olders; i++) if (k.Likes[i] >= 0.85f) other.Add(i); if (other.Count > 0) likes = other; } s.Loves = (Bait)likes[q.Pick(likes.Count)];
             return Math.Min(k.Largest * 0.97f, kg * (1 + 0.02f * M.Clamp(moons, 0, 20)));
         }
 
@@ -142,20 +144,39 @@ namespace Fishing.Core
             Marked.Clear(); foreach (var t in tags)
             {
                 if (t.Lake != seed) continue; var kind = Species.Find(t.Kind); if (kind == null) continue; if (t.Now > 0) foreach (var s in All) if (s.Kind == kind && !s.Old && s.Fish.Remove(t.Now)) break;
-                double days = (hours - t.Free) / 24; if (days < 1) { t.Now = 0; continue; }
+                double days = (hours - t.Free) / 24; if (days < 1 || kind.Runs && Runs.Season(kind, Sky.Day(hours)) < 0.3f) { t.Now = 0; continue; }
                 t.Now = Math.Max(t.Weight, Math.Min(t.Weight * (1 + 0.012f * (float)Math.Min(days, 60)), kind.Trophy * 1.3f)); Put(kind, t.Now, new Vector2(t.X, t.Z)); Marked.Add(t.Now);
             }
         }
 
+        int came = -1;
+        /// <summary>Salmon and steelhead come and go with the days. Which groups are here, and what they weigh, follows from the lake's number and the date.</summary>
+        void Come(double hours)
+        {
+            int day = Sky.Day(hours); if (!Lake.Runs || day == came) return; bool first = came < 0; came = day; Species kind = null; int i = 0; float now = 0;
+            foreach (var s in All)
+            {
+                if (s.Old || !s.Kind.Runs) continue; if (s.Kind != kind) { kind = s.Kind; i = 0; now = Runs.Of(kind, seed, day, sky); } bool here = now * kind.Shoals > i + 0.35f; i++; if (here == s.Here && !first) continue;
+                s.Fish.RemoveAll(kg => !Marked.Contains(kg)); s.Here = here; if (!here) continue;
+                // They come in from below, all of about a size, and fresh from the sea.
+                var q = new Rand((ulong)(seed * 577 + day * 8641 + i * 31 + Array.IndexOf(Species.All, kind))); q.Next(); int n = kind.ShoalMin + q.Pick(kind.ShoalMax - kind.ShoalMin + 1); float size = kind.RandomWeight(q); for (int f = 0; f < n; f++) s.Fish.Add(M.Clamp(size * (float)Math.Exp(q.Normal() * 0.18f), kind.Usual * 0.3f, kind.Trophy * 0.9f));
+                s.At = River.At(River.End - 6, q.Range(-6, 6)); s.Rest = 0; s.Goal = s.At; s.Fed = s.Alarm = 0;
+            }
+        }
+
+        /// <summary>The river carries groundbait off, but for places where it stands or goes round.</summary>
+        void Wash(float dt) { foreach (var f in Feeds) { float bed = Lake.Depth(f.At); var v = Lake.Flow(f.At.X, f.At.Y, 0.9f * bed); if (v.Length() < 0.07f) continue; var to = f.At + v * (0.5f * dt); if (Lake.FromShore(to.X, to.Y) < -0.4f) f.At = to; f.Left -= dt * v.Length() / 240; } }
+
         Vector2 RandomWater()
         {
-            float a = r.Range(0, 6.2832f);
+            if (Lake.Runs) return River.Anywhere(r); float a = r.Range(0, 6.2832f);
             return Lake.ShorePoint(a) * (0.97f * (float)Math.Sqrt(r.Next()));
         }
 
         /// <summary>A place beside wood in the water, not too far away.</summary>
         Vector2 Beside(Vector2 from)
         {
+            if (Lake.Runs) { var rocks = River.Rocks; int k = r.Pick(Lake.Snags.Length + rocks.Length); var q = k < Lake.Snags.Length ? new Vector2(Lake.Snags[k].X, Lake.Snags[k].Z) : rocks[k - Lake.Snags.Length].At + River.Along(rocks[k - Lake.Snags.Length].At.X) * 2; return Vector2.Distance(q, from) < 70 ? q + new Vector2(r.Normal(), r.Normal()) * 1.5f : RandomWater(); }
             int i = r.Pick(Lake.Snags.Length + 3);
             var p = i < Lake.Snags.Length ? new Vector2(Lake.Snags[i].X, Lake.Snags[i].Z) : Lake.DockStart + Lake.DockDir * (Lake.DockLength + 2);
             return Vector2.Distance(p, from) < 90 ? p + new Vector2(r.Normal(), r.Normal()) * 3 : RandomWater();
@@ -164,7 +185,7 @@ namespace Fishing.Core
         /// <summary>Lets the shoals find their places for a moment of the day, as when a trip begins or time is skipped.</summary>
         public void Settle(double hours)
         {
-            var w = sky.At(hours); Move(hours, true);
+            var w = sky.At(hours); Move(hours, true); Come(hours);
             foreach (var s in All)
             {
                 Choose(s, hours, w, 40);
@@ -203,6 +224,7 @@ namespace Fishing.Core
             float cover = 1 + k.Plants * (Lake.Weed(p.X, p.Y, bed) * 1.6f - (k.Plants > 0 ? 0.35f : 0));
             cover += (0.5f + 0.5f * k.Plants) * Lake.Shelter(p);
             float worth = fits * Math.Max(0.05f, cover) * (0.15f + Comfort(k, bed, SwimDepth(k, bed, hours, w, light), hours, w, light));
+            if (Lake.Runs) worth *= 0.06f + 0.94f * M.Bell(Lake.Flow(p.X, p.Y, 0.6f * bed).Length(), k.Flow, k.FlowWidth);
             foreach (var f in Feeds) worth *= 1 + 5 * f.Left * TasteForFeed(k) * M.Bell(Vector2.Distance(p, f.At), 0, 5);
             return worth;
         }
@@ -237,7 +259,7 @@ namespace Fishing.Core
             for (int i = 0; i < tries; i++)
             {
                 Vector2 p = i == 0 ? s.At : i == 1 && smells ? smelled + new Vector2(r.Normal(), r.Normal()) * 1.5f : tries > 20 || i % 4 == 0 ? RandomWater() : i % 4 == 1 ? Beside(s.At) : s.At + new Vector2(r.Normal(), r.Normal()) * 18;
-                if (Lake.FromShore(p.X, p.Y) > -1) continue;
+                if (Lake.FromShore(p.X, p.Y) > (Lake.Runs ? -0.7f : -1) || Lake.Runs && (Math.Abs(p.X) > River.End || tries < 20 && River.InSide(p.X, p.Y) != River.InSide(s.At.X, s.At.Y))) continue;
                 float v = Worth(s.Kind, p, hours, w, light) * r.Range(0.7f, 1.15f);
                 if (v > best) { best = v; s.Goal = p; }
             }
@@ -257,7 +279,7 @@ namespace Fishing.Core
         /// <summary>Moves everything on by real seconds.</summary>
         public void Step(double hours, float dt)
         {
-            var w = sky.At(hours); Move(hours, true); float open = Lake.Open;
+            var w = sky.At(hours); Move(hours, true); Come(hours); float open = Lake.Open; if (Lake.Runs) Wash(dt);
             for (int i = Feeds.Count - 1; i >= 0; i--) if ((Feeds[i].Left -= dt / 900) <= 0) Feeds.RemoveAt(i);
             foreach (var s in All)
             {
@@ -269,7 +291,8 @@ namespace Fishing.Core
                 {
                     var step = s.At + to / far * Math.Min(far, speed * dt);
                     // Fish follow the shore around a headland instead of crossing it.
-                    if (step.LengthSquared() > open * open && Lake.FromShore(step.X, step.Y) > -0.8f) step *= 0.97f;
+                    if (Lake.Runs) { if (Lake.FromShore(step.X, step.Y) > -0.5f) { step += Lake.Inward(step.X, step.Y) * (speed * dt * 1.2f); s.Rest -= dt * 3; } }
+                    else if (step.LengthSquared() > open * open && Lake.FromShore(step.X, step.Y) > -0.8f) step *= 0.97f;
                     s.At = step;
                 }
                 else s.Rest -= dt;
@@ -297,7 +320,7 @@ namespace Fishing.Core
             var w = sky.At(hours); float light = sky.Light(hours, w), most = 0.06f; Shoal come = null; if (bait < 0) return;
             foreach (var s in All)
             {
-                float far = Vector2.Distance(s.At, at); if (s.Fish.Count == 0 || s.Alarm > 0.4f || bait >= s.Kind.Likes.Length) continue;
+                float far = Vector2.Distance(s.At, at); if (s.Fish.Count == 0 || s.Alarm > 0.4f || bait >= s.Kind.Likes.Length) continue; if (Lake.Runs && (s.At.X < at.X - 6 || River.InSide(at.X, at.Y) != River.InSide(s.At.X, s.At.Y))) continue;
                 if (far < 5 || Vector2.Distance(s.Goal, at) < 4) { if (s.Keen * Taste(s.Kind, bait, hours) > 0.3f) { s.Rest = Math.Max(s.Rest, 20); return; } continue; }
                 if (far > (s.Old ? 16 : 60)) continue; float home = Math.Min(1, Worth(s.Kind, at, hours, w, light)), v = home * Taste(s.Kind, bait, hours) * (1 - 0.6f * s.Fed) * M.Bell(far, 0, 30) * r.Range(0.4f, 1);
                 if (v > most) { most = v; come = s; }
@@ -321,7 +344,7 @@ namespace Fishing.Core
         public void Renew(double hoursPassed)
         {
             foreach (var s in All)
-                if (!s.Old && s.Fish.Count < s.Kind.ShoalMin && r.Next() < hoursPassed / 12) s.Fish.Add(s.Kind.RandomWeight(r));
+                if (!s.Old && s.Here && s.Fish.Count < s.Kind.ShoalMin && r.Next() < hoursPassed / 12) s.Fish.Add(s.Kind.RandomWeight(r));
         }
     }
 }

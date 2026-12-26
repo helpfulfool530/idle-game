@@ -24,9 +24,10 @@ namespace Fishing.Core
         public const double HoursPerSecond = 24.0 / 3600;
         const double Latitude = 47.6 * Math.PI / 180, Noon = 13.15;
 
-        readonly float seed; readonly bool high;
+        readonly float seed; readonly bool high, runs;
         /// <param name="high">Up at the tarn. The weather is the same as at the lake, but colder.</param>
-        public Sky(int seed, bool high = false) { this.seed = (seed % 997) * 13.7f; this.high = high; }
+        /// <param name="runs">Down at the river, whose water is mixed from top to bottom.</param>
+        public Sky(int seed, bool high = false, bool runs = false) { this.seed = (seed % 997) * 13.7f; this.high = high; this.runs = runs; }
 
         public static double HourOfDay(double hours) => hours - Math.Floor(hours / 24) * 24;
         public static int Day(double hours) => (int)Math.Floor(hours / 24);
@@ -85,13 +86,13 @@ namespace Fishing.Core
         {
             float h = (float)HourOfDay(hours);
             if (hours != warmAt) { warmAt = hours; warm = 17.2f + 0.02f * (float)(hours / 24) + 3 * (N(hours / 70, 9) - 0.5f); } float top = warm;
-            float swing = (float)Math.Sin((h - 11) / 24 * 6.283f);
+            float swing = (float)Math.Sin((h - 11) / 24 * 6.283f); if (runs) return 13.2f + 0.35f * (M.Clamp(top, 14, 20) - 17.5f) + swing * (0.9f + 1.8f * (1 - M.Smooth(0.5f, 1.6f, bed))) * (1 - 0.5f * w.Cloud);
             top += swing * (0.7f + 2.6f * (1 - M.Smooth(0.6f, 3, bed))) * (1 - 0.5f * w.Cloud);
             if (high) { top = 1.3f + 0.66f * top; return 5 + (top - 5) / (1 + (float)Math.Exp((depth - 3.4f) / 0.8f)); }
             return 7 + (top - 7) / (1 + (float)Math.Exp((depth - 5.5f) / 0.9f));
         }
 
         /// <summary>The share of daylight that reaches a depth. The lake is fairly clear, the tarn very clear.</summary>
-        public static float Dim(float depth) => (float)Math.Exp((Lake.High ? -0.22f : -0.38f) * depth);
+        public static float Dim(float depth) => (float)Math.Exp((Lake.High ? -0.22f : Lake.Runs ? -0.30f : -0.38f) * depth);
     }
 }

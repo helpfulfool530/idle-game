@@ -2,7 +2,7 @@ using System;
 
 namespace Fishing.Core
 {
-    public enum Bait { RedWorm, Nightcrawler, Maggot, Corn, Bread, Cricket, SalmonEgg, Boilie, Spinner, Spoon, Plug, Jig, Midge, Popper }
+    public enum Bait { RedWorm, Nightcrawler, Maggot, Corn, Bread, Cricket, SalmonEgg, Boilie, Spinner, Spoon, Plug, Jig, Midge, Popper, Roe, Shrimp, Smelt }
     public enum Layer { Bottom, Middle, Top }
     /// <summary>What a bite looks like on the float.</summary>
     public enum Style { Peck, Sharp, Lift, Run, Slow }
@@ -17,8 +17,15 @@ namespace Fishing.Core
     {
         public string Id, Name, Latin, Fact;
         public bool Native;
-        /// <summary>The water it lives in: 0 is the lake, 1 the tarn.</summary>
-        public int Water;
+        /// <summary>The water it lives in: 0 is the lake, 1 the tarn, 2 the river. And how many shoals of it live in the river as well, if it is at home elsewhere.</summary>
+        public int Water, Guests;
+        public bool LivesAt(int water) => Water == water || Guests > 0 && water == 2;
+        /// <summary>The speed of the water that it likes to stand in, in metres a second, and how much it minds another.</summary>
+        public float Flow = 0.35f, FlowWidth = 0.35f;
+        /// <summary>It comes up from the sea in waves, see <see cref="Fishing.Core.Runs"/>. And: it always goes back into the water, whoever catches it.</summary>
+        public bool Runs, Back;
+        /// <summary>The kind whose pictures it borrows until there are some of its own.</summary>
+        public string Looks; public string Picture => Looks ?? Id;
         public float A, B;
         /// <summary>Kilograms: the middle of the range, how widely it spreads, the largest there is, and what counts as a trophy. Shoals hold nothing that large: only the old ones are.</summary>
         public float Usual, Spread, Largest, Trophy;
@@ -75,6 +82,12 @@ namespace Fishing.Core
 
         public static Species Find(string id) => Array.Find(All, s => s.Id == id);
 
+        /// <summary>What the kinds from before the river think of its baits: they take them for what they know.</summary>
+        static Species()
+        {
+            foreach (var k in All) { if (k.Likes.Length > (int)Bait.Popper + 1) continue; var l = k.Likes; Array.Resize(ref l, (int)Bait.Smelt + 1); l[(int)Bait.Roe] = 0.9f * l[(int)Bait.SalmonEgg]; l[(int)Bait.Shrimp] = 0.6f * l[(int)Bait.Nightcrawler]; l[(int)Bait.Smelt] = 0.4f * l[(int)Bait.Spoon]; k.Likes = l; }
+        }
+
         public static readonly Species[] All =
         {
             new Species { Id = "shiner", Name = "Redside shiner", Latin = "Richardsonius balteatus", Native = true, A = 0.008f, B = 3.1f,
@@ -105,7 +118,7 @@ namespace Fishing.Core
             new Species { Id = "cutthroat", Name = "Cutthroat trout", Latin = "Oncorhynchus clarkii", Native = true, A = 0.0089f, B = 3.03f,
                 Usual = 0.33f, Spread = 0.48f, Largest = 2.6f, Trophy = 1, Temp = 13.5f, TempWidth = 3.2f, Light = -1.2f, LightWidth = 0.8f,
                 Shallow = 1.5f, Deep = 9, Layer = Layer.Middle, Plants = 0, Mouth = 0.1f, Lips = 4, Power = 10, Wind = 14, Wary = 0.55f,
-                Style = Style.Sharp, Fights = Fights.Shakes | Fights.Jumps, Olds = 2, Shoals = 8, ShoalMin = 1, ShoalMax = 4, Price = 5, Likes = new[] { 0.8f, 1, 0.6f, 0.15f, 0.05f, 0.9f, 0.9f, 0.05f, 1, 0.9f, 0.7f, 0.4f, 0.5f, 0.2f },
+                Style = Style.Sharp, Fights = Fights.Shakes | Fights.Jumps, Olds = 2, Shoals = 8, ShoalMin = 1, ShoalMax = 4, Price = 5, Guests = 8, Flow = 0.4f, FlowWidth = 0.3f, Likes = new[] { 0.8f, 1, 0.6f, 0.15f, 0.05f, 0.9f, 0.9f, 0.05f, 1, 0.9f, 0.7f, 0.4f, 0.5f, 0.2f },
                 Fact = "The cutthroat is named for the red slash under its jaw. It is native to these lakes and likes them cold." },
             new Species { Id = "rainbow", Name = "Rainbow trout", Latin = "Oncorhynchus mykiss", Native = true, A = 0.01f, B = 3.02f,
                 Usual = 0.42f, Spread = 0.5f, Largest = 4.5f, Trophy = 1.4f, Temp = 14.5f, TempWidth = 3.4f, Light = -1.0f, LightWidth = 0.8f,
@@ -151,8 +164,39 @@ namespace Fishing.Core
             new Species { Id = "whitefish", Name = "Mountain whitefish", Latin = "Prosopium williamsoni", Water = 1, Native = true, A = 0.0074f, B = 3.08f,
                 Usual = 0.3f, Spread = 0.38f, Largest = 2.4f, Trophy = 0.95f, Temp = 9.5f, TempWidth = 3.5f, Light = -1.3f, LightWidth = 1,
                 Shallow = 1.8f, Deep = 7.5f, Layer = Layer.Bottom, Plants = -0.3f, Mouth = 0.045f, Lips = 3, Power = 9, Wind = 14, Wary = 0.25f,
-                Style = Style.Peck, Fights = Fights.Bores, Olds = 1, Shoals = 2, ShoalMin = 4, ShoalMax = 9, Price = 2.6f, Likes = new[] { 0.7f, 0.2f, 1, 0.15f, 0.1f, 0.4f, 0.8f, 0.1f, 0.1f, 0.02f, 0, 0.1f, 0.7f, 0 },
+                Style = Style.Peck, Fights = Fights.Bores, Olds = 1, Shoals = 2, ShoalMin = 4, ShoalMax = 9, Price = 2.6f, Guests = 7, Flow = 0.55f, FlowWidth = 0.3f, Likes = new[] { 0.7f, 0.2f, 1, 0.15f, 0.1f, 0.4f, 0.8f, 0.1f, 0.1f, 0.02f, 0, 0.1f, 0.7f, 0 },
                 Fact = "Mountain whitefish pick small insects from the gravel with a little mouth under a pointed snout. Tiny hooks catch them best." },
+            // The six of the river. Where their sizes, seasons and foods come from: Tools/art/river-sources.md.
+            new Species { Id = "steelhead", Name = "Steelhead", Latin = "Oncorhynchus mykiss irideus", Water = 2, Native = true, Looks = "rainbow", A = 0.01f, B = 3.02f, Runs = true, Flow = 0.62f, FlowWidth = 0.3f,
+                Usual = 4, Spread = 0.26f, Largest = 15, Trophy = 8, Temp = 12.5f, TempWidth = 4.5f, Light = -1.1f, LightWidth = 1,
+                Shallow = 1, Deep = 2.6f, Layer = Layer.Bottom, Plants = -0.2f, Mouth = 0.095f, Lips = 6, Power = 14, Wind = 24, Wary = 0.5f,
+                Style = Style.Sharp, Fights = Fights.Jumps | Fights.Shakes, Olds = 2, Shoals = 7, ShoalMin = 1, ShoalMax = 3, Price = 1.5f, Likes = new[] { 0.3f, 0.7f, 0.1f, 0.05f, 0, 0.3f, 0.75f, 0, 0.85f, 0.9f, 0.7f, 0.5f, 0.35f, 0.05f, 1, 0.95f, 0.2f },
+                Fact = "A steelhead is a rainbow trout that went to sea. It comes back to the river where it hatched, and unlike a salmon it may do so more than once." },
+            new Species { Id = "coho", Name = "Coho salmon", Latin = "Oncorhynchus kisutch", Water = 2, Native = true, Looks = "cutthroat", A = 0.0105f, B = 3.03f, Runs = true, Flow = 0.32f, FlowWidth = 0.25f,
+                Usual = 4.2f, Spread = 0.24f, Largest = 11.4f, Trophy = 7.4f, Temp = 12, TempWidth = 4.5f, Light = -1.2f, LightWidth = 0.9f,
+                Shallow = 1.3f, Deep = 4, Layer = Layer.Middle, Plants = 0.1f, Mouth = 0.1f, Lips = 5, Power = 13, Wind = 20, Wary = 0.25f,
+                Style = Style.Sharp, Fights = Fights.Jumps | Fights.Rolls | Fights.Shakes, Olds = 1, Shoals = 7, ShoalMin = 2, ShoalMax = 5, Price = 1.35f, Likes = new[] { 0.1f, 0.3f, 0, 0, 0, 0.1f, 0.6f, 0, 1, 0.95f, 0.75f, 0.8f, 0.3f, 0.3f, 0.95f, 0.7f, 0.4f },
+                Fact = "Coho come up in the autumn, when the first rains raise the rivers. At sea they are bright silver; near their gravel the males turn red and grow a hooked jaw." },
+            new Species { Id = "chinook", Name = "Chinook salmon", Latin = "Oncorhynchus tshawytscha", Water = 2, Native = true, Looks = "rainbow", A = 0.01047f, B = 3.04f, Runs = true, Flow = 0.3f, FlowWidth = 0.25f,
+                Usual = 8.5f, Spread = 0.33f, Largest = 30, Trophy = 17, Temp = 12, TempWidth = 4.5f, Light = -1.5f, LightWidth = 0.9f,
+                Shallow = 2.2f, Deep = 6, Layer = Layer.Bottom, Plants = -0.2f, Mouth = 0.095f, Lips = 8, Power = 13, Wind = 34, Wary = 0.3f,
+                Style = Style.Run, Fights = Fights.Bores | Fights.Shakes | Fights.Rolls, Olds = 2, Shoals = 6, ShoalMin = 1, ShoalMax = 3, Price = 0.95f, Likes = new[] { 0.1f, 0.3f, 0, 0, 0, 0, 0.5f, 0, 0.75f, 0.8f, 1, 0.4f, 0.1f, 0.05f, 1, 0.85f, 0.6f },
+                Fact = "The Chinook, or king, is the largest salmon of the Pacific. One of thirty kilograms was caught in a Washington river in 1992." },
+            new Species { Id = "sturgeon", Name = "White sturgeon", Latin = "Acipenser transmontanus", Water = 2, Native = true, Back = true, Looks = "whitefish", A = 0.00309f, B = 3.19f, Flow = 0.18f, FlowWidth = 0.2f,
+                Usual = 9, Spread = 0.45f, Largest = 58, Trophy = 26, Temp = 14, TempWidth = 5, Light = -2.4f, LightWidth = 1.4f,
+                Shallow = 2.8f, Deep = 6.5f, Layer = Layer.Bottom, Plants = -0.2f, Mouth = 0.045f, Lips = 14, Power = 8.5f, Wind = 62, Wary = 0,
+                Style = Style.Slow, Fights = Fights.Bores | Fights.Jumps | Fights.Rolls, Olds = 3, Shoals = 5, ShoalMin = 1, ShoalMax = 3, Price = 0.42f, Likes = new[] { 0.4f, 0.8f, 0.05f, 0, 0, 0, 0.3f, 0.05f, 0, 0, 0, 0.05f, 0, 0, 0.6f, 0.9f, 1 },
+                Fact = "White sturgeon have no teeth and no scales, only rows of bony plates. They can live for a hundred years, and every one that is caught here goes back into the water." },
+            new Species { Id = "smallmouth", Name = "Smallmouth bass", Latin = "Micropterus dolomieu", Water = 2, Looks = "bass", A = 0.0108f, B = 3.04f, Flow = 0.18f, FlowWidth = 0.2f,
+                Usual = 0.6f, Spread = 0.45f, Largest = 3.9f, Trophy = 1.9f, Temp = 18, TempWidth = 5, Light = -0.9f, LightWidth = 0.9f,
+                Shallow = 0.8f, Deep = 3.8f, Layer = Layer.Middle, Plants = 0.6f, Mouth = 0.115f, Lips = 8, Power = 14, Wind = 14, Wary = 0.3f,
+                Style = Style.Sharp, Fights = Fights.Jumps | Fights.Dives | Fights.Shakes, Olds = 2, Shoals = 8, ShoalMin = 1, ShoalMax = 4, Price = 4.2f, Likes = new[] { 0.6f, 1, 0.2f, 0, 0, 0.8f, 0.1f, 0, 0.8f, 0.5f, 0.9f, 1, 0.5f, 0.8f, 0.15f, 0.8f, 0.2f },
+                Fact = "Smallmouth bass live among rocks, where they look for crayfish. They were brought here from the east, and eat young salmon as well." },
+            new Species { Id = "sculpin", Name = "Prickly sculpin", Latin = "Cottus asper", Water = 2, Native = true, Looks = "bullhead", A = 0.0100f, B = 3.08f, Flow = 0.3f, FlowWidth = 0.5f,
+                Usual = 0.022f, Spread = 0.4f, Largest = 0.25f, Trophy = 0.06f, Temp = 13, TempWidth = 6, Light = -2.6f, LightWidth = 1.6f,
+                Shallow = 0.4f, Deep = 3, Layer = Layer.Bottom, Plants = 0.1f, Mouth = 0.14f, Lips = 6, Power = 5, Wind = 4, Wary = 0,
+                Style = Style.Slow, Shoals = 7, ShoalMin = 3, ShoalMax = 7, Price = 2.5f, Likes = new[] { 1, 0.7f, 0.9f, 0, 0, 0.3f, 0.9f, 0, 0.05f, 0, 0, 0.15f, 0.3f, 0, 0.5f, 0.6f, 0.2f },
+                Fact = "A sculpin has no swim bladder and sits on the bed between the stones. At night it comes out and looks for insects and for the eggs of salmon." },
         };
     }
 }

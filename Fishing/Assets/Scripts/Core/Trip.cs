@@ -19,6 +19,8 @@ namespace Fishing.Core
         /// <summary>From 0 to 1.</summary>
         public float Wind, Brake;
         public bool Strike, Net;
+        /// <summary>In a current: lifts the line off the water and lays it down against the bow that the current has made in it.</summary>
+        public bool Mend;
     }
 
     /// <summary>The rig as it is tied.</summary>
@@ -86,12 +88,12 @@ namespace Fishing.Core
         /// <summary>The number of the summer in the lower 16 bits, and above them which water this is.</summary>
         public readonly int Seed; public readonly Sky Sky; public readonly Shoals Shoals;
         public int Water => WaterOf(Seed);
-        public static int WaterOf(int seed) => seed >> 16 == 1 ? 1 : 0;
+        public static int WaterOf(int seed) => seed >> 16 is 1 or 2 ? seed >> 16 : 0;
         public double Hours;
 
         public World(int seed, double hours)
         {
-            Seed = seed; Lake.Go(Water); Sky = new Sky(seed & 0xFFFF, Water == 1); Shoals = new Shoals(seed, Sky); Hours = hours; Shoals.Settle(hours);
+            Seed = seed; Lake.Go(Water); Sky = new Sky(seed & 0xFFFF, Water == 1, Water == 2); Shoals = new Shoals(seed, Sky); Hours = hours; Shoals.Settle(hours);
         }
 
         public Weather Weather => Sky.At(Hours);
@@ -251,7 +253,7 @@ namespace Fishing.Core
             low = Afloat && Boat.Tube ? 1.6f : M.Smooth(0.7f, 1, -h.Feet.Y); switch (Doing)
             {
                 case Doing.Casting: Fly(dt, h); break;
-                case Doing.Waiting: if (Way == Way.Spin) Swim(dt, h); else Wait(dt, h); break;
+                case Doing.Waiting: if (Way == Way.Spin) Swim(dt, h); else if (Lake.Runs) Drift(dt, h); else Wait(dt, h); break;
                 case Doing.Fighting: Play(dt, h); break;
             }
         }
@@ -267,7 +269,7 @@ namespace Fishing.Core
             float bed = Lake.Depth(Float.X, Float.Z);
             if (bed < 0.15f || Lake.OnDock(Float.X, Float.Z)) { Say(What.OnLand, "That landed out of the water.", Float); BackIn(); return; }
             if (Boat != null && Boat.Over(new Vector2(Float.X, Float.Z))) { Say(What.OnLand, "That landed in the boat.", Float); BackIn(); return; }
-            Doing = Doing.Waiting; Float.Y = 0; Hook = Float; sunk = 0; settled = false; tilt = Way == Way.Float ? 1 : 0; if (Way != Way.Spin) Quiet = 0; rush = 0; scent = 6; LineOut += 0.3f; Speed = 0; stir = 0.2f; Fouled = false;
+            Doing = Doing.Waiting; Float.Y = 0; Hook = Float; sunk = 0; settled = false; tilt = Way == Way.Float ? 1 : 0; if (Way != Way.Spin) Quiet = 0; rush = 0; scent = 6; LineOut += 0.3f; Speed = 0; stir = 0.2f; Fouled = false; if (Lake.Runs) Lay(h);
             Say(What.Splash, null, Float, Math.Min(2, Grams / 10));
             World.Do(new Deed { What = Deed.Kind.Scare, Shoal = -1, At = new Vector2(Float.X, Float.Z), A = Math.Min(7, 2.7f + Grams * 0.35f), B = Way == Way.Spin ? 0.08f + Grams * 0.008f : Math.Min(0.45f, 0.12f + Grams * 0.03f) });
         }
@@ -337,7 +339,7 @@ namespace Fishing.Core
         }
 
         /// <summary>How well the hook's depth suits a shoal, from 0 to 1.</summary>
-        public float Finds(Shoal s) => 0.85f * M.Bell(sunk, s.Depth, s.Kind.Layer == Layer.Bottom ? 0.35f : 0.75f) + 0.15f * M.Bell(sunk, s.Depth, s.Kind.Layer == Layer.Bottom ? 0.9f : 1.8f);
+        public float Finds(Shoal s) => Lake.Runs ? Passes(s) : 0.85f * M.Bell(sunk, s.Depth, s.Kind.Layer == Layer.Bottom ? 0.35f : 0.75f) + 0.15f * M.Bell(sunk, s.Depth, s.Kind.Layer == Layer.Bottom ? 0.9f : 1.8f);
 
         /// <summary>The lesson's fish: large enough for the net, small enough for the first tackle.</summary>
         void Pupil()
@@ -373,7 +375,7 @@ namespace Fishing.Core
                 int i = OneOf(s);
                 // One that was let go before knows no fear of hooks yet, and is met again more often than chance would have it.
                 if (Shoals.Marked.Count > 0 && r.Next() < 0.3f) { int m = s.Fish.FindIndex(Shoals.Marked.Contains); if (m >= 0) i = m; }
-                float rate = 0.15f * Shy(s) * (float)Math.Pow(s.Fish.Count, 0.55) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 6) * Finds(s) * Tempts(s.Kind, s.Fish[i], s) * (1 + 1.5f * feed);
+                float rate = 0.15f * Shy(s) * (float)Math.Pow(s.Fish.Count, 0.55) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 6) * Finds(s) * Tempts(s.Kind, s.Fish[i], s) * (1 + 1.5f * feed); if (Lake.Runs) rate *= Natural;
                 // The hard bait of a rod on its rest is too much for a small mouth. What comes for it is large, and the old ones trust what lies still for long.
                 if (Runs) rate *= s.Old ? 1.6f : s.Fish[i] < Heavy ? 0 : 0.3f;
                 // An old fish has grown old by taking its time, and hardly feeds outside its hours.
@@ -390,6 +392,7 @@ namespace Fishing.Core
         /// <summary>Moves one visitor on, and says how far it pulls the float under, in metres.</summary>
         float Visit(Visitor v, float dt)
         {
+            if (carried != Vector3.Zero && v.Now != Visitor.Step.Leaving) v.At += carried;
             var to = Hook - v.At; float far = to.Length(), nose = v.Kind.Length(v.Weight) * 0.005f;
             v.Left -= dt; v.Swim += dt;
             switch (v.Now)
@@ -462,7 +465,7 @@ namespace Fishing.Core
             if (v == null && spin) return; if (v == null) { if (settled) { Leave(1); if (r.Next() < 0.25f && Rig.Bait != (int)Bait.Nightcrawler) Baited = r.Next() < 0.7f; } return; }
             float ratio = Barb.Gape / v.Kind.MouthMm(v.Weight);
             float bites = M.Smooth(0.06f, 0.28f, ratio) * (1 - M.Smooth(0.7f, 1.1f, ratio));
-            float slack = M.Clamp01(1.25f - 0.3f * Math.Max(0, LineOut - Vector3.Distance(h.Tip, Way == Way.Float ? Float : Hook)));
+            float slack = M.Clamp01(1.25f - (Lake.Runs ? 0.13f : 0.3f) * Math.Max(0, LineOut - Vector3.Distance(h.Tip, Way == Way.Float ? Float : Hook)));
             float chance = (v.Now == Visitor.Step.Holding ? 0.55f + 0.42f * M.Smooth(spin ? 0 : 0.1f, spin ? 0.25f : 0.6f, v.Swim) : 0.25f) * (0.35f + 0.65f * bites) * slack;
             if (r.Next() > chance && !(Teach && v.Now == Visitor.Step.Holding))
             {

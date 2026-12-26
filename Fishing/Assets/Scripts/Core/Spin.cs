@@ -20,14 +20,14 @@ namespace Fishing.Core
         {
             var lure = Rig.Lure; float bed = Lake.Depth(Hook.X, Hook.Z), pulled = 0;
             if (h.Wind > 0) { LineOut = Math.Max(1, LineOut - Reel.Speed * 2.1f * h.Wind * dt); Fight.WearByTurning(Reel, h.Wind * dt); }
-            var to = h.Tip - Hook; float far = to.Length(); to.Y = 0; float flat = to.Length();
+            float was = Speed; var to = h.Tip - Hook; float far = to.Length(); to.Y = 0; float flat = to.Length(); if (Lake.Runs) Swing(dt, h, to, far, flat); else {
             if (far > LineOut && flat > 0.01f) { float move = Math.Min(far - LineOut, 3.2f * dt); Float += to / flat * move; pulled = move / dt; }
             // A quick start or stop catches the eye for a second or two.
-            float was = Speed; Speed += (pulled - Speed) * Math.Min(1, dt * 4); stir = M.Clamp01(stir + Math.Abs(Speed - was) * 0.9f - stir * dt / 1.8f);
+            Speed += (pulled - Speed) * Math.Min(1, dt * 4); } stir = M.Clamp01(stir + Math.Abs(Speed - was) * 0.9f - stir * dt / 1.8f);
             Life = Fouled ? 0 : M.Clamp01((Speed > 0.08f ? lure.Swims * M.Bell(Speed, lure.Pace, lure.Pace * 0.42f) : 0) + lure.Jerks * stir);
             if (lure.Dive > 0) sunk += (lure.Dive * M.Clamp01(Speed / lure.Pace) - sunk) * (Speed > 0.15f ? 0.9f : 0.3f) * dt; else if (lure.Sink > 0) sunk += (lure.Sink - lure.Lift * Speed) * dt; else sunk = 0.02f;
             HookRests = sunk >= bed - 0.04f; sunk = M.Clamp(Math.Min(sunk, (Afloat ? 1.2f : 0.45f) * flat), 0.02f, Math.Max(0.03f, bed - 0.03f)); Float.Y = 0; if (sunk < 0.5f) Boat?.Aside(ref Float); Hook = new Vector3(Float.X, -sunk, Float.Z);
-            if (flat < 1.2f || LineOut < Math.Abs(h.Tip.Y) + 0.6f || Lake.FromShore(Float.X, Float.Z) > -0.3f) { BackIn(); return; }
+            if (flat < 1.2f || LineOut < Math.Abs(h.Tip.Y) + 0.6f || !Lake.Runs && Lake.FromShore(Float.X, Float.Z) > -0.3f) { BackIn(); return; }
             if (!Fouled && Speed > 0.1f && bed - sunk < 0.45f && lure.Sink > 0 && Lake.Weed(Hook.X, Hook.Z) > 0.5f && r.Chance(0.06f, dt)) { Fouled = true; Say(What.Weed, "Weed hangs on the lure. Wind it in to clean it.", Float); }
 
             float tau = Math.Min(1, dt / 12); ran += (Life - ran) * tau; if (h.Wind > 0) paced += (Speed - paced) * tau; deep += (sunk - deep) * tau; Quiet += dt;
@@ -58,7 +58,7 @@ namespace Fishing.Core
         /// <summary>Moves one hunter on. Returns how far it pulls the tip of the rod, in metres.</summary>
         float Hunt(Visitor v, float dt, in Hands h)
         {
-            var to = Hook - v.At; float far = to.Length(), nose = v.Kind.Length(v.Weight) * 0.005f; v.Left -= dt; v.Swim += dt; if (far > 0.05f && v.Now != Visitor.Step.Leaving) v.Heading = Vector3.Normalize(Vector3.Lerp(v.Heading, to / far, Math.Min(1, dt * 6)));
+            if (carried != Vector3.Zero && v.Now != Visitor.Step.Leaving) v.At += carried; var to = Hook - v.At; float far = to.Length(), nose = v.Kind.Length(v.Weight) * 0.005f; v.Left -= dt; v.Swim += dt; if (far > 0.05f && v.Now != Visitor.Step.Leaving) v.Heading = Vector3.Normalize(Vector3.Lerp(v.Heading, to / far, Math.Min(1, dt * 6)));
             switch (v.Now)
             {
                 case Visitor.Step.Coming:
@@ -88,7 +88,7 @@ namespace Fishing.Core
                 if (lure.Jerks > lure.Swims) return "This lure lives from stops and jerks. Wind a little, let it fall, lift the rod, and again.";
                 return paced > lure.Pace * 1.45f ? "It comes in so fast that it hardly turns. Wind more slowly." : paced < lure.Pace * 0.6f ? "It comes in so slowly that it hangs like dead. Wind a little faster." : "It hardly moves. Keep the line tight and wind steadily.";
             }
-            var here = new Vector2(Float.X, Float.Z); Shoal best = null; float most = 0; foreach (var s in Shoals.All) { float all = 0; for (int i = Shop.Naturals; i < s.Kind.Likes.Length; i++) all = Math.Max(all, s.Kind.Likes[i]); float v = M.Bell(Vector2.Distance(s.At, here), 0, 7) * (0.2f + s.Keen) * all; if (v > most) { most = v; best = s; } }
+            var here = new Vector2(Float.X, Float.Z); Shoal best = null; float most = 0; foreach (var s in Shoals.All) { float all = 0; for (int i = Shop.Naturals; i < Shop.Olders; i++) all = Math.Max(all, s.Kind.Likes[i]); float v = M.Bell(Vector2.Distance(s.At, here), 0, 7) * (0.2f + s.Keen) * all; if (v > most) { most = v; best = s; } }
             if (best == null || most < 0.04f) return "Nothing that hunts seems to be near. Try along plants, by drowned trees, or where the bottom falls away.";
             if (best.Alarm > 0.4f) return "The fish here have been frightened. Cast somewhere else for a while."; float off = best.Depth - deep;
             if (off > 1.8f) return "Something moved deep below the lure. Let it sink longer before winding."; if (off < -1.2f) return "The fish are above the lure. Start winding sooner after the cast.";
