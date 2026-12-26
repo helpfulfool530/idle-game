@@ -384,7 +384,7 @@ def game_files(home, name, file, bare):
     if kind == "earth":
         # The dry hill's soil is pale and the dark valley's black; both begin a quarter down. The valley's sky is cream at its foot.
         line, edge = (128, 16 if rest.startswith("valley") else None) if rest.startswith(("hill", "valley")) else (None, None)
-        if rest.startswith(("sand", "frost")):
+        if rest.startswith(("sand", "frost", "garden")):
             im = cut_rim(load(file).resize((1536, 512), Image.LANCZOS), 128, (60, 100) if rest.endswith("winter") else None)
             return [done(im, small(im))]
         im = cut_sky(load(file).resize((1536, 512), Image.LANCZOS), rest.endswith("winter"), rest.startswith("stony"), line, edge)
@@ -431,7 +431,7 @@ def main():
     home = os.path.expanduser(folders[0] if folders else "~/AI/workflows/liber_silvae")
     total = count = 0
     if "--game" in sys.argv:
-        new = re.compile("(tree|winter(?!_v)|thing|card|glade|earth)_|lesson_(storeys2?|gap|nitrogen|threads|deadwood|cover|deep|siege|wax|nurse|sunshade|lean|raise|race|food|aspen|mull|purse|store|spruce|signs|buds)_|storm|black_earth|riddle|stands|wood_|scene_|map_|icon_(air|shelter|food|frost)_")
+        new = re.compile("(tree|winter(?!_v)|thing|card|glade|earth)_|lesson_(storeys2?|gap|nitrogen|threads|deadwood|cover|deep|siege|wax|nurse|sunshade|lean|raise|race|food|aspen|mull|purse|store|spruce|signs|buds|workshops|lime|shield|maple|thrift)_|storm|black_earth|riddle|stands|wood_|scene_|map_|leafhouse|icon_(air|shelter|food|frost)_")
         rows = [r for r in csv.DictReader(open(os.path.join(home, "picks.csv"), encoding="utf-8")) if r["status"].strip() == "picked" and new.match(r["name"])]
         only = [a[7:] for a in sys.argv if a.startswith("--only=")]
         return game(home, {re.sub(r"_v\d+$", "", r["name"]): r["file"] for r in rows if not only or re.match(only[0], r["name"])})
