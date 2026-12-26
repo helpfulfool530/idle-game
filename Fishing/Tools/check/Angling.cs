@@ -42,7 +42,7 @@ static partial class Program
     static Outing Angle(Trip t, Boat boat, Vector2 spot, Shoal goal, Func<Lure, float, Feel> how, (float From, float To) walk, float seconds, Manner m, Rand r, bool feed, Action<Trip, float> net = null)
     {
         var o = new Outing(); bool spin = how != null; var hand = spin ? how(t.Rig.Lure, t.Reel.Speed * 2.1f) : default; float brake = m.Shut ? 1 : Math.Min(1, m.Share * Bears(t) / t.Reel.MaxBrake), late = m.Hand == Hand.Practised ? 1.3f : 0.4f, far = m.Hand == Hand.Practised ? 0.45f : 0.85f;
-        float pause = 0, strikeIn = -1, waited = 0, up = 0, off = 0, high = 0, side = 1, react = 0, aim = 0; var lift = new Lift(); int fan = r.Pick(8); t.Boat = boat; t.LostHook = t.LostFloat = false; t.Baited = false; t.Filled = false; int packed = 0;
+        float pause = 0, strikeIn = -1, waited = 0, up = 0, off = 0, high = 0, side = 1, react = 0, aim = 0, lies = 0; var lift = new Lift(); int fan = r.Pick(8); t.Boat = boat; t.LostHook = t.LostFloat = false; t.Baited = false; t.Filled = false; int packed = 0;
         Vector2 aimed = default; Vector3 feet = default, axis = Vector3.UnitY, top = default; Vector2 way = Vector2.UnitX; float owed = 0; void Pass(float dt) { if ((owed += dt) < 0.1f) return; t.World.Step(owed); owed = 0; }
         if (!spin && boat == null && !Lake.Runs) { float a = MathF.Atan2(spot.Y, spot.X); var shore = Lake.ShorePoint(a) * 1.015f; if (Stands > 0) { var out_ = Vector2.Normalize(spot - shore); while (Lake.Depth(shore) < Stands && Vector2.Distance(shore, spot) > 9) shore += out_ * 0.1f; } if (Vector2.Distance(shore, spot) > t.Reach) spot = shore + Vector2.Normalize(spot - shore) * t.Reach * 0.95f; feet = new Vector3(shore.X, Stands > 0 ? Lake.Ground(shore.X, shore.Y) : Math.Max(0.1f, Lake.Ground(shore.X, shore.Y)), shore.Y); way = Vector2.Normalize(spot - shore); }
         bool river = Lake.Runs && boat == null, reels = false; float stand = spot.X, slack = 0, walked = 0; var goal0 = spot; void Stay2(float x, Vector2 near) { var p = River.Beside(new Vector2(x, River.At(x, River.Across(near.X, near.Y)).Y), m.Over); if (Stands > 0) for (int i = 0; i < 80 && Vector2.Distance(p, near) > 5; i++) { var q = p + Lake.Inward(p.X, p.Y) * 0.1f; if (!Lake.Walks(q.X, q.Y, Stands, Staffed ? River.WithStaff : River.Steady)) break; p = q; } feet = new Vector3(p.X, Lake.Ground(p.X, p.Y), p.Y); }
@@ -80,10 +80,11 @@ static partial class Program
             {
                 o.Fighting += dt; var f = t.Fight; bool slips = f.Slip > 0.2f; float wantOff = 0, wantUp = 0; var d = f.At - feet; d.Y = 0;
                 if (m.Hand != Hand.Beginner) { var v = f.Speed; v.Y = 0; float across = d.X * v.Z - d.Z * v.X; if (slips || v.Length() > 0.8f && Vector3.Dot(v, d) > 0) { react += dt; if (react > late) { if (react < late + 0.1f && MathF.Abs(across) > 0.15f * d.Length() * v.Length()) side = across > 0 ? -1 : 1; wantOff = side * far; } } else { react = 0; wantUp = 1; } }
+                Lies(f, m.Hand, dt, ref lies); if (lies > 0) wantOff = lies % 8 < 4 ? 0.8f : -0.8f;
                 off += Math.Clamp(wantOff - off, -dt * 1.6f, dt * 1.6f); high = lift.Step(dt, wantUp > 0 || f.Seconds < 0.35f, f.Pull / Fight.G / t.Rod.Load, f.Loose, f.Seconds < 0.35f); Follows(ref top, ref axis, Held(feet, f.At, longs, high, off, eyes), dt * 8);
                 h.Wind = slips || f.Load > 0.88f ? 0 : 0.75f; if (f.Load > 0.8f && !m.Shut) h.Brake *= 0.85f; h.Net = f.Nettable(feet) && r.Next() < dt * 2;
                 // Along the bank with it, as far as the bank goes.
-                if (river && f.Loose < 0.05f && !slips && Math.Abs(f.At.X + Around(f) - feet.X) > (f.Tired ? 1 : 5)) { float x = Math.Clamp(feet.X + Math.Sign(f.At.X + Around(f) - feet.X) * 1.2f * dt, -River.End, River.End); feet = new Vector3(x, feet.Y, feet.Z); Stay2(x, new Vector2(f.At.X, f.At.Z)); walked += dt; }
+                if (river && (lies > 3 || f.Loose < 0.05f && !slips && Math.Abs(f.At.X + Around(f) - feet.X) > (f.Tired ? 1 : 5))) { float x = Math.Clamp(feet.X + (lies > 3 ? 1 : Math.Sign(f.At.X + Around(f) - feet.X)) * 1.2f * dt, -River.End, River.End); feet = new Vector3(x, feet.Y, feet.Z); Stay2(x, new Vector2(f.At.X, f.At.Z)); walked += dt; }
             }
             else
             {

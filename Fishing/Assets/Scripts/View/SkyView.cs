@@ -96,7 +96,7 @@ namespace Fishing.View
             void Set(string name, Vector3 c, float a = 0) => Shader.SetGlobalVector(name, new Vector4(c.x, c.y, c.z, a));
             Set("_Zenith", top); Set("_Horizon", side); Set("_SunDir", from); Set("_SunDisc", beam); Set("_SunGlow", night ? beam * 0.6f : Vector3.Scale(sun, V(0.5f, 0.33f, 0.2f)) * Mathf.Lerp(1, 0.35f, M.Smooth(5, 40, deg)) * (1 - 0.8f * thick));
             float bounce = Mathf.Clamp01(up) * (1 - thick); Set("_GroundLight", side * 0.16f + Vector3.Scale(beam, V(0.045f, 0.045f, 0.025f)) * bounce);
-            Shader.SetGlobalVector("_Air", new Vector4(0.0008f + 0.0035f * w.Rain + 0.0007f * cover, 0.013f * w.Mist, 3.6f, Mathf.Clamp01(w.Rain * 2.5f)));
+            Shader.SetGlobalVector("_Air", new Vector4(0.0008f + 0.0035f * w.Rain + 0.0007f * cover, (Lake.Runs ? 0.020f : 0.013f) * w.Mist, Lake.Runs ? 2.4f : 3.6f, Mathf.Clamp01(w.Rain * 2.5f)));
             Shader.SetGlobalVector("_WindNow", new Vector4(Mathf.Cos(w.WindAngle), Mathf.Sin(w.WindAngle), Wind, Seconds));
             Shader.SetGlobalVector("_Clouds", new Vector4(cover, drift.x, drift.y, 1.25f)); Shader.SetGlobalVector("_Stars", new Vector4(M.Smooth(-6, -14, deg) * 0.05f, 0, 0, 0));
             Clouds(from, cover);

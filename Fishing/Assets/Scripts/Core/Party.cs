@@ -22,6 +22,8 @@ namespace Fishing.Core
         public bool Second, Calls; public byte Other; public Vector3 Lies, Out; public float LiesYaw, Nods;
         /// <summary>The fish on the line is weak enough for a friend with a net.</summary>
         public bool Weak;
+        /// <summary>How far the current bows the middle of a drifting line to the side.</summary>
+        public Vector2 Bow;
         public float Dip, Tilt, LineOut;
         /// <summary>The fish on the line or in the hands: its kind (255 for none), weight, place and how hard it pulls.</summary>
         public byte Kind; public float Weight, Pull; public Vector3 Fish;
@@ -36,6 +38,7 @@ namespace Fishing.Core
             Put(w, Float); w.Write(Dip); w.Write(Tilt); w.Write(LineOut); w.Write(Kind); w.Write(Weight); w.Write(Pull); Put(w, Fish); w.Write(Rests); Put(w, Stand); w.Write(StandYaw); w.Write(Weak);
             w.Write((byte)Boat); w.Write(BoatAt.X); w.Write(BoatAt.Y); w.Write(BoatHead); foreach (float f in new[] { Oars.X, Oars.Y, Oars.Z, Oars.W }) w.Write((sbyte)M.Clamp(f * 100, -127, 127)); w.Write(AtOars); w.Write(Anchored); if (Anchored) Put(w, AnchorAt);
             w.Write(Second); if (Second) { w.Write(Other); Put(w, Lies); w.Write(LiesYaw); Put(w, Out); w.Write(Nods); w.Write(Calls); }
+            w.Write((sbyte)M.Clamp(Bow.X * 10, -127, 127)); w.Write((sbyte)M.Clamp(Bow.Y * 10, -127, 127));
         }
 
         public static Stance Read(BinaryReader r)
@@ -43,6 +46,7 @@ namespace Fishing.Core
             var p = new Stance { Feet = Get3(r), Yaw = One(r), Pitch = One(r), Raised = One(r, 1), Back = One(r, 1), Rod = r.ReadByte(), Bobber = r.ReadByte(), Lamp = r.ReadBoolean(), Doing = (Doing)Math.Min((byte)4, r.ReadByte()), Float = Get3(r), Dip = One(r, 2), Tilt = One(r, 1), LineOut = One(r, 300), Kind = r.ReadByte(), Weight = One(r, 60), Pull = One(r, 500), Fish = Get3(r), Rests = r.ReadBoolean(), Stand = Get3(r), StandYaw = One(r), Weak = r.ReadBoolean() };
             p.Boat = (Berth)Math.Min((byte)2, r.ReadByte()); p.BoatAt = new Vector2(One(r, 400), One(r, 400)); p.BoatHead = One(r, 1000); p.Oars = new Vector4(r.ReadSByte(), r.ReadSByte(), r.ReadSByte(), r.ReadSByte()) / 100; p.AtOars = r.ReadBoolean(); p.Anchored = r.ReadBoolean(); if (p.Anchored) p.AnchorAt = Get3(r);
             p.Second = r.ReadBoolean(); if (p.Second) { p.Other = r.ReadByte(); p.Lies = Get3(r); p.LiesYaw = One(r); p.Out = Get3(r); p.Nods = One(r, 2); p.Calls = r.ReadBoolean(); if (p.Other >= Shop.Rods.Length) p.Other = 0; }
+            p.Bow = new Vector2(r.ReadSByte(), r.ReadSByte()) / 10;
             if (p.Kind >= Species.All.Length) p.Kind = 255; if (p.Rod >= Shop.Rods.Length) p.Rod = 0; if (p.Bobber >= Shop.Floats.Length) p.Bobber = 0; return p;
         }
 
@@ -61,7 +65,7 @@ namespace Fishing.Core
     /// </summary>
     public sealed class Party : IDisposable
     {
-        public const int Version = 9, FirstPort = 27180, Ports = 16, Most = 4, KeyBits = 24;
+        public const int Version = 10, FirstPort = 27180, Ports = 16, Most = 4, KeyBits = 24;
         public enum State { Joining, Open, Closed }
         enum Msg : byte { Hello, Welcome, Refuse, Joined, Left, Pose, Lake, Fish, Deed, Say, Ping, Board, Give, Caught, Prize, Net }
 

@@ -4,5 +4,6 @@
  "reed3": {"file": "reed_cattail_v1_s11.png", "back": "white", "fit": true, "size": [640, 1344], "foot": 0.55, "specks": 0.0005, "light": 0.55, "tint": [1.0, 1.0, 0.72], "colour": 1.0, "heads": [0.62, 0.74, 0.95]},
  "reed4": {"file": "reed_cattail_young_v1_s11.png", "back": "white", "fit": true, "size": [640, 1344], "foot": 0.55, "specks": 0.0005, "light": 0.55, "tint": [1.0, 1.0, 0.72], "colour": 1.0, "heads": [0.62, 0.74, 0.95]},
  "weed": {"file": "weed_v1_s11.png", "back": "white", "fit": true, "size": [704, 1280], "specks": 0.0005, "light": 0.8, "tint": [1, 1, 0.85]},
- "lily": {"file": "lily_v2_s11.png", "back": "white", "fit": true, "size": [768, 768], "specks": 0.05, "light": 0.72, "colour": 0.92}
+ "lily": {"file": "lily_v2_s11.png", "back": "white", "fit": true, "size": [768, 768], "specks": 0.05, "light": 0.72, "colour": 0.92},
+ "bough_cedar": {"file": "bough_cedar_v1_s11.png", "curtain": [34, 1024, 512], "back": "white", "crop": [0, 80, 1205, 920], "size": [1024, 1024], "specks": 0.001, "light": 0.60, "colour": 0.88, "tint": [0.92, 1.0, 0.9], "heads": [0.72, 0.80, 0.9]}
 }

@@ -66,7 +66,7 @@ Shader "Fishing/Ground"
                 // The bank is dark and shining where the water has reached it.
                 float wet = max(_Air.w * 0.8, smoothstep(0.26 + 0.12 * patch, 0.06, i.pos.y));
                 c.rgb *= lerp(1, 0.5, wet);
-                if (i.pos.y < 0) c.rgb = lerp(c.rgb, c.rgb * float3(0.75, 0.9, 0.55) + float3(0.008, 0.012, 0.003), smoothstep(0, -0.8, i.pos.y));
+                if (i.pos.y < 0) c.rgb = lerp(c.rgb, c.rgb * float3(0.75, 0.9, 0.55) + float3(0.008, 0.012, 0.003), smoothstep(0, -0.8, i.pos.y) * (_FlowBox.z > 0 ? 0.4 : 1));
                 if (i.pos.y < 0 && _FlowBox.z > 0) c.rgb *= lerp(1, 1.25, smoothstep(0, -0.15, i.pos.y));   // A river keeps its stones clean.
                 // Beyond the reach of the shadows the forest still shades its floor, and ferns and shrubs cover it.
                 float canopy = saturate((i.w.r + i.w.g) * 1.3) * smoothstep(50, 100, dist); float4 dapple = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, i.pos.xz * 0.11);

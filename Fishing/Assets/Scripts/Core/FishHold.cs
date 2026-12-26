@@ -6,12 +6,16 @@ namespace Fishing.Core
 {
     public sealed partial class Arms
     {
+        /// <summary>From this weight on nobody lifts a fish of the river: it stays in the water, on its side in the shallows, and the angler kneels down to it.</summary>
+        public const float Heavy = 14; public static bool Lies(Species kind, float kg) => kind != null && kind.Water == 2 && kg >= Heavy;
         /// <summary>Where a fish is held before the eyes, in the angler's space: its middle, the way of its head and that of its back.</summary>
         public static (Vector3 at, Vector3 ahead, Vector3 back) Shown(float metres)
         {
             // The smallest are brought nearer, and lie on their side on the open palm.
             if (metres < Tiny) return (Eyes + new Vector3(-0.27f, -0.27f, 1) * (0.33f + 0.6f * MathF.Max(0, metres - 0.05f)), -Vector3.UnitX, Vector3.Transform(Vector3.UnitY, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 58 * MathF.PI / 180)));
             bool one = metres < Small; float far = MathF.Min(0.40f + 0.38f * metres + MathF.Max(0, metres - 0.95f) * 0.5f, 0.95f);
+            // A long fish is held lower, so that the arms go out of the picture below. The longest lies a little across, with its head further away: all of the head is seen, and the hand at the tail reaches it.
+            if (metres > 0.8f) { float low = M.Smooth(0.8f, 1.1f, metres), across = M.Smooth(1.1f, 1.8f, metres), turn = 0.33f * across; return (Eyes + new Vector3(M.Lerp(-0.30f, -0.03f, across), -0.07f - 0.15f * low, 1) * far, new Vector3(-MathF.Cos(turn), 0, MathF.Sin(turn)), Vector3.UnitY); }
             return (Eyes + new Vector3(-0.30f, one ? -0.22f : -0.07f, 1) * far, -Vector3.UnitX, Vector3.Transform(Vector3.UnitY, Quaternion.CreateFromAxisAngle(-Vector3.UnitX, (one ? -24 : 0) * MathF.PI / 180)));
         }
 

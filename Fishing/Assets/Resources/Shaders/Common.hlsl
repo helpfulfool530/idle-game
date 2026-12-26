@@ -63,7 +63,7 @@ float3 Sunken(float3 pos)
     float deep = down * _Murk; float2 p = pos.xz * 0.34; float t = _WindNow.w * 0.045;
     float a = SAMPLE_TEXTURE2D_LOD(_Waves, sampler_Waves, p * 0.31 + t, 0).a, b = SAMPLE_TEXTURE2D_LOD(_Waves, sampler_Waves, p * 0.37 - t * 0.8 + 0.4, 0).a;
     float lines = pow(saturate(1 - abs(a - b) * 3.2), 6) * 2.2;
-    return exp(-deep * float3(0.40, 0.20, 0.26)) * lerp(1, 0.62 + lines, saturate(down * 2) * exp(-down * 0.35));
+    return exp(-deep * (_FlowBox.z > 0 ? float3(0.36, 0.25, 0.33) : float3(0.40, 0.20, 0.26))) * lerp(1, 0.62 + lines, saturate(down * 2) * exp(-down * 0.35));
 }
 
 // Between two distances a tree gives way to its picture, grain by grain: what one leaves out the other fills in.

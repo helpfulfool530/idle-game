@@ -154,7 +154,9 @@ namespace Fishing.View
         {
             var firs = Some("fir", () => new[] { Grow.Conifer("own fir a", 3, 24, "bough_fir", Color.white), Grow.Conifer("own fir b", 8, 19, "bough_fir", new Color(0.92f, 1, 0.92f)), Grow.Conifer("own hemlock", 5, 21, "bough_hemlock", Color.white) });
             var pines = Some("pine", () => new Prop[0]); var young = Some("youngfir", () => new[] { Grow.Conifer("own young fir", 12, 7, "bough_fir", new Color(1.05f, 1.1f, 1)) }); var broad = Some("broadleaf", () => new Prop[0]);
-            foreach (var p in firs.Concat(pines).Concat(young).Concat(broad)) foreach (var m in p.Materials) m.SetFloat("_Far", TreesUntil);
+            // On the wet ground of the river stand red cedars, and right at the water alders.
+            var red = Lake.Runs ? new List<Prop> { Grow.Cedar("cedar a", 21, 23), Grow.Cedar("cedar b", 34, 27) } : new List<Prop>();
+            foreach (var p in firs.Concat(pines).Concat(young).Concat(broad).Concat(red)) foreach (var m in p.Materials) m.SetFloat("_Far", TreesUntil);
             var sheet = Sheet.Load("trees"); Sheet.Plant[] tall = sheet.Of("fir", "hemlock", "old", "fir"), cedars = sheet.Of("cedar"), thin = sheet.Of("pine", "spire"), small = sheet.Of("young"), leafy = sheet.Of("broadleaf"), dead = sheet.Of("snag"), bent = sheet.Of("bent");
             var made = new Dictionary<Prop, Crowd>(); var r = new Rand(31); var pictures = new Stand();
             void Grid(float from, float to, float gap)
@@ -165,15 +167,15 @@ namespace Fishing.View
                     float middle = Mathf.Sqrt(px * px + pz * pz); if (off < 2.2f || middle < from || middle >= to || Clearing(px, pz) > 0.35f) continue;
                     float thick = M.Fractal(px * 0.02f + 11, pz * 0.02f + 4, 3), y = Lake.Ground(px, pz); if (lot > (Lake.High ? Sparse(px, pz, off, thick) : off < 9 ? 0.34f : 0.35f + 0.75f * thick)) continue; if (Lake.High) { size *= 0.42f + 0.16f * thick; pick = pick < 0.45f ? 0.3f : 0.5f; }
                     var at = new Vector3(px, y - 0.12f, pz); float open = Mathf.Clamp01(1.1f - off / 26) * 0.9f + 0.1f * r.Next(), rise = Mathf.Max(0.05f, open);
-                    bool leaves = off < 8 && pick < 0.4f && broad.Count > 0, sapling = !leaves && pick < 0.2f, pine = !leaves && !sapling && pick < 0.42f;
+                    bool leaves = off < (Lake.Runs ? 9.5f : 8) && pick < (Lake.Runs ? 0.62f : 0.4f) && broad.Count > 0, sapling = !leaves && pick < 0.2f, pine = !leaves && !sapling && pick < 0.42f;
                     // Old trees stand in groups of their own height.
-                    float old = M.Fractal(px * 0.013f + 70, pz * 0.013f + 21, 3); int own = (int)(turn * 97);
+                    float old = M.Fractal(px * 0.013f + 70, pz * 0.013f + 21, 3); int own = (int)(turn * 97); bool cedar = !leaves && !sapling && red.Count > 0 && own % 9 < 2 + (off < 25 ? 2 : 0);
                     if (off <= Lake.Walk + TreesUntil && tall.Length > 0 || off <= Lake.Walk + TreesUntil + 60 && tall.Length == 0)
                     {
-                        var from3 = leaves ? broad : sapling ? young : pine && pines.Count > 0 ? pines : firs; var kind = from3[r.Pick(from3.Count)]; size *= from3 == broad ? 1.6f : from3 == young ? 1 : 1.25f * Mathf.Lerp(0.9f, 1.2f, M.Smooth(0.4f, 0.65f, old)) * (1 - 0.35f * Lake.Valley(px, pz));
+                        var from3 = leaves ? broad : cedar ? red : sapling ? young : pine && pines.Count > 0 ? pines : firs; var kind = from3[r.Pick(from3.Count)]; size *= from3 == broad ? Lake.Runs ? 2.1f : 1.6f : from3 == red ? 1 : from3 == young ? 1 : 1.25f * Mathf.Lerp(0.9f, 1.2f, M.Smooth(0.4f, 0.65f, old)) * (1 - 0.35f * Lake.Valley(px, pz));
                         if (!made.TryGetValue(kind, out var c)) made[kind] = c = new Crowd(kind, 22, 75, from3 == broad ? 22 : 26, TreesUntil + 2);
                         c.Add(at, Quaternion.Euler(r.Range(-2, 2), turn, r.Range(-2, 2)), new Vector3(size, size * stretch, size)); if (off < Lake.Walk + 3) Block(at, 0.32f * size);
-                        if (tall.Length == 0) continue; var as2 = leaves ? leafy : sapling ? small : pine ? thin : own % 9 < 2 ? cedars : own % 37 == 5 ? bent : tall; pictures.Add(at, kind.Size.y * size * stretch, leaves ? 1.25f : 1.05f, as2[own % as2.Length], rise, off);
+                        if (tall.Length == 0) continue; var as2 = leaves ? leafy : sapling ? small : cedar ? cedars : pine ? thin : own % 9 < 2 ? cedars : own % 37 == 5 ? bent : tall; pictures.Add(at, kind.Size.y * size * stretch, leaves ? 1.25f : 1.05f, as2[own % as2.Length], rise, off);
                     }
                     else if (tall.Length > 0)
                     {
@@ -334,7 +336,32 @@ namespace Fishing.View
                 float x = r.Range(-204, 204), across = r.Range(-24, 34); var p = River.At(x, across); float y = Lake.Ground(p.X, p.Y), one = Mathf.Pow(r.Next(), 3); if (y > -0.05f || y < -2.6f || River.Eddy(p.X, p.Y) > 0.2f) continue; if (r.Next() > 0.35f + 0.6f * M.Fractal(p.X * 0.2f, p.Y * 0.2f + 9, 3)) continue;
                 float size = Mathf.Lerp(0.07f, 0.34f, one); small[r.Pick(small.Length)].Add(new Vector3(p.X, y - 0.25f * size, p.Y), Quaternion.Euler(r.Range(-15, 15), r.Range(0, 360), r.Range(-15, 15)), Vector3.one * size);
             }
-            crowds.AddRange(big); crowds.AddRange(small);
+            // The banks: boulders that the floods have left at the edge, most of them where the river cuts into its bank and at the riffles, and cobbles between them and up on the gravel.
+            var edge = of.Select(p => new Crowd(p, 30, 50, 60, 200)).ToArray(); for (int i = 0; i < 420; i++)
+            {
+                float x = r.Range(-204, 204), side = r.Next() < 0.5f ? 1 : -1, one = Mathf.Pow(r.Next(), 2.2f), off = r.Range(-1.6f, 1.8f); var q = River.Beside(River.At(x, side * 8), side > 0, off); float bar = River.Bar(q.X, q.Y), thick = M.Fractal(q.X * 0.07f + 3, q.Y * 0.07f + 40, 3); if (r.Next() > 2.4f * (thick - 0.36f) * (1 - 0.9f * bar) || Vector2.Distance(new Vector2(q.X, q.Y), new Vector2(dock.x, dock.z)) < 5) continue;
+                float wide = Mathf.Lerp(0.28f, 1.25f, one) * (off < -0.6f ? 0.75f : 1), y = Lake.Ground(q.X, q.Y); int k = r.Pick(of.Count); var size = of[k].Size; float by = 2 * wide / Mathf.Max(0.1f, Mathf.Max(size.x, size.z)); edge[k].Add(new Vector3(q.X, y - 0.22f * wide, q.Y), Quaternion.Euler(r.Range(-9, 9), r.Range(0, 360), r.Range(-9, 9)), new Vector3(by, by * r.Range(0.75f, 1.25f), by)); if (off > -0.8f && wide > 0.4f) Block(new Vector3(q.X, 0, q.Y), 0.8f * wide);
+            }
+            for (int i = 0; i < 26000; i++)
+            {
+                float x = r.Range(-204, 204), side = r.Next() < 0.5f ? 1 : -1; var q = River.Beside(River.At(x, side * 8), side > 0, r.Range(-0.6f, 2.2f) + 9 * Mathf.Pow(r.Next(), 3)); float bar = River.Bar(q.X, q.Y), y = Lake.Ground(q.X, q.Y); if (y > 0.55f + 0.5f * bar || r.Next() > 0.25f + 1.3f * (M.Fractal(q.X * 0.13f + 17, q.Y * 0.13f, 3) - 0.3f)) continue; float size = Mathf.Lerp(0.05f, 0.30f, Mathf.Pow(r.Next(), 4));
+                small[r.Pick(small.Length)].Add(new Vector3(q.X, y - 0.3f * size, q.Y), Quaternion.Euler(r.Range(-15, 15), r.Range(0, 360), r.Range(-15, 15)), new Vector3(size, size * r.Range(0.6f, 1), size));
+            }
+            crowds.AddRange(big); crowds.AddRange(edge); crowds.AddRange(small); Jam(r);
+        }
+
+        /// <summary>The log jam at the head of the island: what the floods of many winters have piled up. The lowest logs lie on the bed across the stream, the others on them, most with their roots up the river, and the gaps are full of branches.</summary>
+        void Jam(Rand r)
+        {
+            Color wet = new Color(0.52f, 0.46f, 0.40f), old = new Color(0.72f, 0.69f, 0.65f); var logs = new[] { Grow.Driftwood(41, 0.030f, true, wet), Grow.Driftwood(42, 0.024f, false, old), Grow.Fallen(47, 0.034f), Grow.Driftwood(44, 0.021f, false, wet), Grow.Fallen(48, 0.026f), Grow.Driftwood(43, 0.034f, true, old) }.Select(p => new Crowd(p, 40, 70, 260)).ToArray(); var twigs = new[] { Grow.Driftwood(45, 0.014f, false, wet), Grow.Driftwood(46, 0.018f, false, old) }.Select(p => new Crowd(p, 22, 30, 90)).ToArray();
+            for (int i = 0; i < 74; i++)
+            {
+                bool log = i < 24; float x = 59.5f + r.Range(-5.5f, 5.5f), n = 7.2f + r.Range(-2.4f, 2.6f), len = log ? r.Range(4.5f, 11) : r.Range(1, 2.8f), layer = log ? i / 24f : r.Range(0.1f, 1); var q = River.At(x, n); var a = River.Along(x);
+                // The middle of the pile is its highest place.
+                float heap = Mathf.Clamp01(1.15f - Mathf.Abs(x - 59.5f) / 7 - Mathf.Abs(n - 7.2f) / 6), y = Mathf.Lerp(-0.45f, 0.95f, layer) * (0.35f + 0.65f * heap), yaw = -Mathf.Atan2(a.Y, a.X) * Mathf.Rad2Deg + (log ? i % 3 == 0 ? r.Range(55, 115) : r.Range(-32, 32) : r.Range(0, 360));
+                (log ? logs : twigs)[r.Pick(log ? 6 : 2)].Add(new Vector3(q.X, y, q.Y), Quaternion.Euler(0, yaw, r.Range(-9, 9) + (log ? 0 : r.Range(-20, 20))), Vector3.one * len); if (log) for (float s = -0.4f; s <= 0.41f; s += 0.2f) { var d = Quaternion.Euler(0, yaw, 0) * Vector3.right * (s * len); Block(new Vector3(q.X, 0, q.Y) + d, 0.45f); }
+            }
+            crowds.AddRange(logs); crowds.AddRange(twigs);
         }
 
         // ---- wood ----
@@ -463,6 +490,8 @@ namespace Fishing.View
         }
 
         /// <summary>Leaves something out, to find out what it costs.</summary>
+        /// <summary>Stones, wood and trees within so many metres of a place, that an arm or a fish could run into.</summary>
+        public List<Bounds> Hard(Vector3 at, float within) { var l = new List<Bounds>(); foreach (var c in crowds) if (c.Use is "rock" or "boulder" or "outcrop" or "log" or "stump" or "branch") c.Near(at, within, l); foreach (var some in trunks.Values) foreach (var t in some) if (new Vector2(t.x - at.x, t.z - at.z).sqrMagnitude < within * within) l.Add(new Bounds(new Vector3(t.x, 1, t.z), new Vector3(2 * t.y, 2, 2 * t.y))); return l; }
         public void Without(string what) { foreach (Transform c in root) if (c.name.Contains(what)) c.gameObject.SetActive(false); crowds.RemoveAll(c => c.Use.Contains(what)); }
 
         /// <param name="night">How dark it is, 0 to 1.</param>

@@ -110,7 +110,7 @@ namespace Fishing.View
             if (!still) World.Step(dt); int day = Core.Sky.Day(World.Hours); if (Boat != null && Boat.Lies == Berth.Afloat && day != rowsOn && Trip.Doing != Doing.Fighting) { Home(); Hud.Say(Boat.Tube ? "Midnight. You have kicked back to the granite." : "Midnight. You have rowed back to the dock.", Ui.Gold, 6); } if (day != Save.OrderDay && !Company.Away) { Save.DayBegins(day); World.Shoals.Return(Save.Tags, World.Hours); Hud.Say("A new day. The lodge kitchen has new orders.", Ui.Gold); }
             if (Menu.Now == Page.None) Tidings(dt);
 
-            Row(k, dt, still); Walker.Tilt = 3 * Swing.Back; Walker.Deep = Save.Wades; Land.Steady = Save.Owns(Shop.Staff) ? River.WithStaff : River.Steady; Walker.Go(k, dt, Trip.Doing == Doing.Fighting); if (Walker.Step > 0) { Sound.Step(Walker.Step); if (Walker.Step == 3 && Walker.Feet.y < -0.15f) Water.Ring(new Vector3(Walker.Feet.x, 0, Walker.Feet.z), 0.5f); } Wild.Show(still ? 0 : dt); if (k.Lamp) { lamp = !lamp; Sky.Lamp(lamp); Sound.Click(); }
+            Row(k, dt, still); Walker.Tilt = 3 * Swing.Back; Walker.Deep = Save.Wades; Land.Steady = Save.Owns(Shop.Staff) ? River.WithStaff : River.Steady; Walker.Go(k, dt, Trip.Doing == Doing.Fighting); Kneel(dt); if (Walker.Step > 0) { Sound.Step(Walker.Step); if (Walker.Step == 3 && Walker.Feet.y < -0.15f) Water.Ring(new Vector3(Walker.Feet.x, 0, Walker.Feet.z), 0.5f); } Wild.Show(still ? 0 : dt); if (k.Lamp) { lamp = !lamp; Sky.Lamp(lamp); Sound.Click(); }
             if (k.Pull == false) armed = true; k = AtRest(k); bool spin = Trip.Way == Way.Spin;
             if (k.Wheel != 0 && spin && Trip.Doing != Doing.Fighting) { Save.Winding = Mathf.Clamp(Mathf.Round((Save.Winding + k.Wheel * 0.1f) * 10) / 10, 0.1f, 1); Hud.Now($"Winding speed {Save.Winding * 10:0} of 10", Ui.Paper, 1.2f); Sound.Click(); }
             else if (k.Wheel != 0) { int was = Save.Step; Save.Turn((int)k.Wheel); Hud.Turned(Save); Sound.Notches(Mathf.Max(1, Mathf.Abs(Save.Step - was))); }
@@ -306,11 +306,32 @@ namespace Fishing.View
             Drop(); Trip.BackIn(); Menu.Close(); armed = false; Cursors(); Store();
         }
 
+        /// <summary>How far the angler has knelt down to a fish that is too heavy to lift, from 0 to 1.</summary>
+        public float Kneels { get; private set; } (Vector3 at, Quaternion turn) knee; const float Bent = 50; float stirs;
+        /// <summary>For the friends: where the knees are, which way the angler looks, and where the fish lies.</summary>
+        public (Vector3 Feet, float Yaw, Vector3 Fish) KneelsAt { get { var level = Quaternion.Euler(0, knee.turn.eulerAngles.y, 0) * Vector3.forward; var feet = knee.at - level * 0.12f; feet.y = Landscape.Floor(feet.x, feet.z); return (feet, knee.turn.eulerAngles.y, Trip.InHand == null ? feet : knee.at + knee.turn * RodView.U(Arms.Shown(Trip.InHand.Length / 100).at - Arms.Eyes)); } }
+        /// <summary>A great fish stays in the water. The angler goes down on the knees at the nearest shallow place and bends over it.</summary>
+        void Kneel(float dt)
+        {
+            var c = Trip.InHand; bool down = c != null && Arms.Lies(Species.Find(c.Kind), c.Weight); if (down && Kneels <= 0) Shallow(Arms.Shown(c.Length / 100).at - Arms.Eyes, c.Length / 100);
+            Kneels = Mathf.MoveTowards(Kneels, down ? 1 : 0, dt / 0.7f); if (Kneels <= 0) return; float s = Mathf.SmoothStep(0, 1, Kneels); var e = Eye.transform; e.SetPositionAndRotation(Vector3.Lerp(e.position, knee.at, s), Quaternion.Slerp(e.rotation, knee.turn, s));
+            if (down && (stirs -= dt) < 0) { stirs = UnityEngine.Random.Range(1.2f, 3.5f); var side = knee.turn * Vector3.right; var tail = knee.at + knee.turn * RodView.U(Arms.Shown(c.Length / 100).at - Arms.Eyes) + side * (0.42f * c.Length / 100); tail.y = 0; Water.Ring(tail, UnityEngine.Random.Range(0.25f, 0.6f)); }
+        }
+        /// <summary>Finds the nearest place where such a fish floats, rather ahead than behind, and from where it is looked down upon. No stone stands up there through the fish or the arms, if there is such a place.</summary>
+        void Shallow(System.Numerics.Vector3 held, float size)
+        {
+            float best = 99, yaw = Walker.Yaw; var place = Walker.Feet; var hard = Land.Hard(place, 17); hard.RemoveAll(b => b.max.y < -0.12f); foreach (float turn in new[] { 0f, 20, -20, 45, -45, 75, -75, 110, -110, 150, -150, 180 })
+                for (float d = 0.7f; d < 16; d += 0.25f) { var way = Quaternion.Euler(0, Walker.Yaw + turn, 0) * Vector3.forward; var p = Walker.Feet + way * d; float deep = Lake.Depth(p.x, p.z); if (deep < 0.24f || deep > 1.4f) continue; float cost = d + Mathf.Abs(turn) * 0.02f, juts = 0; if (cost >= best) break; var back = Quaternion.Euler(0, -Walker.Yaw - turn, 0); foreach (var b in hard) { var l = back * (b.center - p); float r = 0.8f * Mathf.Max(b.extents.x, b.extents.z); if (Mathf.Abs(l.x) < 0.55f * size + r && l.z > -0.75f - r && l.z < 0.25f + r) juts = Mathf.Max(juts, b.max.y + 0.12f); } if ((cost += juts > 0 ? 8 + 10 * juts : 0) < best) { best = cost; yaw = Walker.Yaw + turn; place = p; } if (juts == 0) break; }
+            var look = Quaternion.Euler(Bent, yaw, 0); var off = look * RodView.U(held); knee = (new Vector3(place.x, -0.03f, place.z) - off, look); var level = Quaternion.Euler(0, yaw, 0) * Vector3.forward; var under = knee.at - level * 0.2f; float floor = Mathf.Max(0, Lake.Ground(under.x, under.z)) + 0.45f; if (knee.at.y < floor) knee.at.y = floor;
+        }
+
         /// <summary>The fish that was landed, held before the eyes.</summary>
         void Hold(float dt)
         {
             if (Trip.InHand == null) return; var c = Trip.InHand; var e = Eye.transform; float m = c.Length / 100, t = Time.time, plump = Mathf.Sqrt(Species.Plump(c.Weight)); if (Tour == null && !Rod.Knows(c.Kind, m, plump)) return; var hold = Rod.Cradle(c.Kind, m, plump); if (heldFor != c) { Drop(); heldFor = c; held = new FishBody(c.Kind, c.Weight); held.Fold(hold.Fold); held.Thing.layer = WaterView.HandLayer; }
             var (at0, ahead0, back0) = Arms.Shown(m); var sway = Quaternion.AngleAxis(3 * Mathf.Sin(t * 0.5f), Vector3.up); var at = e.position + e.rotation * (RodView.U(at0 - Arms.Eyes) + new Vector3(0.002f * Mathf.Sin(t * 0.7f), 0.003f * Mathf.Sin(t * 1.2f), 0)); at -= e.up * (0.75f * (0.4f + m) * Mathf.SmoothStep(0, 1, Aloft.Open)); var ahead = sway * (e.rotation * RodView.U(ahead0)); var back = sway * (Quaternion.Euler(0, e.eulerAngles.y, 0) * RodView.U(back0));
+            // It lies still where it is while the angler comes down to it, and only then the hands take it.
+            if (Kneels > 0 && Arms.Lies(Species.Find(c.Kind), c.Weight)) { at = knee.at + knee.turn * (RodView.U(at0 - Arms.Eyes) + new Vector3(0.004f * Mathf.Sin(t * 0.5f), 0, 0)) + Vector3.up * (0.006f * Mathf.Sin(t * 1.1f) - 0.75f * (0.4f + m) * Mathf.SmoothStep(0, 1, Aloft.Open)); ahead = knee.turn * RodView.U(ahead0); back = knee.turn * RodView.U(back0); if (Kneels < 0.9f) { held.Lie(at, Quaternion.LookRotation(ahead, back), m, t, hold.Still); return; } Rod.Stoop(e); }
             held.Lie(at, Quaternion.LookRotation(ahead, back), m, t, hold.Still); Rod.Present(c.Kind, at, ahead, back, m, plump);
         }
 

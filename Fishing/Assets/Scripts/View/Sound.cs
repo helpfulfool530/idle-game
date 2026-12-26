@@ -37,6 +37,37 @@ namespace Fishing.View
             int n = 9 * Rate; var d = new float[n]; float lo = 0, hi = 0; for (int k = 0; k < 17; k++) { int at = r.Pick(n); float len = r.Range(0.25f, 0.8f), tone = r.Range(260, 700), loud = r.Range(0.3f, 1); lo = hi = 0; for (int i = 0; i < len * Rate; i++) { float t = i / (float)Rate, e = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / len)); float a = Mathf.Exp(-6.283f * tone * (1 + 0.5f * Mathf.Sin(t * 23 + k)) / Rate); lo = lo * a + N() * (1 - a); hi += (lo - hi) * 0.012f; d[(at + i) % n] += (lo - hi) * e * e * loud; } } return Clip("lapping", d);
         }
 
+        // ---- the river ----
+
+        /// <summary>Running water is the ring of its bubbles: thousands of short tones, each a little higher at its end, over a soft hiss.</summary>
+        AudioClip Babble(float seconds, float low, float high, int bubbles, float hiss)
+        {
+            int n = (int)(seconds * Rate); var d = new float[n]; float lo = 0, lo2 = 0, a = Mathf.Exp(-6.283f * high * 0.8f / Rate), b = Mathf.Exp(-6.283f * low * 0.8f / Rate); for (int i = -Rate; i < n; i++) { lo = lo * a + N() * (1 - a); lo2 = lo2 * b + lo * (1 - b); if (i >= 0) d[i] = (lo - lo2) * hiss; }
+            for (int i = 0; i < Rate / 3; i++) { float k = i / (Rate / 3f); d[i] = d[i] * k + d[n - Rate / 3 + i] * (1 - k); } int keep = n - Rate / 3; var o = new float[keep]; System.Array.Copy(d, o, keep);   // the end runs over into the beginning
+            for (int k = 0; k < bubbles; k++) { float f = low * Mathf.Pow(high / low, r.Next()), fall = f * r.Range(0.035f, 0.10f), loud = Mathf.Pow(r.Next(), 3) * 0.5f * Mathf.Pow(low / f, 0.35f), rise = r.Range(0, 0.25f), ph = 0; int at = r.Pick(keep), len = Mathf.Min(keep, (int)(5 / fall * Rate)); for (int i = 0; i < len; i++) { float t = i / (float)Rate; ph += 6.283f * f * (1 + rise * t * fall) / Rate; o[(at + i) % keep] += Mathf.Sin(ph) * Mathf.Exp(-t * fall) * Mathf.Min(1, i / 30f) * loud; } }
+            return Clip("babble", o);
+        }
+
+        AudioSource rush; readonly AudioSource[] riffles = new AudioSource[2]; Vector2[] calls;
+        /// <summary>The river is heard from where it is fast and shallow: what lies up the river from one side, what lies down it from the other, the louder the nearer. Under both lies the deep sound of all the water that goes by.</summary>
+        void River(Vector3 p, float ease)
+        {
+            if (rush == null)
+            {
+                rush = ear.gameObject.AddComponent<AudioSource>(); rush.clip = Seamless(7, 330, 0, 2); rush.loop = true; rush.volume = 0; rush.spatialBlend = 0; rush.Play();
+                for (int i = 0; i < 2; i++) { var g = new GameObject("riffle"); var s = riffles[i] = g.AddComponent<AudioSource>(); s.clip = i == 0 ? Babble(8.3f, 320, 2600, 2600, 0.5f) : Babble(7.1f, 380, 3100, 2600, 0.6f); s.loop = true; s.volume = 0; s.spatialBlend = 0.85f; s.spread = 60; s.rolloffMode = AudioRolloffMode.Linear; s.minDistance = 900; s.maxDistance = 1000; s.Play(); }
+                calls = new Vector2[101]; for (int i = 0; i <= 100; i++) for (float n = -12; n <= 12; n += 3) { var q = Core.River.At(-200 + 4 * i, n); float deep = Lake.Depth(q), fast = Core.River.Flow(q.X, q.Y, 0).Length(); if (deep <= 0) continue; calls[i] += new Vector2(Mathf.Clamp01((fast * fast / (9.81f * Mathf.Max(0.15f, deep)) - 0.08f) / 0.4f) * fast, fast * fast * 0.2f); }
+            }
+            float all = 0; Vector2 loud = default; Vector3 up = default, down = default; if (Lake.Runs) for (int i = 0; i <= 100; i++)
+            {
+                var q = Core.River.At(-200 + 4 * i, 0); float dx = q.X - p.x, dz = Mathf.Sign(q.Y - p.z) * Mathf.Max(0, Mathf.Abs(q.Y - p.z) - 9), near = 1 / (dx * dx + dz * dz + p.y * p.y + 30); all += calls[i].y * near; float c = calls[i].x * near; if (dx < 0) { loud.x += c; up += new Vector3(q.X, 0, q.Y) * c; } else { loud.y += c; down += new Vector3(q.X, 0, q.Y) * c; }
+            }
+            void To(AudioSource s, float v) => s.volume = Mathf.Lerp(s.volume, v, ease); To(rush, Mathf.Min(0.42f, 0.30f * Mathf.Sqrt(all))); To(riffles[0], Mathf.Min(0.36f, 0.34f * Mathf.Sqrt(loud.x))); To(riffles[1], Mathf.Min(0.36f, 0.34f * Mathf.Sqrt(loud.y)));
+            if (loud.x > 0) riffles[0].transform.position = Vector3.Lerp(riffles[0].transform.position, up / loud.x, ease); if (loud.y > 0) riffles[1].transform.position = Vector3.Lerp(riffles[1].transform.position, down / loud.y, ease);
+        }
+        /// <summary>How loud the river is, for tests: the deep sound, and the two riffles.</summary>
+        public string Heard => rush == null ? "no river" : $"rush {rush.volume:0.00}, riffle up {riffles[0].volume:0.00}, down {riffles[1].volume:0.00}";
+
         AudioClip Crickets()
         {
             int n = 6 * Rate; var d = new float[n]; for (int c = 0; c < 5; c++) { float f = 3900 + 260 * c, gap = 6f / (9 + c), loud = 1f / (1 + c * 0.8f), start = r.Next() * gap; for (int k = 0; k * gap + 0.2f + start < 6; k++) for (int q = 0; q < 3; q++) { int at = (int)((start + k * gap + q * 0.045f) * Rate); for (int i = 0; i < 0.03f * Rate && at + i < n; i++) { float t = i / (float)Rate; d[at + i] += Mathf.Sin(6.283f * f * t) * Mathf.Sin(Mathf.PI * t / 0.03f) * loud; } } } return Clip("crickets", d);
@@ -101,7 +132,7 @@ namespace Fishing.View
         public void Show(Game g, SkyView sky, float dt, float winding)
         {
             var p = ear.position; float shore = Mathf.Clamp01(1 - Mathf.Max(0, Lake.FromShore(p.x, p.z)) / 22), ease = 1 - Mathf.Exp(-dt * 2); void To(AudioSource s, float v) => s.volume = Mathf.Lerp(s.volume, v, ease);
-            To(wind, 0.05f + 0.34f * sky.Wind); To(water, shore * (0.07f + 0.16f * sky.Wind)); To(rain, Mathf.Clamp01(sky.Rain * 1.4f) * 0.4f); To(night, sky.Night * 0.07f * (1 - Mathf.Clamp01(sky.Rain * 3))); wind.pitch = 0.9f + 0.25f * sky.Wind;
+            To(wind, 0.05f + 0.34f * sky.Wind); To(water, shore * (0.07f + 0.16f * sky.Wind) * (Lake.Runs ? 0.4f : 1)); if (Lake.Runs || rush != null) River(p, ease); To(rain, Mathf.Clamp01(sky.Rain * 1.4f) * 0.4f); To(night, sky.Night * 0.07f * (1 - Mathf.Clamp01(sky.Rain * 3))); wind.pitch = 0.9f + 0.25f * sky.Wind;
             float hour = (float)Sky.HourOfDay(g.World.Hours), dawn = Mathf.Exp(-Mathf.Pow((hour - 5.6f) / 1.7f, 2)) + 0.35f * Mathf.Exp(-Mathf.Pow((hour - 19.8f) / 1.5f, 2)); bird -= dt; if (bird < 0) { bird = r.Range(1.5f, 9) / (0.4f + 2.2f * dawn); if (sky.Night < 0.7f && sky.Rain < 0.2f) At(birds[r.Pick(birds.Length)], p + new Vector3(r.Range(-40, 40), r.Range(6, 18), r.Range(-40, 40)), r.Range(0.25f, 0.6f), r.Range(0.94f, 1.06f)); }
             frog -= dt; if (frog < 0) { frog = r.Range(0.7f, 5); if (sky.Night > 0.35f && !Lake.High) { var b = Lake.ShorePoint(3.14f + r.Range(-0.5f, 0.5f)); At(croak, new Vector3(b.X, 0.2f, b.Y), 0.7f, r.Range(0.85f, 1.15f)); } }
             Gives(dt, g.Trip.Reel.Kind, g.Trip.Doing == Doing.Fighting && g.Trip.Fight != null ? g.Trip.Fight.Slip : 0); tick -= dt * winding; if (winding > 0 && tick <= 0) { tick = 0.075f; once.PlayOneShot(ticks[r.Pick(3)], 0.10f); } lap -= dt;

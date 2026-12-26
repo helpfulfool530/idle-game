@@ -292,10 +292,12 @@ def make(id, folder, look=None):
     fade = smooth(e - reach, e, np.arange(w)) * (np.arange(w) < e); fade = np.where(np.arange(w) < e, fade, 0)[None, :, None]; c = c * (1 + (rate - 1) * fade); m = np.exp(-((np.arange(w) - e) / 5.0) ** 2)[None, :, None] * in_[:, None, None]; c = c * (1 - m) + cv2.GaussianBlur(c, (0, 0), sigmaX=5, sigmaY=0.6) * m
     c = np.clip(c, 0, 1); cells = {}
     for f, o in pairs.items(): cells[f] = (o, *loose(np.clip(c * np.array(k.get('fintint', [1, 1, 1]), np.float32), 0, 1), o, real, body))
-    if 'pelvic_from' in k:
-        # The picture hides this fin: a near relative lends it.
-        other, px, py, size, light = k['pelvic_from']; k2 = FISH[other]; c2, s2, _ = cut(level(k2, folder), k2); x2, t2, b2 = trace(k2, w, s2); body2 = inside(x2, t2, b2, w, len(c2)); o2 = rounded(k2['pelvic'], w); c2 = grade(c2, k2, body2); c2 = np.clip(c2 * (1 + 0.5 * (1 - blur(body2.astype(np.float32), 2)))[..., None], 0, 1); c2, thin2 = loose(c2, o2, filled(s2 > 0.5), body2)
-        A = np.float32([[size, 0, px * w / 1000 - o2[0][0] * size], [0, size, py * w / 1000 - o2[0][1] * size]]); to = lambda q: cv2.warpAffine(q.astype(np.float32), A, (w, h + 240), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT); cells['pelvic'] = (o2 * size + A[:, 2], np.clip(to(c2) * np.array(light, np.float32), 0, 1), to(thin2))
+    for f in ('pectoral', 'pelvic'):
+        if f + '_from' not in k: continue
+        # The picture hides this fin, or shows only its edge: a near relative lends it.
+        other, px, py, size, light = k[f + '_from']; k2 = FISH[other]; c2, s2, _ = cut(level(k2, folder), k2); x2, t2, b2 = trace(k2, w, s2); body2 = inside(x2, t2, b2, w, len(c2)); o2 = rounded(k2[f], w); c2 = grade(c2, k2, body2); c2 = np.clip(c2 * (1 + 0.5 * (1 - blur(body2.astype(np.float32), 2)))[..., None], 0, 1); c2, thin2 = loose(c2, o2, filled(s2 > 0.5), body2)
+        g2 = c2.mean(axis=2, keepdims=True); c2 = g2 + (c2 - g2) * k.get('lent', 1)
+        A = np.float32([[size, 0, px * w / 1000 - o2[0][0] * size], [0, size, py * w / 1000 - o2[0][1] * size]]); to = lambda q: cv2.warpAffine(q.astype(np.float32), A, (w, h + 240), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT); cells[f] = (o2 * size + A[:, 2], np.clip(to(c2) * np.array(light, np.float32), 0, 1), to(thin2))
     for o in pairs.values(): c = healed(c, o, x, top, bottom, w, k.get('heal', 19))
     c = mended(c, k.get('mend', []), x, top, bottom, w)
     c = spread(c, sure)

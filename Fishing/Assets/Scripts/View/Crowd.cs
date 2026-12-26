@@ -36,6 +36,20 @@ namespace Fishing.View
             if (s.Any) s.Bounds.Encapsulate(b); else { s.Bounds = b; s.Any = true; }
         }
 
+        /// <summary>The boxes around everything that stands within so many metres of a place.</summary>
+        public void Near(Vector3 at, float within, List<Bounds> into)
+        {
+            var b = prop.Meshes[0].bounds; foreach (var s in squares.Values)
+            {
+                if (s.Bounds.SqrDistance(new Vector3(at.x, s.Bounds.center.y, at.z)) > within * within) continue;
+                foreach (var m in s.Ready ?? (IEnumerable<Matrix4x4>)s.All)
+                {
+                    var c = m.MultiplyPoint3x4(b.center); if ((c.x - at.x) * (c.x - at.x) + (c.z - at.z) * (c.z - at.z) > within * within) continue; var e = b.extents; Vector3 x = m.MultiplyVector(new Vector3(e.x, 0, 0)), y = m.MultiplyVector(new Vector3(0, e.y, 0)), z = m.MultiplyVector(new Vector3(0, 0, e.z));
+                    into.Add(new Bounds(c, 2 * new Vector3(Mathf.Abs(x.x) + Mathf.Abs(y.x) + Mathf.Abs(z.x), Mathf.Abs(x.y) + Mathf.Abs(y.y) + Mathf.Abs(z.y), Mathf.Abs(x.z) + Mathf.Abs(y.z) + Mathf.Abs(z.z))));
+                }
+            }
+        }
+
         public void Draw(Vector3 eye)
         {
             foreach (var s in squares.Values)

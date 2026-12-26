@@ -67,6 +67,8 @@ namespace Fishing.Core
             w.WindAngle = 6.283f * (N(hours / 26, 6) * 1.2f);
             w.Air = 14 + 6.5f * (float)Math.Sin((h - 9.5f) / 24 * 6.283f) - 3 * (w.Cloud - 0.4f) + 5 * (N(hours / 60, 7) - 0.5f) - (high ? 6 : 0);
             w.Mist = M.Smooth(3, 5, h) * (1 - M.Smooth(6.5f, 9, h)) * (1 - M.Smooth(0.8f, 2.2f, w.Wind)) * M.Smooth(0.3f, 0.7f, N(hours / 24, 8));
+            // The river is colder than the air of the night: nearly every morning mist lies on it, and it goes late.
+            if (runs) w.Mist = M.Smooth(2.5f, 4.5f, h) * (1 - M.Smooth(7.2f, 9.8f, h)) * (1 - M.Smooth(1.8f, 4, w.Wind)) * (1 - 0.8f * w.Rain) * (0.55f + 0.45f * M.Smooth(0.25f, 0.6f, N(hours / 24, 8)));
             seenAt = hours; return seen = w;
         }
 

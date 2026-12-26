@@ -88,6 +88,8 @@ namespace Fishing.View
         static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
 
         /// <summary>Holds up a fish that was landed: its middle, the way of its head and of its back. Comes after <see cref="Show"/>.</summary>
+        /// <summary>The angler bends down to a fish that lies in the shallows: the shoulders go with the head, so that the arms reach it as they reach one that is held up.</summary>
+        public void Stoop(Transform eye) => arms.Root.SetPositionAndRotation(eye.position - eye.rotation * U(Arms.Eyes), eye.rotation);
         public void Present(string kind, Vector3 middle, Vector3 ahead, Vector3 back, float metres, float plump) { arms.Arms.Carry(laid.Result, arms.In(middle), arms.Way(ahead), arms.Way(back)); arms.Arms.Tense(1, firm); arms.Arms.Tense(0, turns); arms.Show(); }
 
         // How the hands will lie on the fish is worked out beside the game while it is still on the line.
@@ -248,7 +250,7 @@ namespace Fishing.View
                 var lean = new Vector3(from.x - f.x, 0, from.z - f.z).normalized; var q = Quaternion.AngleAxis(trip.Tilt * 84 + 4 * Mathf.Sin(Time.time * 1.7f), Vector3.Cross(Vector3.up, -lean)); bobber.gameObject.SetActive(true); Float(f + Vector3.up * (bob - trip.Dip * Mathf.Max(1, size * 0.6f)), q, size); hook.gameObject.SetActive(false);
                 int first = path.Count; Sag(from, f + Vector3.up * 0.004f, Mathf.Max(0.02f, trip.LineOut - Vector3.Distance(from, f)), 0.006f); hang = f;
                 // In a river the current has bent it: each piece lies as far beside the straight way as the water has taken it.
-                if (Lake.Runs) for (int i = first; i < path.Count; i++) { float at = (i - first + 1f) / (path.Count - first) * (Trip.Knots - 1), low = Mathf.Clamp01((from.y - path[i].y) / Mathf.Max(0.1f, from.y)); int k = Mathf.Min((int)at, Trip.Knots - 2); var o = System.Numerics.Vector2.Lerp(trip.Bow[k], trip.Bow[k + 1], at - k) * (low * low); path[i] += new Vector3(o.X, 0, o.Y); } hangSpeed = Vector3.zero;
+                if (Lake.Runs) for (int i = first; i < path.Count; i++) { float at = (i - first + 1f) / (path.Count - first) * (Trip.Knots - 1), low = Mathf.Clamp01((from.y - path[i].y) / Mathf.Max(0.1f, from.y)); int k = Mathf.Min((int)at, Trip.Knots - 2); var o = (System.Numerics.Vector2.Lerp(trip.Bow[k], trip.Bow[k + 1], at - k) - System.Numerics.Vector2.Lerp(trip.Bow[0], trip.Bow[Trip.Knots - 1], at / (Trip.Knots - 1))) * (low * low); path[i] += new Vector3(o.X, 0, o.Y); } hangSpeed = Vector3.zero;
             }
             else
             {

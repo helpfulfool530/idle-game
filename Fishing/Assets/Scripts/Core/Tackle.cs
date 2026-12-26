@@ -235,7 +235,7 @@ namespace Fishing.Core
         /// </summary>
         public static float Holds(OwnRod rod, OwnReel reel, Mono leader, Hook hook)
         {
-            float weakest = Math.Min(Math.Min(Math.Min(leader.Strength * 0.92f, hook.Strength), Math.Min(rod.Load, reel.Load)), Math.Min(reel.LineLoad, reel.MaxBrake)), pull = 0.76f * weakest * 9.81f, room = Math.Max(10, reel.LineLeft - 18), kg = 0.1f;
+            float weakest = Math.Min(Math.Min(Math.Min(leader.Strength * 0.92f, hook.Strength), Math.Min(rod.Load, reel.Load)), Math.Min(reel.LineLoad, reel.MaxBrake)), pull = Math.Min(0.76f * weakest, Fight.Arms) * 9.81f, room = Math.Max(10, reel.LineLeft - 18), kg = 0.1f;
             for (; kg < 60; kg *= 1.03f)
             {
                 float full = 12 * (float)Math.Pow(kg, 0.75), spare = full * 0.95f - pull; if (spare <= 0) continue;

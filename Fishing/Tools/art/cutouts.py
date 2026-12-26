@@ -48,6 +48,18 @@ def spread(c, a):
     acc[done < 0.5] = c[have > 0.5].mean(axis=0); return np.where((have > 0.5)[..., None], c, acc)
 
 
+def curtain(a, c, k):
+    """What hangs from one long branch: many narrow copies of the spray, one beside and before the other, of uneven length, shade and lean. The branch runs along the upper edge."""
+    n, W, H = k; r = np.random.default_rng(5); out = np.zeros((H, W, 4), np.float32); a, c = np.rot90(a, -1), np.rot90(c, -1); one = np.dstack([c * a[..., None], a]); h0, w0 = a.shape
+    order = r.permutation(n); y0 = H * 0.05
+    for j, i in enumerate(order):
+        x = W * (0.04 + 0.92 * (i + r.uniform(-0.4, 0.4)) / (n - 1)); h = H * 0.97 * r.uniform(0.45, 1.0); w = H * r.uniform(0.19, 0.31); lean = np.radians(r.uniform(-16, 16)); shade = 0.66 + 0.40 * j / n * r.uniform(0.85, 1.1)
+        side = -1 if r.random() < 0.5 else 1; cs, sn = np.cos(lean), np.sin(lean); sx, sy = side * w / w0, h / h0; m = np.array([[cs * sx, sn * sy, 0], [-sn * sx, cs * sy, 0]], np.float32); m[:, 2] = np.array([x, y0 - H * 0.05]) - m[:, :2] @ np.array([w0 / 2, h0 * 0.02])
+        small = cv2.resize(one, (max(8, int(w)), max(8, int(h))), interpolation=cv2.INTER_AREA); m[:, 0] *= w0 / small.shape[1]; m[:, 1] *= h0 / small.shape[0]; v = cv2.warpAffine(small, m, (W, H), flags=cv2.INTER_LINEAR, borderValue=0); v[..., :3] *= shade; out = v + out * (1 - v[..., 3:])
+    wood = np.zeros((H, W), np.uint8); cv2.polylines(wood, [np.array([[int(x), int(y0 + H * 0.012 * np.sin(x / W * 9))] for x in range(0, int(W * 0.97), 16)])], False, 255, 5, cv2.LINE_AA); q = (wood / 255.0).astype(np.float32)[..., None] * 0.9; out = np.dstack([np.array([0.20, 0.13, 0.09], np.float32) * q, q]) + out * (1 - q)
+    a = np.clip(out[..., 3], 0, 1); return a, np.clip(out[..., :3] / np.maximum(a, 0.02)[..., None], 0, 1)
+
+
 def make(name, folder):
     k = JOBS[name]; c = np.asarray(Image.open(os.path.join(folder, k['file'])).convert('RGB')).astype(np.float32) / 255
     a, c = {'magenta': magenta, 'white': white, 'grey': face}[k['back']](c); h, w = a.shape
@@ -63,6 +75,7 @@ def make(name, folder):
             # Into the mud or the water: the foot darkens and ends raggedly, not on a line.
             y = np.arange(h)[:, None] / h; c = c * (1 - k['foot'] * smooth(0.84, 1, y))[..., None]
     elif 'size' in k: W, H = k['size']; a, c = [cv2.resize(q, (W, H), interpolation=cv2.INTER_AREA) for q in (a, c)]
+    if 'curtain' in k: a, c = curtain(a, c, k['curtain']); h, w = a.shape
     c = spread(c, a); g = c.mean(axis=2, keepdims=True); c = np.clip((g + (c - g) * k.get('colour', 1)) * k.get('light', 1) * np.array(k.get('tint', [1, 1, 1]), np.float32), 0, 1); c = c ** k.get('gamma', 1)
     if 'heads' in k:
         # Seed heads and dead leaves are redder than green: in the sun of the game they would glow like rust.

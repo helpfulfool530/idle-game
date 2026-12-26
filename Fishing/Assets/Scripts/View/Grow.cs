@@ -18,14 +18,22 @@ namespace Fishing.View
             return new Prop { Id = id, Use = "fir", Meshes = meshes, Materials = new[] { wood, needles }, Size = meshes[0].bounds.size };
         }
 
-        static Mesh ConiferMesh(int seed, float tall, int level)
+        /// <summary>A western red cedar: a trunk that is broad at its foot, and boughs that hang down and turn up again at their ends, almost to the ground.</summary>
+        public static Prop Cedar(string id, int seed, float tall)
+        {
+            var meshes = new Mesh[3]; for (int level = 0; level < 3; level++) meshes[level] = ConiferMesh(seed, tall, level, true);
+            var wood = Art.Thing(Art.Kit.Bark, Art.Kit.BarkNormal, 0.95f); wood.SetColor("_Tint", Art.Kit.Bark == null ? new Color(0.34f, 0.22f, 0.15f) : new Color(1.22f, 0.90f, 0.72f)); wood.SetFloat("_Sway", 0.0005f);
+            var needles = Art.Leaf("bough_cedar", 0.48f, 0.5f, 0.0005f, 0.014f, 0, 0.75f); needles.SetColor("_Tint", new Color(0.74f, 0.86f, 0.84f)); return new Prop { Id = id, Use = "fir", Meshes = meshes, Materials = new[] { wood, needles }, Size = meshes[0].bounds.size };
+        }
+
+        static Mesh ConiferMesh(int seed, float tall, int level, bool cedar = false)
         {
             var r = new Rand((ulong)seed); var wood = new Shape(); var leaf = new Shape();
-            float girth = tall * 0.0135f; var path = new List<Vector3>(); var radius = new List<float>();
+            float girth = tall * (cedar ? 0.019f : 0.0135f); var path = new List<Vector3>(); var radius = new List<float>();
             int rings = level == 0 ? 12 : level == 1 ? 5 : 3;
-            for (int i = 0; i <= rings; i++) { float t = i / (float)rings; path.Add(new Vector3(0, t * tall, 0)); radius.Add(Mathf.Lerp(girth, 0.01f, Mathf.Pow(t, 0.8f)) * (i == 0 ? 1.35f : 1)); }
+            for (int i = 0; i <= rings; i++) { float t = i / (float)rings; path.Add(new Vector3(0, t * tall, 0)); radius.Add(Mathf.Lerp(girth, 0.01f, Mathf.Pow(t, 0.8f)) * (i == 0 ? cedar ? 1.7f : 1.35f : 1)); }
             wood.Tube(path, radius, level == 0 ? 10 : level == 1 ? 6 : 3, 2, 0.7f);
-            float bare = r.Range(0.12f, 0.24f), spread = tall * r.Range(0.17f, 0.21f), turn = r.Range(0, 6);
+            float bare = cedar ? r.Range(0.05f, 0.10f) : r.Range(0.12f, 0.24f), spread = tall * r.Range(0.17f, 0.21f), turn = r.Range(0, 6);
             int whorls = Mathf.RoundToInt(tall * (level == 0 ? 2.1f : level == 1 ? 1.25f : 0.62f));
             for (int w = 0; w < whorls; w++)
             {
@@ -39,7 +47,19 @@ namespace Fishing.View
                     var root = new Vector3(0, t * tall + r.Range(-0.12f, 0.12f) * tall / whorls * 2, 0);
                     float rise = Mathf.Lerp(-0.18f, 0.55f, 1 - left) + r.Range(-0.08f, 0.08f), wide = len * (level == 2 ? 0.62f : 0.48f), roll = r.Range(-0.35f, 0.35f);
                     var across = (side + Vector3.up * roll).normalized;
-                    int parts = level == 0 ? 3 : level == 1 ? 2 : 1; Vector3 At(float s) => root + outward * (len * s) + Vector3.up * (len * (rise * s - 0.42f * s * s * left - 0.05f * s));
+                    int parts = level == 0 ? 3 : level == 1 ? 2 : 1; Vector3 At(float s) => root + outward * (len * s) + Vector3.up * (len * (cedar ? (0.10f - 0.95f * left) * s + 0.55f * left * s * s : rise * s - 0.42f * s * s * left - 0.05f * s));
+                    if (cedar)
+                    {
+                        // From its branches the flat sprays hang like curtains, to both sides, shorter toward the tip.
+                        int hung = level == 0 ? 4 : 2, long_ = level == 0 ? 4 : 2; float drop = Mathf.Clamp(len * r.Range(0.34f, 0.46f), 0.5f, 1.9f) * (level == 2 ? 1.5f : 1);
+                        for (int q = 0; q < hung; q++)
+                        {
+                            float lean_ = (q % 2 == 0 ? 1 : -1) * (hung == 2 ? r.Range(0.4f, 0.8f) : q < 2 ? r.Range(0.15f, 0.45f) : r.Range(0.9f, 1.25f)), swing = r.Range(-0.12f, 0.12f), from = r.Range(0.02f, 0.12f), slide = r.Range(0, 0.3f); bool turned = r.Next() < 0.5f; var down = (side * Mathf.Sin(lean_) + Vector3.down * Mathf.Cos(lean_) + outward * 0.18f).normalized; var face = (Vector3.Cross(down, outward) * -Mathf.Sign(lean_) + Vector3.up * 0.8f + outward * 0.4f).normalized; int f0 = leaf.P.Count;
+                            for (int e = 0; e <= long_; e++) { float u = e / (float)long_, s = Mathf.Lerp(from, 1.06f, u), high = drop * (0.55f + 0.9f * u - 1.05f * u * u) * (q < 2 ? 1 : 0.8f), across_ = turned ? 1 - u * (1 - slide) : u * (1 - slide); var top = At(s) + side * (swing * len * u); leaf.Point(top, face, new Vector2(across_, 0.97f)); leaf.Point(top + down * high, face, new Vector2(across_, 0.02f)); }
+                            for (int e = 0; e < long_; e++) { int a = f0 + e * 2; leaf.Tri(a, a + 1, a + 2); leaf.Tri(a + 1, a + 3, a + 2); }
+                        }
+                        if (level == 0) wood.Tube(new[] { root, At(0.4f), At(0.85f) }, new[] { girth * 0.13f * left + 0.006f, girth * 0.08f * left + 0.004f, 0.003f }, 3); continue;
+                    }
                     // A bough is a strip that droops, and hangs a little on both sides like a roof.
                     int first = leaf.P.Count;
                     for (int s = 0; s <= parts; s++)
@@ -108,7 +128,7 @@ namespace Fishing.View
         }
 
         /// <summary>A trunk that has lain in the lake for years: bleached, cracked, with stubs of boughs and what is left of its root. It lies along x and is one metre long at size 1.</summary>
-        public static Prop Driftwood(int seed, float girth, bool root)
+        public static Prop Driftwood(int seed, float girth, bool root, Color? tint = null)
         {
             var s = new Shape(); var r = new Rand((ulong)seed); const int n = 14; var path = new Vector3[n + 1]; var radius = new float[n + 1]; float bend = r.Range(-0.05f, 0.05f), ph = r.Range(0, 6);
             for (int i = 0; i <= n; i++) { float t = i / (float)n; path[i] = new Vector3(t - 0.5f, girth * 0.75f + 0.03f * Mathf.Sin(t * 5 + ph) * (1 - t), bend * Mathf.Sin(t * 3.1f + ph)); radius[i] = girth * Mathf.Lerp(1, 0.42f, t) * r.Range(0.93f, 1.07f) * (root && i < 3 ? 1.45f - 0.15f * i : 1); }
@@ -116,7 +136,7 @@ namespace Fishing.View
             for (int i = 0; i < 5; i++) { int k = 3 + r.Pick(n - 4); float a = r.Range(-0.5f, 3.6f), l = girth * r.Range(0.8f, 3.2f); var o = new Vector3(r.Range(0.1f, 0.7f), Mathf.Sin(a), Mathf.Cos(a)).normalized; s.Pole(new[] { path[k], path[k] + o * (radius[k] + l * 0.6f), path[k] + o * (radius[k] + l) + Vector3.up * girth * 0.2f }, new[] { radius[k] * 0.5f, radius[k] * 0.32f, radius[k] * 0.14f }, 6, r, 2); }
             if (root) for (int i = 0; i < 8; i++) { float a = i * 0.785f + r.Range(-0.3f, 0.3f), l = girth * r.Range(1.6f, 3.2f); var o = new Vector3(-0.35f, Mathf.Sin(a), Mathf.Cos(a)).normalized; var p = path[0] + Vector3.right * 0.02f; s.Pole(new[] { p, p + o * l * 0.6f, p + o * l + new Vector3(-0.3f, r.Range(-0.3f, 0.5f), 0) * girth }, new[] { girth * 0.62f, girth * 0.32f, girth * 0.07f }, 6, r, 2); }
             s.Paint(0, (p, nn) => new Color(0.86f, 0.84f, 0.80f) * Mathf.Lerp(0.55f, 1, M.Smooth(0, girth * 0.9f, p.y)));
-            var m = s.Make("driftwood", true); return new Prop { Id = "driftwood" + seed, Use = "driftwood", Meshes = new[] { m }, Materials = new[] { Art.Boards(0.82f) }, Size = m.bounds.size };
+            var m = s.Make("driftwood", true); var grey = Art.Boards(0.82f); if (tint is Color t2) grey.SetColor("_Tint", t2); return new Prop { Id = "driftwood" + seed, Use = "driftwood", Meshes = new[] { m }, Materials = new[] { grey }, Size = m.bounds.size };
         }
 
         /// <summary>A tree that fell long ago: bark, moss on what faces up. It lies along x and is one metre long at size 1.</summary>

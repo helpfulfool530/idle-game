@@ -6,7 +6,7 @@ Makes the pictures of the shop and the tackle box in Assets/Resources/Goods from
     goods.py <folder> <out> sheet                   and a sheet with all of them, to look at
 
 goods.json says which painting was picked for each item, and may cut closer: "zoom" above 1, "at" is the middle, from 0 to 1.
-The nine hooks are two painted hooks at nine sizes on the empty board, and the twelve lines are three painted spools with their thickness printed on the label.
+The eleven hooks are two painted hooks at eleven sizes on the empty board, and the fourteen lines are four painted spools with their thickness printed on the label.
 All pictures get the same brightness of board. Needs numpy and Pillow.
 """
 import json, os, sys
@@ -15,8 +15,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ASSETS = os.path.normpath(os.path.join(HERE, '../../Assets/Resources')); W, H = 768, 512
 PICKS = json.load(open(os.path.join(HERE, 'goods.json'), encoding='utf-8'))
-HOOKS = {'hook_fine': {18: 4.2, 16: 5, 14: 6, 12: 7}, 'hook_wide': {10: 8.5, 8: 10, 6: 12, 4: 14, 2: 17}}   # number and gape in millimetres, as in Core/Tackle.cs
-LINES = {'spool_fine': (10, 12, 14, 16), 'spool_middle': (18, 20, 22, 25), 'spool_strong': (28, 32, 36, 40)}   # hundredths of a millimetre
+HOOKS = {'hook_fine': {18: 4.2, 16: 5, 14: 6, 12: 7}, 'hook_wide': {10: 8.5, 8: 10, 6: 12, 4: 14, 2: 17, '2_0': 22, '7_0': 34}}   # number and gape in millimetres, as in Core/Tackle.cs
+LINES = {'spool_fine': (10, 12, 14, 16), 'spool_middle': (18, 20, 22, 25), 'spool_strong': (28, 32, 36, 40), 'spool_rope': (50, 60)}   # hundredths of a millimetre
 AS = {'reel_millrace': 'reel_creek', 'reel_kinglet': 'reel_osprey'}   # two reels got new names; the game's own marks for them stay, for the sake of older saves
 BOARD = 0.46   # how bright the board is in every picture
 
@@ -45,7 +45,7 @@ def hook_cut(folder, name):
 
 def hook(board, one, gape):
     # The real sizes are four to one. In the pictures it is much less, or nobody would see the smallest in the lists.
-    h = int(H * 0.74 * (gape / 17) ** 0.3); w = int(one.width * h / one.height); small = one.resize((w, h), Image.LANCZOS); x, y = (W - w) // 2, (H - h) // 2; out = board.copy(); s = max(1.5, h / 60)
+    h = int(H * min(0.86, 0.74 * (gape / 17) ** 0.3)); w = int(one.width * h / one.height); small = one.resize((w, h), Image.LANCZOS); x, y = (W - w) // 2, (H - h) // 2; out = board.copy(); s = max(1.5, h / 60)
     dark = Image.new('L', (W, H)); dark.paste(small.getchannel('A'), (int(x + s * 1.6), int(y + s))); dark = dark.filter(ImageFilter.GaussianBlur(s)).point(lambda v: int(v * 0.75)); out.paste((12, 13, 14), (0, 0), dark); out.paste(small, (x, y), small); return out
 
 

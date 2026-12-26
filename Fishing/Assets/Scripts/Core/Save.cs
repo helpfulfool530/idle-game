@@ -32,8 +32,8 @@ namespace Fishing.Core
         public float Drag;
         /// <summary>Kilograms that the weakest part of the tackle in use bears, and which part that is.</summary>
         public float Bears => Shop.Bears(Rods[Rod], Reels[Reel], Rig.Leader, Rig.Barb(Rods[Rod].Kind.Way)); public Part Weakest => Shop.Weakest(Rods[Rod], Reels[Reel], Rig.Leader, Rig.Barb(Rods[Rod].Kind.Way));
-        /// <summary>How many times that the reel holds when it is locked.</summary>
-        float Most => Reels[Reel].MaxBrake / Bears;
+        /// <summary>How many times that the reel holds when it is locked, or the arms, where they are weaker than the tackle.</summary>
+        float Most => Bears > Fight.Arms ? Math.Min(Reels[Reel].MaxBrake, Fight.Arms) / Bears : Reels[Reel].MaxBrake / Bears;
         /// <summary>The share at which it gives line now, and the step of the wheel, 1 to 30.</summary>
         public float Tight { get { if (Drag <= 0) Drag = Math.Clamp(Brake * Most, 0.04f, 1.3f); return Math.Min(Drag, Most); } } public int Step { get { _ = Tight; return Wheel.Step(Drag, Most); } }
         /// <summary>Kilograms at which the brake gives line.</summary>
@@ -52,6 +52,8 @@ namespace Fishing.Core
         public int Water; public bool Pass;
         /// <summary>The licence for the river, which is bought once at the hut.</summary>
         public bool River;
+        /// <summary>The day on which the licence was bought, or -1.</summary>
+        public int RiverDay = -1;
         /// <summary>How many fish the kitchen got that it had asked for, and the standing that was last told to the player: see <see cref="Fishing.Core.Standing"/>.</summary>
         public int Delivered, Rank;
 
@@ -76,7 +78,7 @@ namespace Fishing.Core
         public void Swap() { var o = Spare; Spare = new Spare { Rod = Rod, Reel = Reel, Rig = Rig }; Rod = o.Rod; Reel = o.Reel; Rig = o.Rig; }
         /// <summary>How deep one stands in the water.</summary>
         public float Wades => Owns(Shop.Waders) ? Lake.Waders : Lake.Boots;
-        public bool Buy(Gear k) { if (Owns(k.Id) || !Open(k.Rank) || !Pay(k.Price, k.Id)) return false; Gear.Add(k.Id); Tie(); if (OrderDay >= 0) DayBegins(OrderDay); return true; }
+        public bool Buy(Gear k) { if (Owns(k.Id) || !Open(k.Rank) || !Pay(Asks(k), k.Id)) return false; Gear.Add(k.Id); Tie(); if (OrderDay >= 0) DayBegins(OrderDay); return true; }
         /// <summary>Whoever has the tying box replaces in the evening what the day has taken.</summary>
         void Tie() { foreach (var l in Shop.Lures) if (l.Tied != null && Owns(l.Tied) && Has(l.Id) < Shop.FliesReady) Add(l.Id, Shop.FliesReady - Has(l.Id)); }
         /// <summary>Whether one can spend the night at the water one is at. The packer has one cot, and that is his: up there it takes a tent of one's own.</summary>
@@ -210,6 +212,10 @@ namespace Fishing.Core
             if (from != null && from.Old) { About(from, w.Seed).Kept = true; w.Do(new Deed { What = Deed.Kind.Kept, Shoal = w.Shoals.All.IndexOf(from) }); }
         }
 
+        /// <summary>What has hung in the cases for a whole season after one got the licence is marked down, a little more each day, and at most by half. It reaches only those whom luck has left behind: the others have bought it by then.</summary>
+        public const int SeasonIs = 300; public float Marked => River && RiverDay >= 0 && OrderDay > RiverDay + SeasonIs ? Math.Max(0.5f, 1 - 0.01f * (OrderDay - RiverDay - SeasonIs)) : 1;
+        public float Asks(Ware w) => w.Case ? (float)Math.Round(w.Price * Marked / 5) * 5 : w.Price;
+
         /// <summary>What the pass for the trail costs, once, and the hours of walking up to the tarn or down again.</summary>
         public const float PassCosts = 30, Walk = 2; public float Trail => Owns(Shop.Mule) ? Walk / 2 : Walk;
         /// <summary>What the river licence costs, with a bunk at the landing, and the hours that the road down there takes. From the tarn one comes by the lake.</summary>
@@ -247,7 +253,7 @@ namespace Fishing.Core
         /// <summary>Each shop asks for three things a day, and pays more than the market: the hut for the kitchen of the lodge, the packer for the camps on the trail. They want fish of their own water, and of somebody who has the pass one fish of the other.</summary>
         public void DayBegins(int day)
         {
-            if (day != OrderDay) { Handful(); Tie(); OrderDay = day; Orders.Clear(); } for (int at = 0; at < 3; at++) { if (!Goes(at)) continue; if (!Orders.Exists(o => o.At == at)) Ask(day, at); if (Owns(Shop.Mule) && !Orders.Exists(o => o.At == at && o.Valley)) Valley(day, at); }
+            if (River && RiverDay < 0) RiverDay = day; if (day != OrderDay) { Handful(); Tie(); OrderDay = day; Orders.Clear(); } for (int at = 0; at < 3; at++) { if (!Goes(at)) continue; if (!Orders.Exists(o => o.At == at)) Ask(day, at); if (Owns(Shop.Mule) && !Orders.Exists(o => o.At == at && o.Valley)) Valley(day, at); }
         }
 
         /// <summary>What the landing can ask for: no sturgeon, which all go back, and of salmon only those that are coming up now.</summary>

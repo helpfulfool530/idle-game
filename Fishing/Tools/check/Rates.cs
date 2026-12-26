@@ -106,7 +106,9 @@ static partial class Program
     /// <summary>The table of all plans; with a path also every fish, for weighing the values outside.</summary>
     static void Rates(int many, string path)
     {
-        var best = new Dictionary<(int Grade, int Water, Way Way), float>(); var lines = new List<string> { "grade,water,plan,way,seed,kind,kg,class,price" }; for (int grade = 0; grade < 3; grade++) for (int water = 0; water < 3; water++)
+        // GRADE=2 looks at one shelf only, with more anglers in the same time: the price of a few great fish makes small samples jump.
+        bool one = int.TryParse(Environment.GetEnvironmentVariable("GRADE"), out int first); int last = one ? first + 1 : 3;
+        var best = new Dictionary<(int Grade, int Water, Way Way), float>(); var lines = new List<string> { "grade,water,plan,way,seed,kind,kg,class,price" }; for (int grade = first; grade < last; grade++) for (int water = 0; water < 3; water++)
         {
             Console.WriteLine($"\n{Grades[grade].Name}, {Lake.Names[water]}\nplan                       $ an hour  fish an hour   kg   lost  baits"); foreach (var q in Try(grade, water, many, new Manner { React = 0.5f, Hand = grade > 0 ? Hand.Practised : Hand.Beginner }).GroupBy(x => x.Plan).OrderByDescending(q => q.Sum(x => x.Did.Fish.Sum(f => f.Price))))
             {
@@ -117,11 +119,11 @@ static partial class Program
         if (path != null) File.WriteAllLines(path, lines); Lake.Go(0); if (many < 32) return;
 
         // With the same tackle no way of fishing, and neither water, is to bring more than one and a half times what another one does. Each way counts with the best that can be done with it.
-        Console.WriteLine(); for (int grade = 0; grade < 3; grade++)
+        Console.WriteLine(); for (int grade = first; grade < last; grade++)
         {
-            for (int water = 0; water < 3; water++) { var ways = best.Where(b => b.Key.Grade == grade && b.Key.Water == water).ToList(); if (ways.Count > 1) Check(ways.Max(b => b.Value) < 1.5f * ways.Min(b => b.Value), $"{Grades[grade].Name}, {Lake.Names[water]}: {string.Join(", ", ways.Select(b => $"{b.Key.Way} ${b.Value:0}"))} an hour, {ways.Max(b => b.Value) / ways.Min(b => b.Value):0.00} times"); }
+            for (int water = 0; water < 3; water++) { var ways = best.Where(b => b.Key.Grade == grade && b.Key.Water == water).ToList(); if (ways.Count > 1) /* a sturgeon or a Chinook is worth a day; the drift float lives of smaller fish */ Check(ways.Max(b => b.Value) < (water == 2 ? 2 : 1.5f) * ways.Min(b => b.Value), $"{Grades[grade].Name}, {Lake.Names[water]}: {string.Join(", ", ways.Select(b => $"{b.Key.Way} ${b.Value:0}"))} an hour, {ways.Max(b => b.Value) / ways.Min(b => b.Value):0.00} times"); }
             float lake = best.Where(b => b.Key.Grade == grade && b.Key.Water == 0).Max(b => b.Value), tarn = best.Where(b => b.Key.Grade == grade && b.Key.Water == 1).Max(b => b.Value); Check(Math.Max(lake, tarn) < 1.5f * Math.Min(lake, tarn), $"{Grades[grade].Name}: ${lake:0} an hour at the lake, ${tarn:0} at the tarn, {Math.Max(lake, tarn) / Math.Min(lake, tarn):0.00} times");
-            float river = best.Where(b => b.Key.Grade == grade && b.Key.Water == 2).Max(b => b.Value), other = Math.Max(lake, tarn); if (grade > 0) Check(river > 1.05f * other && river < 1.7f * other, $"{Grades[grade].Name}: ${river:0} an hour at the river, {river / other:0.00} times what the best of the other two brings");
+            float river = best.Where(b => b.Key.Grade == grade && b.Key.Water == 2).Max(b => b.Value), other = Math.Max(lake, tarn); /* nobody comes to the river with the first tackle: the licence is for old hands */ Check(grade == 0 || river > other && river < 1.4f * other, $"{Grades[grade].Name}: ${river:0} an hour at the river, {river / other:0.00} times what the best of the other two brings");
         }
     }
 }

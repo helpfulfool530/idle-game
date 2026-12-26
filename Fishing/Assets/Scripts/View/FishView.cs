@@ -226,7 +226,8 @@ namespace Fishing.View
         {
             time += dt; now.Clear();
             foreach (var v in trip.Visitors) Body(v, v.Kind.Id, v.Weight).Show(U(v.At) - U(v.Heading).normalized * v.Kind.Length(v.Weight) * 0.005f, U(v.Heading), v.Kind.Length(v.Weight) / 100, v.Now == Visitor.Step.Coming || v.Now == Visitor.Step.Leaving ? 0.5f : 0.08f, dt);
-            var f = trip.Fight;
+            // Once it is landed it lies in the hands, and no longer in the water.
+            var f = trip.Doing == Doing.Fighting ? trip.Fight : null;
             if (f != null)
             {
                 var pull = U(f.Speed); float cm = f.Kind.Length(f.Weight), over = Mathf.Sin(Mathf.PI * Mathf.Clamp01((turns += dt) / 0.8f)), lies = f.Strength < 0.15f ? 65 : 0; var at = U(f.At); if (at.y < 0) at.y = Mathf.Lerp(at.y, Mathf.Max(at.y, -0.02f), over);

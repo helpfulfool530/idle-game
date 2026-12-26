@@ -30,7 +30,7 @@ static partial class Program
     };
 
     /// <summary>One thing that happened: an item bought, a kind caught for the first time, an old fish met, a step at the lodge, a record.</summary>
-    public sealed class Event { public double At; public string What, Id, Kind; public float Value, Paid; }
+    public sealed class Event { public double At; public string What, Id, Kind; public float Value, Paid; /* of the lake's days */ public float Day; }
 
     /// <summary>What a career leaves behind. Money and costs are by the hour of play.</summary>
     public sealed class Life
@@ -63,7 +63,7 @@ static partial class Program
         var life = new Life { Who = me.Name, Seed = seed, Earned = new float[hours], Costs = new float[hours], Orders = new float[hours], Olds = new float[hours] }; var r = new Rand((ulong)(seed * 7919 + Array.IndexOf(Players, me) * 104729)); var save = Save.New(seed); save.Hours = 5.5; var world = save.Wake();
         double played = 0; int outing = 0, rank = 0, told = 0, asked = 0, none = 0; var done = new HashSet<string>(); float income = 0; var have = new HashSet<string> { "rod_alder", "reel_pebble", "float_quill", "float_reed" }; var taste = new Dictionary<string, float>(); var paid = new Dictionary<string, (float Rate, float Hours)>(); var bring = new Dictionary<(string, string), float>(); var tries = new Dictionary<(int, int, int), int>();   // How often an old fish was tried in vain in these days: then another one has its turn.
        
-        int Hour() => Math.Min(hours - 1, (int)played); void New(string what, string id, double at, float value = 0) => life.Events.Add(new Event { At = at, What = what, Id = id, Value = value });
+        int Hour() => Math.Min(hours - 1, (int)played); void New(string what, string id, double at, float value = 0) => life.Events.Add(new Event { At = at, What = what, Id = id, Value = value, Day = (float)(world.Hours / 24) });
         // Paying for what is used up. Whoever cannot pay goes without.
         bool Spend(float price, string what) { if (save.Money + 0.001f < price) return false; save.Money -= price; life.Costs[Hour()] += price; life.Spent[what] = life.Spent.GetValueOrDefault(what) + price; life.Lowest = Math.Min(life.Lowest, save.Money); return true; }
         bool Stock(string id, int least, int pieces, float price, string what) { while (save.Has(id) < least) { if (!Spend(price, what)) return save.Has(id) > 0; save.Add(id, pieces); } return true; }
@@ -73,9 +73,9 @@ static partial class Program
         List<(string Id, float Price, bool Case)> Wishes()
         {
             int now = Standing.Of(save); bool Way_(Way w) => save.Rods.Exists(o => o.Kind.Way == w); bool At(Ware w) => me.Lake && SoldAt(w, 0) || me.Tarn && save.Pass && SoldAt(w, 1) || me.River && save.River && SoldAt(w, 2) || !me.Lake && !save.Pass && SoldAt(w, 0) && !InCase(w);
-            var list = Durables.Where(w => w.Price > 0 && w.Rank <= now && !have.Contains(w.Id) && At(w) && (!(w is Lure) || Way_(Way.Spin)) && (!(w is Sinker s) || Way_(Way.Bottom) && (s.Grams < 80 || s.Grams > 120 && save.Rods.Exists(o => o.Kind.CastMax > 200) || s.Grams < 120 && save.Rods.Exists(o => o.Kind.CastMax > 100)))).Select(w => (w.Id, w.Price, InCase(w))).ToList();
+            var list = Durables.Where(w => w.Price > 0 && w.Rank <= now && !have.Contains(w.Id) && At(w) && (!(w is Lure) || Way_(Way.Spin)) && (!(w is Sinker s) || Way_(Way.Bottom) && (s.Grams < 80 || s.Grams > 120 && save.Rods.Exists(o => o.Kind.CastMax > 200) || s.Grams < 120 && save.Rods.Exists(o => o.Kind.CastMax > 100)))).Select(w => (w.Id, save.Asks(w), InCase(w))).ToList();
             if (!save.Pass && now >= Standing.ForTrail && me.Tarn) list.Add(("pass", Save.PassCosts, false)); if (!save.River && now >= Standing.ForRiver && me.River) list.Add(("river", Save.RiverCosts, false)); if (me.Lake) { if (!save.OwnBoat && now >= Standing.ForBoat) list.Add(("own boat", Save.BoatCosts, true)); if (!save.Sounder && now >= Standing.ForSounder) list.Add(("sounder", Save.SounderCosts, true)); }
-            foreach (var g in Shop.Gear) if (!save.Owns(g.Id) && g.Rank <= now && At(g) && (g.Id == Shop.Alarms ? Way_(Way.Bottom) && save.Reels.Count > 1 : g.Id == Shop.Staff ? save.Owns(Shop.Waders) : me.Tarn && save.Pass) && (g.Id != Shop.Flies || Way_(Way.Spin))) list.Add((g.Id, g.Price, g.Case));
+            foreach (var g in Shop.Gear) if (!save.Owns(g.Id) && g.Rank <= now && At(g) && (g.Id == Shop.Alarms ? Way_(Way.Bottom) && save.Reels.Count > 1 : g.Id == Shop.Staff ? save.Owns(Shop.Waders) : me.Tarn && save.Pass) && (g.Id != Shop.Flies || Way_(Way.Spin))) list.Add((g.Id, save.Asks(g), g.Case));
             return list;
         }
         float Wish(string id, float price) { if (!taste.TryGetValue(id, out float t)) taste[id] = t = r.Range(0.75f, 1.35f); return price * t; }
@@ -83,7 +83,7 @@ static partial class Program
         {
             bool first = !me.Wastes && save.Rods.Count + save.Reels.Count < 3;   // The first money is saved for a rod or a reel, by whoever thinks about it.
             var w = Wishes().Where(x => !first || x.Id.StartsWith("rod") || x.Id.StartsWith("reel")).OrderBy(x => Wish(x.Id, x.Price)).FirstOrDefault(); float keep = Math.Min(20, 8 + (float)played * 2); if (w.Id == null || save.Money < w.Price + keep) return; save.Money -= w.Price; have.Add(w.Id); New("item", w.Id, played, w.Price); if (w.Case) life.Events[^1].What = "item"; string id = w.Id;
-            if (id == "pass") save.Pass = true; else if (id == "river") save.River = true; else if (id == "own boat") save.OwnBoat = true; else if (id == "sounder") save.Sounder = true; else if (Array.Find(Shop.Gear, x => x.Id == id) is Gear gear) { save.Money += gear.Price; save.Buy(gear); } else if (id.StartsWith("rod_")) { save.Own(Shop.Find(Shop.Rods, id)); if (Shop.Find(Shop.Rods, id).Way == Way.Spin) { have.Add("lure_spinner"); have.Add("lure_midge"); } if (Shop.Find(Shop.Rods, id).Way == Way.Bottom) have.Add("sink_30"); } else if (id.StartsWith("reel_")) save.Reels.Add(NewReel(id)); else save.Add(id, 1);
+            if (id == "pass") save.Pass = true; else if (id == "river") save.River = true; else if (id == "own boat") save.OwnBoat = true; else if (id == "sounder") save.Sounder = true; else if (Array.Find(Shop.Gear, x => x.Id == id) is Gear gear) { save.Money += w.Price; save.Buy(gear); } else if (id.StartsWith("rod_")) { save.Own(Shop.Find(Shop.Rods, id)); if (Shop.Find(Shop.Rods, id).Way == Way.Spin) { have.Add("lure_spinner"); have.Add("lure_midge"); } if (Shop.Find(Shop.Rods, id).Way == Way.Bottom) have.Add("sink_30"); } else if (id.StartsWith("reel_")) save.Reels.Add(NewReel(id)); else save.Add(id, 1);
         }
 
         Order Fits(Catch c, int at) => save.Orders.Find(x => x.At == at && x.Kind == c.Kind && x.Done < x.Count && c.Weight >= x.AtLeast);
@@ -182,7 +182,9 @@ static partial class Program
         return !Has(Way.Float, needs) ? null : new Plan { Name = "old fish", River = true, Way = Way.Float, Bait = bait, Leader = "strong", Hook = k.Id == "smallmouth" ? "hook_8" : k.Id == "chinook" ? "hook_2" : "hook_4", Float = "float_steel" };
     }
 
-    static List<Life> Lives(int hours, IEnumerable<int> seeds, IEnumerable<int> who = null) => (who ?? Enumerable.Range(0, Players.Length)).SelectMany(w => seeds.Select(s => (w, s))).ToList().AsParallel().AsOrdered().WithMergeOptions(ParallelMergeOptions.NotBuffered).Select(x => Alone(x.s, x.w, hours)).ToList();
+    /// <summary>Only these anglers, if there are any: WHO="careless,all waters".</summary>
+    static readonly string Only = Environment.GetEnvironmentVariable("WHO");
+    static List<Life> Lives(int hours, IEnumerable<int> seeds, IEnumerable<int> who = null) => (who ?? Enumerable.Range(0, Players.Length).Where(w => Only == null || Only.Split(',').Contains(Players[w].Name))).SelectMany(w => seeds.Select(s => (w, s))).ToList().AsParallel().AsOrdered().WithMergeOptions(ParallelMergeOptions.NotBuffered).Select(x => Alone(x.s, x.w, hours)).ToList();
 
     static void Careers(int hours, int many, string path, int first = 1)
     {
