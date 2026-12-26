@@ -7,6 +7,7 @@
 
 float4 _Zenith, _Horizon, _GroundLight, _SunDir, _SunDisc, _SunGlow;   // colours in linear space
 float _Murk;        // how strongly the water swallows light: 1 in the lake, less in the clear tarn
+float4 _FlowBox;    // where the picture of a river's current lies: xy its corner, zw one over its size; nothing at a lake
 float4 _Air;        // x fog per metre, y mist per metre near the water, z height of the mist, w wetness from rain
 float4 _WindNow;    // xy direction, z strength 0..1, w seconds
 float4 _LampPos, _LampDir, _LampLight;

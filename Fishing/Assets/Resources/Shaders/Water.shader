@@ -46,6 +46,16 @@ Shader "Fishing/Water"
                 return least;
             }
 
+            // The current of a river: xy metres a second, z how white the water is, w how deep. The box: xy the corner, zw one over the size, or nothing at a lake.
+            TEXTURE2D(_Flow); SAMPLER(sampler_Flow);
+            float4 Flow(float2 p) { float2 uv = (p - _FlowBox.xy) * _FlowBox.zw; return SAMPLE_TEXTURE2D_LOD(_Flow, sampler_Flow, float2(uv.x, uv.y), 0); }
+            // Ripples that go with the water. Two layers take turns: each is carried along for a while, and fades out before it is torn apart.
+            void Carried(float2 p, float2 v, out float2 one, out float2 two, out float k)
+            {
+                const float turn = 2.4; float t = _WindNow.w / turn + SAMPLE_TEXTURE2D_LOD(_Noise, sampler_Noise, p * 0.021, 0).g * 2; float a = frac(t), b = frac(t + 0.5);
+                one = p - v * (a - 0.5) * turn + floor(t) * float2(0.37, 0.61); two = p - v * (b - 0.5) * turn + floor(t + 0.5) * float2(0.23, 0.79) + 0.5; k = abs(1 - 2 * a);
+            }
+
             struct V { float4 clip : SV_POSITION; float3 pos : TEXCOORD0; float4 screen : TEXCOORD1; };
             V vert(float4 p : POSITION)
             {
@@ -70,6 +80,14 @@ Shader "Fishing/Water"
                     d = float2(d.x * 0.84 + d.y * 0.54, d.y * 0.84 - d.x * 0.54); n += (c * 0.08 + d * 0.24 + e * 0.18) * brisk;
                 }
                 n += _Air.w * (SAMPLE_TEXTURE2D(_Waves, sampler_Waves, p * 1.9 + frac(floor(t * 14) * float2(0.37, 0.71))).xy * 2 - 1) * 0.06 * (1 - far);
+                if (_FlowBox.z > 0)
+                {
+                    float4 f = Flow(p); float v = length(f.xy), much = saturate(v * 0.9), near = 1 - 0.75 * far; float2 one, two; float k; Carried(p, f.xy, one, two, k);
+                    float2 wide = lerp(SAMPLE_TEXTURE2D(_Waves, sampler_Waves, one * 0.19).xy, SAMPLE_TEXTURE2D(_Waves, sampler_Waves, two * 0.19).xy, k) * 2 - 1, fine = lerp(SAMPLE_TEXTURE2D(_Waves, sampler_Waves, one * 0.71).xy, SAMPLE_TEXTURE2D(_Waves, sampler_Waves, two * 0.71).xy, k) * 2 - 1;
+                    // Waves that stand where the bed makes them, while the water runs through.
+                    float2 stands = SAMPLE_TEXTURE2D(_Waves, sampler_Waves, p * 0.13 + 0.02 * sin(t * 1.7 + p.yx)).xy * 2 - 1;
+                    n += (wide * (0.04 + 0.11 * much) + fine * (0.02 + 0.08 * much) + stands * (0.05 * much + 0.45 * f.z)) * near; churned = max(churned, f.z);
+                }
                 for (int i = 0; i < _RingCount; i++)
                 {
                     float2 d = p - _Rings[i].xy; float k = max(1, _Rings[i].w), r = length(d) / k, front = _Rings[i].z * 0.42;
@@ -140,6 +158,16 @@ Shader "Fishing/Water"
                 glint += _LampLight.rgb * pow(saturate(dot(n, normalize(normalize(_LampPos.xyz - i.pos) + view))), 400) * 0.4;
 
                 float3 c = lerp(below, above, fresnel) + glint * (0.05 + fresnel);
+                if (_FlowBox.z > 0)
+                {
+                    // White water where it breaks, and thin lines of foam that show how the current goes.
+                    float4 f = Flow(i.pos.xz); float2 one, two; float k; Carried(i.pos.xz, f.xy, one, two, k);
+                    float a = lerp(SAMPLE_TEXTURE2D(_Noise, sampler_Noise, one * 0.11).a, SAMPLE_TEXTURE2D(_Noise, sampler_Noise, two * 0.11).a, k), b = lerp(SAMPLE_TEXTURE2D(_Noise, sampler_Noise, one.yx * 0.093).a, SAMPLE_TEXTURE2D(_Noise, sampler_Noise, two.yx * 0.093).a, k), d = SAMPLE_TEXTURE2D(_Noise, sampler_Noise, i.pos.xz * 0.012).r;
+                    float mix = a * 0.55 + b * 0.45, grain = lerp(SAMPLE_TEXTURE2D(_Noise, sampler_Noise, float2(one.x * 0.8 - one.y * 0.6, one.x * 0.6 + one.y * 0.8) * 0.77).a, SAMPLE_TEXTURE2D(_Noise, sampler_Noise, float2(two.x * 0.8 - two.y * 0.6, two.x * 0.6 + two.y * 0.8) * 0.77).a, k), foam = smoothstep(0.74 - 0.36 * f.z, 1.02 - 0.30 * f.z, mix + 0.35 * (grain - 0.5)) * saturate(f.z * 1.5), lines = smoothstep(0.60, 0.78, b + 0.5 * (grain - 0.5)) * smoothstep(0.52, 0.68, d) * smoothstep(0.15, 0.7, length(f.xy)) * 0.16 * (1 - 0.8 * far);
+                    // Foam is made of bubbles: seen from close by it is full of holes.
+                    float fizz = lerp(SAMPLE_TEXTURE2D(_Noise, sampler_Noise, one * 2.3).b, SAMPLE_TEXTURE2D(_Noise, sampler_Noise, two * 2.3).b, k); float holes = lerp(smoothstep(0.42, 0.62, fizz), 0.6, far); foam *= 0.25 + 0.75 * holes; lines *= holes;
+                    float3 white = (SkyLight(float3(0, 1, 0)) * 0.75 + sunny * 0.55 * saturate(_SunDir.y + 0.1) + Lamp(i.pos, float3(0, 1, 0), 1)) * 0.75; c = lerp(c, white, saturate(foam * 0.7 + lines));
+                }
                 // The edge fades into the bank.
                 c = lerp(SampleSceneColor(uv), InAir(c, i.pos), saturate(path * 9));
                 return half4(c, 1);

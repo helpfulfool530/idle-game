@@ -58,7 +58,7 @@ namespace Fishing.View
             line = new Mesh { name = "line" }; line.MarkDynamic(); lineSkin = Art.Line(new Color(0.80f, 0.84f, 0.80f, 1)); drawn = Landscape.Still("line", line, lineSkin, null, false);
             bobber = new GameObject("float").transform; hook = new GameObject("hook").transform;
             s = new Shape(); var j = new List<Vector3> { V(0, 0.012f, 0), V(0, 0, 0) }; for (int i = 0; i <= 8; i++) { float a = Mathf.PI * i / 8; j.Add(V(0.004f - 0.004f * Mathf.Cos(a), -0.004f - 0.004f * Mathf.Sin(a), 0)); } j.Add(V(0.008f, 0.001f, 0)); var jr = new List<float>(); for (int i = 0; i < j.Count; i++) jr.Add(i == j.Count - 1 ? 0.0001f : 0.0007f); s.Tube(j, jr, 6); s.Tube(new[] { V(0, 0.12f, 0), V(0, 0.122f, 0), V(0, 0.127f, 0), V(0, 0.129f, 0) }, new[] { 0.0008f, 0.0028f, 0.0028f, 0.0008f }, 8); Landscape.Still("hook", s.Make("hook"), metal, hook, false);
-            baits = new GameObject[Shop.Naturals]; for (int i = 0; i < baits.Length; i++) baits[i] = MakeBait((Bait)i, hook);
+            baits = new GameObject[System.Enum.GetValues(typeof(Bait)).Length]; for (int i = 0; i < baits.Length; i++) if (!Shop.IsLure(i)) baits[i] = MakeBait((Bait)i, hook);
             Hand(blank); Hand(grip); Hand(hook.gameObject);
             lure = new GameObject("lure").transform; lures = new Transform[Shop.Lures.Length]; for (int i = 0; i < lures.Length; i++) lures[i] = Rigs.Lure(Shop.Lures[i], lure);
             sticks = Rigs.Rest(null); bell = Rigs.Bell(null);
@@ -224,7 +224,7 @@ namespace Fishing.View
         {
             path.Clear(); path.Add(grip.transform.TransformPoint(new Vector3(0, -0.063f, 0.075f))); float step = (length - 0.26f) / Nodes;
             for (int i = 0; i < rings.Count; i += 2) { float f = Mathf.Clamp((rings[i] - 0.26f) / step, 0, Nodes); int a = Mathf.Min((int)f, Nodes - 1); var z = ways[a]; var x = Vector3.Cross(up, z).normalized; path.Add(Vector3.Lerp(nodes[a], nodes[a + 1], f - a) + Vector3.Cross(z, x) * rings[i + 1]); }
-            var from = path[path.Count - 1]; float view = eye.fieldOfView / Walker.Wide, far; InWater = false; bool idle = trip.Doing == Doing.Ready || trip.Doing == Doing.Landed; for (int i = 0; i < baits.Length; i++) baits[i].SetActive(i == trip.Rig.Bait && trip.Baited); bool spin = trip.Way == Way.Spin, low_ = trip.Way == Way.Bottom;
+            var from = path[path.Count - 1]; float view = eye.fieldOfView / Walker.Wide, far; InWater = false; bool idle = trip.Doing == Doing.Ready || trip.Doing == Doing.Landed; for (int i = 0; i < baits.Length; i++) if (baits[i] != null) baits[i].SetActive(i == trip.Rig.Bait && trip.Baited); bool spin = trip.Way == Way.Spin, low_ = trip.Way == Way.Bottom;
             if (idle)
             {
                 // The rig hangs from the tip and swings.
@@ -246,7 +246,9 @@ namespace Fishing.View
                 Lure(trip, Vector3.zero, Vector3.up, 1, dt);
                 var f = U(trip.Float); far = Vector3.Distance(f, eye.transform.position); float size = Mathf.Clamp(far / 4 * view, 1, 5), bob = 0.004f * Mathf.Sin(Time.time * 2.1f) + 0.003f * Mathf.Sin(Time.time * 3.7f + 1); Entry = f; InWater = true;
                 var lean = new Vector3(from.x - f.x, 0, from.z - f.z).normalized; var q = Quaternion.AngleAxis(trip.Tilt * 84 + 4 * Mathf.Sin(Time.time * 1.7f), Vector3.Cross(Vector3.up, -lean)); bobber.gameObject.SetActive(true); Float(f + Vector3.up * (bob - trip.Dip * Mathf.Max(1, size * 0.6f)), q, size); hook.gameObject.SetActive(false);
-                Sag(from, f + Vector3.up * 0.004f, Mathf.Max(0.02f, trip.LineOut - Vector3.Distance(from, f)), 0.006f); hang = f; hangSpeed = Vector3.zero;
+                int first = path.Count; Sag(from, f + Vector3.up * 0.004f, Mathf.Max(0.02f, trip.LineOut - Vector3.Distance(from, f)), 0.006f); hang = f;
+                // In a river the current has bent it: each piece lies as far beside the straight way as the water has taken it.
+                if (Lake.Runs) for (int i = first; i < path.Count; i++) { float at = (i - first + 1f) / (path.Count - first) * (Trip.Knots - 1), low = Mathf.Clamp01((from.y - path[i].y) / Mathf.Max(0.1f, from.y)); int k = Mathf.Min((int)at, Trip.Knots - 2); var o = System.Numerics.Vector2.Lerp(trip.Bow[k], trip.Bow[k + 1], at - k) * (low * low); path[i] += new Vector3(o.X, 0, o.Y); } hangSpeed = Vector3.zero;
             }
             else
             {

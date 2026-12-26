@@ -19,6 +19,8 @@ namespace Fishing.View
             t = new Texture2D(2, 2, TextureFormat.RGB24, true) { name = id, wrapMode = TextureWrapMode.Clamp, anisoLevel = 1 }; if (t.LoadImage(file.bytes)) { t.Compress(true); t.Apply(false, true); } return pictures[id] = t;
         }
 
+        public static bool Has(string id) => Of(id) != null;
+
         /// <summary>Gets one more picture ready, while the title is on the screen. Otherwise the first look at a shelf would halt the game for a fifth of a second.</summary>
         public static void Ready()
         {

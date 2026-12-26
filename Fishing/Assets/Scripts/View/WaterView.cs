@@ -10,16 +10,33 @@ namespace Fishing.View
         /// <summary>The surface is left out of its own mirror, and so are the angler's rod and hands.</summary>
         public const int WaterLayer = 4, HandLayer = 8;
 
-        readonly Camera eye, mirror; readonly Material water; readonly List<Vector4> rings = new List<Vector4>(); readonly Vector4[] sent = new Vector4[24], floats = new Vector4[4]; int floating; RenderTexture picture;
+        readonly Camera eye, mirror; readonly Material water; readonly MeshFilter sheet; int of = -1; Texture2D flow; readonly List<Vector4> rings = new List<Vector4>(); readonly Vector4[] sent = new Vector4[24], floats = new Vector4[4]; int floating; RenderTexture picture;
 
         public WaterView(Camera eye)
         {
-            this.eye = eye; water = Art.Water(); var s = new Shape();
-            s.Quad(new Vector3(-150, 0, -112), new Vector3(150, 0, -112), new Vector3(150, 0, 112), new Vector3(-150, 0, 112), Vector3.up, Vector2.zero, Vector2.one);
-            var g = Landscape.Still("water", s.Make("water"), water, null, false); g.layer = WaterLayer;
+            this.eye = eye; water = Art.Water(); var g = Landscape.Still("water", null, water, null, false); g.layer = WaterLayer; sheet = g.GetComponent<MeshFilter>(); Lay();
 
             var m = new GameObject("mirror"); mirror = m.AddComponent<Camera>(); mirror.depth = eye.depth - 5; mirror.cullingMask = ~((1 << WaterLayer) | (1 << HandLayer)); mirror.clearFlags = CameraClearFlags.SolidColor; mirror.backgroundColor = Color.black; mirror.allowMSAA = false;
             var more = m.AddComponent<UniversalAdditionalCameraData>(); more.renderPostProcessing = false; more.renderShadows = false; more.requiresColorOption = CameraOverrideOption.Off; more.requiresDepthOption = CameraOverrideOption.Off;
+        }
+
+        /// <summary>Lays out the surface of the water that the angler is at. A river has a picture of its current: x and y how fast the water goes, in metres a second, z how white it is.</summary>
+        void Lay()
+        {
+            of = Core.Lake.Water; float w = Core.Lake.Runs ? 520 : 150, d = Core.Lake.Runs ? 60 : 112; var s = new Shape(); s.Quad(new Vector3(-w, 0, -d), new Vector3(w, 0, -d), new Vector3(w, 0, d), new Vector3(-w, 0, d), Vector3.up, Vector2.zero, Vector2.one); if (sheet.sharedMesh != null) Object.Destroy(sheet.sharedMesh); sheet.sharedMesh = s.Make("water");
+            if (flow != null) Object.Destroy(flow); flow = null; Shader.SetGlobalVector("_FlowBox", Vector4.zero); if (!Core.Lake.Runs) return;
+            const int nx = 1024, nz = 240; const float cell = 0.5f, x0 = -nx * cell / 2, z0 = -nz * cell / 2; var px = new Color[nx * nz]; flow = new Texture2D(nx, nz, TextureFormat.RGBAHalf, false, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "flow" };
+            System.Threading.Tasks.Parallel.For(0, nz, j =>
+            {
+                for (int i = 0; i < nx; i++)
+                {
+                    float x = x0 + (i + 0.5f) * cell, z = z0 + (j + 0.5f) * cell, deep = Core.Lake.Depth(x, z); var v = deep > 0 ? Core.River.Flow(x, z, 0) : default; float fast = v.Length();
+                    // Water is white where it goes faster than its own waves can, and where it comes together below a stone.
+                    float white = Mathf.Clamp01((fast * fast / (9.81f * Mathf.Max(0.12f, deep)) - 0.16f) / 0.5f) * Mathf.Clamp01(deep / 0.15f); foreach (var r in Core.River.Rocks) { var o = new System.Numerics.Vector2(x, z) - r.At; float far = o.Length(); if (far > r.Wide * 5 || fast < 0.05f) continue; var bed = Core.River.Along(x); float down = System.Numerics.Vector2.Dot(o, bed), side = Mathf.Abs(o.X * bed.Y - o.Y * bed.X); float top = Core.Lake.Depth(r.At.X, r.At.Y); white = Mathf.Max(white, Mathf.Clamp01(1.3f - top * 2) * (down > 0 ? Mathf.Exp(-down / (2.2f * r.Wide)) : Mathf.Exp(down * 3 / r.Wide)) * Mathf.Exp(-side * side / (r.Wide * r.Wide)) * Mathf.Clamp01(Core.River.Flow(r.At.X - bed.X * r.Wide * 2.5f, r.At.Y - bed.Y * r.Wide * 2.5f, 0).Length())); }
+                    px[j * nx + i] = new Color(v.X, v.Y, white, deep);
+                }
+            });
+            flow.SetPixels(px); flow.Apply(false, true); Shader.SetGlobalTexture("_Flow", flow); Shader.SetGlobalVector("_FlowBox", new Vector4(x0, z0, 1 / (nx * cell), 1 / (nz * cell)));
         }
 
         public void Ring(Vector3 at, float strength)
@@ -55,9 +72,16 @@ namespace Fishing.View
             water.SetVectorArray("_Trail", trail); water.SetVectorArray("_TrailBox", boxes); water.SetVector("_TrailCount", count); water.SetVectorArray("_Hulls", hulls); water.SetVectorArray("_Tilts", tilts); water.SetInt("_HullCount", boats); boats = 0;
         }
 
+        /// <summary>Rings and wakes go down the river with the water they are in.</summary>
+        void Drift(float dt)
+        {
+            Vector4 Down(Vector4 p) { var v = Core.River.Flow(p.x, p.y, 0); p.x += v.X * dt; p.y += v.Y * dt; return p; }
+            for (int i = 0; i < rings.Count; i++) rings[i] = Down(rings[i]); for (int k = 0; k < Ways; k++) for (int i = 1; i < trails[k]; i++) trail[k * Points + i] = Down(trail[k * Points + i]);
+        }
+
         public void Show(float dt)
         {
-            Trails(dt);
+            if (of != Core.Lake.Water) Lay(); if (Core.Lake.Runs) Drift(dt); Trails(dt);
             water.SetVectorArray("_Floats", floats); water.SetInt("_FloatCount", floating); floating = 0;
             for (int i = rings.Count - 1; i >= 0; i--) { var r = rings[i]; r.z += dt; if (r.z > 5 * Mathf.Max(1, r.w)) rings.RemoveAt(i); else rings[i] = r; }
             for (int i = 0; i < rings.Count; i++) sent[i] = rings[i];

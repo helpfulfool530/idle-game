@@ -68,7 +68,7 @@ namespace Fishing.View
 
         System.Collections.IEnumerator Trail(int water)
         {
-            walking = true; var veil = Ui.Screen("trail", 60); var mid = new Vector2(0.5f, 0.5f); Ui.Panel(veil, mid, 0, 0, 6000, 3000, new Color(0.02f, 0.03f, 0.032f), false); Ui.Label(veil, mid, 0, 20, 900, 60, water == 1 ? $"Up the trail to {Lake.Names[water]}" : $"Down the trail to {Lake.Names[water]}", 40, Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold); Ui.Label(veil, mid, 0, -36, 900, 40, Save.Trail < 2 ? "One hour, with Clementine ahead" : "Two hours on foot", 24, Ui.Quiet, TextAnchor.MiddleCenter);
+            walking = true; var veil = Ui.Screen("trail", 60); var mid = new Vector2(0.5f, 0.5f); Ui.Panel(veil, mid, 0, 0, 6000, 3000, new Color(0.02f, 0.03f, 0.032f), false); Ui.Label(veil, mid, 0, 20, 900, 60, water == 1 ? $"Up the trail to {Lake.Names[water]}" : water == 2 ? $"Down the road to {Lake.Names[water]}" : $"{(World.Water == 2 ? "Up the road" : "Down the trail")} to {Lake.Names[water]}", 40, Ui.Paper, TextAnchor.MiddleCenter, Ui.Bold); Ui.Label(veil, mid, 0, -36, 900, 40, World.Water == 2 || water == 2 ? $"{Units.Hours(Save.Hike(World.Water, water))} by trail and road" : Save.Trail < 2 ? "One hour, with Clementine ahead" : "Two hours on foot", 24, Ui.Quiet, TextAnchor.MiddleCenter);
             yield return null; yield return null; Move(Save.Travel(World, water)); Save.DayBegins(Core.Sky.Day(World.Hours)); Store(); yield return null; yield return null; yield return null;
             Destroy(veil.gameObject); walking = false; Hud.Say($"{Lake.Name}, {Core.Sky.Clock(World.Hours)}", null, 5);
         }
@@ -110,7 +110,7 @@ namespace Fishing.View
             if (!still) World.Step(dt); int day = Core.Sky.Day(World.Hours); if (Boat != null && Boat.Lies == Berth.Afloat && day != rowsOn && Trip.Doing != Doing.Fighting) { Home(); Hud.Say(Boat.Tube ? "Midnight. You have kicked back to the granite." : "Midnight. You have rowed back to the dock.", Ui.Gold, 6); } if (day != Save.OrderDay && !Company.Away) { Save.DayBegins(day); World.Shoals.Return(Save.Tags, World.Hours); Hud.Say("A new day. The lodge kitchen has new orders.", Ui.Gold); }
             if (Menu.Now == Page.None) Tidings(dt);
 
-            Row(k, dt, still); Walker.Tilt = 3 * Swing.Back; Walker.Deep = Save.Wades; Walker.Go(k, dt, Trip.Doing == Doing.Fighting); if (Walker.Step > 0) { Sound.Step(Walker.Step); if (Walker.Step == 3 && Walker.Feet.y < -0.15f) Water.Ring(new Vector3(Walker.Feet.x, 0, Walker.Feet.z), 0.5f); } Wild.Show(still ? 0 : dt); if (k.Lamp) { lamp = !lamp; Sky.Lamp(lamp); Sound.Click(); }
+            Row(k, dt, still); Walker.Tilt = 3 * Swing.Back; Walker.Deep = Save.Wades; Land.Steady = Save.Owns(Shop.Staff) ? River.WithStaff : River.Steady; Walker.Go(k, dt, Trip.Doing == Doing.Fighting); if (Walker.Step > 0) { Sound.Step(Walker.Step); if (Walker.Step == 3 && Walker.Feet.y < -0.15f) Water.Ring(new Vector3(Walker.Feet.x, 0, Walker.Feet.z), 0.5f); } Wild.Show(still ? 0 : dt); if (k.Lamp) { lamp = !lamp; Sky.Lamp(lamp); Sound.Click(); }
             if (k.Pull == false) armed = true; k = AtRest(k); bool spin = Trip.Way == Way.Spin;
             if (k.Wheel != 0 && spin && Trip.Doing != Doing.Fighting) { Save.Winding = Mathf.Clamp(Mathf.Round((Save.Winding + k.Wheel * 0.1f) * 10) / 10, 0.1f, 1); Hud.Now($"Winding speed {Save.Winding * 10:0} of 10", Ui.Paper, 1.2f); Sound.Click(); }
             else if (k.Wheel != 0) { int was = Save.Step; Save.Turn((int)k.Wheel); Hud.Turned(Save); Sound.Notches(Mathf.Max(1, Mathf.Abs(Save.Step - was))); }
@@ -118,7 +118,7 @@ namespace Fishing.View
             if ((k.Deeper || k.Shallower) && Trip.Way == Way.Float) { if (Trip.Doing == Doing.Ready) { Save.Rig.Depth = Mathf.Clamp(Mathf.Round((Save.Rig.Depth + (k.Deeper ? 0.05f : -0.05f)) * 20) / 20, 0.3f, 6); Hud.Say($"The hook hangs {Units.Deep(Save.Rig.Depth)} deep", null, 1.5f); Sound.Click(); } else Hud.Say("Bring the rig in to change its depth"); }
 
             bool out_ = Trip.Doing == Doing.Waiting || Trip.Doing == Doing.Fighting; float wind = Winds(k, out_) ? k.Fast ? 1 : spin && Trip.Doing == Doing.Waiting ? Save.Winding : fast : 0; Rod.Aboard = Aboard ? Rows : null; if (threw) Jolt(-0.10f); Rod.Hold(dt, Walker, Trip, k.Raise && out_, Swing);
-            var hands = new Hands { Tip = Rod.InHands ? Arms.Leant(RodView.N(Rod.Tip), RodView.N(Rod.Axis), Rod.Raised) : RodView.N(Rod.Tip), Axis = RodView.N(Rod.Axis), Feet = RodView.N(Rod.Rested ? Rod.Stand : Walker.Feet), Wind = wind, Brake = Save.Slips / Trip.Reel.MaxBrake, Strike = k.RaiseDown && Trip.Doing == Doing.Waiting, Net = k.Net && Trip.Doing == Doing.Fighting }; if (hands.Strike) { Sound.Strike(); Jolt(0.07f); }
+            var hands = new Hands { Tip = Rod.InHands ? Arms.Leant(RodView.N(Rod.Tip), RodView.N(Rod.Axis), Rod.Raised) : RodView.N(Rod.Tip), Axis = RodView.N(Rod.Axis), Feet = RodView.N(Rod.Rested ? Rod.Stand : Walker.Feet), Wind = wind, Brake = Save.Slips / Trip.Reel.MaxBrake, Strike = k.RaiseDown && Trip.Doing == Doing.Waiting, Net = k.Net && Trip.Doing == Doing.Fighting, Mend = k.Anchor && Lake.Runs && Trip.Doing == Doing.Waiting }; if (hands.Mend) Jolt(0.05f); if (hands.Strike) { Sound.Strike(); Jolt(0.07f); }
             if (!still) { Trip.Step(dt, hands); Attend(dt); } if (k.BackIn && Trip.Doing == Doing.Waiting) Trip.BackIn(); Listen(); if (shows > 0 && Menu.Now == Page.None && (shows -= dt) <= 0 && Trip.InHand != null) { Menu.Open(Page.Catch); Cursors(); } Feed(k, dt); if (k.Net && Trip.Doing != Doing.Fighting) Company.Net();
 
             if (Rows != null) { Rows.Sounds(Save.Sounder ? Echoes.Picture : null); Rows.Show(dt, AtOars && Walker.Oars > 0.35f, Water, Sound, Eye, (at, n, v) => Spray(at, n, v)); Rows.Sit(Aboard, Walker.Yaw, Walker.Lean, dt, Eye.transform.position); }
@@ -195,7 +195,7 @@ namespace Fishing.View
         /// <summary>Puts the boat of this world into its place at the dock.</summary>
         void Launch()
         {
-            if (Echoes == null) Echoes = new EchoView(); Rows?.Gone(); Rows = null; Boat = !Lake.High ? new Boat(World, Company.Me) : Save.Owns(Shop.Tube) ? new Boat(World, Company.Me, true) : null; Trip.Boat = Boat; sounder = new Sounder(World); if (Boat != null) Rows = new BoatView(Boat, 1);
+            if (Echoes == null) Echoes = new EchoView(); Rows?.Gone(); Rows = null; Boat = Lake.Runs ? null : !Lake.High ? new Boat(World, Company.Me) : Save.Owns(Shop.Tube) ? new Boat(World, Company.Me, true) : null; Trip.Boat = Boat; sounder = new Sounder(World); if (Boat != null) Rows = new BoatView(Boat, 1);
         }
 
         void StepIn()
@@ -302,7 +302,7 @@ namespace Fishing.View
 
         public void Keep(bool keep)
         {
-            var c = Trip.InHand; if (c == null) return; if (keep) { if (Save.Net.Count >= Save.NetHolds) { Hud.Say(Prices.On ? "The keepnet is full. Sell at the hut, or release this one." : "The keepnet is full. Hand the fish in at the hut, or release this one.", Ui.Gold); return; } Save.Keep(c, World, Trip.From); Sound.Splash(Walker.Feet + Vector3.up, 0.2f); } else { float pay = Save.Release(c, World, Trip.From); Sound.Splash(Walker.Feet + Walker.Eye.transform.forward, 0.35f); if (Save.Marks(c)) { Sound.Coin(); Hud.Say(Prices.On ? $"Marked and let go. The lodge pays {Units.Money(pay)} for it." : "Marked and let go. You may meet it again.", Ui.Good); } }
+            var c = Trip.InHand; if (c == null) return; if (keep && Species.Find(c.Kind).Back) keep = false; if (keep) { if (Save.Net.Count >= Save.NetHolds) { Hud.Say(Prices.On ? "The keepnet is full. Sell at the hut, or release this one." : "The keepnet is full. Hand the fish in at the hut, or release this one.", Ui.Gold); return; } Save.Keep(c, World, Trip.From); Sound.Splash(Walker.Feet + Vector3.up, 0.2f); } else { float pay = Save.Release(c, World, Trip.From); Sound.Splash(Walker.Feet + Walker.Eye.transform.forward, 0.35f); if (Save.Marks(c)) { Sound.Coin(); Hud.Say(Prices.On ? $"Marked and let go. The lodge pays {Units.Money(pay)} for it." : "Marked and let go. You may meet it again.", Ui.Good); } }
             Drop(); Trip.BackIn(); Menu.Close(); armed = false; Cursors(); Store();
         }
 

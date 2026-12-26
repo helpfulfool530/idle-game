@@ -114,7 +114,7 @@ namespace Fishing.View
 
         public static FishPicture Find(string id)
         {
-            if (all.TryGetValue(id, out var f)) return f; var t = Resources.Load<TextAsset>("Fish/" + id); var trace = t == null ? null : JsonUtility.FromJson<Trace>(t.text); return all[id] = trace != null && trace.Whole ? new FishPicture(id, trace) : null;
+            if (all.TryGetValue(id, out var f)) return f; if (Species.Find(id) is { Looks: { } other }) return all[id] = Find(other); /* until it has a picture of its own */ var t = Resources.Load<TextAsset>("Fish/" + id); var trace = t == null ? null : JsonUtility.FromJson<Trace>(t.text); return all[id] = trace != null && trace.Whole ? new FishPicture(id, trace) : null;
         }
 
         /// <summary>Begins to work out its shape, beside everything else.</summary>

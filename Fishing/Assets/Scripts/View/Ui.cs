@@ -11,6 +11,9 @@ namespace Fishing.View
     public static class Ui
     {
         public static readonly Color Paper = new Color(0.93f, 0.92f, 0.87f), Quiet = new Color(0.93f, 0.92f, 0.87f, 0.62f), Dark = new Color(0.055f, 0.075f, 0.08f, 0.93f), Veil = new Color(0.03f, 0.045f, 0.05f, 0.55f), Row = new Color(1, 1, 1, 0.055f), Float = new Color(0.95f, 0.47f, 0.18f), Good = new Color(0.55f, 0.78f, 0.48f), Bad = new Color(0.90f, 0.32f, 0.22f), Gold = new Color(0.94f, 0.76f, 0.36f);
+        /// <summary>One word at the lake, another at the tarn, and another at the river.</summary>
+        public static string At(string lake, string tarn, string river) => Lake.Runs ? river : Lake.High ? tarn : lake;
+
         static Font plain, bold, slant; static Sprite round;
 
         public static Font Plain => plain != null ? plain : plain = Load("Barlow-Regular"); public static Font Bold => bold != null ? bold : bold = Load("Barlow-SemiBold"); public static Font Slant => slant != null ? slant : slant = Load("Barlow-Italic");
@@ -69,6 +72,9 @@ namespace Fishing.View
     /// <summary>Says weights and lengths in pounds and feet, or in kilograms and metres.</summary>
     public static class Units
     {
+        /// <summary>A walk or a drive in words: "One and a half hours".</summary>
+        public static string Hours(float h) { string[] n = { "No", "One", "Two", "Three", "Four", "Five" }; int whole = (int)(h + 0.01f); bool half = h - whole > 0.3f; return whole == 0 ? "Half an hour" : whole == 1 && !half ? "One hour" : $"{n[Mathf.Min(5, whole)]}{(half ? " and a half" : "")} hours"; }
+
         public static bool Metric;
         /// <summary>A number and its unit stay on one line.</summary>
         static string One(string s) => s.Replace(' ', '\u00A0');
