@@ -82,7 +82,7 @@ namespace Fishing.View
         void Tidings(float dt)
         {
             if ((tidings -= dt) > 0) return; tidings = 1; var now = World.Shoals.Now(World.Hours); if (now != rise) { rise = now; if (now != null) Hud.Say(now.Begins, Ui.Gold, 7); }
-            int rank = Standing.Of(Save); if (rank <= Save.Rank) return; Save.Rank = rank; var s = Standing.All[rank]; Hud.Say($"At the lodge you are now {s.Called}.", Ui.Good, 5); if (Locks.On || rank == Standing.All.Length - 1) Hud.Say(s.Gives + ".", Ui.Good, 6); Store();
+            int rank = Standing.Of(Save); if (rank <= Save.Rank) return; Save.Rank = rank; var s = Standing.All[rank]; Hud.Say($"At the lodge you are now {s.Called}.", Ui.Good, 5); if (Locks.On || rank >= Standing.Honours) Hud.Say(s.Gives + ".", Ui.Good, 6); Store();
         }
 
         public void Rest(float hours)

@@ -118,12 +118,12 @@ namespace Fishing.Core
         /// <summary>An old fish was kept. When the others move on, another has come of age and takes its place.</summary>
         public void Kept(Shoal s) { if (!s.Old) return; Hooked(s, true); var e = Of(s); if (e.Life == s.Life) { e.Life++; e.Since = moon + 1; } }
 
-        /// <summary>What anglers tell each other at the lodge on a day. In each stretch of days they speak of five of the old fish: where one is, when it feeds, what it takes.</summary>
-        public List<Hearsay> Talk(double hours, bool follows = false, int most = 3)
+        /// <summary>What anglers tell each other at the lodge on a day. In each stretch of days they speak of five of the old fish: where one is, when it feeds, what it takes. Who sits at their table in the evening hears of eight, and something else than in the morning.</summary>
+        public List<Hearsay> Talk(double hours, bool follows = false, int most = 3, bool evenings = false)
         {
             if (follows) Move(hours, false); int now = MoonOf(hours), day = (int)(hours / 24) % (int)(Stay / 24); var q = new Rand((ulong)(seed * 17 + now * 31)); var olds = All.FindAll(s => s.Old); var all = new List<Hearsay>(); var list = new List<Hearsay>();
-            for (int i = 0; i < 5 && olds.Count > 0; i++) { var s = olds[q.Pick(olds.Count)]; olds.Remove(s); if (s.Where != null) foreach (Clue c in Enum.GetValues(typeof(Clue))) all.Insert(q.Pick(all.Count + 1), new Hearsay { Fish = s, Clue = c, Text = Lore.Tell(s, c, q) }); }
-            for (int i = 0; i < all.Count && list.Count < most; i++) { var h = all[(day * 3 + i) % all.Count]; if (h.Fish.Fish.Count > 0) list.Add(h); }
+            for (int i = 0; i < (evenings ? 8 : 5) && olds.Count > 0; i++) { var s = olds[q.Pick(olds.Count)]; olds.Remove(s); if (s.Where != null) foreach (Clue c in Enum.GetValues(typeof(Clue))) all.Insert(q.Pick(all.Count + 1), new Hearsay { Fish = s, Clue = c, Text = Lore.Tell(s, c, q) }); }
+            int from = evenings ? (day * 2 + (Sky.HourOfDay(hours) >= 15 ? 1 : 0)) * most : day * 3; for (int i = 0; i < all.Count && list.Count < most; i++) { var h = all[(from + i) % all.Count]; if (h.Fish.Fish.Count > 0) list.Add(h); }
             return list;
         }
 

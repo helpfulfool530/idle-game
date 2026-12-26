@@ -62,7 +62,9 @@ namespace Fishing.Core
             if (!names.TryGetValue(kind.Id, out var all)) return "The old " + kind.Name.ToLowerInvariant();
             var r = new Rand((ulong)(lake * 53 + Array.IndexOf(Species.All, kind))); var order = Enumerable.Range(0, all.Length).ToArray();
             for (int i = order.Length - 1; i > 0; i--) { int k = r.Pick(i + 1); (order[i], order[k]) = (order[k], order[i]); }
-            return all[order[(which + life * Math.Max(1, kind.Olds)) % all.Length]];
+            int n = which + life * Math.Max(1, kind.Olds), again = n / all.Length + 1; string name = all[order[n % all.Length]];
+            // When all names of a kind were borne once, they come back with a number, as in old families.
+            return again < 2 ? name : name + " " + (again < 9 ? new[] { "II", "III", "IV", "V", "VI", "VII", "VIII" }[again - 2] : again.ToString());
         }
 
         public static string When(float h) => h < 4 || h > 22 ? "in the middle of the night" : h < 7 ? "at first light" : h < 11 ? "in the morning" : h < 16 ? "in the middle of the day" : h < 19 ? "late in the afternoon" : "at dusk";

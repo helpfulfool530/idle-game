@@ -220,7 +220,7 @@ namespace Fishing.View
             foreach (var o in S.Orders) { var p = Ui.Panel(box, tl, 846, y, 474, 64, Ui.Row); Ui.Label(p.transform, tl, 16, -7, 440, 28, o.Large ? $"One large {Species.Find(o.Kind).Name.ToLowerInvariant()}" : $"{o.Count} {Species.Find(o.Kind).Name.ToLowerInvariant()}", 21, o.Done >= o.Count ? Ui.Good : Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(p.transform, tl, 16, -35, 450, 26, $"{Units.Weight(o.AtLeast)} or more, {(Prices.On ? $"{Units.Money(o.Pays)}{(o.Count > 1 ? " each" : "")}, " : "")}{(o.Done >= o.Count ? "delivered" : $"{o.Done} of {o.Count} brought")}", 18, Ui.Quiet); y -= 70; }
             Ui.Label(box, tl, 850, y - 4, 474, 26, Prices.On ? "Fish that fit go to the kitchen when you sell them." : "Fish that fit count as soon as you hand them in.", 18, Ui.Quiet);
             y -= 46; Ui.Label(box, tl, 850, y, 470, 30, "Talk at the lodge", 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); y -= 34; var today = g.World.Shoals.Today(g.World.Hours); if (today != null && Sky.HourOfDay(g.World.Hours) < today.To) { var told = Ui.Label(box, tl, 850, y, 474, 50, today.Told, 18, Ui.Gold); y -= Mathf.Max(26, told.preferredHeight) + 9; }
-            foreach (var h in g.World.Shoals.Talk(g.World.Hours, g.World.Follows, S.Open(Standing.Known) ? 4 : 3)) { S.Learn(g.World, h.Fish, h.Clue); var said = Ui.Label(box, tl, 850, y, 474, 50, h.Text, 18, Ui.Paper); y -= Mathf.Max(26, said.preferredHeight) + 9; }
+            foreach (var h in g.World.Shoals.Talk(g.World.Hours, g.World.Follows, S.Open(Standing.Known) ? 4 : 3, S.Open(Standing.ForEvenings))) { S.Learn(g.World, h.Fish, h.Clue); var said = Ui.Label(box, tl, 850, y, 474, 50, h.Text, 18, Ui.Paper); y -= Mathf.Max(26, said.preferredHeight) + 9; }
             Ui.Label(box, tl, 850, y, 474, 26, "Noted in the journal (J), under Old fish.", 17, Ui.Quiet); if (!S.Pass && !Lake.High) Ui.Label(box, tl, 850, y - 34, 474, 50, $"A packer tells of {Lake.Names[1]}, a cold water up in the mountains. See Rest and travel.", 18, Ui.Gold);
         }
 
@@ -275,10 +275,10 @@ namespace Fishing.View
         /// <summary>The steps at the lodge: what each asks for, and what it opens.</summary>
         void Steps()
         {
-            int now = Standing.Of(S); for (int i = 1; i < Standing.All.Length; i++)
+            int now = Standing.Of(S), first = Mathf.Clamp(now - 2, 1, Standing.All.Length - 6); for (int i = first; i < first + 6; i++)
             {
-                var s = Standing.All[i]; var p = Ui.Panel(box, tl, 40, -126 - (i - 1) * 122, 1320, 114, i == now + 1 ? Ui.Row * 1.35f : Ui.Row); Ui.Label(p.transform, tl, 22, -14, 520, 34, s.Name, 26, i <= now ? Ui.Good : i == now + 1 ? Ui.Gold : Ui.Paper, TextAnchor.UpperLeft, Ui.Bold);
-                Ui.Label(p.transform, tl, 22, -50, 540, 60, (i <= now ? "Reached.  " : "") + (Locks.On || i == Standing.All.Length - 1 ? s.Gives + "." : ""), 19, Ui.Quiet); Asks(p.transform, s, 600, -13, 696, 20);
+                var s = Standing.All[i]; var p = Ui.Panel(box, tl, 40, -126 - (i - first) * 122, 1320, 114, i == now + 1 ? Ui.Row * 1.35f : Ui.Row); Ui.Label(p.transform, tl, 22, -14, 520, 34, s.Name, 26, i <= now ? Ui.Good : i == now + 1 ? Ui.Gold : Ui.Paper, TextAnchor.UpperLeft, Ui.Bold);
+                Ui.Label(p.transform, tl, 22, -50, 540, 60, (i <= now ? "Reached.  " : "") + (Locks.On || i >= Standing.Honours ? s.Gives + "." : ""), 19, Ui.Quiet); Asks(p.transform, s, 600, -13, 696, 20);
             }
         }
 
