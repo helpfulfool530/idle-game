@@ -188,6 +188,11 @@ namespace Fishing.Core
             return Bay(x, z) > 0.4f || Depth(x, z) > 5 ? Bottom.Silt : Bottom.Sand;
         }
 
+        /// <summary>How deep the water is in which one stands in boots, and how deep in waders.</summary>
+        public const float Boots = 0.65f, Waders = 1.1f;
+        /// <summary>Whether somebody who goes so deep can walk here: over the dock, the land around, and out into the water.</summary>
+        public static bool Walks(float x, float z, float deep) => OnDock(x, z, -0.12f) || Ground(x, z) > -deep && FromShore(x, z) < Walk && !(OnDock(x, z, 0.25f) && Ground(x, z) < 0.1f);
+
         /// <summary>Where the planks of the dock are, for walking and for casting.</summary>
         public static bool OnDock(float x, float z, float margin = 0)
         {

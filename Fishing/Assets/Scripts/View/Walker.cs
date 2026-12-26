@@ -10,6 +10,8 @@ namespace Fishing.View
         /// <summary>The boat the angler sits in, or nothing. How far the oars are in the hands, from 0 to 1, and how far the back leans ahead with them, in degrees.</summary>
         public Boat Boat { get; private set; } public float Oars, Lean;
         public const float Wide = 58, Narrow = 17;
+        /// <summary>How deep the water may be in which the angler stands.</summary>
+        public float Deep = Lake.Boots;
         /// <summary>One footstep was just taken, and on what: 0 for none, 1 ground, 2 planks, 3 water.</summary>
         public int Step;
 
@@ -45,9 +47,9 @@ namespace Fishing.View
         public void Go(in Keys k, float dt, bool tied)
         {
             float zoom = fov / Wide; Yaw += k.Look.x * zoom; Pitch = Mathf.Clamp(Pitch - k.Look.y * zoom, -80, 80); if (Boat != null) { Seated(k, dt); return; }
-            var ahead = Quaternion.Euler(0, Yaw, 0); float depth = Mathf.Clamp01(-Lake.Ground(Feet.x, Feet.z) / 0.65f); if (Lake.OnDock(Feet.x, Feet.z)) depth = 0;
+            var ahead = Quaternion.Euler(0, Yaw, 0); float under = Lake.OnDock(Feet.x, Feet.z) ? 0 : -Lake.Ground(Feet.x, Feet.z), depth = Mathf.Clamp01(under / Lake.Boots); /* up to the hips every step is slow */ depth += 0.45f * Mathf.InverseLerp(Lake.Boots, Lake.Waders, under);
             float pace = (tied ? 1.2f : k.Run ? 4.6f : 1.9f) * (1 - 0.55f * depth); var want = ahead * new Vector3(k.Move.x, 0, k.Move.y) * pace;
-            speed = Vector3.Lerp(speed, want, 1 - Mathf.Exp(-dt * 9)); var to = land.Push(Feet, Feet + speed * dt); float gone = new Vector2(to.x - Feet.x, to.z - Feet.z).magnitude;
+            speed = Vector3.Lerp(speed, want, 1 - Mathf.Exp(-dt * 9)); var to = land.Push(Feet, Feet + speed * dt, Deep); float gone = new Vector2(to.x - Feet.x, to.z - Feet.z).magnitude;
             Feet = to; float floor = Landscape.Floor(to.x, to.z); height = Mathf.Lerp(height, floor, 1 - Mathf.Exp(-dt * 12)); Feet.y = floor;
             Step = 0; float before = stride; stride += gone / (0.72f + 0.12f * speed.magnitude); if (Mathf.Floor(stride) > Mathf.Floor(before)) Step = Lake.OnDock(to.x, to.z) ? 2 : floor < 0.02f ? 3 : 1;
             breath += dt; float swing = Mathf.Clamp01(speed.magnitude / 2) * 0.028f;

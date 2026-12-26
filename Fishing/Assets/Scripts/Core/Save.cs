@@ -57,6 +57,8 @@ namespace Fishing.Core
         public int BoatDay = -1; public bool OwnBoat, Sounder;
         /// <summary>What was bought from <see cref="Shop.Gear"/>, by its marks.</summary>
         public List<string> Gear = new List<string>(); public bool Owns(string id) => Gear.Contains(id);
+        /// <summary>How deep one stands in the water.</summary>
+        public float Wades => Owns(Shop.Waders) ? Lake.Waders : Lake.Boots;
         public bool Buy(Gear k) { if (Owns(k.Id) || !Open(k.Rank) || !Pay(k.Price, k.Id)) return false; Gear.Add(k.Id); Tie(); if (OrderDay >= 0) DayBegins(OrderDay); return true; }
         /// <summary>Whoever has the tying box replaces in the evening what the day has taken.</summary>
         void Tie() { foreach (var l in Shop.Lures) if (l.Tied != null && Owns(l.Tied) && Has(l.Id) < Shop.FliesReady) Add(l.Id, Shop.FliesReady - Has(l.Id)); }

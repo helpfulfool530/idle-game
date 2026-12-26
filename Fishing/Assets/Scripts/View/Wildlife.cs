@@ -41,7 +41,7 @@ namespace Fishing.View
             if (making.Count == 0 && drawn < 5) { drawn++; osprey?.Rehearse(g.Eye); doe?.Rehearse(g.Eye); buck?.Rehearse(g.Eye); otter?.Rehearse(g.Eye); }
         }
 
-        System.Numerics.Vector2 Push(System.Numerics.Vector2 from, System.Numerics.Vector2 to) { var p = on.Push(new Vector3(from.X, 0, from.Y), new Vector3(to.X, 0, to.Y)); return new System.Numerics.Vector2(p.x, p.z); }
+        System.Numerics.Vector2 Push(System.Numerics.Vector2 from, System.Numerics.Vector2 to) { var p = on.Push(new Vector3(from.X, 0, from.Y), new Vector3(to.X, 0, to.Y), Lake.Boots); return new System.Numerics.Vector2(p.x, p.z); }
 
         void Finish()
         {

@@ -237,7 +237,7 @@ namespace Fishing.Core
         /// <summary>Moves this angler's tackle on. The world is stepped separately, once for everybody.</summary>
         public void Step(float dt, in Hands h)
         {
-            switch (Doing)
+            low = M.Smooth(0.7f, 1, -h.Feet.Y); switch (Doing)
             {
                 case Doing.Casting: Fly(dt, h); break;
                 case Doing.Waiting: if (Way == Way.Spin) Swim(dt, h); else Wait(dt, h); break;
@@ -339,12 +339,14 @@ namespace Fishing.Core
         /// <summary>Which fish of a shoal comes for the bait. What looks like the food of the hour is not left to the small ones: the largest of a few takes it.</summary>
         int OneOf(Shoal s)
         {
-            int i = r.Pick(s.Fish.Count); var now = s.Old ? null : Shoals.Now(Hours); if (now == null || Array.IndexOf(now.Like, (Bait)Offer) < 0 || !now.Feeds(s.Kind)) return i;
+            int i = r.Pick(s.Fish.Count); if (low > 0 && r.Next() < low) { int o = r.Pick(s.Fish.Count); if (s.Fish[o] > s.Fish[i]) i = o; } var now = s.Old ? null : Shoals.Now(Hours); if (now == null || Array.IndexOf(now.Like, (Bait)Offer) < 0 || !now.Feeds(s.Kind)) return i;
             for (int more = 0; more < 3; more++) { int o = r.Pick(s.Fish.Count); if (s.Fish[o] > s.Fish[i]) i = o; } return i;
         }
 
-        /// <summary>A boat overhead makes fish careful, most of all in shallow water.</summary>
-        float Shy(Shoal s) => Boat == null || Boat.Lies == Berth.Moored ? 1 : Boat.Quiet(s.Kind, new Vector2(Hook.X, Hook.Z), Lake.Depth(Hook.X, Hook.Z));
+        /// <summary>Somebody on the bank stands against the sky. One who stands in the water up to the chest is noticed late: 0 on land and in boots, 1 there.</summary>
+        float low;
+        /// <summary>A boat overhead makes fish careful, most of all in shallow water. Low in the water one is hardly seen, and the shyest kinds make most of that.</summary>
+        float Shy(Shoal s) => Boat == null || Boat.Lies == Berth.Moored ? 1 + low * (0.6f + 1.4f * s.Kind.Wary) : Boat.Quiet(s.Kind, new Vector2(Hook.X, Hook.Z), Lake.Depth(Hook.X, Hook.Z));
 
         void Invite(float dt, in Weather w, float bed)
         {

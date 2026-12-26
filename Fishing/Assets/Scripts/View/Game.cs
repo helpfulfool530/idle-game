@@ -110,7 +110,7 @@ namespace Fishing.View
             if (!still) World.Step(dt); int day = Core.Sky.Day(World.Hours); if (Boat != null && Boat.Lies == Berth.Afloat && day != rowsOn && Trip.Doing != Doing.Fighting) { Home(); Hud.Say("Midnight. You have rowed back to the dock.", Ui.Gold, 6); } if (day != Save.OrderDay && !Company.Away) { Save.DayBegins(day); World.Shoals.Return(Save.Tags, World.Hours); Hud.Say("A new day. The lodge kitchen has new orders.", Ui.Gold); }
             if (Menu.Now == Page.None) Tidings(dt);
 
-            Row(k, dt, still); Walker.Tilt = 3 * Swing.Back; Walker.Go(k, dt, Trip.Doing == Doing.Fighting); if (Walker.Step > 0) Sound.Step(Walker.Step); Wild.Show(still ? 0 : dt); if (k.Lamp) { lamp = !lamp; Sky.Lamp(lamp); Sound.Click(); }
+            Row(k, dt, still); Walker.Tilt = 3 * Swing.Back; Walker.Deep = Save.Wades; Walker.Go(k, dt, Trip.Doing == Doing.Fighting); if (Walker.Step > 0) { Sound.Step(Walker.Step); if (Walker.Step == 3 && Walker.Feet.y < -0.15f) Water.Ring(new Vector3(Walker.Feet.x, 0, Walker.Feet.z), 0.5f); } Wild.Show(still ? 0 : dt); if (k.Lamp) { lamp = !lamp; Sky.Lamp(lamp); Sound.Click(); }
             if (k.Pull == false) armed = true; k = AtRest(k); bool spin = Trip.Way == Way.Spin;
             if (k.Wheel != 0 && spin && Trip.Doing != Doing.Fighting) { Save.Winding = Mathf.Clamp(Mathf.Round((Save.Winding + k.Wheel * 0.1f) * 10) / 10, 0.1f, 1); Hud.Now($"Winding speed {Save.Winding * 10:0} of 10", Ui.Paper, 1.2f); Sound.Click(); }
             else if (k.Wheel != 0) { int was = Save.Step; Save.Turn((int)k.Wheel); Hud.Turned(Save); Sound.Notches(Mathf.Max(1, Mathf.Abs(Save.Step - was))); }
@@ -137,7 +137,7 @@ namespace Fishing.View
         Keys AtRest(Keys k)
         {
             bool lies = Trip.Way == Way.Bottom && Trip.Doing == Doing.Waiting; if (Rod.Rested && !lies) Rod.Take(); if (!lies) return k;
-            if (!Rod.Rested) { if (k.Release) { Rod.Put(Walker, RodView.U(Trip.Float)); Sound.Click(); Hud.Say("The rod stands on its rest. The bell at its tip rings when a fish takes the bait.", null, 5); } return k; }
+            if (!Rod.Rested) { if (k.Release && !Aboard && Walker.Feet.y < -0.45f) { Hud.Say("The water is too deep here for the rod rest."); return k; } if (k.Release) { Rod.Put(Walker, RodView.U(Trip.Float)); Sound.Click(); Hud.Say("The rod stands on its rest. The bell at its tip rings when a fish takes the bait.", null, 5); } return k; }
             bool wants = k.Release || k.PullDown || k.RaiseDown || k.BackIn; var off = Walker.Feet - Rod.Stand; off.y = 0; if (wants && off.magnitude < 3) { Rod.Take(); Sound.Click(); k.PullDown = false; return k; }
             if (wants) Hud.Say("The rod stands on its rest. Go back to it first."); k.Pull = k.Raise = k.RaiseDown = k.BackIn = false; return k;
         }

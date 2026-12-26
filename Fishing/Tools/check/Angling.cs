@@ -23,6 +23,9 @@ static partial class Program
     /// <summary>What the weakest part of a tackle bears, in kilograms.</summary>
     static float Bears(Trip t) => Math.Min(Math.Min(t.Rig.Leader.Strength * 0.92f, t.Barb.Strength), Math.Min(t.Rod.Load, Math.Min(t.Reel.Load, t.Reel.LineLoad)));
 
+    /// <summary>How deep in the water the model angler stands, or 0 for the bank.</summary>
+    [ThreadStatic] static float Stands;
+
     /// <param name="boat">The boat one sits in, or nothing for somebody on the bank.</param>
     /// <param name="spot">Where the bait should lie. A lure is thrown past it when there is a goal, and around it from a boat.</param>
     /// <param name="how">How the lure is worked. Nothing means that a bait waits.</param>
@@ -32,7 +35,7 @@ static partial class Program
         var o = new Outing(); bool spin = how != null; var hand = spin ? how(t.Rig.Lure, t.Reel.Speed * 2.1f) : default; float brake = m.Shut ? 1 : Math.Min(1, m.Share * Bears(t) / t.Reel.MaxBrake), late = m.Hand == Hand.Practised ? 1.3f : 0.4f, far = m.Hand == Hand.Practised ? 0.45f : 0.85f;
         float pause = 0, strikeIn = -1, waited = 0, up = 0, off = 0, high = 0, side = 1, react = 0, aim = 0; var lift = new Lift(); int fan = r.Pick(8); t.Boat = boat; t.LostHook = t.LostFloat = false; t.Baited = false; t.Filled = false; int packed = 0;
         Vector3 feet = default, axis = Vector3.UnitY, top = default; Vector2 way = Vector2.UnitX; float owed = 0; void Pass(float dt) { if ((owed += dt) < 0.1f) return; t.World.Step(owed); owed = 0; }
-        if (!spin && boat == null) { float a = MathF.Atan2(spot.Y, spot.X); var shore = Lake.ShorePoint(a) * 1.015f; if (Vector2.Distance(shore, spot) > t.Reach) spot = shore + Vector2.Normalize(spot - shore) * t.Reach * 0.95f; feet = new Vector3(shore.X, Math.Max(0.1f, Lake.Ground(shore.X, shore.Y)), shore.Y); way = Vector2.Normalize(spot - shore); }
+        if (!spin && boat == null) { float a = MathF.Atan2(spot.Y, spot.X); var shore = Lake.ShorePoint(a) * 1.015f; if (Stands > 0) { var out_ = Vector2.Normalize(spot - shore); while (Lake.Depth(shore) < Stands && Vector2.Distance(shore, spot) > 4) shore += out_ * 0.1f; } if (Vector2.Distance(shore, spot) > t.Reach) spot = shore + Vector2.Normalize(spot - shore) * t.Reach * 0.95f; feet = new Vector3(shore.X, Stands > 0 ? Lake.Ground(shore.X, shore.Y) : Math.Max(0.1f, Lake.Ground(shore.X, shore.Y)), shore.Y); way = Vector2.Normalize(spot - shore); }
         if (boat != null) { boat.Lies = Berth.Afloat; if (boat.Anchor == Anchor.Up && Lake.Depth(boat.At) < 9) boat.Weigh(); }
         if (feed && t.Way == Way.Float) { for (int i = 0; i < 2; i++) t.ThrowFeed(spot); o.Balls += 2; }
         while (o.Seconds < seconds || t.Doing == Doing.Fighting && o.Seconds < seconds + 600)

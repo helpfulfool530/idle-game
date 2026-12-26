@@ -167,7 +167,7 @@ namespace Fishing.Core
         };
 
         /// <summary>The marks of the things that are asked for by name.</summary>
-        public const string Flies = "kit_flies", Camp = "camp", Mule = "mule";
+        public const string Flies = "kit_flies", Camp = "camp", Mule = "mule", Waders = "waders";
         /// <summary>So many of each kind lie ready every morning, for whoever has the tying box.</summary>
         public const int FliesReady = 6;
 
@@ -177,6 +177,7 @@ namespace Fishing.Core
             new Gear { Id = Flies, Maker = "Wrenfield", Name = "Fly tying box", Case = true, Sold = 2, Price = 880, Opens = "Large fish that shun spinners", Note = "A vise, thread, fur and feathers. Every morning six nymphs and six sedges lie ready, whatever was lost the day before. A spinning rod throws them behind a clear bubble. To shy fish they look alive." },
             new Gear { Id = Camp, Maker = "Wrenfield", Name = "Canvas camp with a stove", Case = true, Sold = 2, Price = 370, Opens = "First and last light at the tarn", Note = "A tent of your own by the water, with a cot and an iron stove. Sleep at the tarn, and be there at first and at last light, when its large fish feed." },
             new Gear { Id = Mule, Maker = "", Name = "Clementine, a pack mule", Case = true, Sold = 2, Price = 2900, Opens = "Orders of shops and a hotel", Note = "She knows the trail: one hour instead of two. She carries fish to whoever has asked for them, at the hut or at the tarn, and to a hotel in the valley, which wants one large fish from each water every day." },
+            new Gear { Id = Waders, Maker = "Wrenfield", Name = "Chest waders", Case = true, Sold = 2, Price = 1450, Opens = "Water up to the chest", Note = "Five layers, wool socks and felt soles. Where boots stop at the knee, they walk out to where the water reaches the chest, at both waters. Low in the water, shy fish notice you late and large ones come sooner. Each step is slow." },
         };
 
         public static readonly Sinker[] Sinkers =

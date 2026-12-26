@@ -47,7 +47,7 @@ static partial class Program
     static readonly Planned[] Coming =
     {
         new Planned { Id = "alarms", Water = 0, Price = 1900, More = 0.6f, For = p => p.Way == Way.Bottom && !p.Tarn },
-        new Planned { Id = "waders", Water = 1, Price = 1450, More = 0.3f, For = p => p.Tarn }, new Planned { Id = "float tube", Water = 1, Price = 4700, More = 0.5f, For = p => p.Tarn },
+        new Planned { Id = "float tube", Water = 1, Price = 4700, More = 0.5f, For = p => p.Tarn },
     };
 
     /// <summary>What is on the common shelf of a water, and what is in its case. Bait, hooks, leaders and line are bought as they are needed and are not counted.</summary>
@@ -139,6 +139,7 @@ static partial class Program
                 }
                 save.Keep(c, w, from); return save.Best(c) == null && Fits(c, 1 - save.Water) != null ? got : got + Deliver(c);   // What the other shop asks for stays in the keepnet until one gets there.
             }
+            Stands = save.Owns(Shop.Waders) && plan.Way == Way.Float && !plan.Boat ? Lake.Waders : 0;   // Whoever has waders walks out in them.
             var did = Fish(plan, world, rod, reel, manner, seconds, seed * 1000 + outing++, r, save.Sounder, goal, (t, at) => { mine = t; played = began + at / 3600; float got = Sells(t.InHand, t.From, world); money += got; life.Earned[Hour()] += got; fish.Add(t.InHand); var dear = Wishes().Where(x => x.Id.StartsWith("rod") || x.Id.StartsWith("reel")).Select(x => x.Price).DefaultIfEmpty(999).Min(); if (life.FirstWorth < 0 && save.Money >= dear) life.FirstWorth = (float)played; }); played = began + did.Seconds / 3600;
             // The planned things: so many more fish like those that were caught, for so much more bait.
             if (planned) foreach (var p in Coming) if (have.Contains(p.Id) && p.For(plan)) foreach (var c in fish.Where(c => c.Called == null && c.Was <= 0 && r.Next() < p.More).ToList()) { float got = Sells(new Catch { Kind = c.Kind, Weight = c.Weight * r.Range(0.9f, 1.1f), Hours = c.Hours }, null, world); money += got; life.Earned[Hour()] += got; did.Baits++; }

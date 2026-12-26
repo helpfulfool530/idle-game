@@ -424,7 +424,7 @@ namespace Fishing.View
         public static float Floor(float x, float z) => Lake.OnDock(x, z) ? Lake.DockHeight : Lake.Ground(x, z);
 
         /// <summary>Keeps somebody out of trunks, walls and deep water.</summary>
-        public Vector3 Push(Vector3 from, Vector3 to)
+        public Vector3 Push(Vector3 from, Vector3 to, float deep)
         {
             const float body = 0.28f; var k = new Vector2Int(Mathf.FloorToInt(to.x / 4), Mathf.FloorToInt(to.z / 4));
             for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++)
@@ -433,11 +433,9 @@ namespace Fishing.View
             var q = Quaternion.Inverse(HutTurn) * (to - Hut); const float hw = 2.2f + body, hl = 1.8f + body;
             if (Mathf.Abs(q.x) < hw && Mathf.Abs(q.z) < hl) { if (hw - Mathf.Abs(q.x) < hl - Mathf.Abs(q.z)) q.x = Mathf.Sign(q.x) * hw; else q.z = Mathf.Sign(q.z) * hl; to = Hut + HutTurn * q; }
             if (own != null) { q = Quaternion.Inverse(OwnTurn) * (to - Own); const float ow = 1.55f + body, ol = 1.45f + body; if (Mathf.Abs(q.x) < ow && Mathf.Abs(q.z) < ol) { if (ow - Mathf.Abs(q.x) < ol - Mathf.Abs(q.z)) q.x = Mathf.Sign(q.x) * ow; else q.z = Mathf.Sign(q.z) * ol; to = Own + OwnTurn * q; } }
-            if (!Allowed(to.x, to.z)) { if (Allowed(to.x, from.z)) to.z = from.z; else if (Allowed(from.x, to.z)) to.x = from.x; else to = from; }
+            if (!Lake.Walks(to.x, to.z, deep)) { if (Lake.Walks(to.x, from.z, deep)) to.z = from.z; else if (Lake.Walks(from.x, to.z, deep)) to.x = from.x; else to = from; }
             return to;
         }
-
-        static bool Allowed(float x, float z) => Lake.OnDock(x, z, -0.12f) || Lake.Ground(x, z) > -0.65f && Lake.FromShore(x, z) < Lake.Walk && !(Lake.OnDock(x, z, 0.25f) && Lake.Ground(x, z) < 0.1f);
 
         /// <summary>Leaves something out, to find out what it costs.</summary>
         public void Without(string what) { foreach (Transform c in root) if (c.name.Contains(what)) c.gameObject.SetActive(false); crowds.RemoveAll(c => c.Use.Contains(what)); }
