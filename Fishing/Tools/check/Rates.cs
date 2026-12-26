@@ -61,7 +61,7 @@ static partial class Program
     /// <summary>Three grades: the first tackle, the best of the common shelf, and the best of the case.</summary>
     static readonly (string Name, string Float, string Spin, string Light, string Bottom, string Reel, string Small)[] Grades =
     {
-        ("first tackle", "rod_alder", null, null, null, "reel_pebble", "reel_pebble"), ("common shelf", "rod_tamarack", "rod_kestrel", "rod_kestrel", "rod_dipper", "reel_osprey", "reel_creek"), ("the case", "rod_kodiak", "rod_talon", "rod_kestrel", "rod_obsidian", "reel_glacier", "reel_osprey"),
+        ("first tackle", "rod_alder", null, null, null, "reel_pebble", "reel_pebble"), ("common shelf", "rod_tamarack", "rod_kestrel", "rod_kestrel", "rod_dipper", "reel_osprey", "reel_creek"), ("the case", "rod_kodiak", "rod_talon", "rod_wisp", "rod_obsidian", "reel_glacier", "reel_firefly"),
     };
 
     static OwnReel NewReel(string id) { var o = new OwnReel { Id = id }; o.FillLine(Shop.Find(Shop.Lines, id == "reel_pebble" ? "line_16" : o.Kind.LineId)); return o; }
@@ -72,7 +72,7 @@ static partial class Program
         var g = Grades[grade]; Lake.Go(water); var jobs = Plans.Where(p => p.Tarn == (water == 1) && (p.Needs == null || grade > 1) && (p.Way == Way.Float || grade > 0) && !(p.Boat && grade < 2)).SelectMany(p => Enumerable.Range(1, many).Select(i => (p, i))).ToList();
         return jobs.AsParallel().AsOrdered().Select(j =>
         {
-            var p = j.p; bool light = p.Way == Way.Spin && Shop.Find(Shop.Lures, p.Lure).Grams < 8; var rod = new OwnRod { Id = p.Way == Way.Float ? water == 1 && grade == 2 ? "rod_tamarack" : g.Float : p.Way == Way.Bottom ? water == 1 ? "rod_dipper" : g.Bottom : light ? g.Light : g.Spin }; var reel = NewReel(light || water == 1 ? g.Small : g.Reel);
+            var p = j.p; bool light = p.Way == Way.Spin && Shop.Find(Shop.Lures, p.Lure).Grams < 8; var rod = new OwnRod { Id = p.Way == Way.Float ? water == 1 && grade == 2 ? "rod_tamarack" : g.Float : p.Way == Way.Bottom ? water == 1 ? "rod_dipper" : g.Bottom : light ? g.Light : g.Spin }; var reel = NewReel(light ? g.Small : water == 1 ? grade > 0 ? "reel_osprey" : g.Small : g.Reel);
             var world = new World(j.i | water << 16, 24 * (1 + j.i % 4) + new[] { 6.0, 10, 15, 19.5 }[(j.i + j.i / 4) % 4]); return (p.Name, p.Way, j.i, Fish(p, world, rod, reel, m, 900, j.i, new Rand((ulong)(j.i * 31 + 7)), grade == 2));
         }).ToList();
     }
@@ -80,14 +80,21 @@ static partial class Program
     /// <summary>The table of all plans; with a path also every fish, for weighing the values outside.</summary>
     static void Rates(int many, string path)
     {
-        var lines = new List<string> { "grade,water,plan,way,seed,kind,kg,class,price" }; for (int grade = 0; grade < 3; grade++) for (int water = 0; water < 2; water++)
+        var best = new Dictionary<(int Grade, int Water, Way Way), float>(); var lines = new List<string> { "grade,water,plan,way,seed,kind,kg,class,price" }; for (int grade = 0; grade < 3; grade++) for (int water = 0; water < 2; water++)
         {
             Console.WriteLine($"\n{Grades[grade].Name}, {Lake.Names[water]}\nplan                       $ an hour  fish an hour   kg   lost  baits"); foreach (var q in Try(grade, water, many, new Manner { React = 0.5f, Hand = grade > 0 ? Hand.Practised : Hand.Beginner }).GroupBy(x => x.Plan).OrderByDescending(q => q.Sum(x => x.Did.Fish.Sum(f => f.Price))))
             {
-                float h = q.Sum(x => x.Did.Seconds) / 3600; var fish = q.SelectMany(x => x.Did.Fish).ToList(); Console.WriteLine($"{q.Key,-26} {fish.Sum(f => f.Price) / h,8:0} {fish.Count / h,12:0} {fish.Sum(f => f.Weight) / h,8:0.0} {q.Sum(x => x.Did.Lost) / h,5:0.0} {q.Sum(x => x.Did.Baits) / h,6:0}   {string.Join(" ", fish.GroupBy(f => f.Kind).OrderByDescending(x => x.Sum(f => f.Price)).Take(4).Select(x => $"{x.Key} {x.Count() / h:0.0}"))}");
+                float h = q.Sum(x => x.Did.Seconds) / 3600, pays = q.Sum(x => x.Did.Fish.Sum(f => f.Price)) / h; var key = (grade, water, q.First().Way); best[key] = Math.Max(best.GetValueOrDefault(key), pays); var fish = q.SelectMany(x => x.Did.Fish).ToList(); Console.WriteLine($"{q.Key,-26} {fish.Sum(f => f.Price) / h,8:0} {fish.Count / h,12:0} {fish.Sum(f => f.Weight) / h,8:0.0} {q.Sum(x => x.Did.Lost) / h,5:0.0} {q.Sum(x => x.Did.Baits) / h,6:0}   {string.Join(" ", fish.GroupBy(f => f.Kind).OrderByDescending(x => x.Sum(f => f.Price)).Take(4).Select(x => $"{x.Key} {x.Count() / h:0.0}"))}");
                 foreach (var x in q) { foreach (var f in x.Did.Fish) lines.Add($"{grade},{water},{q.Key.Replace(',', ' ')},{x.Way},{x.Seed},{f.Kind},{f.Weight:0.####},{f.Class},{f.Price:0.##}"); lines.Add($"{grade},{water},{q.Key.Replace(',', ' ')},{x.Way},{x.Seed},,{x.Did.Seconds:0},,"); }
             }
         }
-        if (path != null) File.WriteAllLines(path, lines); Lake.Go(0);
+        if (path != null) File.WriteAllLines(path, lines); Lake.Go(0); if (many < 32) return;
+
+        // With the same tackle no way of fishing, and neither water, is to bring more than one and a half times what another one does. Each way counts with the best that can be done with it.
+        Console.WriteLine(); for (int grade = 0; grade < 3; grade++)
+        {
+            for (int water = 0; water < 2; water++) { var ways = best.Where(b => b.Key.Grade == grade && b.Key.Water == water).ToList(); if (ways.Count > 1) Check(ways.Max(b => b.Value) < 1.5f * ways.Min(b => b.Value), $"{Grades[grade].Name}, {Lake.Names[water]}: {string.Join(", ", ways.Select(b => $"{b.Key.Way} ${b.Value:0}"))} an hour, {ways.Max(b => b.Value) / ways.Min(b => b.Value):0.00} times"); }
+            float lake = best.Where(b => b.Key.Grade == grade && b.Key.Water == 0).Max(b => b.Value), tarn = best.Where(b => b.Key.Grade == grade && b.Key.Water == 1).Max(b => b.Value); Check(Math.Max(lake, tarn) < 1.5f * Math.Min(lake, tarn), $"{Grades[grade].Name}: ${lake:0} an hour at the lake, ${tarn:0} at the tarn, {Math.Max(lake, tarn) / Math.Min(lake, tarn):0.00} times");
+        }
     }
 }
