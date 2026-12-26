@@ -34,9 +34,10 @@ namespace Fishing.View
 
         public void Say(string text, Color? c = null, float seconds = 4) { if (string.IsNullOrEmpty(text) || say.text == text && left > 0) return; waiting.Enqueue((text, c ?? Ui.Paper, seconds)); if (waiting.Count > 3) waiting.Dequeue(); if (left > 1.2f) left = 1.2f; }
         /// <summary>Takes a line away that no longer holds.</summary>
-        public void Unsay(string text) { if (say.text == text) left = 0; }
+        public void Unsay(string text) { if (say.text == text) left = 0; if (held.text == text) held = default; }
         /// <summary>Something that cannot wait for its turn.</summary>
         public void Now(string text, Color c, float seconds) { waiting.Clear(); say.text = text; say.color = c; left = seconds; }
+        bool paged; (string text, Color color, float left) held;
         public void Think(string text, float seconds = 8) { thought.text = text; thoughtLeft = seconds; }
 
         public static string WeatherWords(in Weather w)
@@ -76,6 +77,9 @@ namespace Fishing.View
             }
             bool up = casting > 0; if (cast.gameObject.activeSelf != up) cast.gameObject.SetActive(up); if (up) { powerFill.rectTransform.sizeDelta = new Vector2(254 * casting, 8); power.text = Units.Far(t.Reach * Mathf.Max(0.1f, casting)); }
 
+            // A line that is there when a card or a page opens would run behind it: it waits until the page is closed. What is said meanwhile has its place beside the card.
+            bool page = g.Menu.Now != Page.None; if (page != paged) { paged = page; if (page) { held = (say.text, say.color, left); left = 0; } else if (held.left > 0 && left <= 0 && waiting.Count == 0) { say.text = held.text; say.color = held.color; left = held.left; } }
+            float aside = g.Menu.Now == Page.Catch ? -305 : 0; if (strip.rectTransform.anchoredPosition.x != aside) foreach (var o in new[] { strip.rectTransform, say.rectTransform }) o.anchoredPosition = new Vector2(aside, o.anchoredPosition.y);
             left -= dt; if (left <= 0 && waiting.Count > 0) { var (text, c, seconds) = waiting.Dequeue(); say.text = text; say.color = c; left = seconds; }
             var fade = say.color; fade.a = Mathf.Clamp01(left * 2); say.color = fade; strip.color = new Color(0.03f, 0.045f, 0.05f, 0.6f * fade.a); strip.rectTransform.sizeDelta = new Vector2(say.preferredWidth + 44, 46); thoughtLeft -= dt; fade = thought.color; fade.a = Mathf.Clamp01(thoughtLeft) * 0.95f; thought.color = fade;
         }

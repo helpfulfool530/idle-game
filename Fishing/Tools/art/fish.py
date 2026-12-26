@@ -213,6 +213,24 @@ def mended(c, places, x, top, bottom, w):
     return np.clip(c, 0, 1)
 
 
+def stump(c, place, x, top, bottom, w):
+    """Where the scales end at the tail the picture can be glaring and torn. The skin from further on takes that place, laid along the body's own lines, and runs out softly into the rays, further out in the middle than at the edges.
+    From where to where (thousandths of the width), how far beside it the skin is taken, and how wide the change is."""
+    x0, x1, beside, wide = [q * w / 1000 for q in place]; h = c.shape[0]; y, z = np.mgrid[:h, :c.shape[1]].astype(np.float32); q = np.arange(c.shape[1]); t, b = np.interp(q, x, top), np.interp(q, x, bottom); v = (y - t) / np.maximum(1, b - t)
+    a = np.clip(z + beside, 0, c.shape[1] - 1); t2, b2 = np.interp(a, x, top), np.interp(a, x, bottom); skin = cv2.remap(c.astype(np.float32), a.astype(np.float32), (t2 + np.clip(v, 0.04, 0.92) * (b2 - t2)).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    # White scraps along the back and the belly come down to what lies around them.
+    g = c.max(axis=2); calm = cv2.medianBlur((np.clip(g, 0, 1) * 255).astype(np.uint8), 41).astype(np.float32) / 255; rim = np.maximum(smooth(0.16, 0.08, v), smooth(0.95, 1.0, v)) * smooth(x0, x0 + 20, z) * smooth(x1 + 60, x1 + 30, z); c = c * (1 - blur(rim * np.clip(1 - 1.12 * calm / np.maximum(g, 0.02), 0, 0.8), 0.8))[..., None]
+    # Toward the tail the skin takes the tone of the rays, and their fine lines go on into it.
+    lum = c.mean(axis=2); far = int(x0 - 2.2 * wide); rays = lum[:, far - 14:far].mean(axis=1, keepdims=True); tone = blur(np.repeat(rays, 3, 1), 8)[:, 1:2]; line = np.clip(rays / np.maximum(blur(np.repeat(rays, 3, 1), 4)[:, 1:2], 0.02), 0.6, 1.6)
+    edge = x0 + wide * 1.6 * np.clip(2 * v - 1, -1, 1) ** 2; near = smooth(edge + 4.5 * wide, edge, z)[..., None]; low = blur(skin.mean(axis=2), 6)[..., None]; skin = skin * (1 + (np.clip(tone[..., None] / np.maximum(low, 0.02), 0.3, 1.3) * line[..., None] - 1) * near * 0.8)
+    much = smooth(edge - wide, edge + wide, z) * smooth(x1 + 6, x1 - 6, z) * smooth(-0.04, 0.04, v) * smooth(1.04, 0.96, v); return np.clip(c * (1 - much[..., None]) + skin * much[..., None], 0, 1)
+
+
+def in_rows(t, b, h):
+    """1 between two heights, running out softly."""
+    return (smooth(t - 4, t + 14, np.arange(h)) * smooth(b + 4, b - 14, np.arange(h)))[:, None]
+
+
 def nape(c, line, w):
     """Where the scales of the back end at the head the colours of both run into each other. The line runs from the ridge to the gill cover, in thousandths of the width; then how far it reaches into the head."""
     x0, y0, x1, y1, reach = [q * w / 1000 for q in line]; h = c.shape[0]; y, x = np.mgrid[:h, :c.shape[1]].astype(np.float32); long = np.hypot(x1 - x0, y1 - y0); nx, ny = (y1 - y0) / long, (x0 - x1) / long
@@ -260,6 +278,7 @@ def make(id, folder, look=None):
     thin = (0.62 + 0.26 * ray) * (0.62 + 0.38 * smooth(1, 16, far)); mask = np.where(outline, thin, 0); mask = mask * (1 - skin) + skin; mask = mask * np.maximum(smooth(0.35, 0.65, blur(outline.astype(np.float32), 0.8)), skin)
     # Nothing of the body's soft edge stands out where there is no fin.
     mask[~(body | (cv2.dilate(fins.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0))] = 0
+    if 'stump' in k: x0, _, _, wide = [q * w / 1000 for q in k['stump']]; mask = np.maximum(mask, np.where(outline & (cv2.erode(outline.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0), smooth(x0 - 1.5 * wide, x0 + 2.5 * wide, np.arange(w)) * (np.arange(w) < x[0] + 3), 0) * in_rows(top[0], bottom[0], h))
     sure = cv2.erode(outline.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=2) > 0
     # The rim of the body turns away from the lamp and darkens: there the colours come from further in.
     sure &= ~((skin > 0.5) & (cv2.distanceTransform(outline.astype(np.uint8), cv2.DIST_L2, 5) < k.get('rim', 8)))
@@ -267,6 +286,7 @@ def make(id, folder, look=None):
     if sum(k.get('back', [0, 0, 0])) < 300:
         # Fins before black are darker than fins in daylight: give them back what the background took.
         f = k.get('fins', 1.5); lift = 1 + (f - 1) * (1 - skin); c = np.clip(c * lift[..., None], 0, 1)
+    if 'stump' in k: c = stump(c, k['stump'], x, top, bottom, w)
     # The root of the tail: whatever evened out the body stops there. The tail takes it up and lets it fade.
     e = int(x[0]); reach = 0.07 * w; a0, a1 = blur(c[:, e + 3:e + 15].mean(axis=1, keepdims=True), 5), blur(c[:, e - 15:e - 3].mean(axis=1, keepdims=True), 5); in_ = smooth(-4, 8, np.arange(h) - top[0]) * smooth(-4, 8, bottom[0] - np.arange(h)); rate = 1 + (np.clip(a0 / np.maximum(a1, 0.02), 0.35, 1.7) - 1) * blur(in_[:, None].astype(np.float32), 3)[..., None]
     fade = smooth(e - reach, e, np.arange(w)) * (np.arange(w) < e); fade = np.where(np.arange(w) < e, fade, 0)[None, :, None]; c = c * (1 + (rate - 1) * fade); m = np.exp(-((np.arange(w) - e) / 5.0) ** 2)[None, :, None] * in_[:, None, None]; c = c * (1 - m) + cv2.GaussianBlur(c, (0, 0), sigmaX=5, sigmaY=0.6) * m

@@ -33,8 +33,8 @@ static partial class Anatomy
         return (o, w, h);
     }
 
-    /// <summary>Eight weights of a kind, from about the smallest that bites to the heaviest there is.</summary>
-    public static IEnumerable<float> Sizes(Species s, int n = 8) { float least = s.Usual * MathF.Exp(-2.4f * s.Spread), most = s.Largest * 0.95f; for (int i = 0; i < n; i++) yield return least * MathF.Pow(most / least, i / (n - 1f)); }
+    /// <summary>Ten weights of a kind, from the very smallest that swims in the lake (see Shoals) to the heaviest there is.</summary>
+    public static IEnumerable<float> Sizes(Species s, int n = 10) { float least = s.Usual * 0.1f, most = s.Largest; for (int i = 0; i < n; i++) yield return least * MathF.Pow(most / least, i / (n - 1f)); }
 
     /// <summary>What the fish does in the hands (FishBody.Lie), at a moment: the way of its tail and gills.</summary>
     static IEnumerable<(Vector4 beat, float breath)> Idle(int n)
@@ -52,12 +52,38 @@ static partial class Anatomy
         return (worst, f.Metres, ms);
     }
 
-    /// <summary>All kinds at eight sizes each: no hand goes through a fin or the body.</summary>
-    public static void Clear(Action<bool, string> check, bool tell, int sizes = 8, int moments = 12)
+    /// <summary>How much of a fish in the hands is seen from the angler's eye: the share of its outline that no hand lies before.</summary>
+    static float Seen(Arms.Model m, int[] tri, string kind, float kg, string picture = null)
+    {
+        var s = Drawn(kind); var f = Fish(kind, kg); var c = Arms.Lay(m, f); var a = new Arms(m); var (at, ahead, back) = Arms.Shown(f.Metres); a.Anew(); a.Carry(c, at, ahead, back); var turn = Arms.Facing(ahead, back);
+        Vector3 Eye(Vector3 p) { p -= Arms.Eyes; return new Vector3(p.X / p.Z, p.Y / p.Z, p.Z); } var fish = new Vector3[s.P.Count]; for (int i = 0; i < fish.Length; i++) fish[i] = Eye(at + Vector3.Transform(s.Swum(s.P[i] + c.Fold[i], s.More[i], f.Plump, new Vector4(0, 0, 0, 1), c.Still, 0.5f) * f.Metres, turn));
+        var lo = new Vector3(9); var hi = -lo; foreach (var p in fish) { lo = Vector3.Min(lo, p); hi = Vector3.Max(hi, p); } const int N = 260; float cell = MathF.Max(hi.X - lo.X, hi.Y - lo.Y) / N; var seen = new float[N + 1, N + 1]; var hand = new float[N + 1, N + 1]; for (int y = 0; y <= N; y++) for (int x = 0; x <= N; x++) seen[y, x] = hand[y, x] = 9;
+        void Draw(float[,] to, Vector3 p, Vector3 q, Vector3 r, Func<float, float, bool> solid)
+        {
+            float area = (q.X - p.X) * (r.Y - p.Y) - (r.X - p.X) * (q.Y - p.Y); if (MathF.Abs(area) < 1e-14f) return; int x0 = Math.Max(0, (int)((MathF.Min(p.X, MathF.Min(q.X, r.X)) - lo.X) / cell)), x1 = Math.Min(N, (int)((MathF.Max(p.X, MathF.Max(q.X, r.X)) - lo.X) / cell) + 1), y0 = Math.Max(0, (int)((MathF.Min(p.Y, MathF.Min(q.Y, r.Y)) - lo.Y) / cell)), y1 = Math.Min(N, (int)((MathF.Max(p.Y, MathF.Max(q.Y, r.Y)) - lo.Y) / cell) + 1);
+            for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) { float X = lo.X + x * cell, Y = lo.Y + y * cell, v = ((X - p.X) * (r.Y - p.Y) - (r.X - p.X) * (Y - p.Y)) / area, u = ((q.X - p.X) * (Y - p.Y) - (X - p.X) * (q.Y - p.Y)) / area; if (v < 0 || u < 0 || u + v > 1) continue; float z = p.Z + (q.Z - p.Z) * v + (r.Z - p.Z) * u; if (z < to[y, x] && (solid == null || solid(v, u))) to[y, x] = z; }
+        }
+        for (int t = 0; t < s.T.Count; t += 3) { int i = s.T[t], j = s.T[t + 1], k = s.T[t + 2]; Draw(seen, fish[i], fish[j], fish[k], (v, u) => s.Solid(s.U[i] * (1 - v - u) + s.U[j] * v + s.U[k] * u)); }
+        for (int g = 0; g < 2; g++) if (c.Grips[g] != null) { var skin = a.Skin(g); for (int i = 0; i < skin.Length; i++) skin[i] = Eye(skin[i]); for (int t = 0; t < tri.Length; t += 3) if (skin[tri[t]].Z > 0.05f && skin[tri[t + 1]].Z > 0.05f && skin[tri[t + 2]].Z > 0.05f) Draw(hand, skin[tri[t]], skin[tri[t + 1]], skin[tri[t + 2]], null); }
+        int all = 0, open = 0; for (int y = 0; y <= N; y++) for (int x = 0; x <= N; x++) if (seen[y, x] < 9) { all++; if (seen[y, x] < hand[y, x]) open++; }
+        if (picture != null) { using var o = new BinaryWriter(File.Create(picture)); o.Write(System.Text.Encoding.ASCII.GetBytes($"P5 {N + 1} {N + 1} 255\n")); for (int y = N; y >= 0; y--) for (int x = 0; x <= N; x++) o.Write((byte)(seen[y, x] < hand[y, x] ? 255 : hand[y, x] < 9 ? seen[y, x] < 9 ? 60 : 130 : 0)); }
+        return all == 0 ? 0 : open / (float)all;
+    }
+
+    /// <summary>All kinds from the smallest to the largest: a fish that is held up to be looked at has to be seen.</summary>
+    public static void Shows(Action<bool, string> check, bool tell, int sizes = 10)
+    {
+        var m = Load(); var tri = Arms.Triangles(m); var all = Species.All.SelectMany(s => Sizes(s, sizes).Select(kg => (s.Id, kg))).ToArray(); var seen = new float[all.Length]; Parallel.ForEach(Species.All, s => Drawn(s.Id)); Parallel.For(0, all.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount * 2 / 3) }, k => seen[k] = Seen(m, tri, all[k].Id, all[k].kg));
+        foreach (var g in Enumerable.Range(0, all.Length).GroupBy(k => all[k].Id)) if (tell || g.Any(k => seen[k] < 0.667f)) Console.WriteLine($"   {g.Key}: " + string.Join("  ", g.Select(k => $"{Species.Find(g.Key).Length(all[k].kg):0} cm {seen[k] * 100:0}%")));
+        int least = Array.IndexOf(seen, seen.Min()); check(seen[least] >= 0.667f, $"at least two thirds of every fish in the hands are seen, from the smallest to the largest of all kinds: {seen.Count(x => x < 0.667f)} of {all.Length} show less; the least is {seen[least] * 100:0}% of a {all[least].Id} of {Species.Find(all[least].Id).Length(all[least].kg):0} cm");
+    }
+
+    /// <summary>All kinds at ten sizes each: no hand goes through a fin or the body.</summary>
+    public static void Clear(Action<bool, string> check, bool tell, int sizes = 10, int moments = 12)
     {
         var m = Load(); var tri = Arms.Triangles(m); double most = 0; var all = Species.All.SelectMany(s => Sizes(s, sizes).Select(kg => (s.Id, kg))).ToArray(); var said = new string[all.Length]; var bad = new bool[all.Length]; Parallel.ForEach(Species.All, s => Drawn(s.Id));
         Parallel.For(0, all.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount * 2 / 3) }, k => { var (w, metres, ms) = Hold(m, tri, all[k].Id, all[k].kg, moments); bad[k] = w.Count > 0; lock (bad) most = Math.Max(most, ms); said[k] = $"   {all[k].Id} {all[k].kg:0.000} kg, {metres * 100:0} cm, {ms:0} ms: " + (w.Count == 0 ? "clear" : string.Join(", ", w.GroupBy(x => x).OrderByDescending(g => g.Count()).Take(6).Select(g => $"{g.Key.hand} in the {g.Key.fin} ({g.Count()})"))); });
-        for (int k = 0; k < all.Length; k++) if (tell || bad[k] && sizes == 8) Console.WriteLine(said[k]); int n = bad.Count(x => x); check(n == 0, $"no finger, palm or arm goes through a fin or the body of the fish in it: {n} of {all.Length} fish fail ({string.Join(", ", all.Where((x, k) => bad[k]).GroupBy(x => x.Id).Select(g => $"{g.Key} {g.Count()}"))})");
+        for (int k = 0; k < all.Length; k++) if (tell || bad[k] && sizes == 10) Console.WriteLine(said[k]); int n = bad.Count(x => x); check(n == 0, $"no finger, palm or arm goes through a fin or the body of the fish in it: {n} of {all.Length} fish fail ({string.Join(", ", all.Where((x, k) => bad[k]).GroupBy(x => x.Id).Select(g => $"{g.Key} {g.Count()}"))})");
     }
 
     /// <summary>One fish in the hands in numbers: where the bones lie in the fish's own space (x across, y to the back, z to the head, in millimetres from its middle), and where a hand goes through it.</summary>

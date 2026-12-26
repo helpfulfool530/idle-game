@@ -75,7 +75,7 @@ namespace Fishing.View
 
         public static string Weight(float kg)
         {
-            if (Metric) return One(kg < 1 ? $"{kg * 1000:0} g" : $"{kg:0.00} kg"); float oz = kg * 35.274f; if (oz < 15.95f) return One($"{oz:0.0} oz"); int lb = (int)(oz / 16); int left = (int)Math.Round(oz - lb * 16); if (left == 16) { lb++; left = 0; } return One(left == 0 ? $"{lb} lb" : $"{lb} lb {left} oz");
+            if (Metric) return One(kg < 1 ? $"{kg * 1000:0} g" : $"{kg:0.00} kg"); float oz = kg * 35.274f; if (oz < 0.05f) return One("under 0.1 oz"); if (oz < 15.95f) return One($"{oz:0.0} oz"); int lb = (int)(oz / 16); int left = (int)Math.Round(oz - lb * 16); if (left == 16) { lb++; left = 0; } return One(left == 0 ? $"{lb} lb" : $"{lb} lb {left} oz");
         }
 
         public static string Pull(float kg) => One(Metric ? $"{kg:0.0} kg" : $"{kg * 2.2046f:0.0} lb");

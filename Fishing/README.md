@@ -31,7 +31,7 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
   or gets away keeps its name, its hour and its bait, and grows; one that is kept makes room for another.
 - **Letting go pays.** From 0.4 of the usual weight up, a fish let go is marked and brings part of its price. It grows
   in the lake, and catching it again pays for reading the mark.
-- **The fish in the hands** is held so that no finger goes through a fin: the hands keep clear of the tail, and a fin that a hand presses on folds.
+- **The fish in the hands** is held so that no finger goes through a fin: the hands keep clear of the tail, and a fin that a hand presses on folds. A fish shorter than 12 cm lies on its side on the open palm, where nothing covers it.
   *Look closer* (V) on its card lets it hang in mid-air, large and in an even light, to be turned with the mouse and brought nearer with the wheel;
   a double click shows its side again, and V or Escape gives it back to the hands. For friends it stays in the hands, and the lake does not stop.
 - **A lost fish leaves a card:** the pull against the limit over the last seconds, where the brake or the rod should have
@@ -119,7 +119,7 @@ dotnet run --project Fishing/Tools/check -c Release tarn     # the second water,
 dotnet run --project Fishing/Tools/check -c Release lodge    # standing, orders and what the days bring to eat; not part of the first line
 dotnet run --project Fishing/Tools/check -c Release animals  # the osprey, the deer and the otter: where they go, how fast, and that two computers agree
 dotnet run --project Fishing/Tools/check -c Release boat     # the rowing boat: rowing, drift, anchor, towing, saves, two players; parts: `row`, `fish`, `lodge`
-dotnet run --project Fishing/Tools/check -c Release hands    # the player's arms: bones against X-rays, joints, skin and bones in every hold, what bends keep of their volume; with `all` also the numbers. It also tries all 15 fish at 8 sizes: no triangle of a hand may cross one of the fish. `hands fins 40` tries 40 sizes, `hands one perch 0.3` tells of one
+dotnet run --project Fishing/Tools/check -c Release hands    # the player's arms: bones against X-rays, joints, skin and bones in every hold, what bends keep of their volume; with `all` also the numbers. It also tries all 15 fish at 10 sizes, from the smallest that can be caught to the largest: no triangle of a hand may cross one of the fish, and at least two thirds of its side must be seen from the player's eye (`hands seen`). `hands fins 40` tries 40 sizes, `hands one perch 0.3` tells of one
 dotnet run --project Fishing/Tools/check -c Release career 18 3  # new anglers over many hours: what they earn, buy and reach
 dotnet run --project Fishing/Tools/check -c Release fights   # who lands how large a fish with which tackle
 dotnet run --project Fishing/Tools/check -c Release days 6   # an ordinary player's first days: money and wear

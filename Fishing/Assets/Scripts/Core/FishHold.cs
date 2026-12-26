@@ -9,6 +9,8 @@ namespace Fishing.Core
         /// <summary>Where a fish is held before the eyes, in the angler's space: its middle, the way of its head and that of its back.</summary>
         public static (Vector3 at, Vector3 ahead, Vector3 back) Shown(float metres)
         {
+            // The smallest are brought nearer, and lie on their side on the open palm.
+            if (metres < Tiny) return (Eyes + new Vector3(-0.27f, -0.27f, 1) * (0.33f + 0.6f * MathF.Max(0, metres - 0.05f)), -Vector3.UnitX, Vector3.Transform(Vector3.UnitY, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 58 * MathF.PI / 180)));
             bool one = metres < Small; float far = MathF.Min(0.40f + 0.38f * metres + MathF.Max(0, metres - 0.95f) * 0.5f, 0.95f);
             return (Eyes + new Vector3(-0.30f, one ? -0.22f : -0.07f, 1) * far, -Vector3.UnitX, Vector3.Transform(Vector3.UnitY, Quaternion.CreateFromAxisAngle(-Vector3.UnitX, (one ? -24 : 0) * MathF.PI / 180)));
         }
@@ -58,7 +60,7 @@ namespace Fishing.Core
         /// </summary>
         sealed class Folding
         {
-            const float C = 0.005f, Room = 0.0045f; readonly FishShape s; readonly float metres, plump; readonly Dictionary<(int, int, int), List<Vector3>> grid = new Dictionary<(int, int, int), List<Vector3>>(); readonly float[][] most; readonly bool[] flat; public readonly Vector3[] Fold;
+            const float C = 0.005f, Room = 0.0045f, Scrap = 0.0026f; readonly FishShape s; readonly float metres, plump; readonly Dictionary<(int, int, int), List<Vector3>> grid = new Dictionary<(int, int, int), List<Vector3>>(); readonly float[][] most; readonly bool[] flat; public readonly Vector3[] Fold;
 
             /// <param name="hands">The skin of the hands, in the fish's own space, in metres.</param>
             public Folding(FishShape shape, float metres, float plump, List<Vector3[]> hands)
@@ -86,7 +88,14 @@ namespace Fishing.Core
                 for (int q = 0; q < most.Length; q++)
                 {
                     var f = s.Strips[q]; if (f.Is == FishShape.What.Tail) continue; var up = (float[])most[q].Clone(); float slope = f.Step * metres / 0.09f; for (int c = 1; c < up.Length; c++) up[c] = MathF.Min(up[c], up[c - 1] + slope); for (int c = up.Length - 2; c >= 0; c--) up[c] = MathF.Min(up[c], up[c + 1] + slope);
-                    for (int c = 0; c < up.Length; c++) { float u = up[c] * up[c] * (3 - 2 * up[c]); if (up[c] >= 1 || u > most[q][c]) u = MathF.Min(1, most[q][c]); /* a fin that is laid down still shows as a low ridge */ u = MathF.Max(u, MathF.Min(0.16f, most[q][c])); for (int side = 0; side < 2; side++) for (int r = 0; r < f.Rows; r++) { int i = f.At(side, c, r); Fold[i] = u >= 1 ? Vector3.Zero : Down(f, i, f.At(side, c, 0), u); } }
+                    for (int c = 0; c < up.Length; c++) { float u = up[c] * up[c] * (3 - 2 * up[c]); if (up[c] >= 1 || u > most[q][c]) u = MathF.Min(1, most[q][c]); /* a fin that is laid down still shows as a low ridge */ up[c] = MathF.Max(u, MathF.Min(0.16f, most[q][c])); }
+                    // Of a fin that a finger lies on, a scrap can be left beside the finger: too low or too short to be seen as a fin, only as a dark spot. It lies down with the rest.
+                    for (int c = 0; c < up.Length;)
+                    {
+                        if (up[c] <= 0.01f) { c++; continue; } int from = c; float high = 0; for (; c < up.Length && up[c] > 0.01f; c++) if (f.Full[c]) high = MathF.Max(high, up[c] * MathF.Abs(s.P[f.At(1, c, f.Rows - 1)].Y - s.P[f.At(1, c, 0)].Y) * metres);
+                        bool Cut(int b) => b >= 0 && b < up.Length && f.Full[b]; if ((Cut(from - 1) || Cut(c)) && (high < Scrap || (c - from) * f.Step * metres < 2 * Scrap)) for (int b = from; b < c; b++) up[b] = 0;
+                    }
+                    for (int c = 0; c < up.Length; c++) { float u = up[c]; for (int side = 0; side < 2; side++) for (int r = 0; r < f.Rows; r++) { int i = f.At(side, c, r); Fold[i] = u >= 1 ? Vector3.Zero : Down(f, i, f.At(side, c, 0), u); /* what lies flat sinks into the back */ if (u <= 0) Fold[i].Y -= MathF.Sign(s.P[f.At(side, c, f.Rows - 1)].Y - s.P[f.At(side, c, 0)].Y) * 0.0016f / metres; } }
                 }
                 for (int i = 0; i < flat.Length; i++) if (s.Is[i] == FishShape.What.Pair) { var o = s.Fold[i]; if (flat[i]) o.X -= MathF.Sign(s.P[i].X) * (0.0062f + 0.0006f / metres); Fold[i] = o; }
             }
@@ -118,7 +127,7 @@ namespace Fishing.Core
                 var one = new Cradle { Fish = fish }; var a = new Arms(m); Closing h; void Press() { (one.Grips[side], one.Own[side]) = h.Press(); }
                 // Its skin just as the game shows it, in the fish's own space.
                 Vector3[] Skin() { a.Anew(); a.Carry(one, at, ahead, back); var p = a.Skin(side); for (int i = 0; i < p.Length; i++) p[i] = Vector3.Transform(p[i] - at, un); return p; }
-                if (side == 0) { h = fish.Metres < Small ? One(m, fish) : Belly(m, fish); Press(); }
+                if (side == 0) { h = fish.Metres < Tiny ? Flat(m, fish) : fish.Metres < Small ? One(m, fish) : Belly(m, fish); Press(); }
                 else
                 {
                     // The hand at the tail goes forward until its thumb does not lie on the tail fin, and until all of it is clear of that fin.
@@ -137,6 +146,8 @@ namespace Fishing.Core
             float last = 1; foreach (var h in both) foreach (var p in h) if (MathF.Abs(p.X) < 0.03f && fish.Far(p) < 0.012f) last = MathF.Min(last, p.Z / fish.Metres); c.Still = MathF.Max(-0.5f, last - 0.012f); return c;
         }
 
+        /// <summary>A very small fish lies on its side across the open palm, where the fingers begin. Nothing closes around it: a finger would cover all of it.</summary>
+        static Closing Flat(Model m, Body fish) { var left = Vector3.UnitX; var h = new Closing(m, fish) { Side = left }; h.Open(Vector3.UnitZ, left * 0.99f + Vector3.UnitY * 0.12f, new Vector3(0, fish.At(0.55f).axis, 0), 0.068f); return h; }
         /// <summary>A small fish lies across one hand. The thumb stands before the snout of the smallest, and lies behind the eye of the others.</summary>
         static Closing One(Model m, Body fish)
         {

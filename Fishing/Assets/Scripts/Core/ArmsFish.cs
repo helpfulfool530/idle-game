@@ -54,6 +54,8 @@ namespace Fishing.Core
 
         /// <summary>A fish shorter than this, in metres, lies in one hand.</summary>
         public const float Small = 0.33f;
+        /// <summary>And one that is shorter than this lies on its side on the open palm.</summary>
+        public const float Tiny = 0.12f;
 
         /// <summary>How the hands hold one fish: found once, while it is still being fought, because it takes a second.</summary>
         public sealed class Cradle { public Body Fish; public Grip[] Grips = new Grip[2]; public Vector3[][] Own = new Vector3[2][]; /* How its fins lie, for each point of its shape; and how far toward the tail (-0.5) it is held still. */ public Vector3[] Fold; public float Still = 1; /* which fingers lie on it */ public string[][] Holds = { new[] { "1", "2", "3", "4", "5" }, new[] { "1", "2", "3", "4", "5" } }; }
@@ -143,6 +145,18 @@ namespace Fishing.Core
                     }
                     Cost(best);
                 }
+            }
+
+            /// <summary>Holds the open hand under a fish that is too small to be closed around: the fingers a little bent, the thumb out of the way, and the palm up against it.</summary>
+            public void Open(Vector3 thumb, Vector3 into, Vector3 point, float up)
+            {
+                int T(string n) => m.T(n); void Set(string n, float v) { var t = m.Turnings[T(n)]; q[T(n)] = Math.Clamp(v, t.Least + 1, t.Most - 1) - t.Rest; }
+                thumb = Vector3.Normalize(thumb); into = Vector3.Normalize(into - thumb * Vector3.Dot(into, thumb)); float hands = Vector3.Dot(Vector3.Cross(m.Side, m.Up), m.Back) > 0 ? 1 : -1; var ahead = Vector3.Cross(-into, thumb) * hands;
+                Matrix4x4 Of(Vector3 a, Vector3 b, Vector3 c) => new Matrix4x4(a.X, a.Y, a.Z, 0, b.X, b.Y, b.Z, 0, c.X, c.Y, c.Z, 0, 0, 0, 0, 1); R = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Matrix4x4.Transpose(Of(m.Side, m.Up, m.Back)) * Of(thumb, ahead, -into)));
+                for (int f = 2; f <= 5; f++) { Set("mf" + f, 14 + 5 * (f - 2)); Set("pf" + f, 24 + 4 * (f - 2)); int p = T("pf" + f), d = p + 1; q[d] = 0.62f * (q[p] + m.Turnings[p].Rest) - m.Turnings[d].Rest; } Set("c4", 2); Set("c5", 5); Set("tcf", 2); Set("tcs", 30); Set("tcr", 0); Set("tmf", 10); Set("tif", 12);
+                // The hand comes up from below, step by step: in one jump it could pass a fish as thin as this without touching it.
+                var under = Part(1, "hand", "mc4", "mc5", "mcp2h", "mcp3h", "mcp4h", "mcp5h", "pp2", "pp3", "pp4", "pp5"); var anchor = W + m.Up * up - m.Back * 0.012f; void At(float h) => w = point - into * h - Vector3.Transform(anchor - W, R);
+                float at_ = 0.05f, step = 0.0008f; for (; step > 0.00004f; step /= 4) { while (at_ > -0.02f) { At(at_ - step); if (Deep(under) < -0.0006f) break; at_ -= step; } } At(at_);
             }
 
             /// <summary>The thumb stays between these two places along the fish.</summary>
