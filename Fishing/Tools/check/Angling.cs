@@ -1,0 +1,79 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Fishing.Core;
+
+/// <summary>
+/// One angler at one place for some minutes, with everything that it costs: every bait, hook, leader, lure and metre of line is counted. The long careers are made of
+/// such outings. It waits in steps of a twentieth of a second and fights in sixtieths,
+/// and the lake moves on ten times a second. That is several times as fast as <see cref="Go"/>, and lands the same fish.
+/// </summary>
+static partial class Program
+{
+    /// <summary>How somebody fishes: seconds until the strike, the brake as a share of what the weakest part bears, or simply shut, and how the rod is held against a run.</summary>
+    sealed class Manner { public float React = 0.55f, Share = 0.72f; public bool Shut; public Hand Hand = Hand.Beginner; }
+
+    sealed class Outing
+    {
+        public readonly List<Catch> Fish = new List<Catch>(); public int Casts, Baits, Hooks, Leaders, Floats, Weights, Lures, Balls, Lost, Spooled; public float Metres, Seconds, Fighting; public bool Rod, Reel;
+        public void Add(Outing o) { Fish.AddRange(o.Fish); Casts += o.Casts; Baits += o.Baits; Hooks += o.Hooks; Leaders += o.Leaders; Floats += o.Floats; Weights += o.Weights; Lures += o.Lures; Balls += o.Balls; Lost += o.Lost; Spooled += o.Spooled; Metres += o.Metres; Seconds += o.Seconds; Fighting += o.Fighting; Rod |= o.Rod; Reel |= o.Reel; }
+    }
+
+    /// <summary>What the weakest part of a tackle bears, in kilograms.</summary>
+    static float Bears(Trip t) => Math.Min(Math.Min(t.Rig.Leader.Strength * 0.92f, t.Barb.Strength), Math.Min(t.Rod.Load, Math.Min(t.Reel.Load, t.Reel.LineLoad)));
+
+    /// <param name="boat">The boat one sits in, or nothing for somebody on the bank.</param>
+    /// <param name="spot">Where the bait should lie. A lure is thrown past it when there is a goal, and around it from a boat.</param>
+    /// <param name="how">How the lure is worked. Nothing means that a bait waits.</param>
+    /// <param name="walk">Somebody who spins from the bank walks along it between these two angles.</param>
+    static Outing Angle(Trip t, Boat boat, Vector2 spot, Shoal goal, Func<Lure, float, Feel> how, (float From, float To) walk, float seconds, Manner m, Rand r, bool feed, Action<Trip, float> net = null)
+    {
+        var o = new Outing(); bool spin = how != null; var hand = spin ? how(t.Rig.Lure, t.Reel.Speed * 2.1f) : default; float brake = m.Shut ? 1 : Math.Min(1, m.Share * Bears(t) / t.Reel.MaxBrake), late = m.Hand == Hand.Practised ? 1.3f : 0.4f, far = m.Hand == Hand.Practised ? 0.45f : 0.85f;
+        float pause = 0, strikeIn = -1, waited = 0, up = 0, off = 0, high = 34, side = 1, react = 0, aim = 0; int fan = r.Pick(8); t.Boat = boat; t.LostHook = t.LostFloat = false; t.Baited = false; t.Filled = false; int packed = 0;
+        Vector3 feet = default, axis = Vector3.UnitY; Vector2 way = Vector2.UnitX; float owed = 0; void Pass(float dt) { if ((owed += dt) < 0.1f) return; t.World.Step(owed); owed = 0; }
+        if (!spin && boat == null) { float a = MathF.Atan2(spot.Y, spot.X); var shore = Lake.ShorePoint(a) * 1.015f; if (Vector2.Distance(shore, spot) > t.Reach) spot = shore + Vector2.Normalize(spot - shore) * t.Reach * 0.95f; feet = new Vector3(shore.X, Math.Max(0.1f, Lake.Ground(shore.X, shore.Y)), shore.Y); way = Vector2.Normalize(spot - shore); }
+        if (boat != null) { boat.Lies = Berth.Afloat; if (boat.Anchor == Anchor.Up && Lake.Depth(boat.At) < 9) boat.Weigh(); }
+        if (feed && t.Way == Way.Float) { for (int i = 0; i < 2; i++) t.ThrowFeed(spot); o.Balls += 2; }
+        while (o.Seconds < seconds || t.Doing == Doing.Fighting && o.Seconds < seconds + 600)
+        {
+            bool fights = t.Doing == Doing.Fighting; float dt = fights ? 1 / 60f : t.Doing == Doing.Ready || !spin ? 1 / 20f : 1 / 30f; o.Seconds += dt; if (boat != null) { boat.Step(dt, new Swell(t.World.Weather, o.Seconds), default, t.Haul); feet = boat.Out(Boat.Seat); }
+            if (t.Doing == Doing.Ready)
+            {
+                if ((pause -= dt) > 0) { Pass(dt); t.Step(dt, new Hands { Feet = feet, Tip = feet + new Vector3(0, 3, 0), Axis = Vector3.UnitY }); continue; } if (t.Rod.Broken || t.Reel.Broken || o.Seconds > seconds) break;
+                if (t.LostHook) { t.LostHook = false; o.Leaders++; if (spin) o.Lures++; else o.Hooks++; } if (t.LostFloat) { t.LostFloat = false; if (t.Way == Way.Bottom) o.Weights++; else o.Floats++; } if (!spin && !t.Baited) { t.Baited = true; o.Baits++; } if (feed && t.Way == Way.Bottom && t.Rig.Sinker.Feeds && !t.Filled) { if (packed-- <= 0) { packed = 2; o.Balls++; } t.Filled = true; }
+                float power = r.Range(0.75f, 1); if (spin && boat == null)
+                {
+                    float a = walk.From + (walk.To - walk.From) * (o.Casts / 5 % 9) / 8f; var shore = Lake.ShorePoint(a) * 1.012f; feet = new Vector3(shore.X, Math.Max(0.1f, Lake.Ground(shore.X, shore.Y)), shore.Y); way = Vector2.Transform(-Vector2.Normalize(shore), Matrix3x2.CreateRotation((o.Casts % 5 - 2) * 0.32f));
+                    if (goal != null) { way = Vector2.Normalize(goal.Home - shore + new Vector2(r.Range(-3, 3), r.Range(-3, 3))); power = Math.Min(1, (Vector2.Distance(goal.Home, shore) + 5) / t.Reach); }
+                }
+                else if (spin) { way = new Vector2(MathF.Cos(fan * 0.785f), MathF.Sin(fan * 0.785f)); if (goal != null) { way = goal.Home - new Vector2(feet.X, feet.Z) + new Vector2(r.Range(-3, 3), r.Range(-3, 3)); power = Math.Clamp((way.Length() + 5) / t.Reach, 0.1f, 1); way = Vector2.Normalize(way); } fan += 3; }
+                else if (boat != null) way = Vector2.Normalize(spot - new Vector2(feet.X, feet.Z) + new Vector2(0.01f, 0));
+                axis = Vector3.Normalize(new Vector3(way.X, spin ? 0.35f : 0.55f, way.Y)); var tip = feet + new Vector3(0, boat != null ? 0.95f : 1.4f, 0) + axis * t.Rod.Kind.Length; if (!spin) power = Math.Clamp(Vector2.Distance(spot, new Vector2(tip.X, tip.Z)) / t.Reach, 0.1f, 1);
+                t.Cast(tip, way, power); o.Casts++; waited = 0; strikeIn = -1; continue;
+            }
+            var h = new Hands { Feet = feet, Brake = brake }; float height = boat != null ? 0.95f : 1.4f;
+            if (fights)
+            {
+                o.Fighting += dt; var f = t.Fight; bool slips = f.Slip > 0.02f; float wantOff = 0, wantUp = 34; var d = f.At - feet; d.Y = 0;
+                if (m.Hand != Hand.Beginner) { var v = f.Speed; v.Y = 0; float across = d.X * v.Z - d.Z * v.X; if (slips || v.Length() > 0.8f && Vector3.Dot(v, d) > 0) { react += dt; if (react > late) { if (react < late + 0.1f && MathF.Abs(across) > 0.15f * d.Length() * v.Length()) side = across > 0 ? -1 : 1; wantOff = side * far; wantUp = 30; } } else { react = 0; wantUp = 48; } }
+                off += Math.Clamp(wantOff - off, -dt * 1.6f, dt * 1.6f); high += Math.Clamp(wantUp - high, -dt * 50, dt * 50); d = Vector3.Normalize(Turned(d, off)); float e = high * MathF.PI / 180; axis = Vector3.Normalize(Vector3.Lerp(axis, new Vector3(d.X * MathF.Cos(e), MathF.Sin(e), d.Z * MathF.Cos(e)), dt * 8));
+                h.Wind = slips || f.Load > 0.88f ? 0 : 0.75f; if (f.Load > 0.8f && !m.Shut) h.Brake *= 0.85f; h.Net = f.Nettable(feet) && r.Next() < dt * 2;
+            }
+            else
+            {
+                off = 0; high = 34; react = 0; if (t.Doing == Doing.Waiting) waited += dt; if (strikeIn > 0 && (strikeIn -= dt) <= 0 && t.Doing == Doing.Waiting) h.Strike = true; float jerk = 0;
+                if (spin && t.Doing == Doing.Waiting) { float clock = waited - hand.Sink, round = hand.Stops + hand.Pause, on = clock < 0 ? 0 : clock % round; h.Wind = clock < 0 || on > hand.Stops ? 0 : hand.Wind; jerk = clock > 0 && on > hand.Stops && on < hand.Stops + 0.3f ? hand.Jerk : 0; }
+                else if (t.Doing == Doing.Waiting && (!t.Baited || waited > 240)) { t.BackIn(); pause = 6; t.News.Clear(); continue; }
+                aim += (jerk * 1.4f - aim) * Math.Min(1, dt * 9); up = aim; axis = Vector3.Normalize(new Vector3(way.X, (spin ? 0.35f : 0.55f) + up, way.Y));
+            }
+            h.Axis = axis; h.Tip = feet + new Vector3(0, height, 0) + axis * t.Rod.Kind.Length; Pass(dt); float left = t.Reel.LineLeft; t.Step(dt, h); o.Metres += Math.Max(0, left - t.Reel.LineLeft);
+            while (t.News.Count > 0)
+            {
+                var n = t.News.Dequeue(); if (n.What == What.Taken) strikeIn = spin ? r.Range(0.35f, 0.8f) * m.React / 0.55f : m.React * r.Range(0.7f, 1.6f); if (n.What == What.Broke) { o.Lost++; pause = 25; if (n.Text.StartsWith("It took all")) o.Spooled++; } if (n.What == What.Lost) { o.Lost++; pause = 8; } if (n.What == What.BackIn) pause = Math.Max(pause, 1.5f);
+                if (n.What == What.Landed) { o.Fish.Add(t.InHand); net?.Invoke(t, o.Seconds); t.BackIn(); t.News.Clear(); pause = 11; }
+            }
+        }
+        if (t.Doing != Doing.Ready) { t.BackIn(); t.News.Clear(); } if (t.LostHook) { o.Leaders++; if (spin) o.Lures++; else o.Hooks++; } if (t.LostFloat) { if (t.Way == Way.Bottom) o.Weights++; else o.Floats++; } t.LostHook = t.LostFloat = false; o.Rod = t.Rod.Broken; o.Reel = t.Reel.Broken; return o;
+    }
+}

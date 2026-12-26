@@ -202,7 +202,8 @@ static partial class Program
         if (mode == "animals") { Wild(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "ways") { Ways(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "lodge") { Lodge(a.Length > 1 ? a[1] : ""); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
-        if (mode == "career") { Careers(a.Length > 1 ? int.Parse(a[1]) : 20, a.Length > 2 ? int.Parse(a[2]) : 6); return 0; }
+        if (mode == "rates") { Rates(a.Length > 1 ? int.Parse(a[1]) : 16, a.Length > 2 ? a[2] : null); return 0; }
+        if (mode == "career") { Careers(a.Length > 1 ? int.Parse(a[1]) : 120, a.Length > 2 ? int.Parse(a[2]) : 5, a.Length > 3 ? a[3] : null); return 0; }
         if (mode == "days") { Days(a.Length > 1 ? int.Parse(a[1]) : 6); return 0; }
 
         // The lake.

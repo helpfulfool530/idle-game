@@ -28,9 +28,11 @@ static partial class Program
 
     static float Holds(int set) { var g = Gear(set); return Shop.Holds(g.Rod, g.Reel, g.Leader, g.Hook); }
 
+    static Vector3 Turned(Vector3 v, float a) { float c = MathF.Cos(a), s = MathF.Sin(a); return new Vector3(v.X * c - v.Z * s, v.Y, v.X * s + v.Z * c); }
+
     static (string End, float Seconds, float Most) Play(string kind, float kg, int set, Hand hand, int seed)
     {
-        var r = new Rand((ulong)(seed * 7919 + set * 31 + (int)(kg * 1000))); var (rod, reel, leader, hook) = Gear(set); Vector3 Turned(Vector3 v, float a) { float c = MathF.Cos(a), s = MathF.Sin(a); return new Vector3(v.X * c - v.Z * s, v.Y, v.X * s + v.Z * c); }
+        var r = new Rand((ulong)(seed * 7919 + set * 31 + (int)(kg * 1000))); var (rod, reel, leader, hook) = Gear(set);
         var stand = Lake.DockStart + Lake.DockDir * (Lake.DockLength - 0.5f); var feet = new Vector3(stand.X, Lake.DockHeight, stand.Y); var eye = feet + new Vector3(0, 1.68f, 0);
         var at = feet + Turned(new Vector3(Lake.DockDir.X, 0, Lake.DockDir.Y), r.Range(-0.7f, 0.7f)) * r.Range(8, 16); at.Y = -Math.Min(1.4f, Lake.Depth(at.X, at.Z) * 0.9f);
         float weakest = Math.Min(Math.Min(leader.Strength * 0.92f, hook.Strength), Math.Min(rod.Load, Math.Min(reel.Load, reel.LineLoad))), brake = Math.Min(1, (hand == Hand.Beginner ? 0.70f : hand == Hand.Practised ? 0.76f : 0.86f) * weakest / reel.MaxBrake);
