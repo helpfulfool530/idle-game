@@ -27,7 +27,7 @@ namespace Fishing.View
         {
             Application.targetFrameRate = -1; Tour = Tour.FromCommandLine(); QualitySettings.vSyncCount = Tour != null ? 0 : 1; file = Path.Combine(Tour != null ? Tour.Folder : Application.persistentDataPath, Tour != null ? "tour.json" : "save.json"); if (Tour != null && File.Exists(file)) File.Delete(file); if (Tour?.Start != null) File.Copy(Tour.Start, file);
             AudioListener.volume = Tour != null ? 0 : PlayerPrefs.GetFloat("volume", 0.8f); Keys.Sensitivity = PlayerPrefs.GetFloat("mouse", 1); Units.Metric = PlayerPrefs.GetInt("metric", 0) == 1;
-            Save = Load() ?? Save.New(Tour != null ? 7 : Environment.TickCount & 0xFFFF); Save.DayBegins(Core.Sky.Day(Save.Hours));
+            Save = Load() ?? Save.New(Tour != null ? 7 : Environment.TickCount & 0xFFFF); if (!(Prices.On && Locks.On)) Save.Unpriced = true; Save.DayBegins(Core.Sky.Day(Save.Hours));
             World = Save.Wake(); foreach (var o in Save.Reels) o.LineLeft = Mathf.Min(o.LineLeft, o.Full); Trip = new Trip(World, Environment.TickCount & 0xFFF); Tied();
 
             foreach (var c in FindObjectsByType<Camera>(FindObjectsSortMode.None)) Destroy(c.gameObject);
@@ -38,7 +38,10 @@ namespace Fishing.View
             if (Tour != null) { Helps.Keep = false; foreach (var h in Helps.All) h.On = true; } if (Tour == null) Menu.Open(Page.Title); Walker.Go(default, 0.01f, false); Cursors();
         }
 
-        Save Load() { try { return File.Exists(file) ? JsonUtility.FromJson<Save>(File.ReadAllText(file)) : null; } catch (Exception e) { Debug.LogWarning("The save could not be read: " + e.Message); try { File.Copy(file, file + ".broken", true); } catch { } return null; } }
+        Save Load() { var s = Written(); if (s != null && !(Prices.On && Locks.On) && !s.Unpriced) Before(); return s; }
+        /// <summary>One copy of a save from before the time without prices and locks stays beside it, and is never written over.</summary>
+        void Before() { try { if (!File.Exists(file + ".before-free")) File.Copy(file, file + ".before-free"); } catch (Exception e) { Debug.LogWarning("No copy of the save could be made: " + e.Message); } }
+        Save Written() { try { return File.Exists(file) ? JsonUtility.FromJson<Save>(File.ReadAllText(file)) : null; } catch (Exception e) { Debug.LogWarning("The save could not be read: " + e.Message); try { File.Copy(file, file + ".broken", true); } catch { } return null; } }
 
         public void Store()
         {
@@ -79,7 +82,7 @@ namespace Fishing.View
         void Tidings(float dt)
         {
             if ((tidings -= dt) > 0) return; tidings = 1; var now = World.Shoals.Now(World.Hours); if (now != rise) { rise = now; if (now != null) Hud.Say(now.Begins, Ui.Gold, 7); }
-            int rank = Standing.Of(Save); if (rank <= Save.Rank) return; Save.Rank = rank; var s = Standing.All[rank]; Hud.Say($"At the lodge you are now {s.Called}.", Ui.Good, 5); Hud.Say(s.Gives + ".", Ui.Good, 6); Store();
+            int rank = Standing.Of(Save); if (rank <= Save.Rank) return; Save.Rank = rank; var s = Standing.All[rank]; Hud.Say($"At the lodge you are now {s.Called}.", Ui.Good, 5); if (Locks.On || rank == Standing.All.Length - 1) Hud.Say(s.Gives + ".", Ui.Good, 6); Store();
         }
 
         public void Rest(float hours)
@@ -136,7 +139,7 @@ namespace Fishing.View
             if (Menu.Now == Page.Catch) { if (k.Keep) Keep(true); else if (k.Release || k.Escape) Keep(false); return; }
             if (k.Escape) { if (Menu.Now == Page.Title) return; if (Menu.Now != Page.None) CloseMenu(); else Open(Page.Pause); return; }
             if (Menu.Now == Page.Title || Menu.Now == Page.Pause || Menu.Now == Page.Friends || Menu.Now == Page.Settings) return; if (Trip.Doing == Doing.Fighting) return;
-            if (k.Tackle) Open(Page.Tackle); else if (k.Journal) Open(Page.Journal); else if (k.Map) Open(Page.Map); else if (k.Use) { if (Menu.Now == Page.Hut) CloseMenu(); else if (Aboard) StepOut(); else if (NearHut) Open(Page.Hut); else if (NearBoat) StepIn(); else if (Boat != null && Boat.Lies == Berth.Moored && Save.MayRow(World.Hours) && Lake.OnDock(Walker.Feet.x, Walker.Feet.z, 1)) Hud.Say($"Your boat lies {(System.Numerics.Vector2.Dot(Boat.At - Lake.DockStart, new System.Numerics.Vector2(Lake.DockDir.Y, -Lake.DockDir.X)) < 0 ? "on the left" : "on the right")} side of the dock. Go up to it and press E."); else Hud.Say(Lake.High ? "The packer's tent stands behind the granite. Go to it to sell, buy, mend and rest." : "The hut stands behind the dock. Go to its door to sell, buy, mend and rest."); } else if (k.Help) Helps.Keys.On = !Helps.Keys.On;
+            if (k.Tackle) Open(Page.Tackle); else if (k.Journal) Open(Page.Journal); else if (k.Map) Open(Page.Map); else if (k.Use) { if (Menu.Now == Page.Hut) CloseMenu(); else if (Aboard) StepOut(); else if (NearHut) Open(Page.Hut); else if (NearBoat) StepIn(); else if (Boat != null && Boat.Lies == Berth.Moored && Save.MayRow(World.Hours) && Lake.OnDock(Walker.Feet.x, Walker.Feet.z, 1)) Hud.Say($"Your boat lies {(System.Numerics.Vector2.Dot(Boat.At - Lake.DockStart, new System.Numerics.Vector2(Lake.DockDir.Y, -Lake.DockDir.X)) < 0 ? "on the left" : "on the right")} side of the dock. Go up to it and press E."); else Hud.Say((Lake.High ? "The packer's tent stands behind the granite. Go to it to " : "The hut stands behind the dock. Go to its door to ") + (Prices.On ? "sell, buy, mend and rest." : "hand in fish, take tackle, mend and rest.")); } else if (k.Help) Helps.Keys.On = !Helps.Keys.On;
         }
 
         // ---- the boat ----
@@ -155,7 +158,7 @@ namespace Fishing.View
 
         void StepIn()
         {
-            if (!Save.MayRow(World.Hours)) { int rank = Standing.Of(Save); Hud.Say(rank >= Standing.ForBoat ? $"The boat can be hired for the day at the hut, for {Units.Money(Save.Hire)}." : $"The lodge lends its boats to {Standing.All[Standing.ForBoat].Called}. See Standing in the journal (J).", null, 5); return; }
+            if (!Save.MayRow(World.Hours)) { Hud.Say(Save.Open(Standing.ForBoat) ? Prices.On ? $"The boat can be hired for the day at the hut, for {Units.Money(Save.Hire)}." : "Ask for the boat at the hut. You can have it for the day." : $"The lodge lends its boats to {Standing.All[Standing.ForBoat].Called}. See Standing in the journal (J).", null, 5); return; }
             if (Rod.Rested) Rod.Take(); if (Trip.Doing != Doing.Ready) Trip.BackIn(); casting = 0; rowsOn = Core.Sky.Day(World.Hours); Boat.Board(); Walker.Sit(Boat); Walker.Oars = 0; rests = 0; Sound.Knock(Walker.Feet, 0.5f); Hud.Say(HowToRow, null, 7);
         }
 
@@ -199,13 +202,13 @@ namespace Fishing.View
             if (Save.Rods[Save.Rod].Broken || Save.Reels[Save.Reel].Broken) { Nag("The rod or reel is broken. Change it (T), or have it mended at the hut (E)."); return; }
             if (Trip.Way == Way.Spin)
             {
-                if (!Trip.LostHook) return; if (Save.Has(rig.LureId) < 1 || Save.Has(rig.LeaderId) < 1) { Nag("No more lures or leaders of this kind. Choose others (T), or buy some at the hut."); return; }
+                if (!Trip.LostHook) return; if (Save.Has(rig.LureId) < 1 || Save.Has(rig.LeaderId) < 1) { Nag("No more lures or leaders of this kind. Choose others (T), or fetch some at the hut."); return; }
                 Do("Tying on a new leader and lure", 3, () => { if (Save.Has(rig.LureId) > 0 && Save.Use(rig.LeaderId)) { Save.Use(rig.LureId); Trip.LostHook = false; } }); return;
             }
-            bool low = Trip.Way == Way.Bottom; if (Trip.LostFloat && low) { if (Save.Has(rig.SinkerId) < 1) { Nag("No more weights of this kind. Choose another (T), or buy some at the hut."); return; } Do("Tying on a new weight", 2.2f, () => { if (Save.Use(rig.SinkerId)) Trip.LostFloat = false; }); return; }
-            if (Trip.LostFloat) { if (Save.Has(rig.FloatId) < 1) { Nag("No more floats of this kind. Choose another (T), or buy some at the hut."); return; } Do("Fitting a new float", 2.2f, () => { if (Save.Use(rig.FloatId)) Trip.LostFloat = false; }); return; }
-            if (Trip.LostHook) { if (Save.Has(rig.HookId) < 1 || Save.Has(rig.LeaderId) < 1) { Nag("No more hooks or leaders of this kind. Choose others (T), or buy some at the hut."); return; } Do("Tying on a new leader and hook", 3, () => { if (Save.Has(rig.HookId) > 0 && Save.Use(rig.LeaderId)) { Save.Use(rig.HookId); Trip.LostHook = false; } }); return; }
-            if (!Trip.Baited) { if (Save.Has(bait) < 1) { Nag("The bait tin is empty. Choose another bait (T), or buy some at the hut."); return; } if (casting <= 0) Do("Baiting the hook", 1.3f, () => { if (Save.Use(bait)) Trip.Baited = true; }); return; }
+            bool low = Trip.Way == Way.Bottom; if (Trip.LostFloat && low) { if (Save.Has(rig.SinkerId) < 1) { Nag("No more weights of this kind. Choose another (T), or fetch some at the hut."); return; } Do("Tying on a new weight", 2.2f, () => { if (Save.Use(rig.SinkerId)) Trip.LostFloat = false; }); return; }
+            if (Trip.LostFloat) { if (Save.Has(rig.FloatId) < 1) { Nag("No more floats of this kind. Choose another (T), or fetch some at the hut."); return; } Do("Fitting a new float", 2.2f, () => { if (Save.Use(rig.FloatId)) Trip.LostFloat = false; }); return; }
+            if (Trip.LostHook) { if (Save.Has(rig.HookId) < 1 || Save.Has(rig.LeaderId) < 1) { Nag("No more hooks or leaders of this kind. Choose others (T), or fetch some at the hut."); return; } Do("Tying on a new leader and hook", 3, () => { if (Save.Has(rig.HookId) > 0 && Save.Use(rig.LeaderId)) { Save.Use(rig.HookId); Trip.LostHook = false; } }); return; }
+            if (!Trip.Baited) { if (Save.Has(bait) < 1) { Nag("The bait tin is empty. Choose another bait (T), or fetch some at the hut."); return; } if (casting <= 0) Do("Baiting the hook", 1.3f, () => { if (Save.Use(bait)) Trip.Baited = true; }); return; }
             if (low && rig.Sinker.Feeds && !Trip.Filled && casting <= 0 && (Save.Packed > 0 || Save.Has("feed") > 0)) Do("Filling the feeder", 0.9f, () => Trip.Filled = Save.Pack());
         }
 
@@ -250,7 +253,7 @@ namespace Fishing.View
 
         public void Keep(bool keep)
         {
-            var c = Trip.InHand; if (c == null) return; if (keep) { if (Save.Net.Count >= Save.NetHolds) { Hud.Say("The keepnet is full. Sell at the hut, or release this one.", Ui.Gold); return; } Save.Keep(c, World, Trip.From); Sound.Splash(Walker.Feet + Vector3.up, 0.2f); } else { float pay = Save.Release(c, World, Trip.From); Sound.Splash(Walker.Feet + Walker.Eye.transform.forward, 0.35f); if (pay > 0) { Sound.Coin(); Hud.Say($"Marked and let go. The lodge pays {Units.Money(pay)} for it.", Ui.Good); } }
+            var c = Trip.InHand; if (c == null) return; if (keep) { if (Save.Net.Count >= Save.NetHolds) { Hud.Say(Prices.On ? "The keepnet is full. Sell at the hut, or release this one." : "The keepnet is full. Hand the fish in at the hut, or release this one.", Ui.Gold); return; } Save.Keep(c, World, Trip.From); Sound.Splash(Walker.Feet + Vector3.up, 0.2f); } else { float pay = Save.Release(c, World, Trip.From); Sound.Splash(Walker.Feet + Walker.Eye.transform.forward, 0.35f); if (Save.Marks(c)) { Sound.Coin(); Hud.Say(Prices.On ? $"Marked and let go. The lodge pays {Units.Money(pay)} for it." : "Marked and let go. You may meet it again.", Ui.Good); } }
             Drop(); Turned = Tipped = wantTurned = wantTipped = 0; Trip.BackIn(); Menu.Close(); armed = false; Cursors(); Store();
         }
 
@@ -318,7 +321,7 @@ namespace Fishing.View
         {
             feedIn -= dt; if (k.Feed && feedIn <= 0)
             {
-                if (!Save.Use("feed")) { Hud.Say("No groundbait left. The hut sells it."); return; } var e = Eye.transform; float flat = Mathf.Max(0.12f, -e.forward.y), far = Mathf.Clamp((e.position.y) / flat, 4, 22); var way = Vector3.Scale(e.forward, new Vector3(1, 0, 1)).normalized; if (Trip.Doing == Doing.Waiting) { var f = RodView.U(Trip.Float) - Walker.Feet; f.y = 0; if (Vector3.Angle(f, way) < 12) far = Mathf.Min(24, f.magnitude); }
+                if (!Save.Use("feed")) { Hud.Say("No groundbait left. There is more at the hut."); return; } var e = Eye.transform; float flat = Mathf.Max(0.12f, -e.forward.y), far = Mathf.Clamp((e.position.y) / flat, 4, 22); var way = Vector3.Scale(e.forward, new Vector3(1, 0, 1)).normalized; if (Trip.Doing == Doing.Waiting) { var f = RodView.U(Trip.Float) - Walker.Feet; f.y = 0; if (Vector3.Angle(f, way) < 12) far = Mathf.Min(24, f.magnitude); }
                 ballFrom = e.position + e.right * 0.25f; ballTo = Walker.Feet + way * far; ballTo.y = 0; ballAt = 0; ball.SetActive(true); feedIn = 2; Sound.Whip();
             }
             if (ballAt < 0) return; ballAt += dt / 0.9f; ball.transform.position = Vector3.Lerp(ballFrom, ballTo, ballAt) + Vector3.up * (4 * ballAt * (1 - ballAt) * 2.2f); if (ballAt < 1) return; ballAt = -1; ball.SetActive(false);

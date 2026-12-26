@@ -78,10 +78,10 @@ namespace Fishing.View
 
         void Friends()
         {
-            var c = g.Company; Sheet(1000, 640, "Fish with friends", "Up to four anglers on one lake. Everybody keeps their own tackle, money and fish."); Shut();
+            var c = g.Company; Sheet(1000, 640, "Fish with friends", "Up to four anglers on one lake. Everybody keeps their own tackle" + (Prices.On ? ", money and fish." : " and fish.")); Shut();
             if (c.On && !c.Joining)
             {
-                Ui.Label(box, tl, 46, -140, 900, 34, c.Hosting ? "Your lake is open" : "You are at a friend's lake", 26, Ui.Good, TextAnchor.UpperLeft, Ui.Bold); var names = c.Names.ToList(); Ui.Label(box, tl, 46, -180, 900, 30, names.Count == 0 ? "Nobody else is here yet." : "With you: " + string.Join(", ", names), 22, Ui.Paper); Ui.Label(box, tl, 46, c.Hosting ? -470 : -240, 900, 80, "At the hut, under Sell fish, the kitchen has a large order that you fill together, and a prize for the heaviest fish of the day. A friend who stands beside your tired fish can net it for you (Space).", 20, Ui.Quiet);
+                Ui.Label(box, tl, 46, -140, 900, 34, c.Hosting ? "Your lake is open" : "You are at a friend's lake", 26, Ui.Good, TextAnchor.UpperLeft, Ui.Bold); var names = c.Names.ToList(); Ui.Label(box, tl, 46, -180, 900, 30, names.Count == 0 ? "Nobody else is here yet." : "With you: " + string.Join(", ", names), 22, Ui.Paper); Ui.Label(box, tl, 46, c.Hosting ? -470 : -240, 900, 80, $"At the hut, under {Handing}, the kitchen has a large order that you fill together, and {(Prices.On ? "a prize for the heaviest fish of the day" : "the heaviest fish of the day is named at midnight")}. A friend who stands beside your tired fish can net it for you (Space).", 20, Ui.Quiet);
                 if (c.Hosting)
                 {
                     void Code(float y, string title, string code) { Ui.Label(box, tl, 46, y, 480, 30, title, 21, Ui.Quiet); Ui.Label(box, tl, 46, y - 28, 480, 44, code, 34, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Press(box, tl, 480, y - 26, 130, 42, "Copy", () => { GUIUtility.systemCopyBuffer = code; g.Sound.Click(); }); }
@@ -143,16 +143,20 @@ namespace Fishing.View
 
         // ---- the hut ----
 
+        /// <summary>What the first page of the hut is called, also where others speak of it.</summary>
+        static string Handing => Prices.On ? "Sell fish" : "Hand in fish";
+
         void Hut()
         {
-            Sheet(1360, 860, Lake.High ? "The packer's tent" : "The hut", $"{Units.Money(S.Money)} in the tin.  At the lodge you are {Standing.All[Standing.Of(S)].Called}"); Shut(); int rank = Standing.Of(S); string[] tabs = { "Sell fish", "Bait and hooks", "Lines and floats", "Lures and weights", "Rods and reels", "Repairs", "Rest and travel", "The boat" }; int many = Lake.High ? 7 : 8; if (tab >= many) tab = 0; float broad = 1288f / many;
+            Sheet(1360, 860, Lake.High ? "The packer's tent" : "The hut", (Prices.On ? $"{Units.Money(S.Money)} in the tin.  " : "") + $"At the lodge you are {Standing.All[Standing.Of(S)].Called}"); Shut(); int rank = Standing.Of(S); string[] tabs = { Handing, "Bait and hooks", "Lines and floats", "Lures and weights", "Rods and reels", "Repairs", "Rest and travel", "The boat" }; int many = Lake.High ? 7 : 8; if (tab >= many) tab = 0; float broad = 1288f / many;
             for (int i = 0; i < many; i++) { int k = i; Ui.Press(box, tl, 40 + i * broad, -122, broad - 7, 44, tabs[i], () => { tab = k; note = ""; Draw(); g.Sound.Click(); }, tab == i, true, many == 8 ? 18 : 19); }
             float x = 40, y = -190; if (note != "") Ui.Label(box, bl, 44, 26, 1200, 30, note, 21, Ui.Gold);
             void Next(float h) { y -= h; if (y < -760) { y = -190; x += 648; } }
+            // A rod or reel to mend. Without prices there is something to press only where something is worn.
             void Good(string id, string title, string about, float price, Action buy, string word)
             {
                 var p = Ui.Panel(box, tl, x, y, 632, 70, Ui.Row); Goods.Show(p.transform, tl, 4, -4, 93, 62, id); Ui.Label(p.transform, tl, 108, -5, 364, 28, title, 20, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(p.transform, tl, 108, -29, 364, 40, about, 16, Ui.Quiet).lineSpacing = 0.95f;
-                Ui.Press(p.transform, rm, -10, 0, 142, 42, $"{word} {Units.Money(price)}", () => { if (!S.Pay(price)) return; buy(); g.Store(); Draw(); g.Sound.Coin(); }, false, S.Money + 0.001f >= price, 18); Next(76);
+                Ui.Press(p.transform, rm, -10, 0, 142, 42, Prices.On ? $"{word} {Units.Money(price)}" : price > 0.05f ? "Repair" : "As new", () => { if (!S.Pay(price, "repair")) return; buy(); g.Store(); Draw(); g.Sound.Coin(); }, false, Prices.On ? S.Affords(price) : price > 0.05f, 18); Next(76);
             }
             switch (tab)
             {
@@ -179,44 +183,44 @@ namespace Fishing.View
                 var p = Ui.Panel(box, tl, 40, y, 1280, 196, Ui.Row); Goods.Show(p.transform, tl, 14, -14, 252, 168, picture); Ui.Label(p.transform, tl, 290, -16, 640, 36, title, 26, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(p.transform, tl, 290, -54, 630, 100, about, 19, Ui.Paper).lineSpacing = 1.1f; Ui.Label(p.transform, bl, 290, 12, 630, 30, state, 18, colour, TextAnchor.LowerLeft);
                 Ui.Press(p.transform, rm, -24, 0, 300, 58, press, () => { if (!buy()) return; g.Store(); Draw(); g.Sound.Coin(); }, can, can, 21); y -= 206;
             }
-            bool far = rank < Standing.ForBoat, today = S.BoatDay == Sky.Day(g.World.Hours) && !S.OwnBoat;
-            One("boat", "A rowing boat for today", "Twelve feet of cedar, two oars and an anchor on ten metres of rope. It takes you to deep water that no cast from the bank reaches, and to the old fish that live there. It must be back by midnight.", S.OwnBoat ? "You have a boat of your own." : today ? hired : far ? locked : "Paid by the day.", far && !S.OwnBoat ? Ui.Gold : today ? Ui.Good : Ui.Quiet, S.OwnBoat ? "Not needed" : today ? "Hired until midnight" : $"Hire it, {Units.Money(Save.Hire)}", !far && !today && !S.OwnBoat && S.Money + 0.001f >= Save.Hire, () => S.HireBoat(g.World.Hours));
-            One("boat_own", "A boat of your own", "The same boat, and it is yours on every day of the summer. It has its place at the dock, and no rent is ever due again.", S.OwnBoat ? hired : far ? locked : $"It has paid for itself after {Mathf.CeilToInt(Save.BoatCosts / Save.Hire)} days on the water.", S.OwnBoat ? Ui.Good : far ? Ui.Gold : Ui.Quiet, S.OwnBoat ? "Yours" : $"Buy it, {Units.Money(Save.BoatCosts)}", !far && !S.OwnBoat && S.Money + 0.001f >= Save.BoatCosts, () => S.BuyBoat());
-            One("sounder", "Echo sounder", "A small screen at the bow of the boat, hired or your own. It shows how deep the water under you is, how hard the bed, and the arches of what swims there. It never says which fish they are.", S.Sounder ? "It is fitted whenever you go out." : far ? locked : "", S.Sounder ? Ui.Good : Ui.Gold, S.Sounder ? "Yours" : $"Buy it, {Units.Money(Save.SounderCosts)}", !far && !S.Sounder && S.Money + 0.001f >= Save.SounderCosts, () => S.BuySounder());
+            bool far = !S.Open(Standing.ForBoat), today = S.BoatDay == Sky.Day(g.World.Hours) && !S.OwnBoat;
+            One("boat", "A rowing boat for today", "Twelve feet of cedar, two oars and an anchor on ten metres of rope. It takes you to deep water that no cast from the bank reaches, and to the old fish that live there. It must be back by midnight.", S.OwnBoat ? "You have a boat of your own." : today ? hired : far ? locked : Prices.On ? "Paid by the day." : "Ask for it anew each day.", far && !S.OwnBoat ? Ui.Gold : today ? Ui.Good : Ui.Quiet, S.OwnBoat ? "Not needed" : today ? (Prices.On ? "Hired until midnight" : "Yours until midnight") : Prices.On ? $"Hire it, {Units.Money(Save.Hire)}" : "Take it", !far && !today && !S.OwnBoat && S.Affords(Save.Hire), () => S.HireBoat(g.World.Hours));
+            One("boat_own", "A boat of your own", "The same boat, and it is yours on every day of the summer. It has its place at the dock, and " + (Prices.On ? "no rent is ever due again." : "nobody has to be asked for it."), S.OwnBoat ? hired : far ? locked : Prices.On ? $"It has paid for itself after {Mathf.CeilToInt(Save.BoatCosts / Save.Hire)} days on the water." : "", S.OwnBoat ? Ui.Good : far ? Ui.Gold : Ui.Quiet, S.OwnBoat ? "Yours" : Prices.On ? $"Buy it, {Units.Money(Save.BoatCosts)}" : "Take it", !far && !S.OwnBoat && S.Affords(Save.BoatCosts), () => S.BuyBoat());
+            One("sounder", "Echo sounder", $"A small screen at the bow of the boat, {(Prices.On ? "hired" : "lent")} or your own. It shows how deep the water under you is, how hard the bed, and the arches of what swims there. It never says which fish they are.", S.Sounder ? "It is fitted whenever you go out." : far ? locked : "", S.Sounder ? Ui.Good : Ui.Gold, S.Sounder ? "Yours" : Prices.On ? $"Buy it, {Units.Money(Save.SounderCosts)}" : "Take it", !far && !S.Sounder && S.Affords(Save.SounderCosts), () => S.BuySounder());
         }
 
-        /// <summary>The way to the other water. The pass is paid once.</summary>
+        /// <summary>The way to the other water. The pass is needed once.</summary>
         void Trail()
         {
-            int to = Lake.High ? 0 : 1; bool pays = to == 1 && !S.Pass, friends = g.Company.On, known = Standing.Of(S) >= Standing.ForTrail; var p = Ui.Panel(box, tl, 40, -470, 1280, 236, Ui.Row); if (to == 1) Goods.Show(p.transform, tl, 20, -20, 294, 196, "pass"); float left = to == 1 ? 336 : 24; Ui.Label(p.transform, tl, left, -18, 620, 36, to == 1 ? $"The trail to {Lake.Names[1]}" : $"The trail down to {Lake.Names[0]}", 27, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold);
+            int to = Lake.High ? 0 : 1; bool pays = to == 1 && !S.Pass, friends = g.Company.On, known = S.Open(Standing.ForTrail); var p = Ui.Panel(box, tl, 40, -470, 1280, 236, Ui.Row); if (to == 1) Goods.Show(p.transform, tl, 20, -20, 294, 196, "pass"); float left = to == 1 ? 336 : 24; Ui.Label(p.transform, tl, left, -18, 620, 36, to == 1 ? $"The trail to {Lake.Names[1]}" : $"The trail down to {Lake.Names[0]}", 27, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold);
             var there = Species.All.Where(k => k.Water == to).ToList(); int met = there.Count(k => S.Journal.Exists(j => j.Kind == k.Id && j.Caught > 0));
-            Ui.Label(p.transform, tl, left, -60, 610, 120, to == 1 ? $"A small, clear water high under a mountain wall, two hours on foot. {string.Join(", ", there.Take(there.Count - 1).Select(k => k.Name))} and {there.Last().Name.ToLowerInvariant()} live there, and nowhere else. A packer buys fish and sells tackle, as at the hut." : "Two hours on foot, back to the dock and the hut. What is in your keepnet comes along.", 19, Ui.Paper).lineSpacing = 1.12f;
+            Ui.Label(p.transform, tl, left, -60, 610, 120, to == 1 ? $"A small, clear water high under a mountain wall, two hours on foot. {string.Join(", ", there.Take(there.Count - 1).Select(k => k.Name))} and {there.Last().Name.ToLowerInvariant()} live there, and nowhere else. A packer {(Prices.On ? "buys fish and sells tackle" : "takes your fish and has tackle for you")}, as at the hut." : "Two hours on foot, back to the dock and the hut. What is in your keepnet comes along.", 19, Ui.Paper).lineSpacing = 1.12f;
             Ui.Label(p.transform, bl, left, 14, 620, 46, friends ? "Not while you fish with friends. Leave them or close the lake first." : pays && !known ? $"The lodge gives the pass to {Standing.All[Standing.ForTrail].Called}. See Standing in the journal (J)." : $"{met} of the {there.Count} kinds there are in your journal.", 18, friends || pays && !known ? Ui.Gold : Ui.Quiet, TextAnchor.LowerLeft);
-            Ui.Press(p.transform, rm, -24, 0, 300, 60, pays ? $"Buy the trail pass, {Units.Money(Save.PassCosts)}" : to == 1 ? "Walk up" : "Walk down", () => { if (!pays) { g.Hike(to); return; } if (!S.Pay(Save.PassCosts)) return; S.Pass = true; note = "The pass is good for the whole summer."; g.Store(); Draw(); g.Sound.Coin(); }, true, pays ? known && S.Money + 0.001f >= Save.PassCosts : !friends, 21);
+            Ui.Press(p.transform, rm, -24, 0, 300, 60, pays ? (Prices.On ? $"Buy the trail pass, {Units.Money(Save.PassCosts)}" : "Take the trail pass") : to == 1 ? "Walk up" : "Walk down", () => { if (!pays) { g.Hike(to); return; } if (!S.Pay(Save.PassCosts, "pass")) return; S.Pass = true; note = "The pass is good for the whole summer."; g.Store(); Draw(); g.Sound.Coin(); }, true, pays ? known && S.Affords(Save.PassCosts) : !friends, 21);
         }
 
         void Sell()
         {
             float y = -190; var groups = S.Net.GroupBy(c => c.Kind).OrderByDescending(q => q.Sum(c => c.Price)).ToList(); Ui.Label(box, tl, 44, y, 500, 30, S.Net.Count == 0 ? "The keepnet is empty." : $"In the keepnet: {S.Net.Count} of {Save.NetHolds}", 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); y -= 40;
-            void Give(IEnumerable<Catch> which) { float sum = 0; int n = 0; foreach (var c in which.OrderBy(c => c.Weight).ToList()) { sum += S.Sell(c); n++; } note = $"{n} fish brought {Units.Money(sum)}."; g.Store(); Draw(); g.Sound.Coin(); }
+            void Give(IEnumerable<Catch> which) { float sum = 0; int n = 0, before = S.Delivered; foreach (var c in which.OrderBy(c => c.Weight).ToList()) { sum += S.Sell(c); n++; } int asked = S.Delivered - before; note = Prices.On ? $"{n} fish brought {Units.Money(sum)}." : $"The kitchen has {n} fish from you{(asked > 0 ? $", {asked} of them as it had asked" : "")}."; g.Store(); Draw(); g.Sound.Coin(); }
             var board = g.Company.Board; foreach (var q in groups.Take(board != null ? 5 : 9))
             {
-                var p = Ui.Panel(box, tl, 40, y, 760, 54, Ui.Row); var all = q.ToList(); { var swim = new GameObject("fish"); Ui.Place(swim, p.transform, tl, 8, -6, 122, 42); var i = swim.AddComponent<RawImage>(); i.texture = g.Portrait(q.Key, true); i.raycastTarget = false; } Ui.Label(p.transform, tl, 142, 0, 220, 54, $"{Species.Find(q.Key).Name}", 21, Ui.Paper, TextAnchor.MiddleLeft, Ui.Bold); Ui.Label(p.transform, tl, 366, 0, 200, 54, $"{all.Count},  {Units.Weight(all.Sum(c => c.Weight))}", 19, Ui.Quiet, TextAnchor.MiddleLeft); Ui.Press(p.transform, rm, -8, 0, 170, 40, $"Sell {Units.Money(all.Sum(c => c.Price))}", () => Give(all), false, true, 18); y -= 60;
+                var p = Ui.Panel(box, tl, 40, y, 760, 54, Ui.Row); var all = q.ToList(); { var swim = new GameObject("fish"); Ui.Place(swim, p.transform, tl, 8, -6, 122, 42); var i = swim.AddComponent<RawImage>(); i.texture = g.Portrait(q.Key, true); i.raycastTarget = false; } Ui.Label(p.transform, tl, 142, 0, 220, 54, $"{Species.Find(q.Key).Name}", 21, Ui.Paper, TextAnchor.MiddleLeft, Ui.Bold); Ui.Label(p.transform, tl, 366, 0, 200, 54, $"{all.Count},  {Units.Weight(all.Sum(c => c.Weight))}", 19, Ui.Quiet, TextAnchor.MiddleLeft); Ui.Press(p.transform, rm, -8, 0, 170, 40, Prices.On ? $"Sell {Units.Money(all.Sum(c => c.Price))}" : "Hand in", () => Give(all), false, true, 18); y -= 60;
             }
-            if (S.Net.Count > 0) Ui.Press(box, tl, 40, y - 8, 760, 50, $"Sell everything, {Units.Money(S.Net.Sum(c => c.Price))} or more", () => Give(S.Net.ToList()), true);
+            if (S.Net.Count > 0) Ui.Press(box, tl, 40, y - 8, 760, 50, Prices.On ? $"Sell everything, {Units.Money(S.Net.Sum(c => c.Price))} or more" : "Hand in everything", () => Give(S.Net.ToList()), true);
             if (board != null)
             {
                 var p = Ui.Panel(box, tl, 40, -606, 760, 196, Ui.Row); string by = string.Join(", ", board.Shares.Where(q => q.Kilos > 0).OrderByDescending(q => q.Kilos).Select(q => $"{(q.Id == g.Company.Me ? "you" : q.Name)} {Units.Weight(q.Kilos)}")); float mine = S.Net.Where(c => board.Takes(c.Kind)).Sum(c => c.Weight); var best = board.Best;
-                Ui.Label(p.transform, tl, 16, -12, 728, 30, $"For everybody: {Units.Weight(board.Wanted)} of {board.Word}, {Units.Money(board.Pays)}", 22, board.Full ? Ui.Good : Ui.Paper, TextAnchor.UpperLeft, Ui.Bold);
-                Ui.Label(p.transform, tl, 16, -44, 728, 50, (board.Full ? "Delivered. " : $"{Units.Weight(board.Given)} are there. ") + (by == "" ? "" : $"Brought by {by}. ") + (board.Full ? "" : "Once it is full, each is paid by weight."), 18, Ui.Quiet);
+                Ui.Label(p.transform, tl, 16, -12, 728, 30, $"For everybody: {Units.Weight(board.Wanted)} of {board.Word}" + (Prices.On ? $", {Units.Money(board.Pays)}" : ""), 22, board.Full ? Ui.Good : Ui.Paper, TextAnchor.UpperLeft, Ui.Bold);
+                Ui.Label(p.transform, tl, 16, -44, 728, 50, (board.Full ? "Delivered. " : $"{Units.Weight(board.Given)} are there. ") + (by == "" ? "" : $"Brought by {by}. ") + (board.Full || !Prices.On ? "" : "Once it is full, each is paid by weight."), 18, Ui.Quiet);
                 Ui.Press(p.transform, tl, 16, -98, 340, 40, board.Full ? "No more needed today" : mine > 0 ? $"Give yours, {Units.Weight(mine)}" : "None in your keepnet", () => { int n = g.Company.Give(S); note = $"{n} fish went to the common order."; g.Store(); Draw(); g.Sound.Click(); }, true, !board.Full && mine > 0, 19);
-                Ui.Label(p.transform, tl, 16, -154, 728, 30, best == null ? $"The heaviest fish of the day wins {Units.Money(board.Prize)} at midnight." : $"Heaviest today: {(best.Id == g.Company.Me ? "you" : best.Name)}, {Species.All[best.Kind].Name.ToLowerInvariant()}, {Units.Weight(best.Heaviest)}. It wins {Units.Money(board.Prize)} at midnight.", 18, Ui.Gold);
+                Ui.Label(p.transform, tl, 16, -154, 728, 30, best == null ? (Prices.On ? $"The heaviest fish of the day wins {Units.Money(board.Prize)} at midnight." : "The heaviest fish of the day is named at midnight.") : $"Heaviest today: {(best.Id == g.Company.Me ? "you" : best.Name)}, {Species.All[best.Kind].Name.ToLowerInvariant()}, {Units.Weight(best.Heaviest)}." + (Prices.On ? $" It wins {Units.Money(board.Prize)} at midnight." : ""), 18, Ui.Gold);
             }
             Ui.Label(box, tl, 850, -190, 470, 30, "The lodge kitchen wants today", 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); y = -232;
-            foreach (var o in S.Orders) { var p = Ui.Panel(box, tl, 846, y, 474, 64, Ui.Row); Ui.Label(p.transform, tl, 16, -7, 440, 28, o.Large ? $"One large {Species.Find(o.Kind).Name.ToLowerInvariant()}" : $"{o.Count} {Species.Find(o.Kind).Name.ToLowerInvariant()}", 21, o.Done >= o.Count ? Ui.Good : Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(p.transform, tl, 16, -35, 450, 26, $"{Units.Weight(o.AtLeast)} or more, {Units.Money(o.Pays)}{(o.Count > 1 ? " each" : "")}, {(o.Done >= o.Count ? "delivered" : $"{o.Done} of {o.Count} brought")}", 18, Ui.Quiet); y -= 70; }
-            Ui.Label(box, tl, 850, y - 4, 474, 26, "Fish that fit go to the kitchen when you sell them.", 18, Ui.Quiet);
+            foreach (var o in S.Orders) { var p = Ui.Panel(box, tl, 846, y, 474, 64, Ui.Row); Ui.Label(p.transform, tl, 16, -7, 440, 28, o.Large ? $"One large {Species.Find(o.Kind).Name.ToLowerInvariant()}" : $"{o.Count} {Species.Find(o.Kind).Name.ToLowerInvariant()}", 21, o.Done >= o.Count ? Ui.Good : Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(p.transform, tl, 16, -35, 450, 26, $"{Units.Weight(o.AtLeast)} or more, {(Prices.On ? $"{Units.Money(o.Pays)}{(o.Count > 1 ? " each" : "")}, " : "")}{(o.Done >= o.Count ? "delivered" : $"{o.Done} of {o.Count} brought")}", 18, Ui.Quiet); y -= 70; }
+            Ui.Label(box, tl, 850, y - 4, 474, 26, Prices.On ? "Fish that fit go to the kitchen when you sell them." : "Fish that fit count as soon as you hand them in.", 18, Ui.Quiet);
             y -= 46; Ui.Label(box, tl, 850, y, 470, 30, "Talk at the lodge", 22, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); y -= 34; var today = g.World.Shoals.Today(g.World.Hours); if (today != null && Sky.HourOfDay(g.World.Hours) < today.To) { var told = Ui.Label(box, tl, 850, y, 474, 50, today.Told, 18, Ui.Gold); y -= Mathf.Max(26, told.preferredHeight) + 9; }
-            foreach (var h in g.World.Shoals.Talk(g.World.Hours, g.World.Follows, Standing.Of(S) >= Standing.Known ? 4 : 3)) { S.Learn(g.World, h.Fish, h.Clue); var said = Ui.Label(box, tl, 850, y, 474, 50, h.Text, 18, Ui.Paper); y -= Mathf.Max(26, said.preferredHeight) + 9; }
+            foreach (var h in g.World.Shoals.Talk(g.World.Hours, g.World.Follows, S.Open(Standing.Known) ? 4 : 3)) { S.Learn(g.World, h.Fish, h.Clue); var said = Ui.Label(box, tl, 850, y, 474, 50, h.Text, 18, Ui.Paper); y -= Mathf.Max(26, said.preferredHeight) + 9; }
             Ui.Label(box, tl, 850, y, 474, 26, "Noted in the journal (J), under Old fish.", 17, Ui.Quiet); if (!S.Pass && !Lake.High) Ui.Label(box, tl, 850, y - 34, 474, 50, $"A packer tells of {Lake.Names[1]}, a cold water up in the mountains. See Rest and travel.", 18, Ui.Gold);
         }
 
@@ -227,14 +231,14 @@ namespace Fishing.View
         void Journal()
         {
             int seen = S.Journal.Count(j => j.Caught > 0); int lake = g.World.Seed; var tales = S.Tales.Where(t => t.Lake == lake).OrderBy(t => t.Kept).ThenByDescending(t => t.Moon == Shoals.MoonOf(g.World.Hours)).ThenByDescending(t => Species.Find(t.Kind).Trophy).ToList(); var tags = S.Tags.Where(t => t.Lake == lake).OrderByDescending(t => t.Free).ToList();
-            Sheet(1400, 880, "Journal", book == 0 ? $"{seen} of {Species.All.Length} kinds caught" : book == 3 ? "Two of the three are enough for each step" : book == 1 ? $"{tales.Count(t => !t.Kept)} of the {g.World.Shoals.All.Count(s => s.Old)} old fish of {Lake.Name} heard of" : $"{tags.Count} of at most {Save.MostTags} marked fish"); Shut();
+            Sheet(1400, 880, "Journal", book == 0 ? $"{seen} of {Species.All.Length} kinds caught" : book == 3 ? "Two of the three are enough for each step" + (Locks.On ? "" : ". For now everything is open to everybody.") : book == 1 ? $"{tales.Count(t => !t.Kept)} of the {g.World.Shoals.All.Count(s => s.Old)} old fish of {Lake.Name} heard of" : $"{tags.Count} of at most {Save.MostTags} marked fish"); Shut();
             string[] books = { "Kinds", "Old fish", "Marked fish", "Standing" }; for (int i = 0; i < 4; i++) { int k = i; Ui.Press(box, tr, -176 - (3 - i) * 148, -32, 140, 42, books[i], () => { book = k; page = 0; Draw(); g.Sound.Click(); }, book == i); }
             if (book == 1) { Olds(tales); return; } if (book == 2) { Marked(tags); return; } if (book == 3) { Steps(); return; }
             for (int i = 0; i < Species.All.Length; i++) { int k = i; var s = Species.All[i]; var j = S.Journal.Find(q => q.Kind == s.Id); bool known = j != null && j.Caught > 0; Ui.Press(box, tl, 40, -130 - i * 49, 380, 43, known ? s.Name + new[] { "", "", ",  fine", ",  trophy" }[Standing.Mark(j)] : "Not caught yet", () => { tab = k; Draw(); g.Sound.Click(); }, tab == i, true, 20); }
             var a = Species.All[tab]; var b = S.Journal.Find(q => q.Kind == a.Id); bool have = b != null && b.Caught > 0;
             Ui.Label(box, tl, 460, -130, 880, 46, have ? a.Name : "An unknown fish", 34, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); if (have) Ui.Label(box, tl, 461, -172, 880, 30, a.Latin + (a.Native ? ",  native to the Pacific Northwest" : ",  brought here from elsewhere"), 21, Ui.Quiet, TextAnchor.UpperLeft, Ui.Slant);
             Picture(a, have);
-            if (have) { Ui.Label(box, tl, 462, -530, 430, 200, $"Caught {b.Caught}\nHeaviest {Units.Weight(b.Heaviest)}\nFine from {Units.Weight((a.Usual + a.Trophy) / 2)}, trophy from {Units.Weight(a.Trophy)}\nMarket {Units.Money(a.Price * (Units.Metric ? 1 : 0.4536f))} a {(Units.Metric ? "kilogram" : "pound")}", 22, Ui.Paper).lineSpacing = 1.25f; Ui.Label(box, tl, 900, -530, 440, 260, a.Fact, 21, Ui.Paper).lineSpacing = 1.15f; }
+            if (have) { Ui.Label(box, tl, 462, -530, 430, 200, $"Caught {b.Caught}\nHeaviest {Units.Weight(b.Heaviest)}\nFine from {Units.Weight((a.Usual + a.Trophy) / 2)}, trophy from {Units.Weight(a.Trophy)}" + (Prices.On ? $"\nMarket {Units.Money(a.Price * (Units.Metric ? 1 : 0.4536f))} a {(Units.Metric ? "kilogram" : "pound")}" : ""), 22, Ui.Paper).lineSpacing = 1.25f; Ui.Label(box, tl, 900, -530, 440, 260, a.Fact, 21, Ui.Paper).lineSpacing = 1.15f; }
             else Ui.Label(box, tl, 462, -530, 860, 120, $"It lives in {Lake.Names[a.Water]}. Other hours, other depths and other baits bring other fish.", 22, Ui.Quiet);
         }
 
@@ -246,7 +250,7 @@ namespace Fishing.View
         /// <summary>What has been found out about the old fish: from the talk at the lodge, from rings on the water, and from the end of the line.</summary>
         void Olds(List<Tale> all)
         {
-            const string how = "Old fish are talked of at the lodge: go to the hut and look at Sell fish, where there is something new each day. They also roll at the surface at their hour, and whoever sees that knows the place. They keep it for four days."; int moon = Shoals.MoonOf(g.World.Hours);
+            string how = $"Old fish are talked of at the lodge: go to the hut and look at {Handing}, where there is something new each day. They also roll at the surface at their hour, and whoever sees that knows the place. They keep it for four days."; int moon = Shoals.MoonOf(g.World.Hours);
             if (all.Count == 0) { Ui.Label(box, tl, 46, -140, 1200, 100, "Nothing yet. " + how, 23, Ui.Paper); return; } page = Mathf.Clamp(page, 0, all.Count - 1); float h = Mathf.Min(54, 700f / all.Count - 6);
             for (int i = 0; i < all.Count; i++) { int k = i; var q = all[i]; Ui.Press(box, tl, 40, -130 - i * (h + 6), 380, h, q.Name + (q.Kept ? ", kept" : ""), () => { page = k; Draw(); g.Sound.Click(); }, page == i, true, h < 44 ? 18 : 20); }
             var t = all[page]; var a = Species.Find(t.Kind); Ui.Label(box, tl, 460, -130, 880, 46, t.Name, 34, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(box, tl, 461, -172, 880, 30, "A very large " + a.Name.ToLowerInvariant(), 21, Ui.Quiet, TextAnchor.UpperLeft, Ui.Slant); Picture(a, true);
@@ -274,13 +278,13 @@ namespace Fishing.View
             int now = Standing.Of(S); for (int i = 1; i < Standing.All.Length; i++)
             {
                 var s = Standing.All[i]; var p = Ui.Panel(box, tl, 40, -126 - (i - 1) * 122, 1320, 114, i == now + 1 ? Ui.Row * 1.35f : Ui.Row); Ui.Label(p.transform, tl, 22, -14, 520, 34, s.Name, 26, i <= now ? Ui.Good : i == now + 1 ? Ui.Gold : Ui.Paper, TextAnchor.UpperLeft, Ui.Bold);
-                Ui.Label(p.transform, tl, 22, -50, 540, 60, (i <= now ? "Reached.  " : "") + s.Gives + ".", 19, Ui.Quiet); Asks(p.transform, s, 600, -13, 696, 20);
+                Ui.Label(p.transform, tl, 22, -50, 540, 60, (i <= now ? "Reached.  " : "") + (Locks.On || i == Standing.All.Length - 1 ? s.Gives + "." : ""), 19, Ui.Quiet); Asks(p.transform, s, 600, -13, 696, 20);
             }
         }
 
         void Marked(List<Tag> all)
         {
-            const string how = "Let a good fish go, and the lodge marks it and pays a part of its price. It grows in the lake, and pays again when you catch it."; Ui.Label(box, tl, 46, -128, 1300, 60, how, 21, all.Count == 0 ? Ui.Paper : Ui.Quiet);
+            string how = Prices.On ? "Let a good fish go, and the lodge marks it and pays a part of its price. It grows in the lake, and pays again when you catch it." : "Let a good fish go, and the lodge marks it. It grows in the lake, and you may meet it again, heavier."; Ui.Label(box, tl, 46, -128, 1300, 60, how, 21, all.Count == 0 ? Ui.Paper : Ui.Quiet);
             for (int i = 0; i < all.Count; i++) { var t = all[i]; var p = Ui.Panel(box, tl, 40 + i / 12 * 664, -190 - i % 12 * 55, 652, 50, Ui.Row); Ui.Label(p.transform, tl, 16, 0, 200, 50, Species.Find(t.Kind).Name, 19, Ui.Paper, TextAnchor.MiddleLeft, Ui.Bold); Ui.Label(p.transform, tl, 208, 0, 438, 50, $"{Units.Weight(t.Weight)}, let go {Ago(g.World.Hours - t.Free)}{(t.Times > 1 ? $", met {t.Times} times since {Units.Weight(t.First)}" : "")}", 17, Ui.Quiet, TextAnchor.MiddleLeft); }
         }
 
@@ -321,15 +325,24 @@ namespace Fishing.View
             else if (g.Trip.Doing == Doing.Waiting) text = Read(new System.Numerics.Vector2(g.Trip.Float.X, g.Trip.Float.Z), "At your float"); if (under.text != text) under.text = text;
         }
 
+        /// <summary>Draws every page with everything on it that can be chosen, one after the other, and gives back all words on them, for <see cref="Tour"/>.</summary>
+        public List<string> Words()
+        {
+            var all = new List<string>(); void Hear() { foreach (var t in root.GetComponentsInChildren<Text>(true)) all.Add(t.text); } void See(Page p, int k = 0) { Open(p, k); Hear(); }
+            See(Page.Title); See(Page.Pause); See(Page.Tackle); See(Page.Friends); See(Page.Settings); if (g.Trip.InHand != null) See(Page.Catch);
+            for (int i = 0; i < (Lake.High ? 7 : 8); i++) { See(Page.Hut, i); if (i > 0 && i < 5) foreach (var one in Shelves().SelectMany(q => q).ToList()) { Eyed = one.Id; Draw(); Hear(); } }
+            for (int i = 0; i < Species.All.Length; i++) { book = 0; See(Page.Journal, i); } for (int i = 1; i < 4; i++) { book = i; See(Page.Journal); } book = 0; Close(); return all;
+        }
+
         void InHand()
         {
-            var c = g.Trip.InHand; var s = c.Species; bool again = c.Was > 0; float down = again ? 66 : 0, pays = Save.MarkPays(c); box = Ui.Panel(root, rm, -90, 0, 520, 690 + down, Ui.Dark).rectTransform; var gold = c.Class == 3 ? Ui.Gold : c.Class == 2 ? Ui.Good : Ui.Quiet;
+            var c = g.Trip.InHand; var s = c.Species; bool again = c.Was > 0; bool marks = Save.Marks(c); float down = (again ? Prices.On ? 66 : 56 : 0) - (Prices.On ? 0 : 34), pays = Save.MarkPays(c); box = Ui.Panel(root, rm, -90, 0, 520, 690 + down, Ui.Dark).rectTransform; var gold = c.Class == 3 ? Ui.Gold : c.Class == 2 ? Ui.Good : Ui.Quiet;
             Ui.Label(box, tl, 40, -34, 440, 50, c.Called ?? s.Name, 38, c.Called != null ? Ui.Gold : Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); Ui.Label(box, tl, 41, -80, 440, 30, c.Called != null ? $"{s.Name},  {s.Latin}" : s.Latin, 21, Ui.Quiet, TextAnchor.UpperLeft, Ui.Slant); Ui.Label(box, tl, 41, -114, 440, 30, Catch.Classes[c.Class] + (g.Record ? ", your heaviest so far" : ""), 22, gold, TextAnchor.UpperLeft, Ui.Bold);
             void Row(int i, string a, string b) { Ui.Label(box, tl, 41, -170 - i * 34, 200, 30, a, 21, Ui.Quiet); Ui.Label(box, tl, 180, -170 - i * 34, 300, 30, b, 21, Ui.Paper, TextAnchor.UpperLeft, Ui.Bold); }
-            Row(0, "Weight", Units.Weight(c.Weight)); Row(1, "Length", Units.Size(c.Length)); Row(2, "Market", Units.Money(c.Price)); Row(3, "Caught at", $"{Sky.Clock(c.Hours)}, {Units.Deep(c.Depth)} deep");
-            if (again) Ui.Label(box, tl, 41, -318, 440, 60, $"You know this fish: you let it go {Ago(c.Hours - c.Since)}, at {Units.Weight(c.Was)}. The lodge paid {Units.Money(g.Read)} for that.", 20, Ui.Gold); Ui.Label(box, tl, 41, -326 - down, 440, 170, s.Fact, 20, Ui.Paper).lineSpacing = 1.12f; bool full = S.Net.Count >= Save.NetHolds;
-            Ui.Label(box, bl, 41, 106, 440, 52, pays > 0 ? $"Marked and let go it brings {Units.Money(pays)} now, and you may meet it again, heavier." : "Too small to be marked or to be worth much. Let it grow.", 19, Ui.Paper); Ui.Label(box, bl, 41, 166, 440, 26, "Drag the fish with the mouse to turn it", 18, Ui.Quiet);
-            Ui.Press(box, bl, 40, 36, 214, 56, full ? "Net is full" : "Keep (K)", () => g.Keep(true), true, !full, 22); Ui.Press(box, br, -40, 36, 214, 56, pays > 0 ? "Mark, let go (R)" : "Let go (R)", () => g.Keep(false), false, true, 22);
+            Row(0, "Weight", Units.Weight(c.Weight)); Row(1, "Length", Units.Size(c.Length)); if (Prices.On) Row(2, "Market", Units.Money(c.Price)); Row(Prices.On ? 3 : 2, "Caught at", $"{Sky.Clock(c.Hours)}, {Units.Deep(c.Depth)} deep");
+            if (again) Ui.Label(box, tl, 41, Prices.On ? -318 : -284, 440, 60, $"You know this fish: you let it go {Ago(c.Hours - c.Since)}, at {Units.Weight(c.Was)}." + (Prices.On ? $" The lodge paid {Units.Money(g.Read)} for that." : ""), 20, Ui.Gold); Ui.Label(box, tl, 41, -326 - down, 440, 170, s.Fact, 20, Ui.Paper).lineSpacing = 1.12f; bool full = S.Net.Count >= Save.NetHolds;
+            Ui.Label(box, bl, 41, 106, 440, 52, !marks ? (Prices.On ? "Too small to be marked or to be worth much. Let it grow." : "Too small to be marked. Let it grow.") : Prices.On ? $"Marked and let go it brings {Units.Money(pays)} now, and you may meet it again, heavier." : "Marked and let go, you may meet it again, heavier.", 19, Ui.Paper); Ui.Label(box, bl, 41, 166, 440, 26, "Drag the fish with the mouse to turn it", 18, Ui.Quiet);
+            Ui.Press(box, bl, 40, 36, 214, 56, full ? "Net is full" : "Keep (K)", () => g.Keep(true), true, !full, 22); Ui.Press(box, br, -40, 36, 214, 56, marks ? "Mark, let go (R)" : "Let go (R)", () => g.Keep(false), false, true, 22);
         }
     }
 }

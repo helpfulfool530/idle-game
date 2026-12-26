@@ -75,7 +75,7 @@ namespace Fishing.View
 
         /// <param name="reach">Up to so many metres away it is as loud as it can be.</param>
         void At(AudioClip c, Vector3 where, float loud, float pitch = 1, float reach = 5) { var s = far[next = (next + 1) % far.Length]; s.minDistance = reach; s.transform.position = where; s.pitch = pitch; s.PlayOneShot(c, loud); }
-        public void Click() => once.PlayOneShot(click, 0.35f); public void Coin() => once.PlayOneShot(coin, 0.3f); public void Whip() => once.PlayOneShot(whoosh, 0.4f); public void Snap() { once.PlayOneShot(snap, 0.8f); once.PlayOneShot(zip, 0.3f); } public void Strike() => once.PlayOneShot(whoosh, 0.25f); public void Thud(Vector3 at) => At(thud, at, 0.6f);
+        public void Click() => once.PlayOneShot(click, 0.35f); public void Coin() { if (Fishing.Core.Prices.On) once.PlayOneShot(coin, 0.3f); else Click(); } public void Whip() => once.PlayOneShot(whoosh, 0.4f); public void Snap() { once.PlayOneShot(snap, 0.8f); once.PlayOneShot(zip, 0.3f); } public void Strike() => once.PlayOneShot(whoosh, 0.25f); public void Thud(Vector3 at) => At(thud, at, 0.6f);
         public void Bell(Vector3 at, float loud) => At(bell, at, loud, r.Range(0.97f, 1.03f));
         public void Splash(Vector3 at, float size) => At(splash, at, Mathf.Clamp(0.12f + size * 0.6f, 0.1f, 1), Mathf.Clamp(1.5f - size * 0.5f, 0.7f, 1.6f)); public void Plop(Vector3 at, float loud) => At(plops[r.Pick(3)], at, loud, r.Range(0.9f, 1.15f));
         public void Whistle(Vector3 at) => At(whistle, at, 0.75f, r.Range(0.96f, 1.04f), 16); public void Flap(Vector3 at, float loud) => At(flap, at, loud, r.Range(0.8f, 1), 8);

@@ -127,7 +127,7 @@ namespace Fishing.Core
 
         public static readonly BaitTin[] Baits =
         {
-            Tin(Bait.RedWorm, "Red worms", 3, 25, "Nearly everything in the lake takes one."), Tin(Bait.Nightcrawler, "Nightcrawlers", 4, 15, "A big mouthful for trout, bass and bullheads."), Tin(Bait.Maggot, "Maggots", 3, 40, "For small hooks and small mouths."), Tin(Bait.Corn, "Sweet corn", 2, 40, "Cheap and bright. Carp know it well."),
+            Tin(Bait.RedWorm, "Red worms", 3, 25, "Nearly everything in the lake takes one."), Tin(Bait.Nightcrawler, "Nightcrawlers", 4, 15, "A big mouthful for trout, bass and bullheads."), Tin(Bait.Maggot, "Maggots", 3, 40, "For small hooks and small mouths."), Tin(Bait.Corn, "Sweet corn", 2, 40, "Sweet and bright. Carp know it well."),
             Tin(Bait.Bread, "Bread", 1.5f, 30, "Soft and white. Carp suck it in, and shiners nibble at it."), Tin(Bait.Cricket, "Crickets", 4, 20, "High in the water, for trout and bluegill."), Tin(Bait.SalmonEgg, "Salmon eggs", 5, 25, "What trout wait for behind every spawning salmon."), Tin(Bait.Boilie, "Boilies", 5, 20, "Hard and round. Small fish cannot take them, and carp can."),
         };
 

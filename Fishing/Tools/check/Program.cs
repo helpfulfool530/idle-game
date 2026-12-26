@@ -184,10 +184,12 @@ static partial class Program
 
     static int Main(string[] a)
     {
+        Prices.On = Locks.On = true;   // What the simulations are about. In the game itself nothing has a price or is locked for now.
         if (a.Length > 0 && a[0] == "hands") return a.Length > 1 && a[1] == "seek" ? Anatomy.Seek() : a.Length > 1 && a[1] == "fish" ? Anatomy.Fishes(a.Length > 2 ? a[2] : null) : a.Length > 1 && a[1] == "oars" ? Anatomy.Oars() : a.Length > 1 && a[1] == "turn" ? Anatomy.Turning() : a.Length > 1 && a[1] == "look" ? Anatomy.Look() : Prove(a.Length > 1);
         string mode = a.Length > 0 ? a[0] : "";
         if (mode == "map") { Map(); return 0; }
         if (mode == "kinds") { Kinds(); return 0; }
+        if (mode == "free") { Free(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "party") { Friends(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "fights") { Table(); return 0; }
         if (mode == "scale") { Hoist(new Rand(9)); Scale(); Olds(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }

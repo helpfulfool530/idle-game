@@ -57,6 +57,10 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
   minutes. When and where they come follows from the lake and the day alone, so friends see the same ones at the same place.
 - **When nothing bites**, the angler notices something after a while, and it is always a true reason.
 - **One day lasts one hour,** unless the settings say otherwise. Weather, wind, pressure and the warmth of the water follow the hour and the day.
+- **For now nothing has a price.** Everything at the hut is free and fish bring no money, until the rewards and the hours they take
+  have been worked out anew. `Prices.On` in `Core/Prices.cs` turns money back on; what this file says about money holds then. The balance
+  of a save stays as it is, and a copy from before is kept beside it (`save.json.before-free`).
+- **For now nothing is locked either:** `Locks.On`, beside it, says whether the steps at the lodge open anything. The standing itself is counted as ever.
 - **Money** comes from fish: the market pays by kind, weight and class, the lodge kitchen asks for three things a day.
   A kilogram of a fine fish brings half as much again, and one of a trophy three times as much. There is no shop for real money, and there will be none.
 - **Three houses make the tackle.** Wrenfield: cork, green lacquer, brass, and names with length and purpose. Mizunara: light and exact, one accent
@@ -104,6 +108,7 @@ Fishing/Tools/local/friends.sh                # two games at once, one the guest
 Fishing/Tools/local/keep.sh                   # copies a good build to ~/Games/CedarHollow and puts it in the desktop's menu
 dotnet run --project Fishing/Tools/check -c Release          # bites, fights and the lake, with simulated anglers
 dotnet run --project Fishing/Tools/check -c Release party    # fishing together, over real connections
+dotnet run --project Fishing/Tools/check -c Release free     # without prices and locks: nothing is refused, nothing is paid (all other checks run with both)
 dotnet run --project Fishing/Tools/check -c Release scale    # only the checks of large fish, tackle and places
 dotnet run --project Fishing/Tools/check -c Release lives    # only the old fish, marks, lost fish and the lesson
 dotnet run --project Fishing/Tools/check -c Release ways     # spinning and bottom fishing: not part of the first line, about a minute

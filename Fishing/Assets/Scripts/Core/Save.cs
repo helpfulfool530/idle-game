@@ -44,11 +44,17 @@ namespace Fishing.Core
         public const float Hire = 16, BoatCosts = 520, SounderCosts = 380;
         public bool MayRow(double hours) => OwnBoat || BoatDay == Sky.Day(hours);
         /// <summary>Hires the boat until midnight. False if there is not enough money.</summary>
-        public bool HireBoat(double hours) { if (MayRow(hours)) return true; if (Standing.Of(this) < Standing.ForBoat || !Pay(Hire)) return false; BoatDay = Sky.Day(hours); return true; }
-        public bool BuyBoat() { if (OwnBoat || Standing.Of(this) < Standing.ForBoat || !Pay(BoatCosts)) return false; return OwnBoat = true; }
-        public bool BuySounder() { if (Sounder || Standing.Of(this) < Standing.ForSounder || !Pay(SounderCosts)) return false; return Sounder = true; }
+        public bool HireBoat(double hours) { if (MayRow(hours)) return true; if (!Open(Standing.ForBoat) || !Pay(Hire, "boat")) return false; BoatDay = Sky.Day(hours); return true; }
+        public bool BuyBoat() { if (OwnBoat || !Open(Standing.ForBoat) || !Pay(BoatCosts, "boat_own")) return false; return OwnBoat = true; }
+        public bool BuySounder() { if (Sounder || !Open(Standing.ForSounder) || !Pay(SounderCosts, "sounder")) return false; return Sounder = true; }
 
         public const int NetHolds = 60;
+
+        /// <summary>Whether something is there that the lodge gives from this standing on. While nothing is locked, everything is.</summary>
+        public bool Open(int rank) => !Locks.On || Standing.Of(this) >= rank;
+
+        /// <summary>What was taken at the hut while nothing had a price or nothing was locked, see <see cref="Prices"/> and <see cref="Locks"/>, and whether this save has been used in that time. How it was before stays in a copy beside it.</summary>
+        public List<Stock> Free = new List<Stock>(); public bool Unpriced;
 
         public static Save New(int seed)
         {
@@ -69,7 +75,14 @@ namespace Fishing.Core
             if ((s.Count += n) <= 0) Box.Remove(s);
         }
         public bool Use(string id) { if (Has(id) < 1) return false; Add(id, -1); return true; }
-        public bool Pay(float price) { if (Money + 0.001f < price) return false; Money -= price; return true; }
+        /// <summary>Whether something can be had. While nothing has a price, everything can.</summary>
+        public bool Affords(float price) => !Prices.On || Money + 0.001f >= price;
+        /// <summary>Pays for something. While nothing has a price or nothing is locked it also writes down what was taken, and how many pieces.</summary>
+        public bool Pay(float price, string what, int pieces = 1)
+        {
+            if (!Affords(price)) return false; if (Prices.On) Money -= price; if (Prices.On && Locks.On) return true;
+            var s = Free.Find(x => x.Id == what); if (s == null) Free.Add(s = new Stock { Id = what }); s.Count += pieces; return true;
+        }
 
         /// <summary>Fills the cage of a feeder. One ball of groundbait is enough for three casts.</summary>
         public bool Pack() { if (Packed <= 0) { if (!Use("feed")) return false; Packed = 3; } Packed--; return true; }
@@ -129,17 +142,18 @@ namespace Fishing.Core
         {
             if (from != null && from.Old) { c.Called = from.Called; var t = About(from, w.Seed); if (t.Met++ == 0) t.First = c.Weight; else c.Was = t.Last; if (c.Was > 0) c.Since = t.When; t.Last = c.Weight; t.When = w.Hours; }
             else if (TagOf(c, w) is Tag g) { c.Was = g.Weight; c.Since = g.Free; }
-            if (c.Was <= 0) return 0; float pay = c.Price * ForReading; Money += pay; return pay;
+            if (c.Was <= 0 || !Prices.On) return 0; float pay = c.Price * ForReading; Money += pay; return pay;
         }
 
-        /// <summary>What the lodge pays for marking this fish and letting it go. Nothing for the very small ones.</summary>
-        public static float MarkPays(Catch c) => c.Class >= 1 && c.Weight >= 0.05f ? c.Price * ForMark : 0;
+        /// <summary>Whether the lodge marks a fish that is let go, and what it pays for that. The very small ones it does not mark.</summary>
+        public static bool Marks(Catch c) => c.Class >= 1 && c.Weight >= 0.05f;
+        public static float MarkPays(Catch c) => Prices.On && Marks(c) ? c.Price * ForMark : 0;
 
         /// <summary>Lets a fish go. Returns what it brought.</summary>
         public float Release(Catch c, World w, Shoal from)
         {
             float pay = MarkPays(c); Money += pay; if (from != null && from.Old) return pay; var t = TagOf(c, w);
-            if (w.Follows || pay <= 0) { if (from != null) w.Do(new Deed { What = Deed.Kind.Freed, Shoal = w.Shoals.All.IndexOf(from), A = c.Weight }); return pay; }
+            if (w.Follows || !Marks(c)) { if (from != null) w.Do(new Deed { What = Deed.Kind.Freed, Shoal = w.Shoals.All.IndexOf(from), A = c.Weight }); return pay; }
             if (t == null) { Tags.Add(t = new Tag { Kind = c.Kind, Lake = w.Seed, First = c.Weight, Begun = w.Hours }); if (Tags.Count > MostTags) { var least = t; foreach (var x in Tags) if (x != t && (least == t || Worth(x) < Worth(least))) least = x; Tags.Remove(least); } }
             t.Weight = c.Weight; t.Now = 0; t.Free = w.Hours; t.X = c.X; t.Z = c.Z; t.Times++; return pay;
         }
@@ -180,18 +194,18 @@ namespace Fishing.Core
                 int from = Pass && Orders.Count == 2 ? 1 : 0; var kinds = Array.FindAll(Species.All, q => q.Water == from); var k = kinds[r.Pick(kinds.Length)];
                 if (k.Id == "shiner" || Orders.Exists(o => o.Kind == k.Id)) continue;
                 // Whom the kitchen knows, it trusts with something large.
-                if (rank >= Standing.Known && Orders.Count == 0) { if (k.Trophy < 0.5f) continue; float big = (float)Math.Round((k.Usual + k.Trophy) / 2 * r.Range(0.95f, 1.35f), 2); Orders.Add(new Order { Kind = k.Id, AtLeast = big, Count = 1, Large = true, Pays = (float)Math.Round((14 + k.Price * big * 3.4f) * (1 + 0.1f * rank)) }); continue; }
+                if (Open(Standing.Known) && Orders.Count == 0) { if (k.Trophy < 0.5f) continue; float big = (float)Math.Round((k.Usual + k.Trophy) / 2 * r.Range(0.95f, 1.35f), 2); Orders.Add(new Order { Kind = k.Id, AtLeast = big, Count = 1, Large = true, Pays = (float)Math.Round((14 + k.Price * big * 3.4f) * (1 + 0.1f * rank)) }); continue; }
                 float at = (float)Math.Round(k.Usual * r.Range(0.6f, 1.5f), 2); int n = k.Usual < 0.25f ? 2 + r.Pick(3) : 1 + r.Pick(2);
                 Orders.Add(new Order { Kind = k.Id, AtLeast = at, Count = n, Pays = (float)Math.Round((4 + k.Price * at * 2.4f) * (1 + 0.12f * rank)) });
             }
         }
 
-        /// <summary>Sells one fish, to an open order if it fits one, else to the market. Returns what it brought.</summary>
+        /// <summary>Sells one fish, to an open order if it fits one, else to the market. Returns what it brought: nothing while nothing has a price.</summary>
         public float Sell(Catch c)
         {
             var o = Orders.Find(x => x.Kind == c.Kind && x.Done < x.Count && c.Weight >= x.AtLeast);
-            float price = c.Price;
-            if (o != null) { o.Done++; Delivered++; price = Math.Max(price, o.Pays); }
+            float price = Prices.On ? c.Price : 0;
+            if (o != null) { o.Done++; Delivered++; if (Prices.On) price = Math.Max(price, o.Pays); }
             Net.Remove(c); Money += price; return price;
         }
     }

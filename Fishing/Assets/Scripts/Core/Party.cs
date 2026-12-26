@@ -197,12 +197,14 @@ namespace Fishing.Core
         void Today()
         {
             int day = Sky.Day(World.Hours); if (Board != null && Board.Day == day) return; var best = Board != null && Mates.Count > 0 ? Board.Best : null;
-            if (best != null) { var old = Board; if (best.Id == 0) Due.Enqueue(old.Prize); Won(best, old.Prize); All(Make(Msg.Prize, w => { w.Write(best.Id); w.Write(best.Name); w.Write(best.Kind); w.Write(best.Heaviest); w.Write(old.Prize); })); }
+            if (best != null) { var old = Board; if (best.Id == 0) Owe(old.Prize); Won(best, old.Prize); All(Make(Msg.Prize, w => { w.Write(best.Id); w.Write(best.Name); w.Write(best.Kind); w.Write(best.Heaviest); w.Write(old.Prize); })); }
             Board = Board.Of(World.Seed, day, Mates.Count + 1); Show();
         }
 
-        void Won(Share s, float prize) { if (s.Kind < Species.All.Length) News.Enqueue($"{(s.Id == Me ? "You have" : s.Name + " has")} the heaviest fish of the day, a {Species.All[s.Kind].Name.ToLowerInvariant()}, and the prize of ${prize:0}"); }
-        void Filled() { float part = Board.PartOf(Me); News.Enqueue("The kitchen's large order is filled" + (part > 0 ? $". Your part is ${part:0}" : "")); if (part > 0) Due.Enqueue(part); }
+        void Won(Share s, float prize) { if (s.Kind < Species.All.Length) News.Enqueue($"{(s.Id == Me ? "You have" : s.Name + " has")} the heaviest fish of the day, a {Species.All[s.Kind].Name.ToLowerInvariant()}" + (Prices.On ? $", and the prize of ${prize:0}" : "")); }
+        /// <summary>Money that is due to this angler. Each game decides for itself whether there is any, whatever the others play.</summary>
+        void Owe(float money) { if (Prices.On) Due.Enqueue(money); }
+        void Filled() { float part = Board.PartOf(Me); News.Enqueue("The kitchen's large order is filled" + (part <= 0 ? "" : Prices.On ? $". Your part is ${part:0}" : ". Some of the fish were yours")); if (part > 0) Owe(part); }
 
         /// <summary>Tells the lake of a fish that this angler has landed.</summary>
         public void Caught(Species kind, float kg) { if (Now != State.Open) return; if (Hosting) TakeCatch(0, Name, kind, kg); else host?.Send(Make(Msg.Caught, w => { w.Write((byte)Array.IndexOf(Species.All, kind)); w.Write(kg); })); }
@@ -286,7 +288,7 @@ namespace Fishing.Core
                 case Msg.Pose: { byte id = r.ReadByte(); var p = Stance.Read(r); var x = Mates.Find(q => q.Id == id); if (x != null) Seen(x, p); break; }
                 case Msg.Lake: TakeLake(r, fresh); fresh = false; break; case Msg.Fish: TakeFish(r); break;
                 case Msg.Board: { bool was = Board != null && Board.Full; int day = Board?.Day ?? -1; Board = Board.Read(r); if (Board.Full && day == Board.Day && !was) Filled(); break; }
-                case Msg.Prize: { var s = new Share { Id = r.ReadByte(), Name = CleanName(r.ReadString()), Kind = r.ReadByte(), Heaviest = Stance.One(r, 60) }; float prize = M.Clamp(Stance.One(r, 200), 0, 200); if (s.Id == Me) Due.Enqueue(prize); Won(s, prize); break; }
+                case Msg.Prize: { var s = new Share { Id = r.ReadByte(), Name = CleanName(r.ReadString()), Kind = r.ReadByte(), Heaviest = Stance.One(r, 60) }; float prize = M.Clamp(Stance.One(r, 200), 0, 200); if (s.Id == Me) Owe(prize); Won(s, prize); break; }
                 case Msg.Net: { r.ReadByte(); Nets.Enqueue(r.ReadByte()); break; }
                  case Msg.Say: News.Enqueue(Clean(r.ReadString(), 160)); break;
             }
