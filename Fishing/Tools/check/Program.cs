@@ -201,7 +201,7 @@ static partial class Program
         if (mode == "fights") { Table(); return 0; }
         if (mode == "scale") { Hoist(new Rand(9)); Scale(); Olds(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "lives") { Olds(); Lives(); Losses(); Taught(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
-        if (mode == "river") { string part = a.Length > 1 ? a[1] : ""; Wide = part == "wide"; Rivers(part); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
+        if (mode == "river") { string part = a.Length > 1 ? a[1] : ""; Wide = Array.IndexOf(a, "wide") > 0; Rivers(part); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "tarn") { Wide = a.Length > 1; Tarn(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "boat") { Afloat(a.Length > 1 ? a[1] : ""); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "animals") { Wild(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }

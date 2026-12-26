@@ -19,10 +19,11 @@ namespace Fishing.Core
             ("trout", new[] { "cutthroat", "rainbow" }, 1.6f), ("perch and bluegill", new[] { "perch", "bluegill" }, 1.5f), ("carp", new[] { "carp" }, 5), ("bass", new[] { "bass" }, 1.8f),
             ("peamouth and pikeminnow", new[] { "peamouth", "pikeminnow" }, 1.6f), ("crappie and perch", new[] { "crappie", "perch" }, 1.5f), ("bullhead", new[] { "bullhead" }, 1.2f),
             ("brook trout", new[] { "brook" }, 1.1f), ("grayling and whitefish", new[] { "grayling", "whitefish" }, 1.3f),
+            ("salmon and steelhead", new[] { "steelhead", "coho", "chinook" }, 5), ("smallmouth bass", new[] { "smallmouth" }, 1.6f), ("trout and whitefish", new[] { "cutthroat", "whitefish" }, 1.6f),
         };
 
-        /// <summary>So many of them, the first ones, are for the lake, and the others for the tarn.</summary>
-        const int AtLake = 7;
+        /// <summary>So many of them, the first ones, are for the lake, the next for the tarn, and the others for the river.</summary>
+        const int AtLake = 7, AtTarn = 2;
 
         public int Day; byte what; public float Wanted, Pays, Prize; public bool Full; public readonly List<Share> Shares = new List<Share>();
         public string Word => wants[what].Word; public float Given { get { float s = 0; foreach (var x in Shares) s += x.Kilos; return s; } }
@@ -34,7 +35,7 @@ namespace Fishing.Core
         /// <summary>The order of a day. It grows with the number of anglers, and pays nearly twice what the market does.</summary>
         public static Board Of(int seed, int day, int anglers)
         {
-            var r = new Rand((ulong)(seed * 613 + day * 31 + 7)); var b = new Board { Day = day, what = (byte)(World.WaterOf(seed) == 1 ? AtLake + r.Pick(wants.Length - AtLake) : r.Pick(AtLake)) }; int n = Math.Max(2, anglers); float price = 0; foreach (string k in wants[b.what].Kinds) price += Species.Find(k).Price / wants[b.what].Kinds.Length;
+            var r = new Rand((ulong)(seed * 613 + day * 31 + 7)); var b = new Board { Day = day, what = (byte)(World.WaterOf(seed) == 2 ? AtLake + AtTarn + r.Pick(wants.Length - AtLake - AtTarn) : World.WaterOf(seed) == 1 ? AtLake + r.Pick(AtTarn) : r.Pick(AtLake)) }; int n = Math.Max(2, anglers); float price = 0; foreach (string k in wants[b.what].Kinds) price += Species.Find(k).Price / wants[b.what].Kinds.Length;
             b.Wanted = (float)Math.Round(wants[b.what].Each * n * r.Range(0.85f, 1.2f), 1); b.Pays = (float)Math.Round(8 * n + b.Wanted * price * 1.8f); b.Prize = 15 + 5 * n; return b;
         }
 

@@ -13,14 +13,17 @@ namespace Fishing.Core
         /// <summary>The line as it lies on the water: from the place where it comes down to the float.</summary>
         public const int Knots = 9; public readonly Vector2[] Bow = new Vector2[Knots];
         /// <summary>Metres a second by which the float, the weight or the bait goes other than the water around it, and how natural that looks to a fish, from 0 to 1.</summary>
-        public float Drag; public float Natural => 0.1f + 0.9f * (float)Math.Exp(-(Drag * Drag) / (0.17f * 0.17f));
+        public float Drag; public float Natural => 0.1f + 0.9f * (float)Math.Exp(-(Drag * Drag) / (0.1f * 0.1f));
         /// <summary>Metres that the line lies beside the straight way to the float: above 0 downstream of it, below 0 upstream.</summary>
-        public float Bowed; /* the weight lies still on the bed */ public bool Holds;
+        public float Bowed; /* 1 where the line goes down the river faster than the float, and -1 where it stays behind */ float trend;
+        /// <summary>Metres of the bow that pull at the float now. One that was laid against the current is loose, and does not pull until it has come round.</summary>
+        public float Tugs => Math.Max(0, Bowed * trend);
+        /* the weight lies still on the bed */ public bool Holds;
         /// <summary>The way in which the current has carried the rig in this moment. What looks at the bait swims along.</summary>
         Vector3 carried; float mended; bool hung;
 
         /// <summary>The line has just come down on the water, straight.</summary>
-        void Lay(in Hands h) { var a = Lands(h); var b = new Vector2(Float.X, Float.Z); for (int i = 0; i < Knots; i++) Bow[i] = Vector2.Lerp(a, b, i / (Knots - 1f)); Drag = 0; Bowed = 0; carried = default; mended = 0; hung = false; Holds = false; }
+        void Lay(in Hands h) { var a = Lands(h); var b = new Vector2(Float.X, Float.Z); for (int i = 0; i < Knots; i++) Bow[i] = Vector2.Lerp(a, b, i / (Knots - 1f)); Drag = 0; Bowed = trend = 0; carried = default; mended = 0; hung = false; Holds = false; }
 
         /// <summary>Where the line comes down from the tip of the rod. The higher and the longer the rod, the more of it stays off the water.</summary>
         Vector2 Lands(in Hands h) { var tip = new Vector2(h.Tip.X, h.Tip.Z); var d = new Vector2(Float.X, Float.Z) - tip; float far = d.Length(); return far < 0.1f ? tip : tip + d / far * Math.Min(0.75f * far, 1.7f * Math.Max(0, h.Tip.Y)); }
@@ -52,7 +55,7 @@ namespace Fishing.Core
         Vector2 Rides(float bed) => (0.85f * Lake.Flow(Float.X, Float.Z, 0) + 0.15f * Lake.Flow(Float.X, Float.Z, Math.Min(sunk, bed))) * (HookRests && hung ? 0.55f : 1);
 
         /// <summary>Metres of line a second that a reel gives when it is only just asked to: a fixed spool sheds it in jerks, a centre-pin turns by itself.</summary>
-        float Yields => Reel.Kind.Free ? 0.95f : 0.72f;
+        float Yields => Reel.Kind.Free ? 0.97f : 0.9f;
 
         void Trot(float dt, in Hands h, in Weather w, Vector2 water)
         {
@@ -68,7 +71,9 @@ namespace Fishing.Core
             {
                 int i = turn % 2 == 0 ? k : n - 1 - k; var d = Bow[i + 1] - Bow[i]; float far = d.Length(); if (far <= link) continue; float a = i == 0 ? 0 : 1, b = i + 1 == n ? heavy : 1; d *= (far - link) / far / (a + b); Bow[i] += d * a; Bow[i + 1] -= d * b;
             }
-            Float.X = Bow[n].X; Float.Z = Bow[n].Y; Bowed = Bows(out _);
+            // The bow is a sail in the current: the further it lies out, the harder it pulls the float after it. A thin line pulls less, and a reel that turns by itself gives way to it.
+            float sail = Math.Max(0, Tugs - 0.35f); if (sail > 0) { var after = Bow[n - 1] - Bow[n]; if (after.LengthSquared() > 1e-4f) Bow[n] += Vector2.Normalize(after) * (Math.Min(0.6f, 0.3f * sail * (Lake.Flow((Bow[0].X + Bow[n].X) / 2, (Bow[0].Y + Bow[n].Y) / 2, 0).Length() / 0.7f) * (0.5f + 2.5f * Reel.Line.Thick) * (Reel.Kind.Free ? 0.6f : 1) * (float)Math.Pow(8 / (float)Math.Max(2, Rig.Float.Shot), 0.3)) * dt); }
+            Float.X = Bow[n].X; Float.Z = Bow[n].Y; Bowed = Bows(out var down); var lies = Vector2.Zero; for (int i = 1; i < n; i++) lies += Lake.Flow(Bow[i].X, Bow[i].Y, 0) / (n - 1); trend = M.Clamp(Vector2.Dot(lies - water, down) / 0.08f, -1, 1);
         }
 
         /// <summary>How far the middle of the line lies downstream of the straight way to the float, and which way that is.</summary>
@@ -80,7 +85,7 @@ namespace Fishing.Core
         /// <summary>The rod lifts the line and throws it in an arc against its bow, and a little beyond, so that it lasts. A long rod lays it further.</summary>
         void Mend(in Hands h)
         {
-            mended = 0.9f; int n = Knots - 1; float bow = Bows(out var down), far = Vector2.Distance(Bow[0], Bow[n]); if (far < 1.5f) return; float over = Math.Min(0.24f * far, 0.55f * Rod.Kind.Length) * (bow >= -0.05f ? -1 : 1);
+            mended = 0.9f; int n = Knots - 1; float bow = Bows(out var down), far = Vector2.Distance(Bow[0], Bow[n]); if (far < 1.5f) return; float over = Math.Min(0.24f * far, 0.55f * Rod.Kind.Length) * (trend == 0 ? bow >= -0.05f ? -1 : 1 : trend > 0 ? -1 : 1);
             var across = Vector2.Normalize(Bow[n] - Bow[0]); var side = down - across * Vector2.Dot(down, across); if (side.Length() > 0.3f) down = Vector2.Normalize(side); float air = Vector3.Distance(h.Tip, new Vector3(Bow[0].X, 0, Bow[0].Y)), path = air;
             for (int i = 1; i < n; i++) Bow[i] = Vector2.Lerp(Bow[0], Bow[n], i / (float)n) + down * (over * (float)Math.Sin(Math.PI * Math.Pow(i / (double)n, 0.9))); for (int i = 0; i < n; i++) path += Vector2.Distance(Bow[i], Bow[i + 1]); LineOut = Math.Min(Math.Max(5, Reel.LineLeft - 8), path); Mended?.Invoke();
         }
@@ -102,7 +107,8 @@ namespace Fishing.Core
         void Swing(float dt, in Hands h, Vector3 to, float far, float flat)
         {
             var at = new Vector2(Float.X, Float.Z); var was = at; var from = Hook; var water = Lake.Flow(at.X, at.Y, sunk); at += water * dt; var tip = new Vector2(h.Tip.X, h.Tip.Z); var d = tip - at; float now = d.Length(), most = (float)Math.Sqrt(Math.Max(0.25f, LineOut * LineOut - (h.Tip.Y + sunk) * (h.Tip.Y + sunk)));
-            if (now > most && now > 0.01f) at += d / now * Math.Min(now - most, 3.6f * dt); else if (h.Wind <= 0 && most - now > 0.5f) LineOut -= Math.Min(most - now - 0.5f, 0.6f * dt);
+            // The bow in the line pulls it along, so that it goes across faster than the water alone would push it.
+            if (now > most && now > 0.01f) { var line = d / now; var half = (at + tip) / 2; var sail = 0.5f * (water + Lake.Flow(half.X, half.Y, 0)); var slides = sail - line * Vector2.Dot(sail, line); at += line * Math.Min(now - most, 3.6f * dt) + slides * (0.55f * dt); } else if (h.Wind <= 0 && most - now > 0.5f) LineOut -= Math.Min(most - now - 0.5f, 0.6f * dt);
             // In the slack at the bank it hangs and waits.
             for (int i = 0; i < 4 && Lake.FromShore(at.X, at.Y) > -0.5f; i++) at += Lake.Inward(at.X, at.Y) * (0.1f + Lake.FromShore(at.X, at.Y) + 0.5f);
             Float = new Vector3(at.X, 0, at.Y); float through = ((at - was) / Math.Max(1e-4f, dt) - water).Length(); Speed += (Math.Min(3, through) - Speed) * Math.Min(1, dt * 4); carried = Vector3.Zero; if (Math.Abs(at.X) > River.End + 14) LineOut = 0; Drag = 0;

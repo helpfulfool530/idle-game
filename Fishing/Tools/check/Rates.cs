@@ -11,7 +11,10 @@ static partial class Program
     /// <summary>One way to spend a quarter of an hour.</summary>
     sealed class Plan
     {
-        public string Name, Leader, Hook = "hook_12", Float = "float_quill", Lure, Needs; public Way Way; public Bait Bait; public float Reach = 12, Up; public bool Feeds, Tarn, Snags, Lilies, Boat;
+        public string Name, Leader, Hook = "hook_12", Float = "float_quill", Lure, Needs; public Way Way; public Bait Bait; public float Reach = 12, Up; public bool Feeds, Tarn, Snags, Lilies, Boat, River;
+        /// <summary>For the river: where along it, how far across, and how far above the bed the bait goes.</summary>
+        public float[] Xs = { 0 }; public float N, Over = 0.3f; public string Sinker;
+        public int Water => River ? 2 : Tarn ? 1 : 0;
         public Plan Clone() => (Plan)MemberwiseClone();
     }
 
@@ -37,6 +40,18 @@ static partial class Program
         // From the boat: out over the deep, and wherever it is best. A fifth of the time goes to rowing.
         new Plan { Name = "salmon egg from the boat", Leader = "line_16", Hook = "hook_10", Bait = Bait.SalmonEgg, Up = 4.2f, Boat = true, Float = "float_waggler" }, new Plan { Name = "feeder from the boat", Way = Way.Bottom, Leader = "line_22", Hook = "hook_8", Bait = Bait.Nightcrawler, Feeds = true, Boat = true },
         new Plan { Name = "plug from the boat", Way = Way.Spin, Lure = "lure_plug", Boat = true },
+        // Down at the river: with the current, across it, and on the floor of the pools.
+        new Plan { Name = "river, worm along the bank", Leader = "line_12", Hook = "hook_12", Bait = Bait.RedWorm, Float = "float_reed", River = true, Xs = new[] { 88f, -112, 60, 2 }, N = -5, Over = 0.15f },
+        new Plan { Name = "river, maggot in the slack", Leader = "line_12", Hook = "hook_16", Bait = Bait.Maggot, River = true, Xs = new[] { -64f, 128 }, N = -7, Over = 0.08f },
+        new Plan { Name = "river, roe through the run", Leader = "line_18", Hook = "hook_6", Bait = Bait.Roe, Float = "float_drift", River = true, Xs = new[] { -112f, -100, 92, 80 }, N = 1 },
+        new Plan { Name = "river, roe at the tail-out", Leader = "line_18", Hook = "hook_6", Bait = Bait.Roe, Float = "float_drift", River = true, Xs = new[] { -6f, 2, 168 }, N = 1, Over = 0.25f },
+        new Plan { Name = "river, roe in the pool", Leader = "line_20", Hook = "hook_4", Bait = Bait.Roe, Float = "float_steel", River = true, Xs = new[] { -72f, -50, 120 }, N = 1, Over = 0.5f },
+        new Plan { Name = "river, shrimp, long drift", Leader = "line_25", Hook = "hook_2", Bait = Bait.Shrimp, Float = "float_steel", Needs = "rod_meander", River = true, Xs = new[] { -112f, -78, 92, 118 }, N = 2 },
+        new Plan { Name = "river, roe on split shot", Way = Way.Bottom, Leader = "line_18", Hook = "hook_6", Bait = Bait.Roe, Sinker = "sink_12", River = true, Xs = new[] { -112f, -90, 84, 100, -4 }, N = 1 },
+        new Plan { Name = "river, crawler in the pool", Way = Way.Bottom, Leader = "line_22", Hook = "hook_4", Bait = Bait.Nightcrawler, Sinker = "sink_30", River = true, Xs = new[] { -46f, 146 }, N = 1 },
+        new Plan { Name = "river, smelt for sturgeon", Way = Way.Bottom, Leader = "strong", Hook = "hook_7_0", Bait = Bait.Smelt, Sinker = "sink_180", Needs = "rod_anvil", River = true, Xs = new[] { -48f, -40, 146 }, N = 3 },
+        new Plan { Name = "river, swinging spinner", Way = Way.Spin, Lure = "lure_swing", River = true, Xs = new[] { -112f, 0, 92 } }, new Plan { Name = "river, swinging spoon", Way = Way.Spin, Lure = "lure_flutter", River = true, Xs = new[] { -108f, -76, 92, 116 } },
+        new Plan { Name = "river, jig among the rocks", Way = Way.Spin, Lure = "lure_jig", River = true, Xs = new[] { 92f, -46, 140 } }, new Plan { Name = "river, plug for salmon", Way = Way.Spin, Lure = "lure_kingplug", Needs = "rod_tidewater", River = true, Xs = new[] { -56f, 0, 120, 146 } },
     };
 
     /// <summary>The strongest leader that is still weaker than all that costs more, so that a lost fish takes nothing else along.</summary>
@@ -46,8 +61,13 @@ static partial class Program
     /// <summary>Fishes one plan for some time, from the bank or from the boat, wherever that leads. The world has to be at the right water already.</summary>
     static Outing Fish(Plan plan, World world, OwnRod rod, OwnReel reel, Manner m, float seconds, int luck, Rand r, bool sounder, Shoal goal = null, Action<Trip, float> net = null)
     {
-        var trip = new Trip(world, luck) { Rod = rod, Reel = reel, Rig = new Rig { Bait = (int)plan.Bait, HookId = plan.Hook, LeaderId = Tied(plan.Leader, rod, reel), FloatId = plan.Float, SinkerId = rod.Kind.CastMax > 100 ? "sink_60" : "sink_30", LureId = plan.Lure ?? "lure_spinner" } };
+        var trip = new Trip(world, luck) { Rod = rod, Reel = reel, Rig = new Rig { Bait = (int)plan.Bait, HookId = plan.Hook, LeaderId = Tied(plan.Leader, rod, reel), FloatId = plan.Float, SinkerId = plan.Sinker != null ? plan.Sinker : rod.Kind.CastMax > 100 ? "sink_60" : "sink_30", LureId = plan.Lure ?? "lure_spinner" } };
         float DeepAt(Vector2 at) { float bed = Lake.Depth(at); return Math.Clamp(goal != null ? Math.Min(goal.Depth, bed - 0.06f) : plan.Up > 0 ? Math.Min(plan.Up, bed - 0.06f) : bed - 0.06f, 0.3f, 6); }
+        if (plan.River)
+        {
+            float x = plan.Xs[r.Pick(plan.Xs.Length)] + r.Range(-4, 4); var there = goal != null ? goal.Home : River.At(x, plan.N + r.Range(-1, 1)); m.Mends = m.Hand == Hand.Practised ? 0.5f : 1.2f;
+            trip.Rig.Depth = Math.Clamp(Lake.Depth(there) - plan.Over, 0.3f, 6); if (goal != null && goal.Kind.Layer != Layer.Bottom) trip.Rig.Depth = Math.Clamp(Math.Min(goal.Depth, trip.Rig.Depth), 0.3f, 6); return Angle(trip, null, there, goal, plan.Way == Way.Spin ? Right : null, (x - 10, x + 10), seconds, m, r, false, net);
+        }
         if (plan.Boat)
         {
             Vector2 At(Vector2 near) { Vector2 at; int tries = 0; do at = near + Vector2.Normalize(new Vector2(r.Normal(), r.Normal())) * r.Range(7, 10); while (tries++ < 100 && (Lake.Depth(at) < 0.5f || Stuck(Out(world, at)) != null)); return at; }
@@ -66,6 +86,7 @@ static partial class Program
         ("first tackle", "rod_alder", null, null, null, "reel_pebble", "reel_pebble"), ("common shelf", "rod_tamarack", "rod_kestrel", "rod_kestrel", "rod_dipper", "reel_osprey", "reel_creek"), ("the case", "rod_kodiak", "rod_talon", "rod_wisp", "rod_obsidian", "reel_glacier", "reel_firefly"),
     };
 
+    static readonly string[,] RiverRod = { { "rod_alder", null, null }, { "rod_riffle", "rod_cutbank", "rod_dipper" }, { "rod_meander", "rod_tidewater", "rod_anvil" } }, RiverReel = { { "reel_pebble", null, null }, { "reel_osprey", "reel_osprey", "reel_osprey" }, { "reel_millwheel", "reel_breaker", "reel_windlass" } };
     static OwnReel NewReel(string id) { var o = new OwnReel { Id = id }; o.FillLine(Shop.Find(Shop.Lines, id == "reel_pebble" ? "line_16" : o.Kind.LineId)); return o; }
 
     /// <summary>Only the plans whose names fit this pattern are tried, if there is one: PLANS="nymph|sedge".</summary>
@@ -74,10 +95,10 @@ static partial class Program
     /// <summary>All outings of one grade at one water. Each plan is tried on so many lakes, at four hours of the day.</summary>
     static List<(string Plan, Way Way, int Seed, Outing Did)> Try(int grade, int water, int many, Manner m)
     {
-        var g = Grades[grade]; Lake.Go(water); var jobs = Plans.Where(p => p.Tarn == (water == 1) && (Named == null || System.Text.RegularExpressions.Regex.IsMatch(p.Name, Named)) && (p.Needs == null || grade > 1) && (p.Way == Way.Float || grade > 0) && !(p.Boat && grade < 2)).SelectMany(p => Enumerable.Range(1, many).Select(i => (p, i))).ToList();
+        var g = Grades[grade]; Lake.Go(water); var jobs = Plans.Where(p => p.Water == water && (Named == null || System.Text.RegularExpressions.Regex.IsMatch(p.Name, Named)) && (p.Needs == null || grade > 1) && !(water == 2 && grade == 2 && p.Way == Way.Bottom && p.Needs == null) && (p.Way == Way.Float || grade > 0) && !(p.Boat && grade < 2)).SelectMany(p => Enumerable.Range(1, many).Select(i => (p, i))).ToList();
         return jobs.AsParallel().AsOrdered().Select(j =>
         {
-            var p = j.p; bool light = p.Way == Way.Spin && Shop.Find(Shop.Lures, p.Lure).Grams < 8; var rod = new OwnRod { Id = p.Way == Way.Float ? water == 1 && grade == 2 ? "rod_tamarack" : g.Float : p.Way == Way.Bottom ? water == 1 ? "rod_dipper" : g.Bottom : light ? g.Light : g.Spin }; var reel = NewReel(light ? g.Small : water == 1 ? grade > 0 ? "reel_osprey" : g.Small : g.Reel);
+            var p = j.p; bool light = p.Way == Way.Spin && Shop.Find(Shop.Lures, p.Lure).Grams < 8; var rod = new OwnRod { Id = p.Way == Way.Float ? water == 1 && grade == 2 ? "rod_tamarack" : g.Float : p.Way == Way.Bottom ? water == 1 ? "rod_dipper" : g.Bottom : light ? g.Light : g.Spin }; if (water == 2) rod.Id = RiverRod[grade, (int)p.Way]; var reel = NewReel(water == 2 ? RiverReel[grade, (int)p.Way] : light ? g.Small : water == 1 ? grade > 0 ? "reel_osprey" : g.Small : g.Reel);
             var world = new World(j.i | water << 16, 24 * (1 + j.i % 4) + new[] { 6.0, 10, 15, 19.5 }[(j.i + j.i / 4) % 4]); return (p.Name, p.Way, j.i, Fish(p, world, rod, reel, m, 900, j.i, new Rand((ulong)(j.i * 31 + 7)), grade == 2));
         }).ToList();
     }
@@ -85,7 +106,7 @@ static partial class Program
     /// <summary>The table of all plans; with a path also every fish, for weighing the values outside.</summary>
     static void Rates(int many, string path)
     {
-        var best = new Dictionary<(int Grade, int Water, Way Way), float>(); var lines = new List<string> { "grade,water,plan,way,seed,kind,kg,class,price" }; for (int grade = 0; grade < 3; grade++) for (int water = 0; water < 2; water++)
+        var best = new Dictionary<(int Grade, int Water, Way Way), float>(); var lines = new List<string> { "grade,water,plan,way,seed,kind,kg,class,price" }; for (int grade = 0; grade < 3; grade++) for (int water = 0; water < 3; water++)
         {
             Console.WriteLine($"\n{Grades[grade].Name}, {Lake.Names[water]}\nplan                       $ an hour  fish an hour   kg   lost  baits"); foreach (var q in Try(grade, water, many, new Manner { React = 0.5f, Hand = grade > 0 ? Hand.Practised : Hand.Beginner }).GroupBy(x => x.Plan).OrderByDescending(q => q.Sum(x => x.Did.Fish.Sum(f => f.Price))))
             {
@@ -98,8 +119,9 @@ static partial class Program
         // With the same tackle no way of fishing, and neither water, is to bring more than one and a half times what another one does. Each way counts with the best that can be done with it.
         Console.WriteLine(); for (int grade = 0; grade < 3; grade++)
         {
-            for (int water = 0; water < 2; water++) { var ways = best.Where(b => b.Key.Grade == grade && b.Key.Water == water).ToList(); if (ways.Count > 1) Check(ways.Max(b => b.Value) < 1.5f * ways.Min(b => b.Value), $"{Grades[grade].Name}, {Lake.Names[water]}: {string.Join(", ", ways.Select(b => $"{b.Key.Way} ${b.Value:0}"))} an hour, {ways.Max(b => b.Value) / ways.Min(b => b.Value):0.00} times"); }
+            for (int water = 0; water < 3; water++) { var ways = best.Where(b => b.Key.Grade == grade && b.Key.Water == water).ToList(); if (ways.Count > 1) Check(ways.Max(b => b.Value) < 1.5f * ways.Min(b => b.Value), $"{Grades[grade].Name}, {Lake.Names[water]}: {string.Join(", ", ways.Select(b => $"{b.Key.Way} ${b.Value:0}"))} an hour, {ways.Max(b => b.Value) / ways.Min(b => b.Value):0.00} times"); }
             float lake = best.Where(b => b.Key.Grade == grade && b.Key.Water == 0).Max(b => b.Value), tarn = best.Where(b => b.Key.Grade == grade && b.Key.Water == 1).Max(b => b.Value); Check(Math.Max(lake, tarn) < 1.5f * Math.Min(lake, tarn), $"{Grades[grade].Name}: ${lake:0} an hour at the lake, ${tarn:0} at the tarn, {Math.Max(lake, tarn) / Math.Min(lake, tarn):0.00} times");
+            float river = best.Where(b => b.Key.Grade == grade && b.Key.Water == 2).Max(b => b.Value), other = Math.Max(lake, tarn); if (grade > 0) Check(river > 1.05f * other && river < 1.7f * other, $"{Grades[grade].Name}: ${river:0} an hour at the river, {river / other:0.00} times what the best of the other two brings");
         }
     }
 }

@@ -171,6 +171,12 @@ namespace Fishing.Core
         /// <summary>Where along the south bank somebody stands who fishes a place: beside it, or a little above.</summary>
         public static float AngleAt(float x) => M.Clamp01((x + End - 4) / (2 * End - 8)) * 3.1415926f * 0.99999f;
 
+        /// <summary>The nearest dry ground to a place in the water: on the south bank, or over there.</summary>
+        public static Vector2 Beside(Vector2 at, bool over, float off = 0.5f)
+        {
+            float x = M.Clamp(at.X, 4 - End, End - 4), n = Across(x, at.Y); if (InSide(at.X, at.Y)) return At(x, SideAt(x) + (n > SideAt(x) ? 1 : -1) * (SideHalf + off)); var s = Section(x); return At(x, over ? s.North + off : -s.South - off);
+        }
+
         /// <summary>The way from a place to the middle of the water it belongs to.</summary>
         public static Vector2 Inward(float x, float z) { var a = Along(x); var north = new Vector2(-a.Y, a.X); float n = Across(x, z), mid = InSide(x, z) ? SideAt(x) : 0; return n > mid ? -north : north; }
 

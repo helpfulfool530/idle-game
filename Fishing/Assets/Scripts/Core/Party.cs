@@ -61,7 +61,7 @@ namespace Fishing.Core
     /// </summary>
     public sealed class Party : IDisposable
     {
-        public const int Version = 8, FirstPort = 27180, Ports = 16, Most = 4, KeyBits = 24;
+        public const int Version = 9, FirstPort = 27180, Ports = 16, Most = 4, KeyBits = 24;
         public enum State { Joining, Open, Closed }
         enum Msg : byte { Hello, Welcome, Refuse, Joined, Left, Pose, Lake, Fish, Deed, Say, Ping, Board, Give, Caught, Prize, Net }
 

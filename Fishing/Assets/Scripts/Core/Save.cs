@@ -50,6 +50,8 @@ namespace Fishing.Core
         public float Winding = 0.5f; public int Packed;
         /// <summary>The water one is at, see <see cref="Lake.Names"/>, and whether the pass for the trail to the tarn is paid.</summary>
         public int Water; public bool Pass;
+        /// <summary>The licence for the river, which is bought once at the hut.</summary>
+        public bool River;
         /// <summary>How many fish the kitchen got that it had asked for, and the standing that was last told to the player: see <see cref="Fishing.Core.Standing"/>.</summary>
         public int Delivered, Rank;
 
@@ -78,7 +80,7 @@ namespace Fishing.Core
         /// <summary>Whoever has the tying box replaces in the evening what the day has taken.</summary>
         void Tie() { foreach (var l in Shop.Lures) if (l.Tied != null && Owns(l.Tied) && Has(l.Id) < Shop.FliesReady) Add(l.Id, Shop.FliesReady - Has(l.Id)); }
         /// <summary>Whether one can spend the night at the water one is at. The packer has one cot, and that is his: up there it takes a tent of one's own.</summary>
-        public bool Sleeps => Water == 0 || !Prices.On || Owns(Shop.Camp);
+        public bool Sleeps => Water != 1 || !Prices.On || Owns(Shop.Camp);
         /// <summary>What a day with the boat costs, a boat of one's own, and the sounder.</summary>
         public const float Hire = 40, BoatCosts = 2600, SounderCosts = 950;
         public bool MayRow(double hours) => OwnBoat || BoatDay == Sky.Day(hours);
@@ -187,7 +189,8 @@ namespace Fishing.Core
 
         /// <summary>Whether the lodge marks a fish that is let go, and what it pays for that. The very small ones it does not mark.</summary>
         public static bool Marks(Catch c) => c.Class >= 1 && c.Weight >= 0.05f;
-        public static float MarkPays(Catch c) => Prices.On && Marks(c) ? c.Price * ForMark : 0;
+        /// <summary>For a sturgeon, which nobody may keep, the people who count them pay the whole price.</summary>
+        public static float MarkPays(Catch c) => !Prices.On ? 0 : c.Species.Back ? c.Price : Marks(c) ? c.Price * ForMark : 0;
 
         /// <summary>Lets a fish go. Returns what it brought.</summary>
         public float Release(Catch c, World w, Shoal from)
@@ -209,9 +212,13 @@ namespace Fishing.Core
 
         /// <summary>What the pass for the trail costs, once, and the hours of walking up to the tarn or down again.</summary>
         public const float PassCosts = 30, Walk = 2; public float Trail => Owns(Shop.Mule) ? Walk / 2 : Walk;
+        /// <summary>What the river licence costs, with a bunk at the landing, and the hours that the road down there takes. From the tarn one comes by the lake.</summary>
+        public const float RiverCosts = 180, Road = 1.5f; public float Hike(int from, int to) => from == to ? 0 : (from == 1 || to == 1 ? Trail : 0) + (from == 2 || to == 2 ? Road : 0);
+        public bool Goes(int water) => water == 0 || water == 1 && Pass || water == 2 && River;
+        public bool BuyRiver() { if (River || !Open(Standing.ForRiver) || !Pay(RiverCosts, "river")) return false; River = true; if (OrderDay >= 0) DayBegins(OrderDay); return true; }
 
         /// <summary>Walks to another water, and gives back what waits there. Nothing happens to what is in the keepnet.</summary>
-        public World Travel(World from, int to) { Hours = from.Hours + Trail; Water = to == 1 ? 1 : 0; return Wake(); }
+        public World Travel(World from, int to) { to = to is 1 or 2 ? to : 0; Hours = from.Hours + Hike(from.Water, to); Water = to; return Wake(); }
 
         /// <summary>Makes a lake as this save knows it: with the old ones that were caught and the marked ones that swim in it.</summary>
         public World Wake()
@@ -240,14 +247,17 @@ namespace Fishing.Core
         /// <summary>Each shop asks for three things a day, and pays more than the market: the hut for the kitchen of the lodge, the packer for the camps on the trail. They want fish of their own water, and of somebody who has the pass one fish of the other.</summary>
         public void DayBegins(int day)
         {
-            if (day != OrderDay) { Handful(); Tie(); OrderDay = day; Orders.Clear(); } for (int at = 0; at < (Pass ? 2 : 1); at++) { if (!Orders.Exists(o => o.At == at)) Ask(day, at); if (Owns(Shop.Mule) && !Orders.Exists(o => o.At == at && o.Valley)) Valley(day, at); }
+            if (day != OrderDay) { Handful(); Tie(); OrderDay = day; Orders.Clear(); } for (int at = 0; at < 3; at++) { if (!Goes(at)) continue; if (!Orders.Exists(o => o.At == at)) Ask(day, at); if (Owns(Shop.Mule) && !Orders.Exists(o => o.At == at && o.Valley)) Valley(day, at); }
         }
+
+        /// <summary>What the landing can ask for: no sturgeon, which all go back, and of salmon only those that are coming up now.</summary>
+        static bool InRiver(Species k, int day) => k.LivesAt(2) && !k.Back && (!k.Runs || Runs.Season(k, day) >= 0.35f);
 
         void Ask(int day, int at)
         {
             var r = new Rand((ulong)(Seed * 1000 + day + at * 7001)); int rank = Standing.Of(this), n = 0; while (n < 3)
             {
-                int from = Pass && n == 2 ? 1 - at : at; var kinds = Array.FindAll(Species.All, q => q.Water == from); var k = kinds[r.Pick(kinds.Length)];
+                int from = Pass && n == 2 && at < 2 ? 1 - at : at; var kinds = Array.FindAll(Species.All, q => from == 2 ? InRiver(q, day) : q.Water == from); var k = kinds[r.Pick(kinds.Length)];
                 if (k.Id == "shiner" || Orders.Exists(o => o.At == at && o.Kind == k.Id)) continue;
                 // Whom a shop knows, it trusts with something large, and a master with two such things.
                 if (n == 0 && Open(Standing.ForLarge) || n == 1 && rank >= Standing.ForSecond) { if (k.Trophy < 0.5f) continue; float big = (float)Math.Round((k.Usual + k.Trophy) / 2 * r.Range(0.95f, 1.35f), 2); Orders.Add(new Order { At = at, Kind = k.Id, AtLeast = big, Count = 1, Large = true, Pays = (float)Math.Round((6 + k.Price * big * 9) * (1 + 0.35f * rank)) }); n++; continue; }
@@ -262,7 +272,7 @@ namespace Fishing.Core
         /// <summary>The hotel in the valley wants one large fish from each water, and pays more for it than the lodge.</summary>
         void Valley(int day, int at)
         {
-            var r = new Rand((ulong)(Seed * 1000 + day + at * 7001 + 500009)); var kinds = Array.FindAll(Species.All, q => q.Water == at && q.Trophy >= 0.5f && !Orders.Exists(o => o.At == at && o.Large && o.Kind == q.Id)); var k = kinds[r.Pick(kinds.Length)];
+            var r = new Rand((ulong)(Seed * 1000 + day + at * 7001 + 500009)); var kinds = Array.FindAll(Species.All, q => (at == 2 ? InRiver(q, day) : q.Water == at) && q.Trophy >= 0.5f && !Orders.Exists(o => o.At == at && o.Large && o.Kind == q.Id)); var k = kinds[r.Pick(kinds.Length)];
             float big = (float)Math.Round((k.Usual + k.Trophy) / 2 * r.Range(1, 1.3f), 2); Orders.Add(new Order { At = at, Kind = k.Id, AtLeast = big, Count = 1, Large = true, Valley = true, Pays = (float)Math.Round((8 + k.Price * big * 10) * (1 + 0.35f * Standing.Of(this))) });
         }
 

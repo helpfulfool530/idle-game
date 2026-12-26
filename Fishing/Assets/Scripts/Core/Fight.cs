@@ -64,8 +64,10 @@ namespace Fishing.Core
         public float Brake;
         /// <summary>The angler sits in a boat: a fish may be straight below, and near although it is deep.</summary>
         public bool Afloat;
+        /// <summary>Metres a second of the water around the fish.</summary>
+        public float Current;
 
-        Vector3 aim, course; float effort = 1, moodLeft, tick; bool pausing;
+        Vector3 aim, course; float effort = 1, moodLeft, tick; bool pausing, inSide;
         float highest, hardest; bool sawn;
         /// <summary>Newtons of the fish when fresh, and the seconds that one run at full effort lasts it.</summary>
         readonly float full, breathes;
@@ -160,6 +162,11 @@ namespace Fishing.Core
             var force = aim * power + along * Pull;
             Airborne = At.Y > 0.02f;
             if (Airborne) { force = along * Pull; force.Y -= Weight * G; }
+            else if (Lake.Runs)
+            {
+                // What counts is the water that goes by. One that only hangs there offers the river its whole side, and is far heavier than the same fish in a lake.
+                var flow = Lake.Flow(At.X, At.Z, -At.Y); var by = Speed - new Vector3(flow.X, 0, flow.Y); force -= by * by.Length() * drag * (1 + 3 * M.Smooth(0.45f, 0.2f, effort)); Current = flow.Length();
+            }
             else force -= Speed * Speed.Length() * drag;
             Speed += force / mass * dt;
             if (Speed.Length() > 9) Speed *= 9 / Speed.Length();
@@ -167,7 +174,12 @@ namespace Fishing.Core
             if (At.Y < -bed + 0.06f) { At.Y = -bed + 0.06f; if (Speed.Y < 0) Speed.Y = 0; }
             // Only a jump, or a line that can carry its weight, takes a fish out of the water. Until it is nearly under the tip it comes along the surface: a light fish would fly past the rod, and leave the line slack.
             if (At.Y > -0.05f && Mood != Mood.Jump && !Airborne && (!Liftable || Pull * along.Y < Weight * G * 1.1f || LineOut > Math.Max(rod.Kind.Length * 1.2f, tip.Y + 0.8f) || along.Y < 0.9f)) { At.Y = -0.05f; if (Speed.Y > 0) Speed.Y = 0; }
-            if (Lake.FromShore(At.X, At.Z) > -0.4f && !Airborne) { var inward = -Vector3.Normalize(new Vector3(At.X, 0, At.Z)); At += inward * 0.6f * dt; Speed += inward * 1.5f * dt; }
+            if (Lake.FromShore(At.X, At.Z) > -0.4f && !Airborne) { var inward = -Vector3.Normalize(new Vector3(At.X, 0, At.Z)); if (Lake.Runs) { var n = Lake.Inward(At.X, At.Z); inward = new Vector3(n.X, 0, n.Y); } At += inward * 0.6f * dt; Speed += inward * 1.5f * dt; }
+
+            // The river and its side channel are two waters for it: with the line behind it, it does not go around the island.
+            if (Lake.Runs) { bool now = River.InSide(At.X, At.Z); if (Seconds < 0.01f || effort < 0.35f) inSide = now; else if (now != inSide) { At -= Speed * dt; var n = Lake.Inward(At.X, At.Z); Speed = new Vector3(n.X * 0.3f, 0, n.Y * 0.3f); course = aim = new Vector3(n.X, 0, n.Y); } }
+            // Beyond the last bend it does not go: there the water is too thin and too fast.
+            if (Lake.Runs && Math.Abs(At.X) > River.End + 2) { At.X = Math.Sign(At.X) * (River.End + 2); Speed.X = 0; course.X = -Math.Sign(At.X) * Math.Abs(course.X); aim.X = course.X; }
 
             // Swimming hard costs strength, and more so against a firm pull or with the head turned. On light tackle a large fish hardly feels the line, and lasts long.
             float firm = M.Clamp01(Pull / (0.5f * full)), work = effort * effort * (0.25f + 0.75f * firm) * (1 + 0.6f * Turning);
@@ -230,7 +242,7 @@ namespace Fishing.Core
             if (moodLeft > 0 && !frightened) return;
 
             // A fresh fish runs until it is out of breath, then it pauses and can be led. Every run is shorter than the one before.
-            if (frightened || Breath > 0.75f * (0.3f + 0.7f * Strength)) { if (pausing || Seconds < 0.1f) course = Turn(away, r.Range(-0.8f, 0.8f)); pausing = false; }
+            if (frightened || Breath > 0.75f * (0.3f + 0.7f * Strength)) { if (pausing || Seconds < 0.1f) { course = Turn(away, r.Range(-0.8f, 0.8f)); if (Lake.Runs) course = Vector3.Normalize(course * 0.7f + Down() * r.Range(-0.3f, 1.3f)); } pausing = false; }
             else if (Breath < 0.12f) pausing = true;
             float x = r.Next(); var turn = Turn(course, r.Range(-0.4f, 0.4f)); float go = M.Clamp(breathes * r.Range(0.12f, 0.3f), 0.7f, 5);
             if (Seconds < 1.2f || frightened) Set(Mood.Run, turn, r.Range(0.9f, 1), Math.Max(1, go), -0.15f);
@@ -239,7 +251,7 @@ namespace Fishing.Core
             {
                 if ((Kind.Fights & Fights.Shakes) != 0 && x < 0.3f) Set(Mood.Shake, turn, 0.34f, r.Range(0.5f, 1.2f), 0);
                 else if ((Kind.Fights & Fights.Bores) != 0 && x < 0.5f) Set(Mood.Bore, turn, 0.32f, r.Range(1, 2.5f), -0.7f);
-                else Set(Strength < 0.3f ? Mood.Follow : Mood.Rest, turn, 0.15f, r.Range(0.8f, 2), 0.05f);
+                else Set(Strength < 0.3f ? Mood.Follow : Mood.Rest, Lake.Runs ? Quiet() : turn, Lake.Runs ? 0.24f : 0.15f, r.Range(0.8f, 2), Lake.Runs ? -0.3f : 0.05f);
             }
             else if ((Kind.Fights & Fights.Jumps) != 0 && Strength > 0.35f && At.Y > -1.8f && x < 0.3f) { Set(Mood.Jump, turn * 0.35f, 1, 0.9f, 1); Speed.Y += 2.2f + 1.2f * r.Next(); }
             else if ((Kind.Fights & Fights.Dives) != 0 && r.Next() < 0.4f) Set(Mood.Dive, Vector3.Normalize(Cover(turn)), 0.95f, go, -0.35f);
@@ -263,6 +275,11 @@ namespace Fishing.Core
             float c = (float)Math.Cos(a), s = (float)Math.Sin(a);
             return new Vector3(v.X * c - v.Z * s, v.Y, v.X * s + v.Z * c);
         }
+
+        /// <summary>The way that the river goes here.</summary>
+        Vector3 Down() { var a = River.Along(At.X); return new Vector3(a.X, 0, a.Y); }
+        /// <summary>The way to the slowest water near by: behind a stone, along the bank, or in the eddy. There a fish rests.</summary>
+        Vector3 Quiet() { var best = -Down(); float least = Lake.Flow(At.X, At.Z, -At.Y).Length() * 0.9f; if (least < 0.12f) return best; for (int i = 0; i < 8; i++) { var d = Turn(new Vector3(1, 0, 0), i * 0.785f); float x = At.X + d.X * 3.5f, z = At.Z + d.Z * 3.5f; if (Lake.Depth(x, z) < 0.6f || Lake.FromShore(x, z) > -0.8f) continue; float f = Lake.Flow(x, z, -At.Y).Length(); if (f < least) { least = f; best = d; } } return best; }
 
         /// <summary>The way to the nearest drowned tree or bed of plants, if there is one close enough to know of.</summary>
         Vector3 Cover(Vector3 otherwise)

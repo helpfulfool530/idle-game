@@ -19,6 +19,8 @@ namespace Fishing.Core
         /// <summary>The fish come up for it.</summary>
         public bool Up;
         public bool AtLake = true, AtTarn = true;
+        /// <summary>Only on these days of the year.</summary>
+        public int First, Last = 999;
 
         /// <summary>What a bait is worth more during it, and what all others are worth.</summary>
         public const float More = 1.8f, Less = 0.5f;
@@ -33,11 +35,21 @@ namespace Fishing.Core
             new Rise { Name = "Cottonwood fluff", From = 12, To = 18, Up = true, AtTarn = false, Like = new[] { Bait.Bread, Bait.Corn }, Kinds = new[] { "carp", "bullhead", "bluegill" }, Begins = "Cottonwood fluff drifts on the lake. Carp cruise at the top and suck it in.", Told = "The cottonwoods shed their fluff. In the afternoon carp take bread from the top. Use a large hook, or the small ones get it." },
         };
 
+        /// <summary>The river has food of its own.</summary>
+        static readonly Rise[] river =
+        {
+            new Rise { Name = "Stoneflies hatch", From = 10, To = 19, Up = true, First = -60, Last = 75, Like = new[] { Bait.Cricket, Bait.Midge, Bait.Popper }, Kinds = new[] { "cutthroat", "whitefish", "smallmouth", "steelhead" }, Begins = "Large stoneflies crawl out on the rocks and fall on the water. Trout wait for them along the banks.", Told = "The stoneflies are hatching. Float a cricket along the bank, high in the water." },
+            new Rise { Name = "Eggs in the current", From = 7, To = 20, First = 85, Last = 200, Like = new[] { Bait.Roe, Bait.SalmonEgg }, Begins = "Salmon dig in the gravel, and loose eggs roll down the river. Everything below them feeds on that.", Told = "Salmon are on their gravel. Let roe drift just over the bed, below the riffles." },
+            new Rise { Name = "Smelt run", From = 16, To = 24, Like = new[] { Bait.Smelt, Bait.Spoon, Bait.Spinner, Bait.Shrimp }, Kinds = new[] { "sturgeon", "chinook", "coho", "smallmouth", "steelhead" }, Begins = "A silver band of smelt pushes up along the bank, and large fish follow it.", Told = "Smelt are coming up this evening. Sturgeon and salmon follow them." },
+            new Rise { Name = "Crayfish are out", From = 18.5f, To = 24, Like = new[] { Bait.Jig, Bait.Nightcrawler, Bait.Shrimp }, Kinds = new[] { "smallmouth", "sturgeon", "sculpin" }, Begins = "Crayfish have left their holes between the rocks. Bass search the bottom.", Told = "The crayfish are soft these days. In the evening, keep a jig among the rocks." },
+        };
+
         /// <summary>The rise of a day, or none: about one day in four is an ordinary one.</summary>
         public static Rise Of(int seed, int day, Sky sky)
         {
             for (int h = 0; h < 6; h++) if (sky.At(day * 24 + h).Rain > 0.35f) return rain;
-            bool tarn = World.WaterOf(seed) == 1; var r = new Rand((ulong)((seed & 0xFFFF) * 401 + day * 97 + 13)); r.Next(); int k = r.Pick(others.Length + 2); if (k >= others.Length) return null; var one = others[k]; return tarn ? one.AtTarn ? one : null : one.AtLake ? one : null;
+            var r = new Rand((ulong)((seed & 0xFFFF) * 401 + day * 97 + 13)); r.Next(); if (World.WaterOf(seed) == 2) { int n = r.Pick(river.Length + 2), y = day % 365; if (n >= river.Length) return null; var it = river[n]; return y >= it.First && y <= it.Last || y - 365 >= it.First ? it : null; }
+            bool tarn = World.WaterOf(seed) == 1; int k = r.Pick(others.Length + 2); if (k >= others.Length) return null; var one = others[k]; return tarn ? one.AtTarn ? one : null : one.AtLake ? one : null;
         }
 
         public bool On(double hours) { double h = Sky.HourOfDay(hours); return h >= From && h < To; }

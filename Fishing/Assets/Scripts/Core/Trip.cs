@@ -375,7 +375,7 @@ namespace Fishing.Core
                 int i = OneOf(s);
                 // One that was let go before knows no fear of hooks yet, and is met again more often than chance would have it.
                 if (Shoals.Marked.Count > 0 && r.Next() < 0.3f) { int m = s.Fish.FindIndex(Shoals.Marked.Contains); if (m >= 0) i = m; }
-                float rate = 0.15f * Shy(s) * (float)Math.Pow(s.Fish.Count, 0.55) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 6) * Finds(s) * Tempts(s.Kind, s.Fish[i], s) * (1 + 1.5f * feed); if (Lake.Runs) rate *= Natural;
+                float rate = 0.15f * Shy(s) * (float)Math.Pow(s.Fish.Count, 0.55) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 6) * Finds(s) * Tempts(s.Kind, s.Fish[i], s) * (1 + 1.5f * feed); if (Lake.Runs) rate *= Natural * (Holds && s.Kind.Runs ? 0.15f : 1);
                 // The hard bait of a rod on its rest is too much for a small mouth. What comes for it is large, and the old ones trust what lies still for long.
                 if (Runs) rate *= s.Old ? 1.6f : s.Fish[i] < Heavy ? 0 : 0.3f;
                 // An old fish has grown old by taking its time, and hardly feeds outside its hours.

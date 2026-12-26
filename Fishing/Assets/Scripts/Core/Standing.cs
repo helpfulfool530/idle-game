@@ -39,7 +39,7 @@ namespace Fishing.Core
             new Standing { Name = "Regular", Gives = "The pass for the trail to Marten Tarn", Asks = new[] { OfKinds(5), OfOrders(2), OfWeight(0.9f) } },
             new Standing { Name = "Good hand", Gives = "A daily order for a large fish, and better pay from the kitchen and the market", Asks = new[] { OfKinds(9), OfFine(3), OfOlds(1) } },
             new Standing { Name = "Known angler", Gives = "More talk about the old fish, and again better pay", Asks = new[] { OfFine(5), OfOrders(12), OfOlds(3) } },
-            new Standing { Name = "Old hand", Gives = "A rowing boat by the day, an echo sounder for it, and a boat of your own if you like", Asks = new[] { OfKinds(13), OfWeight(8), OfOlds(6) } },
+            new Standing { Name = "Old hand", Gives = "The licence for the river, a rowing boat by the day, an echo sounder for it, and a boat of your own if you like", Asks = new[] { OfKinds(13), OfWeight(8), OfOlds(6) } },
             new Standing { Name = "Master", Gives = "A second large order every day, better pay, and a seat at the evening table", Asks = new[] { OfFine(12), OfOrders(45), OfOlds(13) } },
             new Standing { Name = "Keeper of the Hollow", Gives = "Your name, cut into the beam over the lodge door", Asks = new[] { OfTrophies(10), OfOrders(65), OfOlds(24) } },
             // From here on it is honour, and still better pay: something to go for when the shelves are empty.
@@ -54,6 +54,8 @@ namespace Fishing.Core
         public const int Honours = 6;
         /// <summary>From these on the lodge lets and sells its boats, and the echo sounder.</summary>
         public const int ForBoat = 4, ForSounder = 4;
+        /// <summary>From this one on the hut sells the licence for the river.</summary>
+        public const int ForRiver = 4;
 
         /// <summary>The number of deeds that take one to a standing.</summary>
         public const int Enough = 2;
