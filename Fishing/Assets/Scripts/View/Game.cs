@@ -58,7 +58,7 @@ namespace Fishing.View
         /// <summary>Goes to another lake: a friend's, or back to one's own, or up to the tarn. If the land is another, too, it is made first, which takes a moment.</summary>
         public void Move(World to)
         {
-            if (Menu.Now == Page.Catch) Keep(true); if (Rod.Rested) Rod.Take(); if (Aboard) Home(); World = to; Lake.Go(to.Water); var was = Trip; Trip = new Trip(World, Environment.TickCount & 0xFFF); Trip.Like(was); Tied();
+            if (Menu.Now == Page.Catch) Keep(true); Gather(); if (Rod.Rested) Rod.Take(); if (Aboard) Home(); World = to; Lake.Go(to.Water); var was = Trip; Trip = new Trip(World, Environment.TickCount & 0xFFF); Trip.Like(was); Tied();
             if (Land.Water != Lake.Water) { Land.Drop(); Land = new Landscape(); Settle(); Walker.Arrive(Land); casting = 0; Resources.UnloadUnusedAssets(); } Launch();
         }
 
@@ -91,7 +91,7 @@ namespace Fishing.View
 
         public void Rest(float hours)
         {
-            if (Company.Away) { Hud.Say("At a friend's lake the host decides when everybody rests"); return; } if (Trip.Doing != Doing.Ready) Trip.BackIn(); if (Boat != null && Boat.Lies != Berth.Moored) Home(); World.Pass(hours); World.Shoals.Return(Save.Tags, World.Hours); Save.DayBegins(Core.Sky.Day(World.Hours)); Store(); Hud.Say($"{Core.Sky.Clock(World.Hours)}, day {Core.Sky.Day(World.Hours) + 1}");
+            if (Company.Away) { Hud.Say("At a friend's lake the host decides when everybody rests"); return; } Gather(); if (Trip.Doing != Doing.Ready) Trip.BackIn(); if (Boat != null && Boat.Lies != Berth.Moored) Home(); World.Pass(hours); World.Shoals.Return(Save.Tags, World.Hours); Save.DayBegins(Core.Sky.Day(World.Hours)); Store(); Hud.Say($"{Core.Sky.Clock(World.Hours)}, day {Core.Sky.Day(World.Hours) + 1}");
         }
 
         public void CloseMenu() { if (Menu.Now == Page.Catch) return; if (Menu.Now == Page.Settings) { Menu.Open(Menu.Before); Cursors(); PlayerPrefs.Save(); return; } Menu.Close(); armed = false; Cursors(); PlayerPrefs.Save(); Sound.Click(); }
@@ -119,10 +119,10 @@ namespace Fishing.View
 
             bool out_ = Trip.Doing == Doing.Waiting || Trip.Doing == Doing.Fighting; float wind = Winds(k, out_) ? k.Fast ? 1 : spin && Trip.Doing == Doing.Waiting ? Save.Winding : fast : 0; Rod.Aboard = Aboard ? Rows : null; if (threw) Jolt(-0.10f); Rod.Hold(dt, Walker, Trip, k.Raise && out_, Swing);
             var hands = new Hands { Tip = Rod.InHands ? Arms.Leant(RodView.N(Rod.Tip), RodView.N(Rod.Axis), Rod.Raised) : RodView.N(Rod.Tip), Axis = RodView.N(Rod.Axis), Feet = RodView.N(Rod.Rested ? Rod.Stand : Walker.Feet), Wind = wind, Brake = Save.Slips / Trip.Reel.MaxBrake, Strike = k.RaiseDown && Trip.Doing == Doing.Waiting, Net = k.Net && Trip.Doing == Doing.Fighting }; if (hands.Strike) { Sound.Strike(); Jolt(0.07f); }
-            if (!still) Trip.Step(dt, hands); if (k.BackIn && Trip.Doing == Doing.Waiting) Trip.BackIn(); Listen(); if (shows > 0 && Menu.Now == Page.None && (shows -= dt) <= 0 && Trip.InHand != null) { Menu.Open(Page.Catch); Cursors(); } Feed(k, dt); if (k.Net && Trip.Doing != Doing.Fighting) Company.Net();
+            if (!still) { Trip.Step(dt, hands); Attend(dt); } if (k.BackIn && Trip.Doing == Doing.Waiting) Trip.BackIn(); Listen(); if (shows > 0 && Menu.Now == Page.None && (shows -= dt) <= 0 && Trip.InHand != null) { Menu.Open(Page.Catch); Cursors(); } Feed(k, dt); if (k.Net && Trip.Doing != Doing.Fighting) Company.Net();
 
             if (Rows != null) { Rows.Sounds(Save.Sounder ? Echoes.Picture : null); Rows.Show(dt, AtOars && Walker.Oars > 0.35f, Water, Sound, Eye, (at, n, v) => Spray(at, n, v)); Rows.Sit(Aboard, Walker.Yaw, Walker.Lean, dt, Eye.transform.position); }
-            Rod.Hulls = Company.Boats; Rod.Show(dt, Trip, Eye, wind); Rings(dt); Fish.Show(Trip, Eye.transform.position, dt); Aloft.Step(dt, Menu.Card); Hold(dt); Sky.Show(World, Eye.transform, dt); if (Trip.Way == Way.Float && (Trip.Doing == Doing.Waiting || Trip.Doing == Doing.Fighting)) Water.Float(Trip.Doing == Doing.Fighting ? Rod.Bob : RodView.U(Trip.Float)); Water.Show(dt); Company.Step(dt); Land.Draw(Eye.transform.position, Sky.Night); Hud.Root.gameObject.SetActive((Menu.Now == Page.None || Menu.Now == Page.Catch) && !Wild.Watched); Lesson.Step(dt); Hud.Show(this, dt, Swing.Under ? Swing.Power : casting); Sound.Show(this, Sky, dt, wind);
+            if (Bank != null) lies.Show(dt, Eye, Sound, Bank.Rod.Kind, bankAt, bankTurn, RodView.U(Bank.Hook), Bank.Dip, Bank.Biting); Rod.Hulls = Company.Boats; Rod.Show(dt, Trip, Eye, wind); Rings(dt); Fish.Show(Trip, Eye.transform.position, dt); Aloft.Step(dt, Menu.Card); Hold(dt); Sky.Show(World, Eye.transform, dt); if (Trip.Way == Way.Float && (Trip.Doing == Doing.Waiting || Trip.Doing == Doing.Fighting)) Water.Float(Trip.Doing == Doing.Fighting ? Rod.Bob : RodView.U(Trip.Float)); Water.Show(dt); Company.Step(dt); Land.Draw(Eye.transform.position, Sky.Night); Hud.Root.gameObject.SetActive((Menu.Now == Page.None || Menu.Now == Page.Catch) && !Wild.Watched); Lesson.Step(dt); Hud.Show(this, dt, Swing.Under ? Swing.Power : casting); Sound.Show(this, Sky, dt, wind);
             if (Trip.Way == Way.Bottom && Trip.Biting && (ringing -= dt) < 0) { ringing = 0.7f; Sound.Bell(Rod.BentTip, 0.8f); }
             if (Trip.Doing == Doing.Waiting && Trip.Quiet > (spin ? 50 : 30)) { quiet -= dt; if (quiet < 0) { quiet = 45; if (Helps.Thoughts.On && !Lesson.On) Hud.Think(Trip.Clue()); } } else quiet = 0;
             storeIn -= dt; if (storeIn < 0) Store();
@@ -136,11 +136,43 @@ namespace Fishing.View
         /// <summary>A bottom rod may stand on a rest while its angler looks around. Whoever is beside it takes it up again with a hand on the reel, or by striking at once.</summary>
         Keys AtRest(Keys k)
         {
-            bool lies = Trip.Way == Way.Bottom && Trip.Doing == Doing.Waiting; if (Rod.Rested && !lies) Rod.Take(); if (!lies) return k;
-            if (!Rod.Rested) { if (k.Release && !Aboard && Walker.Feet.y < -0.45f) { Hud.Say("The water is too deep here for the rod rest."); return k; } if (k.Release) { Rod.Put(Walker, RodView.U(Trip.Float)); Sound.Click(); Hud.Say("The rod stands on its rest. The bell at its tip rings when a fish takes the bait.", null, 5); } return k; }
+            if (Bank != null && (k.Release || k.RaiseDown && Bank.Biting) && Menu.Now == Page.None && Trip.Doing != Doing.Fighting) { if (NearBank) { TakeUp(); if (k.Release) k.RaiseDown = k.Raise = false; k.Release = false; return k; } if (k.Release) { Hud.Say("Your other rod lies on its rest. Go to it to take it up."); return k; } }
+            bool waits = Trip.Way == Way.Bottom && Trip.Doing == Doing.Waiting; if (Rod.Rested && !waits) Rod.Take(); if (!waits) return k; if (Rod.Lies && lay && !Aboard) { lay = false; LayDown(); return k; }
+            if (!Rod.Rested) { if (k.Release && !Aboard && Walker.Feet.y < -0.45f) { Hud.Say("The water is too deep here for the rod rest."); return k; } if (k.Release) { Rod.Put(Walker, RodView.U(Trip.Float)); Sound.Click(); lay = Save.Owns(Shop.Alarms) && !Aboard; if (!lay) Hud.Say("The rod stands on its rest. The bell at its tip rings when a fish takes the bait.", null, 5); } return k; }
             bool wants = k.Release || k.PullDown || k.RaiseDown || k.BackIn; var off = Walker.Feet - Rod.Stand; off.y = 0; if (wants && off.magnitude < 3) { Rod.Take(); Sound.Click(); k.PullDown = false; return k; }
             if (wants) Hud.Say("The rod stands on its rest. Go back to it first."); k.Pull = k.Raise = k.RaiseDown = k.BackIn = false; return k;
         }
+
+        /// <summary>The fishing of a second rod, which lies on the bank with an alarm while its angler fishes on with another, or nothing.</summary>
+        public Trip Bank; BankView lies; Vector3 bankAt, bankFeet; Quaternion bankTurn; bool lay;
+        public bool NearBank { get { if (Bank == null) return false; var off = Walker.Feet - bankFeet; off.y = 0; return off.magnitude < 3; } }
+        /// <summary>For the friends: where the second rod lies.</summary>
+        public void Tell(ref Stance to) { if (Bank == null) return; to.Second = true; to.Other = (byte)Array.IndexOf(Shop.Rods, Bank.Rod.Kind); to.Lies = RodView.N(bankAt); to.LiesYaw = bankTurn.eulerAngles.y; to.Out = Bank.Hook; to.Nods = Bank.Dip; to.Calls = Bank.Biting; }
+
+        /// <summary>The rod stays on its rest, and the other one comes into the hands.</summary>
+        void LayDown()
+        {
+            if (!Save.Change()) { Hud.Say("The alarm listens to the rod. With a second rod and reel you could fish on meanwhile.", null, 6); return; }
+            Bank = Trip; Bank.Runs = true; bankAt = Rod.RestAt; bankTurn = Rod.RestTurn; bankFeet = Rod.Stand; lies = new BankView(Bank.Rod.Id, Bank.Reel.Id); Trip = new Trip(World, Environment.TickCount & 0xFFF) { Boat = Boat }; Trip.Like(Bank); Trip.Baited = Trip.Filled = false; Tied(); if (Trip.Way == Bank.Way) Trip.LostHook = Trip.LostFloat = true; Rod.Fresh(); casting = 0; armed = false;
+            Hud.Say($"The alarm listens to the rod on its rest. The {Trip.Rod.Kind.Name} is in your hands now.", null, 6);
+        }
+
+        /// <summary>The second rod is fished on as well, and what happens to it is told.</summary>
+        void Attend(float dt)
+        {
+            if (Bank == null) return; var axis = bankTurn * Vector3.forward; Bank.Step(dt, new Hands { Tip = RodView.N(bankAt + axis * Bank.Rod.Kind.Length), Axis = RodView.N(axis), Feet = RodView.N(bankFeet), Brake = Save.Slips / Bank.Reel.MaxBrake });
+            while (Bank.News.Count > 0) { var n = Bank.News.Dequeue(); Tour?.Hear(n); if (n.What == What.Touch) lies.Beep(Sound, 0.45f); else if (n.What == What.Taken) Hud.Now("The alarm calls: a fish has the bait of your other rod", Ui.Gold, 3); else if (n.What == What.BaitGone) Hud.Say("The alarm has gone quiet. The bait of your other rod is gone.", Ui.Gold); }
+            if (Bank.Doing != Doing.Waiting) Gather();
+        }
+
+        /// <summary>Puts down what is in the hands and takes up the rod from its rest.</summary>
+        void TakeUp()
+        {
+            if (Trip.Doing != Doing.Ready) Trip.BackIn(); Trip.News.Clear(); busy = 0; after = null; busyWith = null; casting = 0; armed = false; Bank.Heed(Trip); Bank.Runs = false; Trip = Bank; Trip.Boat = Boat; Save.Swap(); Tied(); Rod.From(bankAt, bankTurn); Bank = null; lies.Gone(); lies = null; Sound.Click();
+        }
+
+        /// <summary>Brings in the rod from the bank, when its angler goes away.</summary>
+        void Gather() { lay = false; if (Bank == null) return; if (Bank.Doing != Doing.Ready) Bank.BackIn(); Trip.Heed(Bank); Bank = null; lies.Gone(); lies = null; Hud.Say("You bring in your other rod from its rest."); }
 
         /* Seconds until the card of a landed fish. Until then the player only sees the fish. */ float shows;
         void Screens(in Keys k)
@@ -168,7 +200,7 @@ namespace Fishing.View
         void StepIn()
         {
             if (!Save.MayRow(World.Hours)) { Hud.Say(Save.Open(Standing.ForBoat) ? Prices.On ? $"The boat can be hired for the day at the hut, for {Units.Money(Save.Hire)}." : "Ask for the boat at the hut. You can have it for the day." : $"The lodge lends its boats to {Standing.All[Standing.ForBoat].Called}. See Standing in the journal (J).", null, 5); return; }
-            if (Rod.Rested) Rod.Take(); if (Trip.Doing != Doing.Ready) Trip.BackIn(); casting = 0; rowsOn = Core.Sky.Day(World.Hours); Boat.Board(); Walker.Sit(Boat); Walker.Oars = 0; rests = 0; Sound.Knock(Walker.Feet, 0.5f); Hud.Say(HowToRow, null, 7);
+            Gather(); if (Rod.Rested) Rod.Take(); if (Trip.Doing != Doing.Ready) Trip.BackIn(); casting = 0; rowsOn = Core.Sky.Day(World.Hours); Boat.Board(); Walker.Sit(Boat); Walker.Oars = 0; rests = 0; Sound.Knock(Walker.Feet, 0.5f); Hud.Say(HowToRow, null, 7);
         }
 
         const string HowToRow = "W A S D   Row, and Shift to pull hard.     Q   Anchor.     E   Step ashore";

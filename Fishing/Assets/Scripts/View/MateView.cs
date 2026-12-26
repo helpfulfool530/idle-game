@@ -15,7 +15,7 @@ namespace Fishing.View
         static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
 
         /// <summary>The boat of this angler, and how it looks.</summary>
-        public Boat Boat { get; private set; } BoatView rows; float oars, legs;
+        public Boat Boat { get; private set; } BoatView rows; float oars, legs; BankView second; int other = -1;
 
         public MateView(Mate who, Transform labels)
         {
@@ -31,7 +31,7 @@ namespace Fishing.View
 
         void Rows(float dt, Game g)
         {
-            if (Lake.High) { rows?.Gone(); rows = null; Boat = null; return; } if (Boat == null || Boat.World != g.World) { rows?.Gone(); Boat = new Boat(g.World, Who.Id); rows = new BoatView(Boat, 2); }
+            if (Lake.High && Who.Now.BoatAt == default) { rows?.Gone(); rows = null; Boat = null; return; } if (Boat == null || Boat.World != g.World) { rows?.Gone(); Boat = new Boat(g.World, Who.Id); rows = new BoatView(Boat, 2); }
             Boat.Number = Who.Id; var was = Boat.At; if (Who.Now.BoatAt != default) Boat.Follow(Who); if (dt > 0) Boat.Speed = (Boat.At - was) / dt; if (Boat.Speed.Length() > 4) Boat.Speed = default; Boat.Rock(dt, new Swell(g.World.Weather, g.Sky.Seconds), Who.Now.Doing == Doing.Fighting ? System.Numerics.Vector3.Normalize(Who.Now.Fish - Who.Now.Feet + new System.Numerics.Vector3(0, 0.01f, 0)) * Who.Now.Pull : default);
             oars = Mathf.MoveTowards(oars, Who.Now.Aboard && Who.Now.AtOars ? 1 : 0, dt / 0.95f); rows.Show(dt, oars > 0.35f, g.Water, g.Sound, g.Eye, (at, n, v) => g.Spray(at, n, v));
         }
@@ -70,6 +70,7 @@ namespace Fishing.View
             var bob = L(a.Float, b.Float); if (b.Doing == Doing.Waiting && kind.Way == Way.Float) water.Float(bob); Line(b, tip, end, eye, bob); bool has = b.Kind != 255 && (fights || holds); if (has) { var sp = Species.All[b.Kind]; if (fish == null || fish.Kind != sp.Id) { Drop(); fish = new FishBody(sp.Id, b.Weight); weighs = b.Weight; } if (weighs != b.Weight) { fish.Be(b.Weight); weighs = b.Weight; } float m = sp.Length(b.Weight) / 100; if (holds) fish.Lie(mouth, Quaternion.LookRotation(-right, top), m, Time.time); else fish.Show(end, moved.sqrMagnitude > 0 ? RodView.U(b.Fish) - RodView.U(a.Fish) : Vector3.zero, m, 0.8f, dt); } else fish?.Hide();
             if (before == Doing.Casting && b.Doing == Doing.Waiting) { var w = RodView.U(b.Float); water.Ring(w, 0.7f); sound.Splash(w, 0.2f); } if (before != Doing.Landed && b.Doing == Doing.Landed) { var w = RodView.U(b.Fish); w.y = 0; water.Ring(w, 1); sound.Splash(w, 0.4f); } before = b.Doing;
 
+            if (b.Second) { if (second == null || other != b.Other) { second?.Gone(); second = new BankView(Shop.Rods[b.Other].Id, null); other = b.Other; } second.Show(dt, eye, sound, Shop.Rods[b.Other], RodView.U(b.Lies), Quaternion.Euler(-21, b.LiesYaw, 0), RodView.U(b.Out), b.Nods, b.Calls); } else if (second != null) { second.Gone(); second = null; }
             var up = eye.WorldToScreenPoint(on + Vector3.up * (sits ? 1.22f : 2.02f)); float far = Vector3.Distance(eye.transform.position, on); bool see = up.z > 0 && far < 90; name.enabled = see; if (see) { var canvas = name.canvas; name.rectTransform.anchoredPosition = new Vector2(up.x, up.y) / canvas.scaleFactor; var col = name.color; col.a = Mathf.Clamp01(1.6f - far / 60); name.color = col; }
         }
 
@@ -84,6 +85,6 @@ namespace Fishing.View
         }
 
         void Drop() { if (fish != null) Object.Destroy(fish.Thing); fish = null; }
-        public void Gone() { Drop(); rows?.Gone(); Object.Destroy(root); Object.Destroy(name.gameObject); Object.Destroy(rod); Object.Destroy(line); }
+        public void Gone() { Drop(); rows?.Gone(); second?.Gone(); Object.Destroy(root); Object.Destroy(name.gameObject); Object.Destroy(rod); Object.Destroy(line); }
     }
 }

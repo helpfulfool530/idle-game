@@ -36,7 +36,12 @@ namespace Fishing.Core
         public Sinker Sinker => Shop.Find(Shop.Sinkers, SinkerId);
         /// <summary>The hook that holds the fish: a lure has its own.</summary>
         public Hook Barb(Way way) => way == Way.Spin ? Lure.Hook : Hook;
+        public Rig Copy() => (Rig)MemberwiseClone();
     }
+
+    /// <summary>A rod with its reel, by their places in the angler's lists, and what is tied on.</summary>
+    [Serializable]
+    public sealed class Spare { public int Rod = -1, Reel = -1; public Rig Rig = new Rig(); }
 
     /// <summary>A fish that has noticed the bait.</summary>
     public sealed class Visitor
@@ -192,6 +197,12 @@ namespace Fishing.Core
         /// <param name="luck">Different for each angler, so that two of them do not get the same bites.</param>
         public Trip(World world, int luck) { World = world; r = new Rand((ulong)luck * 7 + 3); }
 
+        /// <summary>The rod lies on a rest with an alarm and its line runs free, so a fish carries the bait about for longer before it grows suspicious.</summary>
+        public bool Runs;
+        /// <summary>From this weight on, in kilograms, a fish takes the bait of such a rod.</summary>
+        public const float Heavy = 1.5f;
+        /// <summary>Takes over what the other rods of this angler have lost, but not what has become of this one.</summary>
+        public void Heed(Trip o) { for (int i = 0; i < lost.Length; i++) if (i % 3 != (int)Way) lost[i] = o.lost[i]; }
         /// <summary>Takes over what is on the hook and what is lost, when an angler comes from another lake.</summary>
         public void Like(Trip o) { Baited = o.Baited; Filled = o.Filled; Array.Copy(o.lost, lost, lost.Length); }
 
@@ -339,7 +350,7 @@ namespace Fishing.Core
         /// <summary>Which fish of a shoal comes for the bait. What looks like the food of the hour is not left to the small ones: the largest of a few takes it.</summary>
         int OneOf(Shoal s)
         {
-            int i = r.Pick(s.Fish.Count); if (low > 0 && r.Next() < low) { int o = r.Pick(s.Fish.Count); if (s.Fish[o] > s.Fish[i]) i = o; } var now = s.Old ? null : Shoals.Now(Hours); if (now == null || Array.IndexOf(now.Like, (Bait)Offer) < 0 || !now.Feeds(s.Kind)) return i;
+            int i = r.Pick(s.Fish.Count); if (Runs) for (int more = 0; more < 3; more++) { int o = r.Pick(s.Fish.Count); if (s.Fish[o] > s.Fish[i]) i = o; } for (float more = low; more > 0 && r.Next() < more; more--) { int o = r.Pick(s.Fish.Count); if (s.Fish[o] > s.Fish[i]) i = o; } var now = s.Old ? null : Shoals.Now(Hours); if (now == null || Array.IndexOf(now.Like, (Bait)Offer) < 0 || !now.Feeds(s.Kind)) return i;
             for (int more = 0; more < 3; more++) { int o = r.Pick(s.Fish.Count); if (s.Fish[o] > s.Fish[i]) i = o; } return i;
         }
 
@@ -363,6 +374,8 @@ namespace Fishing.Core
                 // One that was let go before knows no fear of hooks yet, and is met again more often than chance would have it.
                 if (Shoals.Marked.Count > 0 && r.Next() < 0.3f) { int m = s.Fish.FindIndex(Shoals.Marked.Contains); if (m >= 0) i = m; }
                 float rate = 0.15f * Shy(s) * (float)Math.Pow(s.Fish.Count, 0.55) * s.Keen * (1 - s.Alarm) * M.Bell(far, 0, 6) * Finds(s) * Tempts(s.Kind, s.Fish[i], s) * (1 + 1.5f * feed);
+                // The hard bait of a rod on its rest is too much for a small mouth. What comes for it is large, and the old ones trust what lies still for long.
+                if (Runs) rate *= s.Old ? 1.6f : s.Fish[i] < Heavy ? 0 : 0.3f;
                 // An old fish has grown old by taking its time, and hardly feeds outside its hours.
                 if (s.Old) rate *= 0.22f * Core.Shoals.Willing(s, Hours, w);
                 if (!r.Chance(rate, dt)) continue;
@@ -405,7 +418,7 @@ namespace Fishing.Core
                         if (v.Pecks-- <= 0)
                         {
                             v.Now = Visitor.Step.Holding; v.Swim = 0;
-                            v.Left = v.Kind.Style switch { Style.Peck => r.Range(1.3f, 2.6f), Style.Sharp => r.Range(1.6f, 3.2f), Style.Lift => r.Range(2, 4), Style.Run => r.Range(3, 6), _ => r.Range(4, 9) }; if (Teach) v.Left = 9; else if (Way == Way.Bottom) v.Left *= 2.2f;
+                            v.Left = v.Kind.Style switch { Style.Peck => r.Range(1.3f, 2.6f), Style.Sharp => r.Range(1.6f, 3.2f), Style.Lift => r.Range(2, 4), Style.Run => r.Range(3, 6), _ => r.Range(4, 9) }; if (Teach) v.Left = 9; else if (Way == Way.Bottom) v.Left *= Runs ? 4.4f : 2.2f;
                             Say(What.Taken, null, Float, v.Weight);
                         }
                         else

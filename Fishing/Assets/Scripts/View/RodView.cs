@@ -40,6 +40,12 @@ namespace Fishing.View
         /// <summary>A rod in a holder goes where the boat goes.</summary>
         void Carried(Walker who) { var turn = BoatView.Turn(Aboard.Of); Stand = who.Feet; RestAt = U(Aboard.Of.Out(N(BoatView.Holder(rail * 2 - 1)))); RestTurn = turn * stands; }
         public void Take() => Rested = false;
+        /// <summary>It lies there, and the hands are free.</summary>
+        public bool Lies => Rested && resting >= 1;
+        /// <summary>Another rod is in the hands now, and comes up from below, as after a catch.</summary>
+        public void Fresh() { Rested = false; resting = 0; withRod = 0; }
+        /// <summary>Takes up the rod that lies on that rest.</summary>
+        public void From(Vector3 at, Quaternion turn) { RestAt = at; RestTurn = turn; resting = 1; withRod = 1; Rested = false; }
 
         static void Hand(GameObject g) { g.layer = WaterView.HandLayer; foreach (Transform x in g.transform) Hand(x.gameObject); }
 

@@ -165,6 +165,14 @@ namespace Fishing.View
         }
         static Transform Stick(Transform parent) { var g = new GameObject("stick").transform; g.SetParent(parent, false); var s = new Shape(); s.Tube(new[] { V(0, -1, 0), V(0, 0, 0) }, new[] { 0.0055f, 0.0055f }, 8, 1, 1, true); Add("pole", s, Art.Plain(new Color(0.16f, 0.17f, 0.17f), 0.45f), g); return g; }
         static Transform Fork(Transform parent) { var g = new GameObject("fork").transform; g.SetParent(parent, false); var s = new Shape(); s.Tube(new[] { V(-0.034f, 0.026f, 0), V(-0.026f, -0.006f, 0), V(0, -0.024f, 0), V(0.026f, -0.006f, 0), V(0.034f, 0.026f, 0) }, new[] { 0.0050f, 0.0056f, 0.0066f, 0.0056f, 0.0050f }, 8, 1, 1, true); Add("fork", s, Art.Plain(new Color(0.03f, 0.03f, 0.03f), 0.6f), g); return g; }
+        /// <summary>The head of a bite alarm, which takes the place of a fork: a small dark box with two ears, and a lamp in its face towards the angler.</summary>
+        public static (Transform, Material) Alarm(Transform parent)
+        {
+            var g = new GameObject("alarm").transform; g.SetParent(parent, false); var s = new Shape(); s.Box(V(0, -0.043f, 0), V(0.050f, 0.046f, 0.026f), Quaternion.identity); s.Box(V(-0.030f, -0.006f, 0), V(0.010f, 0.052f, 0.018f), Quaternion.Euler(0, 0, 14)); s.Box(V(0.030f, -0.006f, 0), V(0.010f, 0.052f, 0.018f), Quaternion.Euler(0, 0, -14)); Add("box", s, Art.Plain(new Color(0.028f, 0.030f, 0.032f), 0.5f), g);
+            var lamp = Art.Plain(new Color(0.30f, 0.03f, 0.02f), 0.3f); s = new Shape(); s.Box(V(0, -0.036f, -0.0135f), V(0.012f, 0.008f, 0.004f), Quaternion.identity); Add("lamp", s, lamp, g); return (g, lamp);
+        }
+        /// <summary>The light weight on the line that shows how it runs.</summary>
+        public static Transform Bobbin(Transform parent) { var g = new GameObject("bobbin").transform; g.SetParent(parent, false); var s = new Shape(); s.Tube(new[] { V(0, 0, 0), V(0, -0.004f, 0), V(0, -0.026f, 0), V(0, -0.030f, 0) }, new[] { 0.003f, 0.010f, 0.010f, 0.004f }, 12, 1, 1, true); Add("bobbin", s, Art.Plain(new Color(1.5f, 0.42f, 0.05f), 0.5f), g); return g; }
         /// <summary>The small brass bell near the tip of a bottom rod.</summary>
         public static Transform Bell(Transform parent) { var g = new GameObject("bell").transform; g.SetParent(parent, false); Add("bell", Upright(Turned(26, 1, 1, 0.002f, 0.0006f, 0.001f, 0.0022f, -0.002f, 0.0046f, -0.008f, 0.0058f, -0.014f, 0.0068f, -0.018f, 0.0088f, -0.0195f, 0.0094f, -0.0202f, 0.0088f, -0.0190f, 0.0070f, -0.010f, 0.0050f)), Metal(brass, 0.2f), g); var s = new Shape(); s.Tube(new[] { V(0, -0.016f, 0), V(0, -0.019f, 0), V(0, -0.022f, 0), V(0, -0.0245f, 0) }, new[] { 0.0008f, 0.0022f, 0.0024f, 0.0006f }, 10, 1, 1, true); s.Box(V(0, 0.006f, 0), V(0.006f, 0.010f, 0.009f), Quaternion.identity); Add("clapper", s, Metal(steel, 0.35f), g); return g; }
     }

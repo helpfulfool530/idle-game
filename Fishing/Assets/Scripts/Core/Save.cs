@@ -57,6 +57,21 @@ namespace Fishing.Core
         public int BoatDay = -1; public bool OwnBoat, Sounder;
         /// <summary>What was bought from <see cref="Shop.Gear"/>, by its marks.</summary>
         public List<string> Gear = new List<string>(); public bool Owns(string id) => Gear.Contains(id);
+        /// <summary>The rod that is not in the hands: the one that lies on the bank, or the last one that was fished with beside it.</summary>
+        public Spare Spare = new Spare();
+        /// <summary>Lays aside the rod in use, with its reel and what is tied on, and takes up the other one. Without one from before it is a light rod with the reel that suits it best. False if there is no second rod or reel that is whole.</summary>
+        public bool Change()
+        {
+            bool Good(Spare s) => s != null && s.Rig != null && s.Rod >= 0 && s.Rod < Rods.Count && s.Rod != Rod && !Rods[s.Rod].Broken && s.Reel >= 0 && s.Reel < Reels.Count && s.Reel != Reel && !Reels[s.Reel].Broken; var other = Spare;
+            if (!Good(other))
+            {
+                int rod = -1, reel = -1; float Late(int i) => (Rods[i].Kind.Way == Way.Float ? 0 : Rods[i].Kind.Way == Way.Spin ? 100 : 200) + Rods[i].Kind.Load; for (int i = 0; i < Rods.Count; i++) if (i != Rod && !Rods[i].Broken && (rod < 0 || Late(i) < Late(rod))) rod = i; if (rod < 0) return false;
+                float Off(int i) => Math.Abs(Reels[i].Kind.Brake - Rods[rod].Kind.Load * 1.35f); for (int i = 0; i < Reels.Count; i++) if (i != Reel && !Reels[i].Broken && (reel < 0 || Off(i) < Off(reel))) reel = i; if (reel < 0) return false; other = new Spare { Rod = rod, Reel = reel, Rig = Rig.Copy() };
+            }
+            Spare = other; Swap(); return true;
+        }
+        /// <summary>What was laid aside is in the hands, and what was in the hands is laid aside.</summary>
+        public void Swap() { var o = Spare; Spare = new Spare { Rod = Rod, Reel = Reel, Rig = Rig }; Rod = o.Rod; Reel = o.Reel; Rig = o.Rig; }
         /// <summary>How deep one stands in the water.</summary>
         public float Wades => Owns(Shop.Waders) ? Lake.Waders : Lake.Boots;
         public bool Buy(Gear k) { if (Owns(k.Id) || !Open(k.Rank) || !Pay(k.Price, k.Id)) return false; Gear.Add(k.Id); Tie(); if (OrderDay >= 0) DayBegins(OrderDay); return true; }
