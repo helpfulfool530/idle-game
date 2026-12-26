@@ -57,7 +57,7 @@ namespace LiberSilvae
                 Hint = "Nobody can order more light. But some of it is lying on the floor.",
                 Remedies = new[]
                 {
-                    new Remedy { Art = "try_gold", Name = "Golden Helpers", Words = "Give two of the six a golden dress, and a basket for the sea green balls.", Do = w => Hire(w, "pine", 4, 2), Seen = "They picked up all that rolled about, and handed it on. In the evening the floor was clean." },
+                    new Remedy { Art = "try_gold", Name = "Golden Helpers", Words = "Dress two of the six in gold, to gather the sea green balls.", Do = w => Hire(w, "pine", 4, 2), Seen = "They picked up all that rolled about, and handed it on. In the evening the floor was clean." },
                     new Remedy { Art = "try_green", Name = "More Green Hands", Words = "Call two of the bakers up into the attic.", Do = w => Hire(w, "pine", 8, 0), Seen = "Eight now quarrelled over the red and the blue, and in the kitchen there were too few." },
                     MoreLeaves("Build more houses like this one.", "The same few rays now fell into more houses, and in each of them the same thing happened."),
                 },

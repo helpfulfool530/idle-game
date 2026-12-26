@@ -86,7 +86,7 @@ namespace LiberSilvae
                 Quill.Place(o.Mark.rectTransform, 12, 12 + Tall - 40, 184, 36);
                 o.Name.alignment = TextAnchor.MiddleCenter;
                 o.Words.alignment = TextAnchor.UpperCenter;
-                o.Name.fontSize = 20; o.Name.horizontalOverflow = HorizontalWrapMode.Overflow; o.Words.fontSize = 20;
+                o.Name.fontSize = 20; o.Name.horizontalOverflow = HorizontalWrapMode.Overflow; o.Words.fontSize = o.Words.resizeTextMaxSize = 20;
             }
             var plate = Quill.Picture(Leaf, "plate", 856, 606, 646, 204, 8);
             verdictBox = plate.gameObject;
@@ -108,6 +108,11 @@ namespace LiberSilvae
             o.Picture.preserveAspect = true;
             o.Name = Quill.Write(t, Quill.Uncial, 24, Quill.Rubric, TextAnchor.MiddleLeft, 0, 0, 10, 10);
             o.Words = Quill.Write(t, Quill.Roman, 24, Quill.Ink, TextAnchor.UpperLeft, 0, 0, 10, 10);
+            // Long words are written smaller, so that they stay on their card.
+            o.Words.resizeTextForBestFit = true;
+            o.Words.resizeTextMinSize = 15;
+            o.Words.resizeTextMaxSize = 24;
+            o.Words.verticalOverflow = VerticalWrapMode.Truncate;
             o.Mark = Quill.Edged(Quill.Write(t, Quill.Italic, 22, Quill.Gold, TextAnchor.MiddleCenter, 0, 0, 10, 10));
             o.Press = o.Plate.gameObject.AddComponent<Button>();
             o.Press.targetGraphic = o.Plate;
@@ -156,8 +161,12 @@ namespace LiberSilvae
             Quill.Picture(home, "mote", x, line, large + 8, large + 8);
             b.Sugar = Quill.Write(home, Quill.Roman, large, Quill.Ink, TextAnchor.MiddleLeft, x + large + 14, line, w - large - 14, large + 8);
             line += large + 10;
-            b.Day = Quill.Write(home, Quill.Italic, small - 2, Quill.FadedInk, TextAnchor.UpperLeft, x + 2, line, w, 2 * small + 8);
+            b.Day = Quill.Write(home, Quill.Italic, small - 2, Quill.FadedInk, TextAnchor.UpperLeft, x + 2, line, w, (Sheet.Tall ? 2 : 3) * small + 8);
             b.Day.lineSpacing = 0.95f;
+            b.Day.resizeTextForBestFit = true; // on a phone the plate begins right below
+            b.Day.resizeTextMinSize = small - 7;
+            b.Day.resizeTextMaxSize = small - 2;
+            b.Day.verticalOverflow = VerticalWrapMode.Truncate;
             return b;
         }
 

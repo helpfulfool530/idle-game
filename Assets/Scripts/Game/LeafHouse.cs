@@ -255,11 +255,12 @@ namespace LiberSilvae
             }
             Quill.Place(frame, house.anchoredPosition.x - room.x / 2 - 3, -house.anchoredPosition.y - room.y / 2 - 3, room.x + 6, room.y + 6);
             Quill.Place(attic.rectTransform, 14, 6, room.x - 28, 30);
-            Quill.Place(kitchen.rectTransform, 14, room.y * Middle + 6, room.x - 28, 30);
+            Quill.Place(kitchen.rectTransform, 14, room.y - 35, room.x - 28, 30); // on the beam below the bakers' feet, for their caps reach up to the ceiling
         }
 
-        /// <summary>Where the floors of the two rooms are in the picture of the house, and how far the hands can stand to the sides.</summary>
-        const float Middle = 0.52f, AtticFloor = 0.50f, KitchenFloor = 0.97f, From = 0.05f, To = 0.95f, OvenAt = 0.80f;
+        /// <summary>Where the floors of the two rooms are in the picture `leafhouse`, as parts of its height, and between which walls the hands stand, as parts of
+        /// its width. The attic's walls lean inwards, and the kitchen ends at the oven.</summary>
+        const float AtticFloor = 0.495f, KitchenFloor = 0.905f, AtticFrom = 0.16f, AtticTo = 0.84f, KitchenFrom = 0.13f, OvenAt = 0.735f;
 
         // ---------- what it shows ----------
 
@@ -361,13 +362,13 @@ namespace LiberSilvae
                 if (greens.Count > 0) order.Add(greens.Dequeue());
             }
             order.AddRange(greens);
-            Stand(order, AtticFloor, To);
-            Stand(new List<Hand>(System.Array.FindAll(hands, h => h.Trade == White)), KitchenFloor, OvenAt);
+            Stand(order, AtticFloor, AtticFrom, AtticTo);
+            Stand(new List<Hand>(System.Array.FindAll(hands, h => h.Trade == White)), KitchenFloor, KitchenFrom, OvenAt);
         }
 
-        void Stand(List<Hand> line, float floor, float to)
+        void Stand(List<Hand> line, float floor, float left, float right)
         {
-            float tall = room.y * 0.34f, wide = tall * 0.62f, from = room.x * From + wide / 2, span = room.x * (to - From) - wide;
+            float tall = room.y * 0.34f, wide = tall * 0.62f, from = room.x * left + wide / 2, span = room.x * (right - left) - wide;
             float step = line.Count < 2 ? 0 : Mathf.Min(wide * 1.05f, span / (line.Count - 1)), first = from + (span - step * (line.Count - 1)) / 2;
             for (int i = 0; i < line.Count; i++)
             {
