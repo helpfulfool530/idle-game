@@ -30,7 +30,7 @@ static partial class Program
     static Outing Angle(Trip t, Boat boat, Vector2 spot, Shoal goal, Func<Lure, float, Feel> how, (float From, float To) walk, float seconds, Manner m, Rand r, bool feed, Action<Trip, float> net = null)
     {
         var o = new Outing(); bool spin = how != null; var hand = spin ? how(t.Rig.Lure, t.Reel.Speed * 2.1f) : default; float brake = m.Shut ? 1 : Math.Min(1, m.Share * Bears(t) / t.Reel.MaxBrake), late = m.Hand == Hand.Practised ? 1.3f : 0.4f, far = m.Hand == Hand.Practised ? 0.45f : 0.85f;
-        float pause = 0, strikeIn = -1, waited = 0, up = 0, off = 0, high = 0, side = 1, react = 0, aim = 0; int fan = r.Pick(8); t.Boat = boat; t.LostHook = t.LostFloat = false; t.Baited = false; t.Filled = false; int packed = 0;
+        float pause = 0, strikeIn = -1, waited = 0, up = 0, off = 0, high = 0, side = 1, react = 0, aim = 0; var lift = new Lift(); int fan = r.Pick(8); t.Boat = boat; t.LostHook = t.LostFloat = false; t.Baited = false; t.Filled = false; int packed = 0;
         Vector3 feet = default, axis = Vector3.UnitY, top = default; Vector2 way = Vector2.UnitX; float owed = 0; void Pass(float dt) { if ((owed += dt) < 0.1f) return; t.World.Step(owed); owed = 0; }
         if (!spin && boat == null) { float a = MathF.Atan2(spot.Y, spot.X); var shore = Lake.ShorePoint(a) * 1.015f; if (Vector2.Distance(shore, spot) > t.Reach) spot = shore + Vector2.Normalize(spot - shore) * t.Reach * 0.95f; feet = new Vector3(shore.X, Math.Max(0.1f, Lake.Ground(shore.X, shore.Y)), shore.Y); way = Vector2.Normalize(spot - shore); }
         if (boat != null) { boat.Lies = Berth.Afloat; if (boat.Anchor == Anchor.Up && Lake.Depth(boat.At) < 9) boat.Weigh(); }
@@ -55,14 +55,14 @@ static partial class Program
             var h = new Hands { Feet = feet, Brake = brake }; float height = boat != null ? 0.95f : 1.4f, eyes = height + 0.28f, longs = t.Rod.Kind.Length;
             if (fights)
             {
-                o.Fighting += dt; var f = t.Fight; bool slips = f.Slip > 0.02f; float wantOff = 0, wantUp = 0; var d = f.At - feet; d.Y = 0;
+                o.Fighting += dt; var f = t.Fight; bool slips = f.Slip > 0.2f; float wantOff = 0, wantUp = 0; var d = f.At - feet; d.Y = 0;
                 if (m.Hand != Hand.Beginner) { var v = f.Speed; v.Y = 0; float across = d.X * v.Z - d.Z * v.X; if (slips || v.Length() > 0.8f && Vector3.Dot(v, d) > 0) { react += dt; if (react > late) { if (react < late + 0.1f && MathF.Abs(across) > 0.15f * d.Length() * v.Length()) side = across > 0 ? -1 : 1; wantOff = side * far; } } else { react = 0; wantUp = 1; } }
-                off += Math.Clamp(wantOff - off, -dt * 1.6f, dt * 1.6f); high += Math.Clamp(wantUp - high, -dt * 1.6f, dt * 2); Follows(ref top, ref axis, Held(feet, f.At, longs, high, off, eyes), dt * 8);
+                off += Math.Clamp(wantOff - off, -dt * 1.6f, dt * 1.6f); high = lift.Step(dt, wantUp > 0 || f.Seconds < 0.35f, f.Pull / Fight.G / t.Rod.Load, f.Loose, f.Seconds < 0.35f); Follows(ref top, ref axis, Held(feet, f.At, longs, high, off, eyes), dt * 8);
                 h.Wind = slips || f.Load > 0.88f ? 0 : 0.75f; if (f.Load > 0.8f && !m.Shut) h.Brake *= 0.85f; h.Net = f.Nettable(feet) && r.Next() < dt * 2;
             }
             else
             {
-                off = 0; high = 0; react = 0; if (t.Doing == Doing.Waiting) waited += dt; if (strikeIn > 0 && (strikeIn -= dt) <= 0 && t.Doing == Doing.Waiting) h.Strike = true; float jerk = 0;
+                off = 0; high = 0; lift = new Lift(); react = 0; if (t.Doing == Doing.Waiting) waited += dt; if (strikeIn > 0 && (strikeIn -= dt) <= 0 && t.Doing == Doing.Waiting) h.Strike = true; float jerk = 0;
                 if (spin && t.Doing == Doing.Waiting) { float clock = waited - hand.Sink, round = hand.Stops + hand.Pause, on = clock < 0 ? 0 : clock % round; h.Wind = clock < 0 || on > hand.Stops ? 0 : hand.Wind; jerk = clock > 0 && on > hand.Stops && on < hand.Stops + 0.3f ? hand.Jerk : 0; }
                 else if (t.Doing == Doing.Waiting && (!t.Baited || waited > 240)) { t.BackIn(); pause = 6; t.News.Clear(); continue; }
                 aim += (jerk * 1.4f - aim) * Math.Min(1, dt * 9); up = aim; if (spin) { axis = Vector3.Normalize(new Vector3(way.X, 0.35f + up, way.Y)); top = feet + new Vector3(0, height, 0) + axis * longs; } else (top, axis) = Held(feet, t.Float, longs, 0, 0, eyes);

@@ -36,18 +36,18 @@ static partial class Program
         var stand = Lake.DockStart + Lake.DockDir * (Lake.DockLength - 0.5f); var feet = new Vector3(stand.X, Lake.DockHeight, stand.Y); var eye = feet + new Vector3(0, 1.68f, 0);
         var at = feet + Turned(new Vector3(Lake.DockDir.X, 0, Lake.DockDir.Y), r.Range(-0.7f, 0.7f)) * r.Range(8, 16); at.Y = -Math.Min(1.4f, Lake.Depth(at.X, at.Z) * 0.9f);
         float weakest = Math.Min(Math.Min(leader.Strength * 0.92f, hook.Strength), Math.Min(rod.Load, Math.Min(reel.Load, reel.LineLoad))), brake = Math.Min(1, (hand == Hand.Beginner ? 0.70f : hand == Hand.Practised ? 0.76f : 0.86f) * weakest / reel.MaxBrake);
-        float off = 0, up = 0, side = 1, react = 0, most = 0, late = hand == Hand.Practised ? 1.3f : 0.4f, far = hand == Hand.Practised ? 0.45f : 0.85f; const float dt = 1 / 60f;
+        float off = 0, up = 0, side = 1, react = 0, most = 0, late = hand == Hand.Practised ? 1.3f : 0.4f, far = hand == Hand.Practised ? 0.45f : 0.85f; const float dt = 1 / 60f; var lift = new Lift();
         var (tip, axis) = Held(feet, at, rod.Kind.Length, 0); var f = new Fight(Species.Find(kind), kg, at, Vector3.Distance(tip, at) - 0.15f, rod, reel, leader, hook, r);
         while (f.Over == Fight.End.None && f.Seconds < 900)
         {
-            at = f.At; most = MathF.Max(most, f.LineOut); bool slips = f.Slip > 0.02f; float wantOff = 0, wantUp = 0;
+            at = f.At; most = MathF.Max(most, f.LineOut); bool slips = f.Slip > 0.2f; float wantOff = 0, wantUp = 0;
             if (hand != Hand.Beginner)
             {
                 var d = f.At - feet; d.Y = 0; var v = f.Speed; v.Y = 0; float across = d.X * v.Z - d.Z * v.X;
                 if (slips || v.Length() > 0.8f && Vector3.Dot(v, d) > 0) { react += dt; if (react > late) { if (react < late + 0.1f && MathF.Abs(across) > 0.15f * d.Length() * v.Length()) side = across > 0 ? -1 : 1; wantOff = side * far; } }
                 else { react = 0; wantUp = 1; }
             }
-            off += Math.Clamp(wantOff - off, -dt * 1.6f, dt * 1.6f); up += Math.Clamp(wantUp - up, -dt * 1.6f, dt * 2); Follows(ref tip, ref axis, Held(feet, at, rod.Kind.Length, up, off), dt * 8);
+            off += Math.Clamp(wantOff - off, -dt * 1.6f, dt * 1.6f); up = lift.Step(dt, wantUp > 0 || f.Seconds < 0.35f, f.Pull / Fight.G / rod.Load, f.Loose, f.Seconds < 0.35f); Follows(ref tip, ref axis, Held(feet, at, rod.Kind.Length, up, off), dt * 8);
             f.Step(dt, tip, axis, feet, slips || f.Load > 0.88f ? 0 : 0.75f, brake);
             if (f.Nettable(feet) && r.Next() < 0.03f || f.LineOut < rod.Kind.Length * 1.1f && f.Liftable) return ("landed", f.Seconds, most);
         }
@@ -137,10 +137,10 @@ static partial class Program
             for (int seed = 1; seed <= 12; seed++)
             {
                 var r = new Rand((ulong)(seed * 71 + kg * 10)); var (rod, reel, leader, hook) = Gear(set); var rig = new Rig { LeaderId = leader.Id, HookId = hook.Id }; var stand = Lake.DockStart + Lake.DockDir * (Lake.DockLength - 0.5f); var feet = new Vector3(stand.X, Lake.DockHeight, stand.Y); var at = feet + new Vector3(Lake.DockDir.X, 0, Lake.DockDir.Y) * 14; at.Y = -1.2f; if (how == 2) at = Lake.Snags.OrderBy(w => Vector3.Distance(w, feet)).First() + new Vector3(0, 0.4f, 0); var way = Vector3.Normalize(new Vector3(Lake.DockDir.X, 0.6f, Lake.DockDir.Y)); var tip = feet + new Vector3(0, 1.4f, 0) + way * rod.Kind.Length; var f = new Fight(Species.Find(kind), kg, at, Vector3.Distance(tip, at) - 0.15f, rod, reel, leader, hook, r); const float dt = 1 / 60f;
-                while (f.Over == Fight.End.None && f.Seconds < 300) { if (how == 1 && f.Seconds > 6) f.LineOut += 1.2f * dt; f.Step(dt, tip, way, feet, how == 1 && f.Seconds > 6 || f.Slip > 0.02f ? 0 : 0.75f, brake); if (f.Nettable(feet)) break; }
-                if (f.Over == Fight.End.None) continue; var l = Loss.Of(f, rod, reel, leader, hook, 30); seen[l.Cause] = l; if (l.Line.Length < 1 || l.Mark < 0 || l.Mark >= l.Line.Length || l.Better <= 0 || l.Line.Any(float.IsNaN) || (l.Cause == Loss.Why.TooTight && l.Better >= brake)) bad++;
+                while (f.Over == Fight.End.None && f.Seconds < 300) { if (how == 1 && f.Seconds > 6) f.LineOut += 1.2f * dt; f.Step(dt, tip, way, feet, how == 1 && f.Seconds > 6 || f.Slip > 0.2f ? 0 : 0.75f, brake); if (f.Nettable(feet)) break; }
+                if (f.Over == Fight.End.None) continue; var l = Loss.Of(f, rod, reel, leader, hook, 30); seen[l.Cause] = l; if (l.Line.Length < 1 || l.Mark < 0 || l.Mark >= l.Line.Length || l.Better <= 0 || l.Line.Any(float.IsNaN) || (l.Cause == Loss.Why.TooTight && l.Better >= Wheel.Step(brake * reel.MaxBrake / Shop.Bears(rod, reel, leader, hook), reel.MaxBrake / Shop.Bears(rod, reel, leader, hook)))) bad++;
             }
-        Check(seen.Count >= 4 && bad == 0, "a lost fish leaves a reason: " + string.Join("; ", seen.Values.Select(l => $"{l.Cause} ({l.Kind}, {l.Part}, went wrong {l.Before:0.0} s before the end, brake at {l.Slipped:0.0} kg, bears {l.Bears:0.0}, better {l.Better * 100:0}%)")));
+        Check(seen.Count >= 4 && bad == 0, "a lost fish leaves a reason: " + string.Join("; ", seen.Values.Select(l => $"{l.Cause} ({l.Kind}, {l.Part}, went wrong {l.Before:0.0} s before the end, brake at {l.Slipped:0.0} kg, bears {l.Bears:0.0}, better at step {l.Better})")));
     }
 
     /// <summary>The first lesson: a fish comes soon, wherever the hook hangs, and stays on.</summary>

@@ -14,7 +14,7 @@ namespace Fishing.Core
     /// </summary>
     public sealed class Fight
     {
-        const float G = 9.81f, Tick = 1 / 240f;
+        public const float G = 9.81f, Tick = 1 / 240f;
 
         public readonly Species Kind;
         public readonly float Weight;
@@ -40,7 +40,7 @@ namespace Fishing.Core
         public Mood Mood = Mood.Run;
         public bool InPlants, Snagged, Airborne;
         /// <summary>Metres a second at which the brake is giving line.</summary>
-        public float Slip;
+        public float Slip; float given;
         /// <summary>It is not the brake that gives line now, but the hand on the spool, because the brake is set beyond what the tackle bears.</summary>
         public bool Eased; bool easing;
         /// <summary>The softest that a rod becomes: raised, and across the line.</summary>
@@ -102,15 +102,15 @@ namespace Fishing.Core
         /// <param name="brake">The brake's setting, from 0 to 1.</param>
         public void Step(float dt, Vector3 tip, Vector3 axis, Vector3 angler, float wind, float brake)
         {
-            Seconds += dt; tick += dt; Slip = 0; Eased = false;
+            Seconds += dt; tick += dt; Eased = false; given = 0; int ticks = 0;
             float peak = 0; Part part = Part.None;
             while (tick >= Tick && Over == End.None)
             {
-                tick -= Tick;
+                tick -= Tick; ticks++;
                 easing = false; Move(Tick, tip, axis, angler, wind, brake); Eased |= easing;
                 if (Load > peak) { peak = Load; part = Weakest; }
             }
-            if (peak > 0) { Load = peak; Weakest = part; }
+            if (peak > 0) { Load = peak; Weakest = part; } if (ticks > 0) Slip = given / (ticks * Tick);
             Brake = brake; highest = Math.Max(highest, Load); hardest = Math.Max(hardest, Pull / G / grip); sawn |= Snagged;
             if ((logged += dt) < 0.1f && Over == End.None) return; logged = 0; if (Log.Count >= 400) Log.RemoveAt(0);
             Log.Add(new Moment { Load = highest, Spool = Spool, Loose = Loose, Mouth = hardest, Snagged = sawn }); highest = hardest = 0; sawn = false;
@@ -136,7 +136,7 @@ namespace Fishing.Core
             if (Pull > hold)
             {
                 float give = Math.Min((Pull - hold) / spring, 14 * dt);
-                LineOut += give; Slip += give / dt * 0.02f; Pull -= give * spring;
+                LineOut += give; given += give; Pull -= give * spring;
                 reel.Brake = Math.Min(1, reel.Brake + give * (Pull / G / reel.Kind.Brake) / 9000);
                 if (LineOut > reel.LineLeft) { Over = End.Spooled; return; }
             }
@@ -248,11 +248,11 @@ namespace Fishing.Core
             else Set(Mood.Run, turn, r.Range(0.8f, 1), go, r.Range(-0.4f, 0.1f));
         }
 
-        /// <summary>A rod held to one side pulls the fish's head around: it swims across instead of away, and tires sooner.</summary>
+        /// <summary>A rod held to one side pulls the fish's head around: it swims across instead of away, and tires sooner. The few degrees to the right at which the hands hold every rod do not count.</summary>
         void Steer(float dt, Vector3 axis, Vector3 angler)
         {
             var d = At - angler; d.Y = 0; d /= Math.Max(0.1f, d.Length()); var across = axis - d * Vector3.Dot(axis, d); across.Y = 0; float side = across.Length();
-            Turning = effort < 0.35f || Mood == Mood.Jump || side < 0.05f ? 0 : M.Clamp01(side / 0.5f) * M.Clamp01(Pull / (0.12f * full + 0.01f));
+            Turning = effort < 0.35f || Mood == Mood.Jump || side < 0.08f ? 0 : M.Clamp01(side / 0.5f) * M.Clamp01((side - 0.08f) / 0.06f) * M.Clamp01(Pull / (0.12f * full + 0.01f));
             if (Turning < 0.01f) return;
             var to = Vector3.Normalize(across / side - d * 0.15f); float climb = aim.Y; aim.Y = 0; course = Vector3.Normalize(course + to * 0.32f * Turning * dt);
             aim = Vector3.Normalize(aim + to * (0.42f * Turning * dt * Math.Max(0.1f, aim.Length()))); aim *= (float)Math.Sqrt(Math.Max(0.01f, 1 - climb * climb)); aim.Y = climb;

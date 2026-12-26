@@ -31,8 +31,8 @@ namespace Fishing.View
         /// <summary>A float stands here in this frame. Its mirror picture must not come loose from it, however the water ripples.</summary>
         public void Float(Vector3 at) { if (floating < floats.Length) floats[floating++] = new Vector4(at.x, at.z, 0, 0); }
 
-        const int Points = 16, Ways = 3; readonly Vector4[] trail = new Vector4[Points * Ways], boxes = new Vector4[Ways]; readonly int[] trails = new int[Ways];
-        /// <summary>Something swims here and draws two long waves behind it, as an otter does, or a boat. Strength 0 while it is under water. Each of three swimmers has a way of its own: 0 for animals, 1 for the angler's boat, 2 for a friend's.</summary>
+        const int Points = 16, Ways = 4; readonly Vector4[] trail = new Vector4[Points * Ways], boxes = new Vector4[Ways]; readonly int[] trails = new int[Ways];
+        /// <summary>Something swims here and draws two long waves behind it, as an otter does, or a boat. Strength 0 while it is under water. Each of four swimmers has a way of its own: 0 for animals, 1 for the angler's boat, 2 for a friend's, 3 for the fish on the hook.</summary>
         public void Wake(Vector3 at, float strength, int way = 0)
         {
             if (way < 0) return; int a = way * Points; ref int n = ref trails[way]; var now = new Vector4(at.x, at.z, 0, strength); if (n < 2 || new Vector2(trail[a].x - at.x, trail[a].y - at.z).magnitude > 4) { for (int i = 0; i < 2; i++) trail[a + i] = now; n = 2; return; }

@@ -6,7 +6,7 @@ namespace Fishing.View
     /// <summary>The angler's body: walks, looks, and breathes a little.</summary>
     public sealed class Walker
     {
-        public readonly Camera Eye; Landscape land; public Vector3 Feet; public float Yaw, Pitch; Vector3 speed; float height, stride, fov = Wide, breath, settling, turned; Vector3 from;
+        public readonly Camera Eye; Landscape land; public Vector3 Feet; public float Yaw, Pitch, /* the look goes up a little with the rod behind, in degrees */ Tilt; Vector3 speed; float height, stride, fov = Wide, breath, settling, turned; Vector3 from;
         /// <summary>The boat the angler sits in, or nothing. How far the oars are in the hands, from 0 to 1, and how far the back leans ahead with them, in degrees.</summary>
         public Boat Boat { get; private set; } public float Oars, Lean;
         public const float Wide = 58, Narrow = 17;
@@ -39,7 +39,7 @@ namespace Fishing.View
             float now = Boat.Head * Mathf.Rad2Deg; Yaw += Mathf.DeltaAngle(turned, now) * Oars; turned = now; Step = 0; speed = Vector3.zero; stride = 0; breath += dt; float swing = (Boat.Swing[0] + Boat.Swing[1]) / 2; Lean = Mathf.Lerp(Lean, Mathf.Lerp(3, 5 - 20 * swing, Oars), 1 - Mathf.Exp(-dt * 9));
             float a = Lean * Mathf.Deg2Rad; var seat = Boat.Seat; Feet = RodView.U(Boat.Out(seat)); height = Feet.y; var eyes = RodView.U(Boat.Out(seat + new System.Numerics.Vector3(0, 0.80f * Mathf.Cos(a), 0.80f * Mathf.Sin(a) - 0.01f))) + Vector3.up * (0.003f * Mathf.Sin(breath * 1.3f));
             // The neck takes up a part of the rocking.
-            fov = Mathf.Lerp(fov, k.Zoom ? Narrow : Wide, 1 - Mathf.Exp(-dt * 10)); Eye.fieldOfView = fov; var rocks = Quaternion.Slerp(Quaternion.identity, BoatView.Turn(Boat) * Quaternion.Euler(0, -now, 0), 0.45f); Eye.transform.SetPositionAndRotation(Settled(eyes, dt), rocks * Quaternion.Euler(Pitch, Yaw, 0));
+            fov = Mathf.Lerp(fov, k.Zoom ? Narrow : Wide, 1 - Mathf.Exp(-dt * 10)); Eye.fieldOfView = fov; var rocks = Quaternion.Slerp(Quaternion.identity, BoatView.Turn(Boat) * Quaternion.Euler(0, -now, 0), 0.45f); Eye.transform.SetPositionAndRotation(Settled(eyes, dt), rocks * Quaternion.Euler(Pitch - Tilt, Yaw, 0));
         }
 
         public void Go(in Keys k, float dt, bool tied)
@@ -52,7 +52,7 @@ namespace Fishing.View
             Step = 0; float before = stride; stride += gone / (0.72f + 0.12f * speed.magnitude); if (Mathf.Floor(stride) > Mathf.Floor(before)) Step = Lake.OnDock(to.x, to.z) ? 2 : floor < 0.02f ? 3 : 1;
             breath += dt; float swing = Mathf.Clamp01(speed.magnitude / 2) * 0.028f;
             fov = Mathf.Lerp(fov, k.Zoom ? Narrow : Wide, 1 - Mathf.Exp(-dt * 10)); Eye.fieldOfView = fov;
-            Eye.transform.SetPositionAndRotation(Settled(new Vector3(to.x, height + 1.68f + Mathf.Abs(Mathf.Sin(stride * Mathf.PI)) * swing + 0.004f * Mathf.Sin(breath * 1.3f), to.z), dt), Quaternion.Euler(Pitch, Yaw, 0));
+            Eye.transform.SetPositionAndRotation(Settled(new Vector3(to.x, height + 1.68f + Mathf.Abs(Mathf.Sin(stride * Mathf.PI)) * swing + 0.004f * Mathf.Sin(breath * 1.3f), to.z), dt), Quaternion.Euler(Pitch - Tilt, Yaw, 0));
         }
     }
 }

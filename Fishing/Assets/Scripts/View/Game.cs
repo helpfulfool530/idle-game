@@ -106,23 +106,27 @@ namespace Fishing.View
             if (!still) World.Step(dt); int day = Core.Sky.Day(World.Hours); if (Boat != null && Boat.Lies == Berth.Afloat && day != rowsOn && Trip.Doing != Doing.Fighting) { Home(); Hud.Say("Midnight. You have rowed back to the dock.", Ui.Gold, 6); } if (day != Save.OrderDay && !Company.Away) { Save.DayBegins(day); World.Shoals.Return(Save.Tags, World.Hours); Hud.Say("A new day. The lodge kitchen has new orders.", Ui.Gold); }
             if (Menu.Now == Page.None) Tidings(dt);
 
-            Row(k, dt, still); Walker.Go(k, dt, Trip.Doing == Doing.Fighting); if (Walker.Step > 0) Sound.Step(Walker.Step); Wild.Show(still ? 0 : dt); if (k.Lamp) { lamp = !lamp; Sky.Lamp(lamp); Sound.Click(); }
+            Row(k, dt, still); Walker.Tilt = 3 * Swing.Back; Walker.Go(k, dt, Trip.Doing == Doing.Fighting); if (Walker.Step > 0) Sound.Step(Walker.Step); Wild.Show(still ? 0 : dt); if (k.Lamp) { lamp = !lamp; Sky.Lamp(lamp); Sound.Click(); }
             if (k.Pull == false) armed = true; k = AtRest(k); bool spin = Trip.Way == Way.Spin;
             if (k.Wheel != 0 && spin && Trip.Doing != Doing.Fighting) { Save.Winding = Mathf.Clamp(Mathf.Round((Save.Winding + k.Wheel * 0.1f) * 10) / 10, 0.1f, 1); Hud.Now($"Winding speed {Save.Winding * 10:0} of 10", Ui.Paper, 1.2f); Sound.Click(); }
-            else if (k.Wheel != 0) { Save.Turn((int)k.Wheel); if (Trip.Doing != Doing.Fighting) Hud.Now(View.Hud.Braked(Save), Save.Tight > 0.95f ? Ui.Gold : Ui.Paper, 1.5f); Sound.Click(); }
-            bool ready = Trip.Doing == Doing.Ready && busy <= 0 && Menu.Now == Page.None && !AtOars; threw = false; Prepare(dt); if (ready) Aim(k, dt); else if (Trip.Doing != Doing.Ready) casting = 0;
+            else if (k.Wheel != 0) { int was = Save.Step; Save.Turn((int)k.Wheel); Hud.Turned(Save); Sound.Notches(Mathf.Max(1, Mathf.Abs(Save.Step - was))); }
+            bool ready = Trip.Doing == Doing.Ready && busy <= 0 && Menu.Now == Page.None && !AtOars; threw = false; Prepare(dt); if (ready || Swing.Under) Aim(k, dt, ready); else if (Trip.Doing != Doing.Ready) casting = 0; Throw(dt);
             if ((k.Deeper || k.Shallower) && Trip.Way == Way.Float) { if (Trip.Doing == Doing.Ready) { Save.Rig.Depth = Mathf.Clamp(Mathf.Round((Save.Rig.Depth + (k.Deeper ? 0.05f : -0.05f)) * 20) / 20, 0.3f, 6); Hud.Say($"The hook hangs {Units.Deep(Save.Rig.Depth)} deep", null, 1.5f); Sound.Click(); } else Hud.Say("Bring the rig in to change its depth"); }
 
-            bool out_ = Trip.Doing == Doing.Waiting || Trip.Doing == Doing.Fighting; float wind = out_ && k.Pull && armed ? k.Fast ? 1 : spin && Trip.Doing == Doing.Waiting ? Save.Winding : fast : 0; Rod.Aboard = Aboard ? Rows : null; if (threw) Jolt(-0.10f); Rod.Hold(dt, Walker, Trip, k.Raise && out_, casting, threw);
+            bool out_ = Trip.Doing == Doing.Waiting || Trip.Doing == Doing.Fighting; float wind = Winds(k, out_) ? k.Fast ? 1 : spin && Trip.Doing == Doing.Waiting ? Save.Winding : fast : 0; Rod.Aboard = Aboard ? Rows : null; if (threw) Jolt(-0.10f); Rod.Hold(dt, Walker, Trip, k.Raise && out_, Swing);
             var hands = new Hands { Tip = Rod.InHands ? Arms.Leant(RodView.N(Rod.Tip), RodView.N(Rod.Axis), Rod.Raised) : RodView.N(Rod.Tip), Axis = RodView.N(Rod.Axis), Feet = RodView.N(Rod.Rested ? Rod.Stand : Walker.Feet), Wind = wind, Brake = Save.Slips / Trip.Reel.MaxBrake, Strike = k.RaiseDown && Trip.Doing == Doing.Waiting, Net = k.Net && Trip.Doing == Doing.Fighting }; if (hands.Strike) { Sound.Strike(); Jolt(0.07f); }
-            if (!still) Trip.Step(dt, hands); if (k.BackIn && Trip.Doing == Doing.Waiting) Trip.BackIn(); Listen(); Feed(k, dt); if (k.Net && Trip.Doing != Doing.Fighting) Company.Net();
+            if (!still) Trip.Step(dt, hands); if (k.BackIn && Trip.Doing == Doing.Waiting) Trip.BackIn(); Listen(); if (shows > 0 && Menu.Now == Page.None && (shows -= dt) <= 0 && Trip.InHand != null) { Menu.Open(Page.Catch); Cursors(); } Feed(k, dt); if (k.Net && Trip.Doing != Doing.Fighting) Company.Net();
 
             if (Rows != null) { Rows.Sounds(Save.Sounder ? Echoes.Picture : null); Rows.Show(dt, AtOars && Walker.Oars > 0.35f, Water, Sound, Eye, (at, n, v) => Spray(at, n, v)); Rows.Sit(Aboard, Walker.Yaw, Walker.Lean, dt, Eye.transform.position); }
-            Rod.Hulls = Company.Boats; Rod.Show(dt, Trip, Eye, wind); Rings(dt); Fish.Show(Trip, Eye.transform.position, dt); Aloft.Step(dt, Menu.Card); Hold(dt); Sky.Show(World, Eye.transform, dt); if (Trip.Way == Way.Float && (Trip.Doing == Doing.Waiting || Trip.Doing == Doing.Fighting)) Water.Float(Trip.Doing == Doing.Fighting ? Rod.Bob : RodView.U(Trip.Float)); Water.Show(dt); Company.Step(dt); Land.Draw(Eye.transform.position, Sky.Night); Hud.Root.gameObject.SetActive((Menu.Now == Page.None || Menu.Now == Page.Catch) && !Wild.Watched); Lesson.Step(dt); Hud.Show(this, dt, casting); Sound.Show(this, Sky, dt, wind);
+            Rod.Hulls = Company.Boats; Rod.Show(dt, Trip, Eye, wind); Rings(dt); Fish.Show(Trip, Eye.transform.position, dt); Aloft.Step(dt, Menu.Card); Hold(dt); Sky.Show(World, Eye.transform, dt); if (Trip.Way == Way.Float && (Trip.Doing == Doing.Waiting || Trip.Doing == Doing.Fighting)) Water.Float(Trip.Doing == Doing.Fighting ? Rod.Bob : RodView.U(Trip.Float)); Water.Show(dt); Company.Step(dt); Land.Draw(Eye.transform.position, Sky.Night); Hud.Root.gameObject.SetActive((Menu.Now == Page.None || Menu.Now == Page.Catch) && !Wild.Watched); Lesson.Step(dt); Hud.Show(this, dt, Swing.Under ? Swing.Power : casting); Sound.Show(this, Sky, dt, wind);
             if (Trip.Way == Way.Bottom && Trip.Biting && (ringing -= dt) < 0) { ringing = 0.7f; Sound.Bell(Rod.BentTip, 0.8f); }
             if (Trip.Doing == Doing.Waiting && Trip.Quiet > (spin ? 50 : 30)) { quiet -= dt; if (quiet < 0) { quiet = 45; if (Helps.Thoughts.On && !Lesson.On) Hud.Think(Trip.Clue()); } } else quiet = 0;
             storeIn -= dt; if (storeIn < 0) Store();
         }
+
+        bool winds;
+        /// <summary>Whether the handle is turned: while the button is held, or, for whoever has chosen it so, from one click until the next.</summary>
+        bool Winds(in Keys k, bool out_) { if (!Helps.OneClick.On) return out_ && k.Pull && armed; if (!out_ || Rod.Rested || Menu.Now != Page.None) winds = false; else if (k.PullDown && armed) winds = !winds; return winds; }
 
         float ringing;
         /// <summary>A bottom rod may stand on a rest while its angler looks around. Whoever is beside it takes it up again with a hand on the reel, or by striking at once.</summary>
@@ -130,15 +134,16 @@ namespace Fishing.View
         {
             bool lies = Trip.Way == Way.Bottom && Trip.Doing == Doing.Waiting; if (Rod.Rested && !lies) Rod.Take(); if (!lies) return k;
             if (!Rod.Rested) { if (k.Release) { Rod.Put(Walker, RodView.U(Trip.Float)); Sound.Click(); Hud.Say("The rod stands on its rest. The bell at its tip rings when a fish takes the bait.", null, 5); } return k; }
-            bool wants = k.Release || k.PullDown || k.RaiseDown || k.BackIn; var off = Walker.Feet - Rod.Stand; off.y = 0; if (wants && off.magnitude < 3) { Rod.Take(); Sound.Click(); return k; }
+            bool wants = k.Release || k.PullDown || k.RaiseDown || k.BackIn; var off = Walker.Feet - Rod.Stand; off.y = 0; if (wants && off.magnitude < 3) { Rod.Take(); Sound.Click(); k.PullDown = false; return k; }
             if (wants) Hud.Say("The rod stands on its rest. Go back to it first."); k.Pull = k.Raise = k.RaiseDown = k.BackIn = false; return k;
         }
 
+        /* Seconds until the card of a landed fish. Until then the player only sees the fish. */ float shows;
         void Screens(in Keys k)
         {
             if (Menu.Now == Page.Catch) { if (k.Keep) Keep(true); else if (k.Release) Keep(false); else if (k.Closer || k.Escape && Aloft.On) Hang(!Aloft.On); else if (k.Escape && Aloft.Since > 0.7f) Keep(false); return; }
             if (k.Escape) { if (Menu.Now == Page.Title) return; if (Menu.Now != Page.None) CloseMenu(); else Open(Page.Pause); return; }
-            if (Menu.Now == Page.Title || Menu.Now == Page.Pause || Menu.Now == Page.Friends || Menu.Now == Page.Settings) return; if (Trip.Doing == Doing.Fighting) return;
+            if (Menu.Now == Page.Title || Menu.Now == Page.Pause || Menu.Now == Page.Friends || Menu.Now == Page.Settings) return; if (Trip.Doing == Doing.Fighting || shows > 0) return;
             if (k.Tackle) Open(Page.Tackle); else if (k.Journal) Open(Page.Journal); else if (k.Map) Open(Page.Map); else if (k.Use) { if (Menu.Now == Page.Hut) CloseMenu(); else if (Aboard) StepOut(); else if (NearHut) Open(Page.Hut); else if (NearBoat) StepIn(); else if (Boat != null && Boat.Lies == Berth.Moored && Save.MayRow(World.Hours) && Lake.OnDock(Walker.Feet.x, Walker.Feet.z, 1)) Hud.Say($"Your boat lies {(System.Numerics.Vector2.Dot(Boat.At - Lake.DockStart, new System.Numerics.Vector2(Lake.DockDir.Y, -Lake.DockDir.X)) < 0 ? "on the left" : "on the right")} side of the dock. Go up to it and press E."); else Hud.Say((Lake.High ? "The packer's tent stands behind the granite. Go to it to " : "The hut stands behind the dock. Go to its door to ") + (Prices.On ? "sell, buy, mend and rest." : "hand in fish, take tackle, mend and rest.")); } else if (k.Help) Helps.Keys.On = !Helps.Keys.On;
         }
 
@@ -215,12 +220,18 @@ namespace Fishing.View
         float nagIn; void Nag(string s) { nagIn -= Time.deltaTime; if (nagIn > 0) return; nagIn = 9; Hud.Say(s, Ui.Gold, 5); }
         bool CanCast => (Trip.Way == Way.Spin || Trip.Baited) && !Trip.LostHook && !Trip.LostFloat && !Save.Rods[Save.Rod].Broken && !Save.Reels[Save.Reel].Broken;
 
-        void Aim(in Keys k, float dt)
+        public readonly Swing Swing = new Swing();
+        void Aim(in Keys k, float dt, bool ready)
         {
-            if (k.Pull && armed && CanCast) casting = Mathf.Min(1, casting + dt / 1.25f);
-            else if (casting > 0)
+            if (!ready) { Swing.Drop(); casting = 0; return; } if (Swing.Under) return;
+            if (k.Pull && armed && CanCast) casting = k.Fast ? 1 : Mathf.Min(1, casting + dt / 1.25f); else if (casting > 0) { Swing.Let(casting); casting = 0; armed = false; }
+        }
+        /// <summary>The swing goes on, and in the middle of its stroke the line leaves, from where the tip is then.</summary>
+        void Throw(float dt)
+        {
+            if (Swing.Step(dt, casting))
             {
-                var way = Eye.transform.forward; way.y = 0; Trip.Cast(RodView.N(Walker.Feet + Vector3.up * (Aboard ? 1.9f : 2.6f) + way.normalized * 1.6f), new System.Numerics.Vector2(way.x, way.z), casting); casting = 0; threw = true; armed = false; Sound.Whip();
+                var way = Eye.transform.forward; way.y = 0; var stands = Walker.Feet + way.normalized * 1.6f; Trip.Cast(RodView.N(Rod.BentTip), new System.Numerics.Vector2(way.x, way.z), Swing.Power, new System.Numerics.Vector2(stands.x, stands.z)); casting = 0; threw = true; Sound.Whip();
             }
         }
 
@@ -241,7 +252,7 @@ namespace Fishing.View
                     case What.Broke: Sound.Snap(); Hud.Say(n.Text, Ui.Bad, 6); Water.Ring(at, 1); GotAway(); Store(); break;
                     case What.Lost: Hud.Say(n.Text, Ui.Bad, 6); Water.Ring(at, 0.8f); GotAway(); break;
                     case What.Missed: case What.Scared: case What.OnLand: Hud.Say(n.Text); break;
-                    case What.Landed: Sound.Splash(at, 0.4f); Spray(new Vector3(at.x, Mathf.Max(0, at.y), at.z), 26, 1.6f); Record = Save.Note(Trip.InHand); Read = Save.Landed(Trip.InHand, World, Trip.From); Company.Landed(Trip.InHand); if (Tour == null || !Tour.Plays) { Menu.Open(Page.Catch); Cursors(); } else Tour.Caught(this); break;
+                    case What.Landed: Hud.Now("", Ui.Paper, 0); Sound.Splash(at, 0.4f); Spray(new Vector3(at.x, Mathf.Max(0, at.y), at.z), 26, 1.6f); Record = Save.Note(Trip.InHand); Read = Save.Landed(Trip.InHand, World, Trip.From); Company.Landed(Trip.InHand); if (Tour == null || !Tour.Plays) shows = 1; else Tour.Caught(this); break;
                     case What.Feed: Water.Ring(at, 0.9f); Spray(at, 16, 1.2f); Sound.Splash(at, 0.3f); break;
                     default: if (!string.IsNullOrEmpty(n.Text)) Hud.Say(n.Text); break;
                 }
@@ -287,11 +298,22 @@ namespace Fishing.View
             var way = at - Walker.Feet; way.y = 0; var look = Eye.transform.forward; look.y = 0; if (Vector3.Angle(look, way) > 48) return; bool known = Save.Tales.Exists(t => t.Lake == World.Seed && t.Number == f.Number && t.Life == f.Life); bool place = Save.Learn(World, f, Clue.Place), hour = Save.Learn(World, f, Clue.Hour); if (place || hour) Hud.Say(known ? $"That must be {f.Called}! Its place is in the journal now (J)." : $"A very large {f.Kind.Name.ToLowerInvariant()} rolls there. Noted in the journal (J).", Ui.Gold, 6);
         }
 
+        float splashIn = 1;
+        /// <summary>The last metres. A fish that is led along the surface draws a wake behind it, and close to the angler it rolls and beats the water, the more often the stronger it still is.</summary>
+        void Near(float dt)
+        {
+            if (Trip.Doing != Doing.Fighting) { splashIn = 1; return; } var f = Trip.Fight; if (f.Airborne) return; var at = RodView.U(f.At); float deep = -at.y, swims = new Vector2(f.Speed.X, f.Speed.Z).magnitude, big = Mathf.Clamp(Mathf.Sqrt(f.Weight / 4), 0.15f, 1.3f); at.y = 0;
+            Water.Wake(at, Mathf.InverseLerp(0.55f, 0.15f, deep) * Mathf.Clamp01(swims / 0.6f) * Mathf.Min(1.6f, 0.5f + big), 3); if (deep > 0.75f || new Vector2(at.x - Walker.Feet.x, at.z - Walker.Feet.z).magnitude > 8) return;
+            if ((splashIn -= dt * (0.6f + Mathf.Clamp01(2 * f.Strength))) > 0) return; splashIn = UnityEngine.Random.Range(0.8f, 2);
+            if (UnityEngine.Random.value < 0.5f) { Fish.Turn(); Water.Ring(at, 0.35f + 0.6f * big); Spray(at, Mathf.RoundToInt(5 + 14 * big), 0.6f + 0.6f * big); Sound.Splash(at, 0.06f + 0.24f * big); }
+            else { Water.Ring(at, 0.4f + 0.8f * big); Spray(at, Mathf.RoundToInt(6 + 30 * big), 0.8f + 1.1f * big, 0.8f + 0.5f * big); Sound.Splash(at, 0.08f + 0.42f * big); }
+        }
+
         float wake;
         void Rings(float dt)
         {
-            Roll(dt); if (Trip.Way == Way.Spin && Trip.Doing == Doing.Waiting && Trip.Down < 0.14f && Trip.Speed > 0.25f && (wake -= dt * Trip.Speed) < 0) { wake = 0.35f; var top = RodView.U(Trip.Float); Water.Ring(top, 0.14f + 0.16f * Mathf.Min(1.5f, Trip.Speed)); if (Trip.Speed > 0.9f && Trip.Rig.Lure.Kind == Bait.Popper) { Sound.Plop(top, 0.5f); Spray(top, 6, 0.9f); } }
-            ringIn -= dt; if (ringIn > 0) return; if (Trip.Doing == Doing.Fighting && Rod.InWater) { ringIn = 0.35f; Water.Ring(Rod.Entry, 0.18f + 0.25f * Mathf.Clamp01(Trip.Fight.Pull / 12)); if (Trip.Fight.At.Y > -0.35f) { var at = RodView.U(Trip.Fight.At); at.y = 0; Water.Ring(at, 0.6f); Spray(at, 5, 1); if (UnityEngine.Random.value < 0.35f) Sound.Splash(at, 0.15f); } }
+            Roll(dt); Near(dt); if (Trip.Way == Way.Spin && Trip.Doing == Doing.Waiting && Trip.Down < 0.14f && Trip.Speed > 0.25f && (wake -= dt * Trip.Speed) < 0) { wake = 0.35f; var top = RodView.U(Trip.Float); Water.Ring(top, 0.14f + 0.16f * Mathf.Min(1.5f, Trip.Speed)); if (Trip.Speed > 0.9f && Trip.Rig.Lure.Kind == Bait.Popper) { Sound.Plop(top, 0.5f); Spray(top, 6, 0.9f); } }
+            ringIn -= dt; if (ringIn > 0) return; if (Trip.Doing == Doing.Fighting && Rod.InWater) { ringIn = 0.35f; Water.Ring(Rod.Entry, 0.18f + 0.25f * Mathf.Clamp01(Trip.Fight.Pull / 12)); }
             else if (UnityEngine.Random.value < (rise != null && rise.Up ? 1 : 0.1f + World.Weather.Rain * 6))
             {
                 // Now and then a fish rises, where there are any.

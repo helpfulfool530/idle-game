@@ -42,6 +42,8 @@ namespace Fishing.Core
         public string LineId = "line_18";
         /// <summary>Metres of 0.20 mm line that fit on it.</summary>
         public float Holds;
+        /// <summary>How its brake sounds: how high its clicks are, and how loud.</summary>
+        public float Tone = 1, Loud = 1;
     }
 
     public sealed class Mono : Ware
@@ -108,11 +110,11 @@ namespace Fishing.Core
 
         public static readonly Reel[] Reels =
         {
-            new Reel { Id = "reel_pebble", Maker = "Wrenfield", Name = "Pebble 1000", Price = 0, Brake = 2.5f, Turn = 58, Holds = 45, Note = "Plastic, and the brake sticks a little." },
-            new Reel { Id = "reel_creek", Maker = "Wrenfield", Name = "Millrace 2000", Price = 28, Brake = 4, Turn = 66, Holds = 80, Note = "An honest small reel." },
-            new Reel { Id = "reel_osprey", Maker = "Mizunara", Name = "Kinglet C2500", Price = 155, Brake = 6, Turn = 75, Holds = 140, LineId = "line_22", Note = "Smooth brake, sealed bearings." },
-            new Reel { Id = "reel_granite", Maker = "Coldiron", Name = "Granite 4000", Case = true, Sold = 1, Price = 820, Brake = 10, Turn = 86, Holds = 230, LineId = "line_28", Note = "Metal body and gears, and line enough for the first run of a big carp." },
-            new Reel { Id = "reel_glacier", Maker = "Mizunara", Name = "Glacier 6000PG", Case = true, Sold = 1, Price = 2950, Brake = 14, Turn = 94, Holds = 340, LineId = "line_32", Note = "Room for more line than any fish here has ever taken, and a brake that gives it without a sound." },
+            new Reel { Id = "reel_pebble", Maker = "Wrenfield", Name = "Pebble 1000", Price = 0, Brake = 2.5f, Turn = 58, Holds = 45, Tone = 0.72f, Loud = 1.15f, Note = "Plastic, and the brake sticks a little." },
+            new Reel { Id = "reel_creek", Maker = "Wrenfield", Name = "Millrace 2000", Price = 28, Brake = 4, Turn = 66, Holds = 80, Tone = 0.95f, Note = "An honest small reel." },
+            new Reel { Id = "reel_osprey", Maker = "Mizunara", Name = "Kinglet C2500", Price = 155, Brake = 6, Turn = 75, Holds = 140, Tone = 1.35f, Loud = 0.8f, LineId = "line_22", Note = "Smooth brake, sealed bearings." },
+            new Reel { Id = "reel_granite", Maker = "Coldiron", Name = "Granite 4000", Case = true, Sold = 1, Price = 820, Brake = 10, Turn = 86, Holds = 230, Tone = 1.12f, Loud = 1.05f, LineId = "line_28", Note = "Metal body and gears, and line enough for the first run of a big carp." },
+            new Reel { Id = "reel_glacier", Maker = "Mizunara", Name = "Glacier 6000PG", Case = true, Sold = 1, Price = 2950, Brake = 14, Turn = 94, Holds = 340, Tone = 1.7f, Loud = 0.12f, LineId = "line_32", Note = "Room for more line than any fish here has ever taken, and a brake that gives it without a sound." },
             new Reel { Id = "reel_firefly", Maker = "Mizunara", Name = "Firefly C1000S", Case = true, Sold = 2, Price = 420, Brake = 3, Turn = 68, Holds = 90, LineId = "line_12", Note = "Goes with the Wisp: a shallow spool of hair-thin line, and a brake that starts at a breath." },
         };
 

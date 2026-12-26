@@ -100,6 +100,23 @@ static partial class Anatomy
         foreach (float y in all.Select(q => float.Parse(q.Item2.Split(' ')[1])).Distinct()) Console.WriteLine(string.Join("\n", all.Where(q => q.Item2.Split(' ')[1] == $"{y:0.00}").OrderBy(q => q.Item1).Take(5).Select(q => $"{q.Item1:0.0} {q.Item2}"))); return 0;
     }
 
+    /// <summary>Hand places that bring the reel nearer to the middle of the picture, with what the wrists think of them. In percent from the left and from the top, looking level through the game's lens.</summary>
+    public static int Middle(float x, float raised)
+    {
+        var a = new Arms(Load()); var all = new List<(float, string)>();
+        foreach (var elbow in new[] { new Vector3(0.9f, -0.45f, -0.35f), new Vector3(1f, -0.2f, -0.2f), new Vector3(1f, 0.1f, -0.1f) }) foreach (float y in new[] { -.12f, -.16f, -.20f, -.24f }) foreach (float z in raised > 0 ? new[] { .44f, .50f, .56f, .62f } : new[] { .56f, .60f, .64f, .68f }) foreach (float cant in new[] { 25f, 40, 55 })
+        {
+            if (raised > 0) Arms.High = new Vector3(x, y, z); else Arms.Low = new Vector3(x, y, z); Arms.Cant = Arms.CantHigh = cant; Arms.RightElbow = elbow; float right = 0, left = 0; string worst = "";
+            foreach (float pitch in new[] { 0f, 35, -30, 75, -75 }) foreach (float length in new[] { 4.2f, 2.1f })
+            {
+                if (right > 12) break; var (at, turn) = Arms.RodAt(pitch, raised, 0, 0, length, -22); a.Anew(); a.Rod(at, turn); if (a.Both[1].Minds > right) { right = a.Both[1].Minds; worst = $"{pitch} {length} dev {a.Read(1, "wdev"):0} flex {a.Read(1, "wflex"):0} pro {a.Read(1, "pro"):0}"; }
+                if (pitch != -30 && pitch != 75) for (int k = 0; k < 360; k += 90) { a.Wind(Arms.KnobAt(at, turn, k), turn); left = MathF.Max(left, a.Both[0].Minds); }
+            }
+            { var (at, turn) = Arms.RodAt(0, raised, 0, 0, 3.9f, -22); string At(Vector3 v) { v -= Arms.Eyes; return $"{50 + 50 * v.X / v.Z / 0.5543f / 1.7778f:0}/{50 - 50 * v.Y / v.Z / 0.5543f:0}"; } all.Add((right + left, $"{x:0.00} {y:0.00} {z:0.00} cant {cant,2} elbow {elbow.X} | reel {At(at + Vector3.Transform(new Vector3(0, -0.085f, 0.04f), turn))} hand {At(at)} tip {At(at + Vector3.Transform(new Vector3(0, 0, 3.9f), turn))} | right {right:0.0} ({worst}) left {left:0.0}")); }
+        }
+        foreach (var g in all.GroupBy(q => q.Item2.Split(' ')[1])) Console.WriteLine(string.Join("\n", g.OrderBy(q => q.Item1).Take(2).Select(q => $"{q.Item1:0.0} {q.Item2}"))); return 0;
+    }
+
     public static int Look()
     {
         var m = Load(); var a = new Arms(m); string Say(int s) => $"pro {a.Read(s, "pro"),6:0} flex {a.Read(s, "wflex"),5:0} dev {a.Read(s, "wdev"),5:0} elbow {a.Read(s, "elbow"),5:0} elbow at {a.Both[s].At[m.B("ulna")] - Arms.Eyes:0.00} minds {a.Both[s].Minds:0.0} off {Vector3.Distance(a.Both[s].Shoulder, Arms.Home * new Vector3(s == 1 ? 1 : -1, 1, 1)) * 1000,4:0} mm";

@@ -22,7 +22,7 @@ Shader "Fishing/Water"
             // Where floats stand in the water.
             float4 _Floats[4]; int _FloatCount;
             // The ways of a swimming animal and of two boats, sixteen points each, the newest first: xy place, z seconds since, w strength. The box around each: xy its middle, zw half its size.
-            float4 _Trail[48], _TrailBox[3], _TrailCount;
+            float4 _Trail[64], _TrailBox[4], _TrailCount;
             // The boats: x and z of the middle, the bearing of the bow, metres above the calm water. And the sine and cosine of roll and pitch.
             float4 _Hulls[4], _Tilts[4]; int _HullCount;
 
@@ -78,16 +78,16 @@ Shader "Fishing/Water"
                     n += d / max(r * k, 0.02) * ring * min(1, _Rings[i].w) * 0.35;
                 }
                 // Two waves run away from the way of a swimmer to both sides, so that behind it they open like a V.
-                for (int k = 0; k < 3; k++) if (_TrailCount[k] > 1 && all(abs(p - _TrailBox[k].xy) < _TrailBox[k].zw))
+                for (int k = 0; k < 4; k++) if (_TrailCount[k] > 1 && all(abs(p - _TrailBox[k].xy) < _TrailBox[k].zw))
                 {
-                    float least = 1e6, age = 0, much = 0; float2 off = 0; int last = k * 16 + (int)_TrailCount[k] - 1;
+                    bool boat = k == 1 || k == 2; float least = 1e6, age = 0, much = 0; float2 off = 0; int last = k * 16 + (int)_TrailCount[k] - 1;
                     for (int j = k * 16; j < last; j++)
                     {
                         float2 a1 = _Trail[j].xy, ab = _Trail[j + 1].xy - a1; float h = saturate(dot(p - a1, ab) / max(dot(ab, ab), 1e-5)); float2 q = p - a1 - ab * h; float q2 = dot(q, q);
                         if (q2 < least) { least = q2; age = lerp(_Trail[j].z, _Trail[j + 1].z, h); much = lerp(_Trail[j].w, _Trail[j + 1].w, h); off = q; }
                     }
-                    float away = sqrt(least), front2 = (k > 0 ? 0.30 : 0.06) + age * 0.40, w2 = away - front2;
-                    float wave = k > 0 ? sin(w2 * 13 + 0.6) * exp(-abs(w2) * (w2 > 0 ? 8 : 2.6)) * exp(-age * 0.20) : sin(w2 * 17 + 0.6) * exp(-abs(w2) * (w2 > 0 ? 9 : 3.6)) * exp(-age * 0.42);   // A boat's are longer and last longer.
+                    float away = sqrt(least), front2 = (boat ? 0.30 : 0.06) + age * 0.40, w2 = away - front2;
+                    float wave = boat ? sin(w2 * 13 + 0.6) * exp(-abs(w2) * (w2 > 0 ? 8 : 2.6)) * exp(-age * 0.20) : sin(w2 * 17 + 0.6) * exp(-abs(w2) * (w2 > 0 ? 9 : 3.6)) * exp(-age * 0.42);   // A boat's are longer and last longer.
                     // The water between them is stirred in small, so that no large smooth piece of it mirrors the sun.
                     float2 fine = SAMPLE_TEXTURE2D(_Waves, sampler_Waves, p * 1.3 + age * 0.05).xy * 2 - 1; float inside = smoothstep(0.1, -0.15, w2) * exp(-age * 0.7); churned = max(churned, saturate((abs(wave) + inside) * 2) * much);
                     n += (off / max(away, 0.03) * wave * 0.20 * (0.75 + 0.5 * fine.x) + fine * 0.10 * (abs(wave) + inside)) * much;

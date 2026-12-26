@@ -51,7 +51,7 @@ static partial class Program
             {
                 fight += dt; tally.FightSeconds += dt; var f = t.Fight;
                 held = Held(feet, f.At, t.Rod.Kind.Length, 1);
-                h.Wind = f.Load > 0.85f ? 0 : f.Slip > 0.02f ? 0 : 0.8f;
+                h.Wind = f.Load > 0.85f ? 0 : f.Slip > 0.2f ? 0 : 0.8f;
                 h.Net = f.Nettable(feet) && r.Next() < dt * 2;
                 // A careful angler loosens the brake near the limit.
                 if (f.Load > 0.8f) h.Brake *= 0.8f;
@@ -186,13 +186,14 @@ static partial class Program
     static int Main(string[] a)
     {
         OffAtFirst = (!Prices.On, !Locks.On); Prices.On = Locks.On = true;   // What the simulations are about. In the game itself nothing has a price or is locked for now.
-        if (a.Length > 0 && a[0] == "hands") return a.Length > 1 && a[1] == "seek" ? Anatomy.Seek() : a.Length > 1 && a[1] == "fish" ? Anatomy.Fishes(a.Length > 2 ? a[2] : null) : a.Length > 1 && a[1] == "oars" ? Anatomy.Oars() : a.Length > 1 && a[1] == "where" ? Anatomy.Where(a.Length > 2 ? float.Parse(a[2]) : 0) : a.Length > 1 && a[1] == "look" ? Anatomy.Look() : a.Length > 3 && a[1] == "one" ? One(a[2], a[3][0] == (char)35 ? Anatomy.Sizes(Species.Find(a[2]), a[3].Contains('/') ? int.Parse(a[3].Split('/')[1]) : 10).ElementAt(int.Parse(a[3].Substring(1).Split('/')[0])) : float.Parse(a[3])) : a.Length > 1 && a[1] == "seen" ? Sight() : a.Length > 1 && a[1] == "fins" ? Fins(a.Length > 2 ? int.Parse(a[2]) : 10) : Prove(a.Length > 1);
+        if (a.Length > 0 && a[0] == "hands") return a.Length > 1 && a[1] == "seek" ? Anatomy.Seek() : a.Length > 1 && a[1] == "fish" ? Anatomy.Fishes(a.Length > 2 ? a[2] : null) : a.Length > 1 && a[1] == "oars" ? Anatomy.Oars() : a.Length > 1 && a[1] == "where" ? Anatomy.Where(a.Length > 2 ? float.Parse(a[2]) : 0) : a.Length > 1 && a[1] == "middle" ? Anatomy.Middle(float.Parse(a[2]), a.Length > 3 ? float.Parse(a[3]) : 0) : a.Length > 1 && a[1] == "look" ? Anatomy.Look() : a.Length > 3 && a[1] == "one" ? One(a[2], a[3][0] == (char)35 ? Anatomy.Sizes(Species.Find(a[2]), a[3].Contains('/') ? int.Parse(a[3].Split('/')[1]) : 10).ElementAt(int.Parse(a[3].Substring(1).Split('/')[0])) : float.Parse(a[3])) : a.Length > 1 && a[1] == "seen" ? Sight() : a.Length > 1 && a[1] == "fins" ? Fins(a.Length > 2 ? int.Parse(a[2]) : 10) : Prove(a.Length > 1);
         string mode = a.Length > 0 ? a[0] : "";
         if (mode == "map") { Map(); return 0; }
         if (mode == "kinds") { Kinds(); return 0; }
         if (mode == "free") { Free(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "party") { Friends(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "brakes") { Brakes(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
+        if (mode == "feel") { Feels(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "fights") { Table(); return 0; }
         if (mode == "scale") { Hoist(new Rand(9)); Scale(); Olds(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
         if (mode == "lives") { Olds(); Lives(); Losses(); Taught(); Console.WriteLine(bad == 0 ? "All good." : bad + " checks failed."); return bad; }
@@ -300,7 +301,7 @@ static partial class Program
         while (f.Over == Fight.End.None && f.Seconds < 900)
         {
             axis = Vector3.Normalize(Vector3.Lerp(axis, Axis(f.At), 3 / 60f)); tip = feet + new Vector3(0, 1.4f, 0) + axis * stick.Kind.Length;
-            f.Step(1 / 60f, tip, axis, feet, f.Slip > 0.02f || f.Load > 0.85f ? 0 : 0.8f, brake);
+            f.Step(1 / 60f, tip, axis, feet, f.Slip > 0.2f || f.Load > 0.85f ? 0 : 0.8f, brake);
             if (f.Nettable(feet) && r.Next() < 0.03f || f.LineOut < stick.Kind.Length * 1.1f && f.Liftable) { seconds = f.Seconds; end = "landed"; return true; }
         }
         seconds = f.Seconds; end = f.Over == Fight.End.Broke ? "broke " + f.BrokePart : f.Over.ToString(); return false;

@@ -26,20 +26,20 @@ namespace Fishing.Core
         public List<Best> Journal = new List<Best>();
         public float Brake = 0.45f;
         /// <summary>
-        /// The wheel: at which share of what the weakest part of the tackle bears the brake gives line, in tenths, from almost free to more than that part holds. So a notch
-        /// is felt with any reel and any leader. A save from before has none: then it is worked out from "Brake", the share of the reel's own force that was set there.
+        /// The brake: at which share of what the weakest part of the tackle bears it gives line. So a step of the wheel (see <see cref="Wheel"/>) is felt with any reel and any
+        /// leader. A save from before has none: then it is worked out from "Brake", the share of the reel's own force that was set there.
         /// </summary>
-        public float Drag; public const float Notch = 0.1f;
+        public float Drag;
         /// <summary>Kilograms that the weakest part of the tackle in use bears, and which part that is.</summary>
         public float Bears => Shop.Bears(Rods[Rod], Reels[Reel], Rig.Leader, Rig.Barb(Rods[Rod].Kind.Way)); public Part Weakest => Shop.Weakest(Rods[Rod], Reels[Reel], Rig.Leader, Rig.Barb(Rods[Rod].Kind.Way));
-        /// <summary>The highest notch: a small reel cannot hold as much as a strong leader.</summary>
-        float Shut => Math.Clamp((float)Math.Ceiling(Reels[Reel].MaxBrake / Bears * 10 - 0.01f) / 10, 2 * Notch, 1.3f);
-        /// <summary>The share that is set.</summary>
-        public float Tight { get { if (Drag <= 0) Drag = Math.Max(Notch, (float)Math.Round(Brake * Reels[Reel].MaxBrake / Bears * 10) / 10); return Math.Clamp(Drag, Notch, Shut); } }
+        /// <summary>How many times that the reel holds when it is locked.</summary>
+        float Most => Reels[Reel].MaxBrake / Bears;
+        /// <summary>The share at which it gives line now, and the step of the wheel, 1 to 30.</summary>
+        public float Tight { get { if (Drag <= 0) Drag = Math.Clamp(Brake * Most, 0.04f, 1.3f); return Math.Min(Drag, Most); } } public int Step { get { _ = Tight; return Wheel.Step(Drag, Most); } }
         /// <summary>Kilograms at which the brake gives line.</summary>
-        public float Slips => Math.Min(Reels[Reel].MaxBrake, Tight * Bears);
-        /// <summary>Turns the wheel by some notches.</summary>
-        public void Turn(int notches) { Drag = Math.Clamp((float)Math.Round(Tight * 10 + notches) / 10, Notch, Shut); Brake = Slips / Reels[Reel].MaxBrake; }
+        public float Slips => Tight * Bears;
+        /// <summary>Turns the wheel by some steps.</summary>
+        public void Turn(int steps) { Drag = Wheel.Share(Math.Clamp(Step + steps, 1, Wheel.Steps), Most); Brake = Slips / Reels[Reel].MaxBrake; }
         /// <summary>The old fish that were caught, see <see cref="Shoals.Elders"/>, and how older versions of the game wrote that down.</summary>
         public List<Elder> Elders = new List<Elder>(); public List<int> Gone = new List<int>();
         /// <summary>What this angler knows of old fish, and the fish that were marked and let go.</summary>

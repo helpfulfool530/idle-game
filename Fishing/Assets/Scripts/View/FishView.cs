@@ -218,12 +218,20 @@ namespace Fishing.View
         /// <summary>An old fish comes up, shows its back, and goes down again.</summary>
         public void Roll(Shoal s, Vector3 at) { rolling = s; rolled = 0; rollAt = at; float a = UnityEngine.Random.value * 6.28f; rollWay = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); }
 
+        float turns = 9;
+        /// <summary>The hooked fish rolls over at the surface and shows its flank.</summary>
+        public void Turn() { if (turns > 1) turns = 0; }
+
         public void Show(Trip trip, Vector3 eye, float dt)
         {
             time += dt; now.Clear();
             foreach (var v in trip.Visitors) Body(v, v.Kind.Id, v.Weight).Show(U(v.At) - U(v.Heading).normalized * v.Kind.Length(v.Weight) * 0.005f, U(v.Heading), v.Kind.Length(v.Weight) / 100, v.Now == Visitor.Step.Coming || v.Now == Visitor.Step.Leaving ? 0.5f : 0.08f, dt);
             var f = trip.Fight;
-            if (f != null) { var pull = U(f.Speed); float cm = f.Kind.Length(f.Weight); Body(f, f.Kind.Id, f.Weight).Show(U(f.At), pull.magnitude > 0.1f ? pull : Vector3.zero, cm / 100, pull.magnitude * (0.4f + f.Strength), dt, f.Strength < 0.15f ? 65 : 0); }
+            if (f != null)
+            {
+                var pull = U(f.Speed); float cm = f.Kind.Length(f.Weight), over = Mathf.Sin(Mathf.PI * Mathf.Clamp01((turns += dt) / 0.8f)), lies = f.Strength < 0.15f ? 65 : 0; var at = U(f.At); if (at.y < 0) at.y = Mathf.Lerp(at.y, Mathf.Max(at.y, -0.02f), over);
+                Body(f, f.Kind.Id, f.Weight).Show(at, pull.magnitude > 0.1f ? pull : Vector3.zero, cm / 100, pull.magnitude * (0.4f + f.Strength) + 0.8f * over, dt, Mathf.Lerp(lies, 105, over));
+            }
             if (rolling != null)
             {
                 rolled += dt; if (rolled > Rolls || rolling.Fish.Count == 0) rolling = null;

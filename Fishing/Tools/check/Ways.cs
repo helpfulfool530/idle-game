@@ -41,7 +41,7 @@ static partial class Program
                 clock += dt; float round = hand.Stops + hand.Pause, at = clock < 0 ? 0 : clock % round; h.Wind = clock < 0 || at > hand.Stops ? 0 : hand.Wind; jerk = clock > 0 && at > hand.Stops && at < hand.Stops + 0.3f ? hand.Jerk : 0; if (strikeIn > 0 && (strikeIn -= dt) <= 0) { h.Strike = true; tally.Strikes++; }
             }
             up += (jerk * 1.4f - up) * Math.Min(1, dt * 9);
-            if (t.Doing == Doing.Fighting) { tally.FightSeconds += dt; var f = t.Fight; held = Held(feet, f.At, t.Rod.Kind.Length, 1); h.Wind = f.Load > 0.85f || f.Slip > 0.02f ? 0 : 0.9f; h.Net = f.Nettable(feet) && r.Next() < dt * 2; if (f.Load > 0.8f) h.Brake *= 0.8f; }
+            if (t.Doing == Doing.Fighting) { tally.FightSeconds += dt; var f = t.Fight; held = Held(feet, f.At, t.Rod.Kind.Length, 1); h.Wind = f.Load > 0.85f || f.Slip > 0.2f ? 0 : 0.9f; h.Net = f.Nettable(feet) && r.Next() < dt * 2; if (f.Load > 0.8f) h.Brake *= 0.8f; }
             if (t.Doing == Doing.Fighting) { Follows(ref top, ref along, held, dt * 8); h.Tip = top; h.Axis = along; } else { along = h.Axis; h.Tip = top = feet + new Vector3(0, 1.4f, 0) + h.Axis * t.Rod.Kind.Length; } t.World.Step(dt); t.Step(dt, h);
             while (t.News.Count > 0)
             {

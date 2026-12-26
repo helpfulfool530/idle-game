@@ -17,15 +17,17 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
   at the tip of the rod, and a bell rings. The rod may stand on a rest while its angler walks about. Boilies are for carp.
 - **Some old fish** want a lure or a boilie, so that a new rod opens a new part of the lake.
 - **The friction brake** gives line when the pull passes its setting. Closed, the leader breaks; open, the fish takes
-  all the line or the slack lets it shake the hook out. A notch of the wheel is a tenth of what the weakest part of the
-  tackle bears, from almost free to more than that part holds, at every distance and with any reel. A white mark on the load bar shows where
-  the brake gives line. Within three rod lengths of the angler a hand on the spool gives line just before something
+  all the line or the slack lets it shake the hook out. The wheel has thirty steps: 1 to 29 go from almost free to a little more
+  than the weakest part of the tackle holds, at every distance and with any reel, and at 30 the reel is locked. While it is turned a ring shows
+  the step. The load bar at the lower edge grows from the middle to both sides, and a mark on each half shows where the brake gives line. Within three rod lengths of the angler a hand on the spool gives line just before something
   would break, at nine tenths, so nothing breaks while a fish is lifted out or brought to the net.
-- **The rod** goes with the eyes: its tip stays a little above and to the right of the middle of the picture. Raised, it cushions
-  more, and its bend stays in view.
+- **A cast** goes back and whips ahead, and the line leaves in the middle of the stroke. A lob under the dock takes half a second, a full throw more than a second.
+- **The rod** goes with the eyes: its tip stays near the middle of the picture, held in one hand while one waits and in both while one winds. Raised, it cushions
+  more, and its bend stays in view. It goes up and down softly, and slowly with a heavy fish; only the strike starts at once.
+- **The reel is heard** at the true speed of the line that runs off, each kind in its own tone.
 - **Fish tire.** A fresh one runs until it is out of breath, then pauses, and every run is shorter than the one before. A
   firm brake wears it down, and a rod held to the side of its run turns its head. A spool holds only so much line: a fish
-  too large for the brake can take all of it. The tackle page says how heavy a fish the tackle holds in steady hands; a
+  too large for the brake can take all of it. Led along the surface it draws a wake, and in the last metres it rolls and splashes. The tackle page says how heavy a fish the tackle holds in steady hands; a
   skilled angler lands one twice as heavy.
 - **Large fish have to be found.** Shoals hold nothing of trophy size. Seventeen old fish do, each alone at a drowned tree,
   the cliffs, the creek mouth or the edge of the lilies, for four days at a time. Each feeds at its own hour, wants a big
@@ -42,7 +44,7 @@ Two hours up a trail lies the second, Marten Tarn: small, cold and clear, with f
   acted, and why it was lost. It is made from what really happened in the fight.
 - **The first catch** can be taught, one step at a time, with a small fish that is sure to come.
 - **Realism has switches** (Settings): the list of keys, the call at a bite, the load bar, the words in a fight, the
-  thoughts about why nothing bites, the card about a lost fish, and how long a day lasts.
+  thoughts about why nothing bites, the card about a lost fish, and how long a day lasts. Whoever does not want to hold the button lets one click wind until the next.
 - **Fish** are always somewhere. Each shoal looks for water of the depth, warmth, light and cover that its kind likes,
   changes place through the day, tires of being frightened and comes to groundbait. A bite depends on where the hook
   hangs, the bait, the size of the hook against the mouth, and how easily the leader is seen.

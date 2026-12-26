@@ -206,14 +206,15 @@ namespace Fishing.Core
             }
         }
 
-        public void Cast(Vector3 tip, Vector2 way, float power)
+        /// <summary>Throws from the tip of the rod. The distance counts from where the angler stands, if that is told: a rod that is swung far ahead throws no further for it.</summary>
+        public void Cast(Vector3 tip, Vector2 way, float power, Vector2? stands = null)
         {
             if (Doing != Doing.Ready) return;
             var w = Sky.At(Hours);
             float far = Math.Max(2, Reach * M.Clamp(power, 0.1f, 1) * r.Range(0.96f, 1.03f));
             if (SetClip > 0) far = Math.Min(far, SetClip); far = Math.Min(far, Math.Max(5, Reel.LineLeft - 8));
             var blow = new Vector2((float)Math.Cos(w.WindAngle), (float)Math.Sin(w.WindAngle)) * w.Wind * far * 0.012f * (3 / Grams);
-            var to = new Vector2(tip.X, tip.Z) + Vector2.Normalize(way) * far + blow;
+            var to = (stands ?? new Vector2(tip.X, tip.Z)) + Vector2.Normalize(way) * far + blow;
             CastFrom = tip; CastTo = new Vector3(to.X, 0, to.Y); Flight = 0; FlightTime = 0.45f + far * 0.045f;
             Float = tip; Hook = tip; Doing = Doing.Casting; Visitors.Clear();
         }
