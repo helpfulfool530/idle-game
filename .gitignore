@@ -53,3 +53,6 @@ crashlytics-build.properties
 /Tools/check/bin/
 /Tools/check/obj/
 !/Tools/check/check.csproj
+
+# Python
+__pycache__/

@@ -71,6 +71,7 @@ namespace LiberSeminum
             BindMap(40, 74, 1160, 612, "valley", 1);
 
             const float X = 1222, W = 340;
+            BindHearing(Root, X + W - 150, 16, 150, 40, 20);
             Quill.Picture(Root, "plate", X, 64, W, 632, 6);
             title = Quill.Write(Root, Quill.Roman, 32, Quill.Rubric, TextAnchor.MiddleLeft, X + 16, 74, W - 32, 44);
             place = Quill.Write(Root, Quill.Italic, 20, Quill.FadedInk, TextAnchor.UpperLeft, X + 16, 118, W - 32, 50);
@@ -91,6 +92,7 @@ namespace LiberSeminum
             count = Quill.Write(Root, Quill.Italic, 27, Quill.Ink, TextAnchor.MiddleRight, 330, 16, 370, 54);
             Quill.Fill(Root, Quill.Ink, (Sheet.W - size) / 2 - 3, 75, size + 6, size + 6);
             BindMap((Sheet.W - size) / 2, 78, size, size, "valley_tall", 0.86f * size / 692 + 0.1f);
+            BindHearing(Root, (Sheet.W - size) / 2 + 6, 84, 112, 46, 19);
 
             float y = 78 + size + 12, end = foot - 12 - 116;
             Quill.Picture(Root, "plate", 14, y, 692, end - y, 6);
@@ -153,6 +155,7 @@ namespace LiberSeminum
         void Refresh()
         {
             var s = Chronicle.S;
+            ShowHearing();
             count.text = s.grown.Count + " of " + Wood.All.Count + " woods grown" + (s.years > 0 ? ", in " + Scribe.Count(s.years, "year") : "");
             for (int i = 0; i < marks.Length; i++)
             {

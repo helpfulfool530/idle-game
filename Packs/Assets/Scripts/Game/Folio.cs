@@ -19,6 +19,12 @@ namespace LiberSeminum
             Root = Quill.Box(folio.Page, name, 0, 0, Sheet.W, Sheet.H);
         }
 
+        PlateButton hearing;
+        /// <summary>The button that turns off the music, then all sound.</summary>
+        protected void BindHearing(Transform on, float x, float y, float w, float h, int size) =>
+            hearing = Quill.Button(on, x, y, w, h, size, () => { Folio.Mute(); ShowHearing(); });
+        protected void ShowHearing() => hearing.Choose(Folio.Hearing, !Chronicle.S.mute);
+
         public void Show(bool open) => Root.gameObject.SetActive(open);
         public virtual void Opened() { }
         /// <summary>dt is real time; moved is how much of the year went by, 0 when it stands still.</summary>
