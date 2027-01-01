@@ -50,7 +50,10 @@ About 10 to 14 hours, by simulation, at the common pace (`>`). `>>` shortens it.
 | What carries over between years | `Assets/Scripts/Core/Chronicle.cs` |
 | The pages | `Assets/Scripts/Game/FieldPage.cs`, `RingsPage.cs`, `ValleyPage.cs`, `HerbalPage.cs` |
 | The upright pages for phones | `FieldPageTall.cs`, `BindTall` in the other pages, and `Sheet` in `Quill.cs`, which chooses between wide and upright |
-| Sounds (all made in code) | `Assets/Scripts/Game/Lute.cs` |
+| Which sound is heard when | `Assets/Scripts/Game/Sounds.cs` and the calls of `Folio.Sounds.Play` |
+| The short sounds themselves | `Tools/sound/effects.py`, which writes `Assets/Resources/Sound` |
+| The music: when it plays | `Assets/Scripts/Game/Minstrels.cs`, `Folio.Piece` |
+| The music: the tunes and who plays them | `Tools/sound/tunes.py`, then `music.py`, which writes `Assets/StreamingAssets/Music` |
 | Page, packets, card frames | `Tools/art/draw.js`, then `node Tools/art/render.js` (needs Playwright) |
 | Paintings | `Tools/art/flux` |
 

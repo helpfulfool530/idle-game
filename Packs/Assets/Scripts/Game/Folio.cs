@@ -30,13 +30,14 @@ namespace LiberSeminum
     {
         public PackGame Game { get; private set; }
         public RectTransform Page { get; private set; }
-        public Lute Lute { get; private set; }
+        public Sounds Sounds { get; private set; }
 
         FieldPage field;
         RingsPage rings;
         HerbalPage herbal;
         ValleyPage valley;
         Leaf open;
+        Minstrels minstrels;
 
         GameObject note, canvas;
         RectTransform noteLeaf;
@@ -52,8 +53,9 @@ namespace LiberSeminum
             Game = owner;
             var cam = GetComponent<Camera>();
             if (cam) cam.backgroundColor = new Color32(0x23, 0x16, 0x0F, 255);
-            Lute = gameObject.AddComponent<Lute>();
-            Lute.Muted = Game.Chronicle.S.mute;
+            Sounds = gameObject.AddComponent<Sounds>();
+            Sounds.Minstrels = minstrels = gameObject.AddComponent<Minstrels>();
+            Hear();
 
             if (!FindAnyObjectByType<EventSystem>())
                 new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
@@ -146,7 +148,8 @@ namespace LiberSeminum
                 Game.Waiting = false;
                 var then = noteThen;
                 noteThen = null;
-                Lute.Pluck(4);
+                prologue = false;
+                Sounds.Play("page");
                 then?.Invoke();
             });
             note.SetActive(false);
@@ -208,6 +211,7 @@ namespace LiberSeminum
         {
             Game.Chronicle.Begin(PackGame.FreshSeed);
             Turn(field);
+            prologue = true;
             Say("The Book of Seeds", Flow("One pine seed has taken root on open ground.\nGrow an old wood around it.\n\n"
                                      + "Leaves turn " + Quill.Red("light") + " into " + Quill.Red("sugar") + ". Sugar buys sealed packets.\n"
                                      + (Sheet.Tall ? "Press" : "Sweep across") + " a packet to open it,\nthen drag each card to where it should grow.\n\n"
@@ -220,7 +224,7 @@ namespace LiberSeminum
             Game.Save();
             field.Fresh();
             ToField();
-            Lute.Turn();
+            Sounds.Play("begin");
         }
 
         /// <summary>For a book that was begun before there was a valley around its wood.</summary>
@@ -250,7 +254,7 @@ namespace LiberSeminum
             string words = Words(wood.Old) + " old trees stand where there was one seed,\nand the wood now feeds and shelters itself.\n" + (grown == null || again ? "" : "It took " + Quill.Red(Scribe.Count(grown.years, "year")) + ".\n");
             if (wood.Finds != "" && !again) words += "\nA new card, " + Quill.Red(Card.All[Card.Find(wood.Finds)].Name) + ", now lies in the packets\nof " + ValleyPage.The(Packet.All[Card.All[Card.Find(wood.Finds)].Packet].Name) + "." + (which == 0 ? " And the packets of the High Wood\nare for sale at last." : "") + "\n";
             if (c.S.mayKeep) words += "\nChoose one boon from its trunk to keep for ever.";
-            Lute.Turn();
+            Sounds.Play("grown");
             if (which == Wood.Heart) ToValley(); else if (c.S.mayKeep) ToRings(); else ToValley();
             Say(wood.Name + " Is Grown", Flow(words), "Amen", which == Wood.Heart && !again ? TheEnd : (Action)null, wood.Finds == "" ? "tree_oak_3" : CardView.Picture(Card.Find(wood.Finds)));
         }
@@ -265,17 +269,41 @@ namespace LiberSeminum
                                          + " of your own.\n\nYou may grow any wood once more,\nfor as long as you like."), "Amen", null, "margin_deer");
         }
 
+        /// <summary>First the music goes, then the rest, then all of it is back.</summary>
         public void Mute()
         {
-            Lute.Muted = Game.Chronicle.S.mute = !Game.Chronicle.S.mute;
+            var s = Game.Chronicle.S;
+            if (s.mute) s.mute = s.quiet = false;
+            else if (s.quiet) s.mute = true;
+            else s.quiet = true;
+            Hear();
             Game.Save();
         }
+
+        void Hear()
+        {
+            var s = Game.Chronicle.S;
+            Sounds.Muted = s.mute;
+            minstrels.Silent = s.mute || s.quiet;
+        }
+
+        /// <summary>What the button for the sound says.</summary>
+        public string Hearing => Game.Chronicle.S.mute ? "Sound is off" : Game.Chronicle.S.quiet ? "Music is off" : "Sound is on";
+
+        /// <summary>A wood has its own piece while a year runs in it. Everywhere else the book lies open in the tavern.</summary>
+        string Piece()
+        {
+            var s = Game.Chronicle.S;
+            return s.inYear && !prologue && !Game.Field.S.over ? Wood.All[Mathf.Max(0, s.wood)].Id : "tavern";
+        }
+        bool prologue;
 
         public void Frame(float dt, float moved)
         {
             misfit = Sheet.Misfits ? misfit + dt : 0;
             if (misfit > 0.25f) { misfit = 0; LayAgain(); } // once the window has come to rest
             open?.Frame(dt, moved);
+            minstrels.Play(Piece());
         }
     }
 }

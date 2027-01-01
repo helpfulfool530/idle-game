@@ -52,3 +52,7 @@ Assets/Resources/Fonts/*.ttf !filter !diff !merge -text
 # The cover and the icon are served as they are, so they stay ordinary files.
 Assets/WebGLTemplates/Manuscript/cover.jpg -filter -diff -merge -text
 Assets/WebGLTemplates/Manuscript/icon.png -filter -diff -merge -text
+
+# The sounds and the music of the packet game are small, and the build on GitHub reads them as they are.
+Packs/Assets/Resources/Sound/*.ogg -filter -diff -merge -text
+Packs/Assets/StreamingAssets/Music/*.mp3 -filter -diff -merge -text

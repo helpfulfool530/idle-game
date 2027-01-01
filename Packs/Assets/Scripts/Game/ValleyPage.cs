@@ -59,7 +59,7 @@ namespace LiberSeminum
                 m.Name.resizeTextForBestFit = true;
                 m.Name.resizeTextMinSize = 12;
                 m.Name.resizeTextMaxSize = 18;
-                Quill.Fill(m.Rt, Color.clear, 0, 0, 160, 116, true).gameObject.AddComponent<Button>().onClick.AddListener(() => { chosen = k; boon = -1; Folio.Lute.Pluck(k + 1); Refresh(); });
+                Quill.Fill(m.Rt, Color.clear, 0, 0, 160, 116, true).gameObject.AddComponent<Button>().onClick.AddListener(() => { chosen = k; boon = -1; Folio.Sounds.Play("touch"); Refresh(); });
             }
         }
 
@@ -123,7 +123,7 @@ namespace LiberSeminum
             kept[i] = Quill.Fill(plate.transform, Color.white, size * 0.18f, size * 0.15f, size * 0.64f, size * 0.64f);
             kept[i].preserveAspect = true;
             keptPress[i] = plate.gameObject.AddComponent<Button>();
-            keptPress[i].onClick.AddListener(() => { var all = KeptBoons(); if (i < all.Count) boon = all[i]; Folio.Lute.Pluck(3); Refresh(); });
+            keptPress[i].onClick.AddListener(() => { var all = KeptBoons(); if (i < all.Count) boon = all[i]; Folio.Sounds.Play("touch"); Refresh(); });
         }
 
         List<int> KeptBoons() { var all = new List<int>(); for (int b = 0; b < Boon.All.Count; b++) if (Chronicle.S.kept[b]) all.Add(b); return all; }
@@ -131,12 +131,12 @@ namespace LiberSeminum
         void Go()
         {
             if (!Chronicle.Go(chosen)) return;
-            Folio.Lute.Turn();
+            Folio.Sounds.Play("begin");
             Folio.Game.Save();
             Folio.ToRings();
         }
 
-        void Back() { Folio.Lute.Pluck(4); if (Chronicle.S.wood < 0 && !Chronicle.S.mayKeep) Folio.ToHerbal(); else Folio.ToRings(); }
+        void Back() { Folio.Sounds.Play("page"); if (Chronicle.S.wood < 0 && !Chronicle.S.mayKeep) Folio.ToHerbal(); else Folio.ToRings(); }
 
         public void GoOnFrom(ValleyPage last) { chosen = last.chosen; boon = last.boon; if (Root.gameObject.activeSelf) Refresh(); }
 

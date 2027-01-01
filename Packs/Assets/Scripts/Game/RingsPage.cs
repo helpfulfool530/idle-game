@@ -58,7 +58,7 @@ namespace LiberSeminum
                 plate.gameObject.AddComponent<Button>().onClick.AddListener(() =>
                 {
                     if (chosen == k && !Keeping && Chronicle.CanCarve(k)) Carve();
-                    else { chosen = k; Folio.Lute.Pluck(3); }
+                    else { chosen = k; Folio.Sounds.Play("touch"); }
                     Refresh();
                 });
             }
@@ -77,7 +77,7 @@ namespace LiberSeminum
             {
                 if (i >= Chronicle.S.wishes.Length) return;
                 Chronicle.Choose(Chronicle.S.wishes[i]);
-                Folio.Lute.Pluck(6);
+                Folio.Sounds.Play("touch");
                 Folio.Game.Save();
                 Refresh();
             });
@@ -202,14 +202,14 @@ namespace LiberSeminum
             if (Keeping)
             {
                 if (!Chronicle.Keep(chosen)) return;
-                Folio.Lute.Gild();
+                Folio.Sounds.Play("gild");
                 Folio.Game.Save();
                 Folio.ToValley();
                 return;
             }
             if (!Chronicle.Carve(chosen)) return;
             glow = 1;
-            Folio.Lute.Gild();
+            Folio.Sounds.Play("gild");
             Folio.Game.Save();
             Refresh();
         }

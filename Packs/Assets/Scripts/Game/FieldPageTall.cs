@@ -159,7 +159,7 @@ namespace LiberSeminum
             told = -1;
             toldPacket = i;
             if (F.Open(i) && S.sugar >= F.Price(i) && !S.over) Buy(i);
-            else { Folio.Lute.Pluck(0); Refresh(); }
+            else { Folio.Sounds.Play("no"); Refresh(); }
         }
     }
 }

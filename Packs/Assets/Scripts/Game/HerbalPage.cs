@@ -34,7 +34,7 @@ namespace LiberSeminum
                 int k = i;
                 cards[i] = CardView.Make(Root, 0, 0);
                 cards[i].Rt.anchoredPosition = new Vector2(96 + i % 9 * 97.5f, -(148 + i / 9 * 138));
-                cards[i].Pressed = c => { card = k; beast = -1; Folio.Lute.Pluck(k % 9 + 2); Refresh(); };
+                cards[i].Pressed = c => { card = k; beast = -1; Folio.Sounds.Play("touch"); Refresh(); };
             }
             // What the four badges mean.
             for (int r = 0; r < Card.RoleNames.Length; r++)
@@ -48,7 +48,7 @@ namespace LiberSeminum
             {
                 int k = i;
                 float x = 48 + i % 9 * 97, y = 642 + i / 9 * 75;
-                Quill.Picture(Root, "plate", x, y, 93, 71, 6, true).gameObject.AddComponent<Button>().onClick.AddListener(() => { beast = k; Folio.Lute.Pluck(1); Refresh(); });
+                Quill.Picture(Root, "plate", x, y, 93, 71, 6, true).gameObject.AddComponent<Button>().onClick.AddListener(() => { beast = k; Folio.Sounds.Play("touch"); Refresh(); });
                 creatures[i] = Quill.Picture(Root, (BeastKind.All[i].Boss ? "boss_" : "beast_") + BeastKind.All[i].Id, x + 6, y + 3, 81, 65);
             }
 
@@ -74,7 +74,7 @@ namespace LiberSeminum
             Quill.Button(Root, X + 352, 788, 240, 64, 28, Close).Label.text = "Close the book";
         }
 
-        void Close() { Folio.Lute.Pluck(4); Folio.BackFromHerbal(); }
+        void Close() { Folio.Sounds.Play("page"); Folio.BackFromHerbal(); }
 
         void BindTall()
         {
@@ -91,7 +91,7 @@ namespace LiberSeminum
                 cards[i] = CardView.Make(on, 0, 0);
                 cards[i].Rt.anchoredPosition = new Vector2(i % 5 * Across + w / 2 + 2, -(i / 5 * Down + h / 2 + 4));
                 cards[i].PassDrags = true;
-                cards[i].Pressed = c => { card = k; beast = -1; Folio.Lute.Pluck(k % 9 + 2); OpenSheet(); };
+                cards[i].Pressed = c => { card = k; beast = -1; Folio.Sounds.Play("touch"); OpenSheet(); };
             }
             for (int r = 0; r < Card.RoleNames.Length; r++)
             {
@@ -103,7 +103,7 @@ namespace LiberSeminum
             {
                 int k = i;
                 float x = i % 5 * Across, y = margins + 54 + i / 5 * 122;
-                Quill.Picture(on, "plate", x, y, 133, 116, 6, true).gameObject.AddComponent<Button>().onClick.AddListener(() => { beast = k; Folio.Lute.Pluck(1); OpenSheet(); });
+                Quill.Picture(on, "plate", x, y, 133, 116, 6, true).gameObject.AddComponent<Button>().onClick.AddListener(() => { beast = k; Folio.Sounds.Play("touch"); OpenSheet(); });
                 creatures[i] = Quill.Picture(on, (BeastKind.All[i].Boss ? "boss_" : "beast_") + BeastKind.All[i].Id, x + 8, y + 6, 117, 104);
             }
             Quill.Button(shelf.transform, 14, foot, 692, 80, 32, Close).Label.text = "Close the book";
@@ -121,7 +121,7 @@ namespace LiberSeminum
             gloss.lineSpacing = 1;
             table = Quill.Write(roll, Quill.Italic, 26, Quill.FadedInk, TextAnchor.UpperLeft, 0, 0, 624, 10);
             found = Quill.Write(roll, Quill.Italic, 26, Quill.FadedInk, TextAnchor.UpperLeft, 0, 0, 624, 10);
-            Quill.Button(sheet.transform, 14, foot, 692, 80, 32, () => { Folio.Lute.Pluck(1); ShutSheet(); }).Label.text = "Back to the cards";
+            Quill.Button(sheet.transform, 14, foot, 692, 80, 32, () => { Folio.Sounds.Play("touch"); ShutSheet(); }).Label.text = "Back to the cards";
             sheet.SetActive(false);
         }
 
