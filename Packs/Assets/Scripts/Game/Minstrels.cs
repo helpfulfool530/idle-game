@@ -11,7 +11,7 @@ namespace LiberSeminum
     /// </summary>
     public sealed class Minstrels : MonoBehaviour
     {
-        const float Loud = 0.5f, FadeOut = 1.2f, FadeIn = 2, Rest = 5;
+        const float Loud = 0.36f, FadeOut = 1.2f, FadeIn = 2, Rest = 5;
 
         /// <summary>Set when no music is wanted. The piece goes on from where it was once they may play again.</summary>
         public bool Silent;

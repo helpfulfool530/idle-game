@@ -90,7 +90,8 @@ namespace LiberSeminum
             BindHearing(Root, 30, 836, 150, 40, 20);
             const float X = 930, W = 622;
             Quill.Picture(Root, "trunk_icon", X, 20, 54, 54);
-            rings = Quill.Write(Root, Quill.Roman, 40, Quill.Ink, TextAnchor.MiddleLeft, X + 64, 18, 300, 58);
+            rings = Quill.Write(Root, Quill.Roman, 40, Quill.Ink, TextAnchor.MiddleLeft, X + 64, 18, 272, 58);
+            Fits(rings, 24);
             Quill.Button(Root, X + 344, 22, 134, 50, 22, () => Folio.ToValley()).Label.text = "The Valley";
             Quill.Button(Root, X + 488, 22, 134, 50, 22, () => Folio.ToHerbal()).Label.text = "The Herbal";
 

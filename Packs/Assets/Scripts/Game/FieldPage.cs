@@ -677,7 +677,7 @@ namespace LiberSeminum
                     {
                         c.Up = true;
                         c.View.FaceUp(true);
-                        Folio.Sounds.Play("card", 1, 0.04f);
+                        Folio.Sounds.Play("card", 1, 0.1f);
                         if (h.gilt) { Folio.Sounds.Play("gild"); over.Puff("glow", c.At, 0.9f, 80, 330, new Color(1, 0.85f, 0.35f, 0.9f)); }
                     }
                 }

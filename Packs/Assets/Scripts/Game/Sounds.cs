@@ -19,7 +19,13 @@ namespace LiberSeminum
         readonly Dictionary<string, int> turn = new Dictionary<string, int>();
         // What the musicians play: always in tune, and the music steps back for it.
         static readonly HashSet<string> Music = new HashSet<string> { "gild", "begin", "beaten", "grown", "sad", "season", "horn", "boss", "song" };
-        int next;
+        // Everything is this much softer than it was recorded.
+        const float Loud = 0.5f;
+        // What happens at the desk is heard one after another, never at once: the newest fades out the one before.
+        static readonly HashSet<string> Desk = new HashSet<string> { "buy", "open", "card" };
+        const float TearAlone = 0.2f; // so long a packet is torn before a card may be heard
+        readonly float[] fading = new float[12]; // how much of its loudness each voice loses in a second
+        int next, desk = -1;
 
         void Awake()
         {
@@ -49,6 +55,7 @@ namespace LiberSeminum
             if (Muted) return;
             if (last.TryGetValue(name, out float t) && Time.unscaledTime - t < gap) return;
             if (!clips.TryGetValue(name, out var list)) { Debug.LogWarning("No sound is called " + name); return; }
+            if (name == "card" && last.TryGetValue("open", out float torn) && Time.unscaledTime - torn < TearAlone) return;
             last[name] = Time.unscaledTime;
             if (which < 0)
             {
@@ -58,12 +65,32 @@ namespace LiberSeminum
                 turn[name] = which;
             }
             var clip = list[Mathf.Min(which, list.Count - 1)];
-            var voice = voices[next = (next + 1) % voices.Length];
+            next = (next + 1) % voices.Length;
+            if (Desk.Contains(name))
+            {
+                if (desk >= 0 && desk != next) fading[desk] = Loud / (name == "card" && voices[desk].clip.name.StartsWith("open") ? 0.15f : 0.07f); // torn paper dies away more slowly
+                desk = next;
+            }
+            else if (desk == next) desk = -1;
+            var voice = voices[next];
+            fading[next] = 0;
             voice.clip = clip;
-            voice.volume = loud;
+            voice.volume = loud * Loud;
             voice.pitch = Music.Contains(name) ? 1 : Random.Range(0.96f, 1.04f);
             voice.Play();
             if (Music.Contains(name) && name != "gild") Minstrels.StepBack(clip.length);
+        }
+
+        void Update()
+        {
+            for (int i = 0; i < voices.Length; i++)
+            {
+                if (fading[i] <= 0) continue;
+                voices[i].volume -= fading[i] * Time.unscaledDeltaTime;
+                if (voices[i].volume > 0) continue;
+                voices[i].Stop();
+                fading[i] = 0;
+            }
         }
 
         /// <summary>A card was let go on the land: an animal calls, a tree rustles. more is set when one of its kind was there before.</summary>
