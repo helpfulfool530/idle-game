@@ -1,0 +1,2 @@
+# Small files kept in plain git
+Assets/Resources/Fonts/*.ttf !filter !diff !merge -text

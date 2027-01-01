@@ -1,0 +1,16 @@
+# Made by Unity or by the tools here
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/Tools/check/bin/
+/Tools/check/obj/
+!/Tools/check/check.csproj
+# Models, textures and skies that Tools/art/fetch.py downloads (all CC0), and what the editor makes from them
+/Assets/External/
+/Assets/External.meta
+/Assets/Generated/
+/Assets/Generated.meta
+__pycache__/

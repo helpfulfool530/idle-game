@@ -1,0 +1,15 @@
+# The guest of friends-host.txt.
+join /tmp/cedar-hollow-code.txt
+wait 3
+friends
+dock 11 25 6
+wait 6
+cast 0.6
+wait 5
+shot guest_fishing
+fish 30
+dock 14 190 6
+wait 3
+shot guest_sees_host
+friends
+wait 1

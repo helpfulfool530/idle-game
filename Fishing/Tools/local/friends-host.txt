@@ -1,0 +1,13 @@
+# Two games at once: this one opens its lake. Tools/local/friends.sh runs it beside friends-guest.txt.
+hour 8
+dock 13.5 -10 5
+host /tmp/cedar-hollow-code.txt
+wait 14
+friends
+dock 6 4 6
+wait 3
+shot host_sees_guest
+fish 40
+friends
+shot host_later
+wait 12
