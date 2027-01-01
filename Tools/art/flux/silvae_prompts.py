@@ -234,6 +234,15 @@ TREES["spruce"] = ("a knee high spruce seedling with one straight thin stem and 
                    "a young spruce shaped like a narrow pointed cone, with dense dark green needles down to the ground",
                    "a tall very narrow spruce, shaped like a church spire, with short branches that slope steeply downwards, dense dark green needles and a few long hanging brown cones",
                    "an ancient very tall spruce, narrow like a church spire, with a thick grey brown scaly trunk that shows at its foot, and dark green branches that hang down steeply like curtains, with long brown cones")
+# Chapter six brings the lime and the maple.
+TREES["lime"] = ("a very young lime tree, only one thin straight reddish brown stem with three short twigs and seven broad heart shaped soft light green leaves",
+                 "a young lime tree with a slim smooth grey brown trunk and a neat egg shaped crown of broad heart shaped soft light green leaves, that lie beside each other like tiles",
+                 "a tall lime tree with a straight grey brown trunk with shallow furrows, and a high dense dome of broad heart shaped soft light green leaves, that lie beside each other like tiles",
+                 "an ancient lime tree with a very thick knotty grey brown trunk full of burrs and small shoots at its foot, and a mighty round dome of broad heart shaped soft light green leaves")
+TREES["maple"] = ("a very young maple, only one thin straight brown stem with two pairs of twigs and eight leaves with five pointed lobes, like small open hands, deep green with red stalks",
+                  "a young maple with a slim smooth grey trunk and a rounded crown of deep green leaves with five pointed lobes, like small open hands, on red stalks",
+                  "a tall maple with a straight grey trunk and a broad rounded crown of clear separate clusters of deep green leaves with five pointed lobes, like open hands, on red stalks",
+                  "an ancient maple with a thick grey trunk whose bark flakes off in small plates, great spreading boughs, and a wide rounded crown of deep green leaves with five pointed lobes, like open hands, on red stalks")
 AGES = ("sapling", "young", "mature", "ancient")
 TALL = {"pine", "birch", "alder", "aspen", "larch", "spruce"}
 
@@ -540,9 +549,32 @@ SCENES = {
              "clouds. On the right a grown woman merchant in a dark red cloak sits calmly on a bench before a stone inn beside her loaded cart, and waits with folded hands.",
              "Now it is a green sunny spring market place below the same mountains. The merchant in the bright green cloak stands on the left behind his market stall, and the woman merchant in the dark red cloak stands on the "
              "right behind hers. Both stalls are heaped with goods and gold coins, and both merchants raise a cup to each other and smile."),
+    # chapter six: Inside the Leaf. In all of them the hands in the attic wear green, the bakers white, and the helpers gold.
+    "workshops": ("a tall narrow house cut open like a doll's house, with walls of green leaf and pale leaf veins for beams. The upper half is a bright attic under one wide glass roof. There five grown bearded workers in green tunics "
+                  "catch golden sunbeams in clear glass jars, and dozens of glowing golden jars stand everywhere, piled up to the roof. The lower half is a dim kitchen with one long table and six dark empty places at it. Only two grown "
+                  "bearded bakers in white aprons stand there, tired, before one single loaf.",
+                  "Now only three workers in green stand in the bright attic, and only a few glowing golden jars are left there. In the kitchen below six grown bearded bakers in white aprons stand side by side at the long table, warm light falls from "
+                  "open glowing jars, and the table is covered with golden loaves. All of them smile."),
+    "green": ("a bright attic under one wide glass roof, with walls of green leaf. A broad beam of sunlight falls in through the glass and breaks into many round coloured glass balls, red, blue and sea green. Four grown bearded workers in green "
+              "tunics reach up and snatch only the red balls and the blue balls, and quarrel over them. All the sea green balls roll away over the floor between their feet, and out at an open door on the right.",
+              "Now two grown women in shining golden yellow dresses stand among the workers in green. They have picked up all the sea green glass balls in wide baskets and hand them to the workers in green, who smile. The floor is clean, and the "
+              "door on the right is shut. No ball lies on the floor."),
+    "lime": ("a small thick walled stone cottage in pale grey mist, with its front open like a doll's house. Inside ten grown workers in green tunics and white aprons sit crowded shoulder to shoulder on ten stools around one small round table, "
+             "with hardly room to move. Two more grown workers stand outside at the door in the mist with their caps in their hands and look in: there is no room for them.",
+             "Now the cottage has become one very broad low airy hall with thin light green walls and a roof of large heart shaped green leaves laid side by side like tiles, through which soft light falls. Twelve grown workers in green tunics and "
+             "white aprons sit at one long table with plenty of room, and smile. Nobody stands outside."),
+    "shield": ("a bright attic under one wide glass roof beside a high dazzling white wall. Fierce broad beams of white and golden sunlight strike in from the left and the right at once. All the glass jars on the shelves are full and glow. "
+               "Four grown bearded workers in green tunics hold their arms before their eyes and shrink back, and where the beams strike the wooden floor, it smokes and small flames rise.",
+               "Now three grown women in long shining golden yellow dresses stand side by side in the middle, seen from the front. Each woman holds one big round polished golden shield high above her own head with both hands, like a roof. The fierce sunbeams strike the three shields and fly back up to the glass roof as a few soft red curls. The flames and the smoke on the floor are gone. The bearded workers in green stand behind the women at the shelves with their arms down. They hold no shields, and they smile."),
+    "maple": ("a tall house cut open like a doll's house, with walls of green leaf. In the attic under a glass roof one bright sunbeam has just broken through grey clouds, and two grown workers in green tunics fill glass jars in great haste. In the "
+              "dim kitchen below the oven is cold and dark, and four grown bearded bakers in white aprons sit asleep at the long table with their heads on their arms. A grown man in a brown tunic shakes one of them by the shoulder.",
+              "Now everybody is wide awake and wears a red cap. In the kitchen the four bearded bakers sit upright at the table with open eyes and raised heads and smile, and golden loaves lie on the table before them. The oven behind them glows with a bright fire. One wooden ladder leads from the kitchen floor up to the attic floor, and one grown worker climbs down on it with one bright golden jar. In the attic the two workers in green still fill jars in the sunbeam."),
+    "thrift": ("a narrow lane in a medieval town with two open shoemaker's workshops side by side. On the left a quick slim grown woman in a light green dress sews thin light green shoes, and dozens of them hang on strings around her. On the "
+               "right a broad slow grown man with a grey beard in a dark green apron works on one single heavy thick leather boot, and only two pairs of boots stand on his shelf. Each looks at the other and shakes the head.",
+               "Now there are exactly four people in the picture. In the middle of the lane the woman in the light green dress and the broad man with the grey beard in the dark green apron stand and shake hands and smile. On the far left one grown dancer with black hair, in a bright red dress and thin light green shoes, dances away with raised arms. On the far right one grown old shepherd with a white beard, a grey hat, a long grey cloak and a wooden staff walks away in heavy dark boots. Gold coins lie on both benches."),
 }
 VERSION = {"water": 2, "shade": 2, "wood": 2, "storeys": 2, "wax": 2}  # the first pictures had young faces, bare chests, no idle hands or running taps
-AGAIN = {"water": 2, "wood": 2, "night": 2, "storeys": 2, "deadwood": 2, "wax": 2}  # the same for the second pictures
+AGAIN = {"water": 2, "wood": 2, "night": 2, "storeys": 2, "deadwood": 2, "wax": 2, "shield": 2, "maple": 2, "thrift": 2}  # the same for the second pictures
 MENDED = {f"scene_{name}_after_v{AGAIN.get(name, 1)}": (f"scene_{name}_v{VERSION.get(name, 1)}", "The same painted scene as in the reference image, some time later. " + after + " The place, the view, the painting style and the colours stay the same as in the reference image. No text, no lettering.") for name, (_, after) in SCENES.items()}
 # One more step, painted from the picked second picture, because only one bearer climbed the stair in it.
 MENDED["scene_water_after_v3"] = ("scene_water_after_v2", "The same picture as the reference image. Only the stair inside the trunk changes: five grown bearded water bearers in brown tunics and white caps now climb the stair close behind one another in a row, from the blue water at the bottom up to the kitchen, "
@@ -553,8 +585,13 @@ for name, what, words in (
     ("sunshade", "the baker changes", "He stands upright behind his table with both hands on his hips, holds no basket any more, and smiles with pride at his golden loaves"),
     ("lean", "the light changes", "The broad golden sunbeam from the window now falls right on the scribe, his white page and his desk, so that they stand in warm bright golden light, and the scribe smiles. The far left "
              "corner lies in deep shade"),
+    ("workshops", "the upper room changes", "Three grown bearded workers in green tunics now stand there side by side, well apart, under the sunbeam. Nearly all the golden jars are gone. Only six glowing jars are left on the attic floor, and the shelf on the back wall is empty"),
 ):
     MENDED[f"scene_{name}_after_v2"] = (f"scene_{name}_after_v1", f"The same picture as the reference image. Only {what}: {words}. Everything else stays exactly the same as in the reference image. No text, no lettering.")
+# The ladder led from the attic to the roof, and it must join the two rooms.
+MENDED["scene_maple_after_v3"] = ("scene_maple_after_v2", "The same picture as the reference image. Only the ladder changes: the ladder and the man on it under the roof are gone, and the green wall is empty there. Instead one wooden ladder now stands in the kitchen at the far left, "
+    "with its foot on the kitchen floor and its top leaning on the edge of the attic floor above. One grown worker in a green tunic and a red cap climbs on this ladder between the two rooms and carries one bright golden jar. The two workers in the attic, the four bakers, the "
+    "loaves, the table, the glowing oven and the house stay exactly the same as in the reference image. No text, no lettering.")
 for name, (before, _) in SCENES.items():
     add("scenes", f"scene_{name}_v{VERSION.get(name, 1)}", f"SUBJECT: {before}")
 
@@ -785,6 +822,67 @@ add("book", "ending_v2", "SUBJECT: a grand ancient forest in full leaf. A tall p
     "dark old yew stand together on flowery grass. A stag, two hares and many birds rest among them. Golden light.", seeds=16)
 add("book", "winter_v2", "SUBJECT: a quiet wood of bare brown trees under deep white snow at dusk with a deep blue sky and small gold stars. One little "
     f"green seedling stands in the middle of the snow in a ring of golden light. {EMPTY}", (1344, 768), 12)
+
+
+# ---------- chapter six: Inside the Leaf, in the abbey's garden ----------
+GARDEN = ("SUBJECT: a very wide quiet abbey garden. The upper half is open flat decorative sky in one even colour, soft pale peach gold, covered with a neat repeating pattern of small thin green leaves. Across the middle, far away, "
+          "runs one long low garden wall of pale stone from side to side with small round clipped bushes before it, and one small stone chapel stands behind it. In front lies one broad level garden lawn with a few narrow stone kerbs. "
+          "It fills the whole lower half from side to side, smooth and bare of trees.")
+for season, words in {
+    "spring": "It is spring: the lawn is fresh light green with many small white daisies and blue violets.",
+    "summer": "It is high summer: the lawn is deep green with low red roses, white lilies and purple sage in small neat patches along its far side.",
+    "autumn": "It is autumn: the lawn is yellow green with fallen golden leaves on it, and the round bushes are russet.",
+    "winter": "It is winter: smooth white snow covers the whole lawn, the wall and the round bushes, with pale blue shadows.",
+}.items():
+    add("leaf", f"glade_garden_{season}_v1", f"{GARDEN} {words} {EMPTY}", (1536, 640), 6, WIDE)
+for season, turf in {"summer": "a thin strip of short fine green lawn", "winter": "a thin strip of smooth white snow"}.items():
+    add("leaf", f"earth_garden_{season}_v1",
+        f"SUBJECT: the ground cut straight down and seen from the side, very wide. Along the very top runs {turf}, level from side to side. Below it lies a deep even layer of fine dark crumbly garden soil with a few small red shards of "
+        "old clay pots and pale snail shells in it, and under it warm reddish brown loam goes down to the bottom. The layers are quiet and even.", (1536, 512), 6, WIDE)
+for name, subject in {
+    "garden": f"a walled abbey garden seen from a little above on a clear morning. In its middle lies one great flower bed in the clear shape of a pointed green leaf with pale paths for its veins. Two trees stand beside it, and one low open wooden door leads in through the wall. {EMPTY}",
+    # in the first picture whole trees stood in thin mist
+    "mist": f"a walled abbey garden seen from a little above on an early morning, filled to the brim with thick white river mist, which lies in it like a level white lake from side to side. Out of the white look only the round leafy green tops of five trees, like small round islands, and behind them the top edge of one long old stone wall with a small roofed gate tower. Everything lower is hidden in plain soft white. A pale round sun hangs in a pale gold sky. {EMPTY}",
+    "wall": f"five great leafy trees with deep green and red tinted crowns stand in a row before one high long dazzling white washed garden wall in fierce noon sunlight, with sharp dark blue shadows. {EMPTY}",
+    "court": f"six great trees of different kinds stand around a square abbey courtyard with a stone well. The left half of the courtyard lies in soft white mist, the right half in bright golden sunlight. {EMPTY}",
+}.items():
+    add("leaf", f"wood_{name}_v{2 if name == 'mist' else 1}", f"SUBJECT: {subject}", (1344, 768), 6)
+for name, subject in {
+    # the old picture had yellow workers in the attic, and the golden helpers are another trade
+    "workshops": "a tall narrow stone house cut open like a doll's house, with two rooms, one above the other. In the bright attic, under a glass roof, three grown bearded workers in green tunics hold up clear glass jars and fill them with "
+                 "golden sunbeams. A ladder leads down to the dim kitchen, where three grown bearded bakers in white aprons stand at a table with golden loaves. Open glowing glass jars stand among the loaves.",
+    # the first two pictures had long narrow leaves, and leaves with two tips
+    "lime": f"two flat leaves side by side on a pale golden ground, well apart. Each leaf has the plain shape of a heart that stands on its head: two round lobes at the bottom, where one single thin stalk begins between them, and one pointed tip at the top. The edge is finely toothed, and pale veins spread like a fan. The left leaf is very large, thin and soft dark green, and light shines through it. The right leaf is small, thick and yellow green. {EMPTY}",
+    "shield": f"one large green leaf stands upright in the middle, struck from above by many broad fierce golden sunbeams. Half of the beams go into the leaf. The other half bounce off golden veins in the leaf and fly away as soft curling red ribbons of warmth. {EMPTY}",
+    "maple": f"the floor of a deep dark green wood. One small young maple with seven leaves like open hands stands there in the shade, and one single round fleck of bright golden sunlight has just fallen on its leaves. Everything else is dim blue green. {EMPTY}",
+    "thrift": f"two leaves side by side on a pale blue ground. On the left one thin light green birch leaf, through which the light shines, with a few holes and a torn edge. On the right one thick dark green shiny holly leaf with spines. Below them lies a row of small round snail shells. {EMPTY}",
+}.items():
+    add("lessons", f"lesson_{name}_v{ {'workshops': 3, 'lime': 3}.get(name, 1)}", "SUBJECT: " + subject, seeds=6)
+for name, subject in {
+    "try_bakers": "a warm dim medieval kitchen seen from near. Four grown bearded bakers in white aprons stand side by side at one long table and shape round loaves, and two glass jars full of golden light stand open between them.",
+    "try_green": "a bright attic under a glass roof seen from near. Five grown bearded workers in green tunics stand crowded shoulder to shoulder and all hold up clear glass jars to catch the golden sunlight.",
+    "try_gold": "one grown woman in a shining golden yellow dress kneels on a wooden floor and gathers round sea green glass balls into a wide flat basket. A soft sunbeam falls on her.",
+    "try_shield": "one grown woman in a shining golden yellow dress stands firm and holds up one big round polished golden shield with both hands. Fierce sunbeams from above strike it and bounce off.",
+    "try_lime": "one tall lime tree with a high dense dome of broad heart shaped soft light green leaves stands alone on a meadow in soft white mist.",
+    "try_maple": "one broad rounded maple with deep green leaves like open hands on red stalks stands alone on a green hill, half in bright sunlight and half in the blue shadow of a cloud.",
+    "try_quick": "one long shelf in a small sunny shoemaker's workshop, seen from near. On the shelf stand five pairs of thin soft light green cloth shoes with open tops, flat soles and small ribbons, and three more pairs of the same shoes hang by their ribbons from a wooden rail above it. An open window beside them lets the sun in.",  # the first shoes became seed pods
+    "try_tough": "one pair of plain medieval ankle shoes stands alone on a wooden bench, sewn by hand from thick soft dark brown leather like two pouches, with rounded toes, visible big stitches, one leather strap with a small horn button across each ankle, and thin flat leather soles that lie level on the wood.",  # the first boots had heels and deep modern soles
+    # what the almanac may say in the garden
+    "veil": "a quiet green garden with a few leafy trees early in the morning. Pale fog hangs low between the branches and over the grass in a few long blurred level streaks, soft as breath, which grow thinner at their ends and vanish into the air. A mild pale round sun shines through the haze.",  # the first veil was a cloth
+    "helpers": "the front of a narrow house of green leaves with an open door. Two cheerful grown men with full brown beards and lined faces and with big cloth bundles on their backs, one in a green tunic and a green cap and one in a white apron and a white cap, are just stepping out of the garden in over the threshold.",  # the first ones looked too young
+}.items():
+    add("cards", f"card_{name}_v{2 if name in ('try_quick', 'helpers', 'try_tough', 'veil') else 1}", f"SUBJECT: {subject}", CARD, 6)
+# The page on which the hands of a leaf are shared out: the house stands empty, and the game puts the hands in.
+add("leaf", "leafhouse_v1", "SUBJECT: one very wide house cut open like a doll's house, seen straight from the front, with walls and roof made of one great green leaf. Its beams are pale green leaf veins. It has exactly two rooms, one above the "
+    "other, each as wide as the whole picture, with one level wooden floor each. The upper room is a bright empty attic under a long glass roof, and broad soft golden sunbeams fall into it. The lower room is a dim warm empty kitchen of dark green with "
+    f"one glowing brick oven at its far right end. Both rooms are completely empty: no furniture, no people. {EMPTY}", (1344, 768), 8, WIDE)
+for name, words in {
+    "hand_green": "one grown bearded worker in a green tunic, green hose and a green cap, standing upright, seen from the front, who holds up one clear glass jar full of golden light with both hands",
+    "hand_white": "one grown bearded baker in a white apron, brown tunic and a white cap, standing upright, seen from the front, who holds one round golden loaf before him with both hands",
+    "hand_gold": "one grown woman in a long shining golden yellow dress and a golden cap, standing upright, seen from the front, who holds one round polished golden shield before her with both hands",
+    "jar": "one clear round glass jar with a cork, full of bright golden glowing light",
+}.items():
+    add("things", f"thing_{name}_v1", f"SUBJECT: {words}. {ALONE}", (832, 1152) if name != "jar" else (832, 832), 6, THING)
 
 
 def digest(a):

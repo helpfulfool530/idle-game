@@ -34,8 +34,8 @@ namespace LiberSilvae
             switch (craft)
             {
                 case Taps: return w.Can(Power.Deep);
-                case Waxes: return w.Can(Power.Wax) && !w.Hungry && (!w.Cold || w.Site == Site.Ridge); // elsewhere the air is moist enough
-                case Turns: return w.Can(Power.Shade);
+                case Waxes: return w.Can(Power.Wax) && !w.Inner && !w.Hungry && (!w.Cold || w.Site == Site.Ridge); // elsewhere the air is moist enough
+                case Turns: return w.Can(Power.Shade) && !w.Inner; // there the hands are changed instead
                 case Leans: return w.Can(Power.Lean);
                 case Feeds: return w.Can(Power.Food) && w.Hungry;
                 case Joins: return w.Can(Power.Threads) && w.Hungry;
@@ -50,8 +50,19 @@ namespace LiberSilvae
             return Sheet.Tall && (w.Can(Power.Cover) || w.Barrel);
         }
 
+        PlateButton leafTab;
+
+        /// <summary>In the garden one can look into the leaves of the chosen tree. The button is gilded while hands stand wrong there and can be moved.</summary>
+        void ShowLeafTab(Wood w, Plant p, Deed d)
+        {
+            bool shown = LeafHouse.CanOpen(w) && p.Here;
+            leafTab.gameObject.SetActive(shown);
+            if (shown) leafTab.Choose("Open the leaf", (d.Short == Short.Kitchen || d.Short == Short.Attic) && w.CanShare(p.kind));
+        }
+
         void BindCrafts(Transform on)
         {
+            leafTab = Quill.Button(on, 586, 6, 122, 34, 18, () => Book.OpenLeaf(Wood.At(Book.Chosen, Book.ChosenUnder).kind));
             craftTab = Quill.Button(on, 716, 6, 118, 34, 18, () => { crafting = !crafting; Refresh(); });
             craftRow = Quill.Box(on, "Crafts", 0, 0, 846, StripH).gameObject;
             for (int i = 0; i < Crafts; i++)
@@ -96,6 +107,13 @@ namespace LiberSilvae
             pores = Quill.Button(Leaf, x, y, w, h, size, () => { Wood.S.narrow = !Wood.S.narrow; Book.Lute.Pluck(Wood.S.narrow ? 2 : 6); Changed(); });
             boughs = Quill.Button(Leaf, x, y + h + 5, w, h, size, () => { Wood.S.toGround = !Wood.S.toGround; Book.Lute.Pluck(3); Changed(); });
             barrel = Quill.Button(Leaf, x, y + 2 * (h + 5), w, h, size, () => { if (Wood.Pour(Book.Chosen)) { Book.Lute.Pluck(8); Changed(); } });
+        }
+
+        /// <summary>The buttons that lie over the picture on an upright page.</summary>
+        void PlaceTools(float y)
+        {
+            Quill.Place((RectTransform)pores.transform, Edge + 12, y, 214, 54);
+            Quill.Place((RectTransform)leafTab.transform, Edge + 12 + (pores.gameObject.activeSelf ? 222 : 0), y, 214, 54);
         }
 
         void ShowSwitches(Wood w)
@@ -229,6 +247,7 @@ namespace LiberSilvae
                 BindCraft(box, i, 0, 0, CraftW, CraftH, 24);
             }
             BindSwitches(Edge + 12, PictureY + 12, 214, 54, 23);
+            leafTab = Quill.Button(Leaf, Edge + 12, PictureY + 12, 214, 54, 24, () => Book.OpenLeaf(Wood.At(Book.Chosen, Book.ChosenUnder).kind));
             Quill.Place((RectTransform)boughs.transform, Edge, y + BelowH - CraftH, CraftW, CraftH);
             Quill.Place((RectTransform)barrel.transform, Edge + CraftW + 7, y + BelowH - CraftH, CraftW, CraftH);
         }

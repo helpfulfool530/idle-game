@@ -11,11 +11,12 @@ namespace LiberSilvae
         Beneath, Shade, Lean, Gap, Raise, Beech,
         Food, Alder, Threads, Aspen, Mull, Purse,
         Fall, Store, Spruce, Signs, Larch, Buds,
+        Hands, Gold, Lime, Shield, Maple, Make,
         Friends
     }
 
     /// <summary>What can be seen of a bed in the trial garden before anything is tried.</summary>
-    public enum Sign { Light, Leaves, Branches, Trunk, Roots, Soil, Burnt, Rich, Kind, Thirst, Dries, Deep, Skin, Floor, Beside, Fed, Air, Threads, Sand, Needles, Store, Night, Snow, Frozen }
+    public enum Sign { Light, Leaves, Branches, Trunk, Roots, Soil, Burnt, Rich, Kind, Thirst, Dries, Deep, Skin, Floor, Beside, Fed, Air, Threads, Sand, Needles, Store, Night, Snow, Frozen, Attic, Golden, Kitchen, Jars, Glare }
 
     /// <summary>One line of what the bed shows. {0} stands for what is counted there.</summary>
     public sealed class Clue
@@ -275,7 +276,7 @@ namespace LiberSilvae
     public sealed partial class Discovery
     {
         /// <summary>Every riddle, in the order in which the chapters set them.</summary>
-        public static IReadOnlyList<Discovery> All => all ?? (all = Join(Seed(), Hill(), Valley(), Sand(), Frost()));
+        public static IReadOnlyList<Discovery> All => all ?? (all = Join(Seed(), Hill(), Valley(), Sand(), Frost(), Garden()));
         static Discovery[] all;
         static int[] firsts;
 
@@ -332,6 +333,7 @@ namespace LiberSilvae
             w.S.years = 99;
             w.S.sugar = 1000;
             w.Always = Of.Sky;
+            w.Can = p => p < Power.Hands || p <= Of.Power || p > Power.Make; // a leaf can do only what has been found out about it
             Of.Bed(w);
             w.Held = w.Season;
             return w;
@@ -370,7 +372,7 @@ namespace LiberSilvae
                 case Sign.Trunk: return bed.PipeOf(q);
                 case Sign.Roots: return bed.RootsOf(q);
                 case Sign.Soil: return p.water > 0 ? p.water : bed.Dry ? bed.Dew : Yesterday.Drank; // dry soil has only what comes each day
-                case Sign.Burnt: return bed.BurnOf(q);
+                case Sign.Burnt: return bed.Inner ? Yesterday.Burnt : bed.BurnOf(q); // glare burns as well
                 case Sign.Rich: return p.rich;
                 case Sign.Thirst: return 2;
                 case Sign.Dries: return p.cover > 0 ? 0 : before.Dried;
@@ -380,6 +382,11 @@ namespace LiberSilvae
                 case Sign.Fed: return bed.FedAt(0);
                 case Sign.Needles: return p.needles;
                 case Sign.Store: return Math.Min(q.store, bed.LeavesOf(q));
+                case Sign.Attic: return bed.ShareOf(q.kind).Green;
+                case Sign.Golden: return bed.ShareOf(q.kind).Gold;
+                case Sign.Kitchen: return bed.ShareOf(q.kind).White;
+                case Sign.Jars: return Math.Max(0, Yesterday.Jars - Yesterday.Bakes);
+                case Sign.Glare: return 2 * Yesterday.Caught;
                 default: return 0;
             }
         }

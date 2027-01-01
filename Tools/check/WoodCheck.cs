@@ -16,18 +16,19 @@ static class WoodCheck
         public double Minutes;
         public int Presses, Days, Idle, Cuts;
         /// <summary>For each wood: the goal it grew for, days with nothing to press, days in all, and how far it came.</summary>
-        public List<(int goal, int idle, int days, int have)> Each = new List<(int, int, int, int)>();
+        public List<(int goal, int idle, int days, int have, int best, int mist, int glare, int great)> Each = new List<(int, int, int, int, int, int, int, int)>();
         public bool Done;
     }
 
     /// <summary>Someone who presses twice a day at most, follows the sign beneath the tree once it is found, sometimes misjudges a trial, and never looks ahead.</summary>
-    static Game Everyday(int seed, int cuts = 1, bool skips = false)
+    static Game Everyday(int seed, int cuts = 1, bool skips = false, int chapter = 0, int hands = 1)
     {
-        var c = new Codex();
         var rng = new Random(seed);
+        var c = chapter == 0 ? new Codex() : Opened(chapter, rng);
         var g = new Game();
         double t = 0;
-        while (c.S.standing < Goal.All.Count && c.S.woods < 200)
+        int most = c.S.woods + 200 - 28 * chapter;
+        while (c.S.standing < Goal.All.Count && c.S.woods < most)
         {
             c.Begin(9000 + 100 * seed + c.S.woods);
             var w = c.Wood;
@@ -40,7 +41,7 @@ static class WoodCheck
                 for (int press = 0; press < 2; press++)
                 {
                     if (w.S.offer != 0) { w.Choose(rng.Next(w.S.choices.Count)); t += 5 / 60.0; continue; }
-                    if (press == 0 && c.S.standing > 2) t += Crafts(c, rng) / 60.0;
+                    if (press == 0 && c.S.standing > 2) t += Crafts(c, rng, hands) / 60.0;
                     if (cuts > 0 && CutBack(c, cuts, rng)) { g.Presses++; g.Cuts++; }
                     else if (Press(c, rng)) g.Presses++;
                     else if (press == 0)
@@ -76,7 +77,7 @@ static class WoodCheck
             g.Woods.Add(t - from);
             int stood = c.S.standing;
             string name = c.Goal.Name;
-            g.Each.Add((stood, g.Idle - idle, w.S.day, c.Progress.have));
+            g.Each.Add((stood, g.Idle - idle, w.S.day, c.Progress.have, w.S.best, w.S.bestMist, w.S.bestGlare, w.S.places.Count(p => p.tree.Here && p.tree.Rings >= 4)));
             c.Fall();
             if (c.S.standing > stood) g.Log.Add((t, "stands " + name));
             t += 20 / 60.0;
@@ -87,8 +88,18 @@ static class WoodCheck
         return g;
     }
 
+    /// <summary>A book as it is when a chapter opens: every riddle before it answered, and nearly all help written that can be had by then.</summary>
+    static Codex Opened(int chapter, Random rng)
+    {
+        var s = Codex.Opening(chapter);
+        int Way(int taken) => taken == 0 ? 0 : rng.Next(2) + 1;
+        s.siege = Way(s.siege); s.race = Way(s.race); s.purse = Way(s.purse); s.buds = Way(s.buds); s.make = Way(s.make);
+        for (int l = 0; l < s.leaves.Length; l++) if (Leaf.All[l].Prices.Length == 3 && rng.Next(3) == 0) s.leaves[l] = 0;
+        return new Codex(s);
+    }
+
     /// <summary>As many trees as each goal seems to ask for, and one to spare.</summary>
-    static readonly int[] Aims = { 2, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 }, Wants = { 2, 3, 5, 5, 5, 5, 3, 4, 4, 5, 5, 7, 4, 5, 5 };
+    static readonly int[] Aims = { 2, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 }, Wants = { 2, 3, 5, 5, 5, 5, 3, 4, 4, 5, 5, 7, 4, 5, 5, 6, 6, 7 };
 
     static bool Press(Codex c, Random rng)
     {
@@ -109,6 +120,7 @@ static class WoodCheck
             void First(string kind, int many) { int k = Kind.Find(kind); if (kinds.Remove(k) && Stand(kind) < many) kinds.Insert(0, k); }
             if (w.Site == Site.Saddle) First("spruce", 2);
             if (w.Site == Site.Ridge) { First("larch", 1); First("spruce", 1); }
+            if (w.Site == Site.Wall) First("lime", 1);
             if (w.Site == Site.Meadow && trees.Count(i => w.S.places[i].tree.Kind.Evergreen) > 0) kinds.RemoveAll(k => Kind.All[k].Evergreen);
             for (int i = 0; i < w.S.places.Count; i++)
                 foreach (int k in kinds)
@@ -158,7 +170,7 @@ static class WoodCheck
     }
 
     /// <summary>What the second and third chapters have taught, used now and then and never looked up. Returns the seconds it took.</summary>
-    static double Crafts(Codex c, Random rng)
+    static double Crafts(Codex c, Random rng, int hands)
     {
         var w = c.Wood;
         double took = 0;
@@ -198,8 +210,33 @@ static class WoodCheck
             if (w.CanStore(i, false) && (w.Season == Season.Winter || w.TreeDeeds[i].Short == Short.Store) && Now(0.5)) w.Store(i, false);
             if (w.Site == Site.Ridge && w.Season == Season.Winter && p.Kind.Evergreen && w.CanWax(i, false) && Now(0.5)) w.Wax(i, false);
         }
+        if (w.Inner && hands > 0) took += Share(w, rng);
         // Calls the leaves in when frost is near: by the signs, or by a feeling.
         if (w.CanCall && Now(c.Can(Power.Signs) ? w.FrostOn(w.S.day) ? 0.9 : 0 : w.DayOfSeason >= 2 ? 0.5 : 0.1)) w.Call();
+        return took;
+    }
+
+    /// <summary>Opens the leaf now and then, and shares out the hands as the numbers beside them say, though not always to the last hand.</summary>
+    static double Share(Wood w, Random rng)
+    {
+        double took = 0;
+        for (int k = 0; k < Kind.All.Count; k++)
+        {
+            if (!w.CanShare(k) || !w.S.places.Exists(p => p.tree.kind == k) || w.S.sharedOn[k] > 0 && (w.S.sharedOn[k] - 1) / Wood.SeasonDays == w.S.day / Wood.SeasonDays) continue;
+            var now = w.ShareOf(k);
+            var (_, rays, leaves, y) = w.Forecast(k, now, Sky.Clear);
+            if (leaves < 6 || y.Scorched < 4 && y.Spilt * 6 < y.Bakes && (y.Bakes - y.Jars) * 4 < y.Bakes || rng.NextDouble() > 0.12) continue;
+            var best = w.Best(Kind.All[k], rays, leaves, w.GlareUnder(Sky.Clear));
+            if (rng.Next(3) == 0 && best.White > 1) best = best.Moved(2, 0); // a hand wrong
+            took += 8;
+            for (int guard = 0; guard < 24 && !w.ShareOf(k).Equals(best); guard++)
+            {
+                var has = w.ShareOf(k);
+                int least = 0, to = 0;
+                for (int t = 0; t < 3; t++) { if (has[t] > best[t]) least = t; if (has[t] < best[t]) to = t; }
+                if (least == to || !w.Move(k, least, to)) break;
+            }
+        }
         return took;
     }
 
@@ -280,6 +317,26 @@ static class WoodCheck
     }
 
     static double Mid(IEnumerable<double> x) { var a = x.OrderBy(y => y).ToArray(); return a.Length == 0 ? -1 : a[a.Length / 2]; }
+
+    /// <summary>Plays from the opening of one chapter on, with players who share out the hands of their leaves and with some who never do.</summary>
+    public static void From(int chapter, int games)
+    {
+        foreach (int hands in new[] { 1, 0 })
+        {
+            var all = new Game[games];
+            Parallel.For(0, games, i => all[i] = Everyday(i, 1, false, chapter, hands));
+            Console.WriteLine(hands > 0 ? "sharing out the hands" : "never sharing them");
+            for (int goal = chapter * Goal.PerChapter; goal < Goal.All.Count; goal++)
+            {
+                var woods = all.SelectMany(g => g.Each.Zip(g.Woods, (e, m) => (e, m)).Where(x => x.e.goal == goal)).ToList();
+                if (woods.Count == 0) continue;
+                var tries = all.Select(g => (double)g.Each.Count(e => e.goal == goal)).OrderBy(x => x).ToArray();
+                Console.WriteLine($"  {Goal.All[goal].Name}: {Mid(tries)} woods ({tries[games / 10]} to {tries[games - 1 - games / 10]}) of {Mid(woods.Select(x => x.m)):0.0} minutes; best days {Mid(woods.Select(x => (double)x.e.best)):0} mist {Mid(woods.Select(x => (double)x.e.mist)):0} glare {Mid(woods.Select(x => (double)x.e.glare)):0}; trees of four rings {woods.Average(x => x.e.great):0.0}");
+            }
+            foreach (var what in all.SelectMany(g => g.Log.Select(e => e.what)).Distinct().Select(x => (x, at: Mid(all.Select(g => g.Log.Where(e => e.what == x).Select(e => e.minute).DefaultIfEmpty(999).First())))).OrderBy(x => x.at)) Console.Write($"{what.at:0} {what.x}; ");
+            Console.WriteLine($"\n  in all {Mid(all.Select(g => g.Minutes)):0} minutes, {all.Count(g => g.Done)} of {games} finished");
+        }
+    }
 
     public static void Chapter(int games, Action<bool, string> expect)
     {

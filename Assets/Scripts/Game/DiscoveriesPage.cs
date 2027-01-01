@@ -148,7 +148,9 @@ namespace LiberSilvae
             int reached = Mathf.Max(Codex.Chapter, Discovery.ChapterOf(found));
             for (int i = 0; i < chapters.Length; i++)
             {
-                chapters[i].Choose(i <= reached ? Chapter.All[i].Name.Replace("The ", Sheet.Tall ? "The\n" : "") : "not yet", i == chapter);
+                chapters[i].Choose("", i == chapter);
+                string named = Chapter.All[i].Name.Replace("The ", "");
+                Quill.Snug(chapters[i].Label, i > reached ? "not yet" : Sheet.Tall ? named.Replace(" the ", "\nthe ").Replace("Thirsty ", "Thirsty\n").Replace("Dark ", "Dark\n").Replace("Poor ", "Poor\n").Replace("High ", "High\n") : named, chapters[i].Size);
                 chapters[i].Button.interactable = i <= reached;
                 chapters[i].Label.color = i <= reached ? Quill.Ink : Quill.FadedInk;
             }

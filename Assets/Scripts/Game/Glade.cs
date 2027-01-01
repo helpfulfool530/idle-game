@@ -57,7 +57,7 @@ namespace LiberSilvae
         readonly InkGraphic threads, water;
         readonly HashSet<string> held = new HashSet<string>();
         static readonly float[] Across = Enumerable.Range(0, 113).Select(i => W * i / 112).ToArray();
-        float drift, heat, sunLift;
+        float drift, heat, sunLift, mist, glare;
 
         // On an upright page the picture is wider than its window, and moves along behind it.
         readonly Reel reel;
@@ -459,7 +459,7 @@ namespace LiberSilvae
         public static string LandOf(Site site, Season season) => Own("glade_", site, Seasons[(int)season]);
         public static string EarthOf(Site site, bool winter) => Own("earth_", site, Seasons[winter ? 3 : 1]);
 
-        static string Country(Site site) => site < Site.Slope ? site.ToString().ToLowerInvariant() : site < Site.Roof ? "hill" : site < Site.Raked ? "valley" : site < Site.Meadow ? "sand" : "frost";
+        static string Country(Site site) => site < Site.Slope ? site.ToString().ToLowerInvariant() : site < Site.Roof ? "hill" : site < Site.Raked ? "valley" : site < Site.Meadow ? "sand" : site < Site.Mist ? "frost" : "garden";
 
         /// <summary>The three grounds of a later chapter lie in one country, and share its pictures.</summary>
         static string Own(string kind, Site site, string season)
@@ -512,6 +512,8 @@ namespace LiberSilvae
                 case Short.Food: return Quill.Either("icon_food", "thing_worms");
                 case Short.Store: return "mote";
                 case Short.Frost: return Quill.Either("icon_frost", "cloud");
+                case Short.Kitchen: return Quill.Either("thing_hand_white", "mote");
+                case Short.Attic: return Quill.Either("thing_hand_green", "mote");
                 default: return null;
             }
         }
@@ -533,7 +535,7 @@ namespace LiberSilvae
             badge.rectTransform.localScale = Vector3.one;
             if (art == null) return;
             look.sprite = Quill.Art(art);
-            bool can = PartOf(what, out var part) ? w.CanGrow(place, under, part) : what == Short.Food ? w.CanFeed(place) || w.CanJoin(place, under) : what == Short.Store && w.CanStore(place, under);
+            bool can = PartOf(what, out var part) ? w.CanGrow(place, under, part) : what == Short.Food ? w.CanFeed(place) || w.CanJoin(place, under) : what == Short.Kitchen || what == Short.Attic ? w.CanShare(p.kind) : what == Short.Store && w.CanStore(place, under);
             badge.sprite = Quill.Art(can ? "badge_gold" : "badge");
             badge.color = new Color(1, 1, 1, can ? 1 : 0.72f);
             badge.rectTransform.localScale = Vector3.one * (can ? 1.08f : 0.86f);
@@ -761,14 +763,18 @@ namespace LiberSilvae
             cloudLayer.alpha += ((sky == Sky.Cloud || wet ? 1 : 0.12f) - cloudLayer.alpha) * ease;
             rainLayer.alpha += ((wet && !snowing ? 1 : 0) - rainLayer.alpha) * ease;
             snowLayer.alpha += ((snowing ? 1 : 0) - snowLayer.alpha) * ease;
-            heat += ((sky == Sky.Heat ? 1 : 0) - heat) * ease;
+            bool blinds = w.GlareUnder(sky);
+            mist += ((w.Misty ? 1 : 0) - mist) * ease;
+            glare += ((blinds ? 1 : 0) - glare) * ease;
+            heat += ((sky == Sky.Heat || blinds ? 1 : 0) - heat) * ease;
             glow.color = new Color(1, 1, 1, heat);
             sun.localScale = Vector3.one * (1 + 0.2f * heat) * Small;
             sunRays.localRotation = Quaternion.Euler(0, 0, -drift * 8);
             float lift = new[] { 0, 14, 0, -26 }[(int)w.Season];
             sunLift += (lift - sunLift) * ease;
             sun.anchoredPosition = new Vector2(SunAt.x + 59 * Small, -Top + (sunLift - 77) * Small);
-            dusk.color = new Color(0.08f, 0.1f, 0.24f, 0.10f * cloudLayer.alpha + (w.Season == Season.Winter ? 0.08f : 0));
+            dusk.color = Color.Lerp(Color.Lerp(new Color(0.08f, 0.1f, 0.24f, 0.10f * cloudLayer.alpha + (w.Season == Season.Winter ? 0.08f : 0)),
+                new Color(0.87f, 0.90f, 0.90f, 0.24f), mist), new Color(1, 0.96f, 0.80f, 0.13f), glare); // the garden lies in white mist, or in the glare of its wall
 
             // One slow breath of light for each day.
             breath = book.Game.Skips ? breath + (0.8f - breath) * ease : 0.55f + 0.45f * Mathf.Sin(Mathf.PI * book.Game.Hour); // days that hurry by must not flicker
@@ -778,7 +784,7 @@ namespace LiberSilvae
                 var s = spots[i];
                 float rays = w.RaysAt(i, sky);
                 float light = w.S.places[i].open || s.Tree.Here ? (rays - (i < w.Overhung.Length ? w.Overhung[i] : 0)) / 36f : rays / 60f;
-                s.Light += (light - s.Light) * ease;
+                s.Light += (light * (blinds ? 1.6f : 1) - s.Light) * ease;
                 float glow = Mathf.Clamp01(s.Light) * breath;
                 backBeams[i].color = new Color(1, 1, 1, glow * 0.55f);
                 s.Beam.color = new Color(1, 1, 1, glow * 0.14f);

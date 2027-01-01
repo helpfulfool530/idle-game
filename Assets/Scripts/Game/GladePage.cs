@@ -12,7 +12,7 @@ namespace LiberSilvae
         static readonly string[] OmenWords = { "", "a dry year", "a wet year", "a mild winter", "a late frost" };
         static readonly string[] PartNames = { "Leaves", "Branches", "Roots", "Trunk" };
         static readonly string[] PartArt = { "icon_leaf", "icon_branch", "icon_root", "icon_trunk" };
-        static readonly string[] Wants = { "", "Short of light", "Short of water", "Short of leaves", "Short of branches", "Short of roots", "Its trunk is too thin", "Its narrow pores let in too little air", "Too hot for a sapling without shade", "The soil can feed only some of its leaves", "Its store could open only some of its leaves", "Frost has taken its leaves" };
+        static readonly string[] Wants = { "", "Short of light", "Short of water", "Short of leaves", "Short of branches", "Short of roots", "Its trunk is too thin", "Its narrow pores let in too little air", "Too hot for a sapling without shade", "The soil can feed only some of its leaves", "Its store could open only some of its leaves", "Frost has taken its leaves", "Its kitchen lacks hands", "Its attic lacks hands" };
         const float StripY = 652, StripH = 204;
 
         sealed class PartCard
@@ -225,12 +225,14 @@ namespace LiberSilvae
             c.Picture = Quill.Fill(plate.transform, Color.white, 6, 4, 78, 76);
             c.Picture.preserveAspect = true;
             c.Name = Quill.Write(plate.transform, Quill.Roman, 19, Quill.Ink, TextAnchor.MiddleCenter, 0, 80, 90, 24);
-            Quill.Touch(plate.transform, 0, 0, 90, 150, () =>
+            var touch = (RectTransform)Quill.Touch(plate.transform, 0, 0, 90, 150, () =>
             {
                 // A finger cannot rest upon a kind to read of it, so its first touch only tells.
                 if (Input.touchCount > 0 && picked != k) { picked = k; Refresh(); }
                 else Sow(k);
-            });
+            }).transform;
+            touch.anchorMin = Vector2.zero; touch.anchorMax = Vector2.one;
+            touch.offsetMin = touch.offsetMax = Vector2.zero;
             c.Sow = Quill.Button(plate.transform, 6, 106, 78, 38, 20, () => Sow(k));
             var look = plate.gameObject.AddComponent<Hover>();
             look.Over = over => { hovered = over ? k : hovered == k ? -1 : hovered; Refresh(); };
@@ -284,7 +286,7 @@ namespace LiberSilvae
                 : Codex.WillStand ? "This wood is strong enough to stand for good. " + Red("Press here to let the storm come") + ", or grow on." : Guide(w) ?? LastCut(w));
             notice.SetActive(tell != null && w.S.offer == 0);
             float below = ShowGoal(w);
-            if (Sheet.Tall) Quill.Place((RectTransform)pores.transform, Edge + 12, below, 214, 54);
+            if (Sheet.Tall) PlaceTools(below);
             if (!notice.activeSelf) ShowNights(w, below);
             if (tell != null)
             {
@@ -388,10 +390,13 @@ namespace LiberSilvae
             partRow.SetActive(p.Here && !crafts && !(Sheet.Tall && reading));
             craftRow.SetActive(crafts);
             craftTab.gameObject.SetActive(p.Here && Crafty(w));
+            ShowLeafTab(w, p, under ? w.UnderDeeds[at] : w.TreeDeeds[at]);
             if (!Sheet.Tall)
             {
                 craftTab.Choose(crafts ? "Its growth" : "Its crafts", crafts);
-                Quill.Place(words.rectTransform, 230, 6, craftTab.gameObject.activeSelf ? 478 : 598, 36);
+                int tabs = (craftTab.gameObject.activeSelf ? 1 : 0) + (leafTab.gameObject.activeSelf ? 1 : 0);
+                Quill.Place((RectTransform)leafTab.transform, tabs > 1 ? 586 : 712, 6, 122, 34);
+                Quill.Place(words.rectTransform, 230, 6, 590 - 122 * tabs, 36);
             }
             kindRow.SetActive(!p.Here && place.open);
             clear.gameObject.SetActive(!place.open);
@@ -461,10 +466,14 @@ namespace LiberSilvae
             else if (d.Leaves == 0) account.text = "Its first day.\n" + p.Kind.Words;
             else
             {
-                int works = Mathf.Min(d.Caught, d.Made), more = d.Made - works;
+                int works = Mathf.Min(w.Inner ? Mathf.Min(d.Jars, d.Bakes) : d.Caught, d.Made), more = d.Made - works;
                 string lacks = !w.Can(Power.Lack) || d.Short == Short.Nothing ? "" : d.Short == Short.Light ? "It uses all the light it gets." : d.Short == Short.Food ? "The soil feeds only " + d.Fed + " of its " + leaves + " leaves."
                     : d.Short == Short.Store ? "Only " + d.Leaves + " of its " + leaves + " leaves are open yet." : d.Short == Short.Frost ? "The ground is frozen, and no water comes up." : Wants[(int)d.Short] + ".";
-                account.text = "Yesterday " + d.Light + " rays came. It caught " + Red(d.Caught.ToString()) + (Sheet.Tall ? " " : "\n") + "and drank " + d.Drank + " water" + (d.Skin > 0 ? ", and lost " + d.Skin + " by its skin" : "") + ".\n"
+                if (w.Inner)
+                    account.text = "Yesterday " + d.Light + " rays came. It caught " + Red(d.Caught.ToString()) + (Sheet.Tall ? " " : "\n") + "and filled " + Red(Scribe.Count(d.Jars, "jar")) + ". Its bakers can use " + Red(d.Bakes.ToString()) + ".\n"
+                        + "Made " + Red(d.Made.ToString()) + " sugar" + (more > 0 ? ", " + more + " of it by good soil" + (Sheet.Tall ? " " : "\n") + "and good company" : "") + ".  Burnt " + d.Burnt + (d.Scorched > 0 ? ", " + Red(d.Scorched + " by glare") : "") + ".\n"
+                        + (lacks == "" ? "" : Red(lacks));
+                else account.text = "Yesterday " + d.Light + " rays came. It caught " + Red(d.Caught.ToString()) + (Sheet.Tall ? " " : "\n") + "and drank " + d.Drank + " water" + (d.Skin > 0 ? ", and lost " + d.Skin + " by its skin" : "") + ".\n"
                     + "Made " + Red(d.Made.ToString()) + " sugar" + (more > 0 ? ", " + more + " of it by good soil" + (Sheet.Tall ? " " : "\n") + "and good company" : "") + ".  Burnt " + d.Burnt + ".\n"
                     + (lacks == "" ? "" : Red(lacks));
             }
@@ -506,13 +515,16 @@ namespace LiberSilvae
             int n = 0, all = 0;
             for (int k = 0; k < kinds.Length; k++) if (Codex.Knows(k) && (under || !Kind.All[k].UnderOnly)) all++;
             float step = Mathf.Min(92, 822f / Mathf.Max(1, all)); // the more kinds, the closer they stand
+            bool low = all > 10; // and more than ten stand in two rows
             for (int k = 0; k < kinds.Length; k++)
             {
                 bool fits = Codex.Knows(k) && (under || !Kind.All[k].UnderOnly);
                 kinds[k].Box.SetActive(fits);
                 if (!fits) continue;
-                Quill.Place((RectTransform)kinds[k].Box.transform, 12 + (n++ + 0.5f) * step - 45, 44, 90, 150);
-                kinds[k].Box.transform.localScale = Vector3.one * step / 92;
+                Fold(kinds[k], low);
+                if (low) Quill.Place((RectTransform)kinds[k].Box.transform, 12 + n % ((all + 1) / 2) * 824f / ((all + 1) / 2), 44 + n++ / ((all + 1) / 2) * 77, 824f / ((all + 1) / 2) - 4, 74);
+                else Quill.Place((RectTransform)kinds[k].Box.transform, 12 + (n++ + 0.5f) * step - 45, 44, 90, 150);
+                kinds[k].Box.transform.localScale = Vector3.one * (low ? 1 : step / 92);
                 kinds[k].Picture.sprite = Quill.Art(TreeView.Portrait(k, Kind.Mature));
                 kinds[k].Name.text = Kind.All[k].Name;
                 int cost = w.SowCost(k);
@@ -524,6 +536,14 @@ namespace LiberSilvae
             account.text = show >= 0 ? Red(Kind.All[show].Name) + " (" + Kind.All[show].Latin + ")\n" + Kind.All[show].Words
                 : under ? "The light that slips through the crown above falls here." : (Application.isMobilePlatform ? "Press" : "Rest upon") + " a kind to read what it does.";
             boons.text = "";
+        }
+
+        /// <summary>A kind upright, with its price below, or lying down, with its name and its price beside the picture.</summary>
+        static void Fold(KindCard c, bool low)
+        {
+            Quill.Place(c.Picture.rectTransform, low ? 3 : 6, 4, low ? 50 : 78, low ? 66 : 76);
+            Quill.Place(c.Name.rectTransform, low ? 52 : 0, low ? 6 : 80, low ? 70 : 90, 24);
+            Quill.Place((RectTransform)c.Sow.transform, low ? 54 : 6, low ? 34 : 106, low ? 66 : 78, low ? 34 : 38);
         }
 
         /// <summary>The sugar has been counted: the number beats once.</summary>

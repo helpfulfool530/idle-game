@@ -81,6 +81,8 @@ namespace LiberSilvae
                 case "yew": return 0.60f;
                 case "juniper": return 0.56f;
                 case "aspen": return 0.96f;
+                case "lime": return 1.02f;
+                case "maple": return 0.88f;
                 case "spruce": return 1.08f;
                 default: return 1;
             }
@@ -98,6 +100,8 @@ namespace LiberSilvae
                 case "beech": return new Color(0.76f, 0.40f, 0.14f);
                 case "aspen": return new Color(0.92f, 0.72f, 0.16f);
                 case "larch": return new Color(0.88f, 0.64f, 0.18f);
+                case "lime": return new Color(0.88f, 0.76f, 0.24f);
+                case "maple": return new Color(0.90f, 0.46f, 0.12f);
                 default: return new Color(0.42f, 0.44f, 0.20f); // an alder lets its leaves fall while they are green
             }
         }

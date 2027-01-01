@@ -20,8 +20,11 @@ static class Program
         if (args.Length > 0 && args[0] == "worth") { WoodCheck.Worth(args.Length > 1 ? int.Parse(args[1]) : 12); return 0; }
         if (args.Length > 0 && args[0] == "cut") { WoodCheck.Cutting(args.Length > 1 ? int.Parse(args[1]) : 200); return 0; }
         if (args.Length > 0 && args[0] == "chapter") { WoodCheck.Chapter(args.Length > 1 ? int.Parse(args[1]) : 60, Expect); return 0; }
+        if (args.Length > 0 && args[0] == "from") { WoodCheck.From(int.Parse(args[1]) - 1, args.Length > 2 ? int.Parse(args[2]) : 60); return 0; }
         if (args.Length > 0 && args[0] == "goals") { Goals(); return failures; }
+        if (args.Length > 0 && args[0] == "trials") { Trials(); return failures; }
         Rules();
+        Garden();
         Goals();
         Trials();
         WoodCheck.Skipping(Expect);
@@ -39,7 +42,7 @@ static class Program
         foreach (var goal in Goal.All)
         {
             int stood = 0, fell = 0, wrong = 0;
-            string[] asked = { "beech", "larch", "spruce", "birch", "pine", "rowan", "hazel" };
+            string[] asked = { "beech", "larch", "spruce", "birch", "pine", "rowan", "hazel", "lime" };
             for (int n = 0; n < 10000; n++)
             {
                 var w = Wood.Begin(7, 1);
@@ -54,11 +57,12 @@ static class Program
                     p.rich = Lucky() ? chance.Next(5, 9) : chance.Next(0, 5);
                     p.threads = Lucky() || chance.Next(3) > 0;
                 }
+                if (goal.AsksSugar) { w.S.best = chance.Next(60, 700); w.S.bestMist = chance.Next(60, 700); w.S.bestGlare = chance.Next(60, 700); }
                 var (have, want) = goal.Count(w);
                 bool stands = have >= want;
                 if (stands) stood++; else fell++;
                 if (stands != goal.Tasks.All(t => t.Done(w))) wrong++;
-                if (goal.Tasks.Any(t => t.Have(w) < 0) || stands && w.S.places.Count(goal.Ready) < goal.Tasks.Max(t => t.Want)) wrong++;
+                if (goal.Tasks.Any(t => t.Have(w) < 0) || stands && w.S.places.Count(goal.Ready) < goal.Tasks.Max(t => t.Sugar ? 0 : t.Want)) wrong++;
             }
             Expect(wrong == 0 && stood > 100 && fell > 100, $"{goal.Name}: its lines say the same as its rings, in {stood} woods that stand and {fell} that do not" + (wrong > 0 ? $", but not in {wrong}" : ""));
         }
@@ -95,10 +99,11 @@ static class Program
         var signs = d.Clues.Select(c => c.Sign).ToArray();
         // The story and the question speak of the same numbers as the bed.
         string[] words = { "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen" };
-        string In(int n) => n < 20 ? words[n] : new Dictionary<int, string> { [20] = "twenty", [24] = "twenty-four", [27] = "twenty-seven", [30] = "thirty", [120] = "a hundred and twenty" }.TryGetValue(n, out var w) ? w : n.ToString();
+        string In(int n) => n < 20 ? words[n] : new Dictionary<int, string> { [20] = "twenty", [29] = "twenty-nine", [52] = "fifty-two", [24] = "twenty-four", [27] = "twenty-seven", [30] = "thirty", [120] = "a hundred and twenty" }.TryGetValue(n, out var w) ? w : n.ToString();
         var told = d.Power == Power.Prune ? new[] { Sign.Light, Sign.Leaves, Sign.Burnt } : signs.Contains(Sign.Kind) || signs.Contains(Sign.Rich) || d.Power == Power.Nurse || d.Power == Power.Beneath ? new Sign[0]
             : signs.Contains(Sign.Dries) ? new[] { Sign.Dries } : signs.Contains(Sign.Deep) ? new[] { Sign.Soil, Sign.Leaves, Sign.Deep } : signs.Contains(Sign.Skin) ? new[] { Sign.Skin, Sign.Leaves }
             : signs.Contains(Sign.Air) || signs.Contains(Sign.Sand) ? new Sign[0] : signs.Contains(Sign.Fed) ? new[] { Sign.Leaves, Sign.Fed } : signs.Contains(Sign.Store) ? new[] { Sign.Leaves, Sign.Store }
+            : signs.Contains(Sign.Kitchen) ? d.Power == Power.Make ? new[] { Sign.Kitchen } : signs.Contains(Sign.Jars) ? new[] { Sign.Attic, Sign.Kitchen, Sign.Jars } : signs.Contains(Sign.Glare) ? new[] { Sign.Glare, Sign.Attic, Sign.Kitchen } : new[] { Sign.Attic, Sign.Kitchen }
             : signs.Contains(Sign.Snow) ? new[] { Sign.Branches } : signs.Contains(Sign.Night) || signs.Contains(Sign.Frozen) ? new[] { Sign.Leaves }
             : new[] { Sign.Leaves, signs.OrderBy(s => t.Count(s)).First() };
         Expect(told.All(s => (d.Story + d.Ask).ToLowerInvariant().Contains(In(t.Count(s)))), $"{d.Scene}: its story counts as the bed does");
@@ -114,6 +119,38 @@ static class Program
             var least = signs.OrderBy(s => t.Count(s)).ToArray();
             Expect(t.Count(least[0]) < t.Count(least[1]) && Enumerable.Range(0, 3).All(r => (t.Count(least[0], With(r)) > t.Count(least[0])) == (r == 0)), seen + $". Only the answer adds to the least, {least[0]}");
         }
+    }
+
+    /// <summary>The leaves of the walled garden: what their hands make of a ray, and when they can be shared out anew.</summary>
+    static void Garden()
+    {
+        int pine = Kind.Find("pine"), lime = Kind.Find("lime"), maple = Kind.Find("maple");
+        var w = Wood.Begin(5, 9);
+        w.S.site = (int)Site.Wall;
+        w.S.day = Wood.SeasonDays;
+        w.Can = _ => true;
+        w.S.places[3].tree.Set(pine); w.S.places[4].tree.Set(maple);
+        Share Of(int green, int gold, int white) => new Share { Green = green, Gold = gold, White = white };
+        Expect(w.ShareOf(pine).All == Wood.Hands && w.ShareOf(lime).All == Wood.Hands + Wood.BroadHands, "ten hands work in a leaf, and twelve in a lime's");
+        var plain = w.Work(Of(5, 0, 5), 20, 20, false);
+        Expect(plain.Jars == 20 && plain.Bakes == 20 && plain.Sugar == 20 && plain.Spilt == 0, "five hands in the attic and five in the kitchen make one sugar of every ray and leaf");
+        Expect(w.Work(Of(8, 0, 2), 20, 20, false).Sugar == 8 && w.Work(Of(2, 0, 8), 20, 20, false).Sugar == 8, "the workshop with fewer hands decides what a leaf makes");
+        Expect(w.Work(Of(4, 2, 4), 20, 20, false).Jars == w.Work(Of(8, 0, 2), 20, 20, false).Jars, "beside a golden hand, two green ones fill twice as many jars");
+        Yield bare = w.Work(Of(5, 0, 5), 20, 40, true), shielded = w.Work(Of(4, 2, 4), 20, 40, true);
+        Expect(bare.Jars == 40 && bare.Scorched == 10 && shielded.Scorched == 0, "in glare every ray counts twice and bare green hands burn sugar, but not behind a golden shield");
+        Expect(w.GlareUnder(Sky.Clear) && !w.GlareUnder(Sky.Cloud) && !w.Misty, "the white wall blinds on bright days only");
+        int day = w.S.day;
+        bool moved = w.CanShare(pine) && w.Move(pine, 0, 2) && w.Move(pine, 0, 2);
+        w.S.day = day + 1;
+        Expect(moved && w.ShareOf(pine).White == 7 && !w.CanShare(pine) && !w.Move(pine, 2, 0), "hands can change their trade on one day of a season, and keep it after that");
+        w.S.day = day + Wood.SeasonDays;
+        Expect(w.CanShare(pine), "in the next season they can change it again");
+        Expect(!w.CanShare(maple) && w.Best(Kind.All[pine], 10, 40, false).Green > w.Best(Kind.All[pine], 40, 10, false).Green, "a maple needs nobody to share out its hands, and little light asks for more of them in the attic");
+        w.S.site = (int)Site.Court;
+        w.S.day = 0;
+        bool spring = w.Misty && !w.GlareUnder(Sky.Clear);
+        w.S.day = Wood.SeasonDays;
+        Expect(spring && !w.Misty && w.GlareUnder(Sky.Clear), "the court is misty in spring, and glares in summer");
     }
 
     static void Rules()
