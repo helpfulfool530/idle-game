@@ -408,7 +408,7 @@ namespace LiberSeminum
                 // The pointer is a pen: it scratches whatever it rests on.
                 scratchWait = 0.3f;
                 double y = Mathf.InverseLerp(FarRow, NearRow, pointer.y + 26) * 2, x = 3 + (pointer.x - BW / 2) / Mathf.Lerp(FarGap, NearGap, (float)y / 2);
-                if (F.Scratch(x, y)) { Folio.Lute.Scratch(); near.Puff("scratch", pointer, 0.25f, 34, 46, Quill.Ink); }
+                if (F.Scratch(x, y)) { Folio.Sounds.Play("pen", 1, 0.1f); near.Puff("scratch", pointer, 0.25f, 34, 46, Quill.Ink); }
             }
             PlaceTrees(dt, moved);
             PlaceBeasts(dt, moved);
@@ -452,7 +452,7 @@ namespace LiberSeminum
             {
                 if (S.hand[i] == mine || Card.All[S.hand[i].card].Sort == Sort.Sky) continue;
                 int own = Own(S.hand[i]);
-                if (own >= 0 && F.Play(i, own)) { Folio.Lute.Pluck(5); return; }
+                if (own >= 0 && F.Play(i, own)) return;
             }
         }
 
@@ -677,8 +677,8 @@ namespace LiberSeminum
                     {
                         c.Up = true;
                         c.View.FaceUp(true);
-                        if (h.gilt) { Folio.Lute.Gild(); over.Puff("glow", c.At, 0.9f, 80, 330, new Color(1, 0.85f, 0.35f, 0.9f)); }
-                        else Folio.Lute.Pluck(3 + i * 2 % 9);
+                        Folio.Sounds.Play("card", 1, 0.1f);
+                        if (h.gilt) { Folio.Sounds.Play("gild"); over.Puff("glow", c.At, 0.9f, 80, 330, new Color(1, 0.85f, 0.35f, 0.9f)); }
                     }
                 }
                 var to = new Vector2(HandX + CardView.W * CardS / 2 + i * gap, HandY + CardView.H * CardS / 2 - (c.View == hovered || c.View == chosen ? 16 : 0));
@@ -706,7 +706,7 @@ namespace LiberSeminum
                 int own = chosen == c ? Own(HeldOf(c)) : -1;
                 chosen = chosen == c ? null : c;
                 if (own >= 0) PlayOn(c, own);
-                else { Folio.Lute.Pluck(2); Refresh(); }
+                else { Folio.Sounds.Play("touch"); Refresh(); }
             };
             v.Lifted = c => { held = c; chosen = null; told = toldPacket = -1; c.Rt.SetAsLastSibling(); };
             v.Carried = (c, at) =>
@@ -747,7 +747,7 @@ namespace LiberSeminum
         {
             if (!F.Buy(packet)) return;
             over.Fly("packet_" + packet, PacketAt(packet), DeskAt, 0.25f, 70, 20);
-            Folio.Lute.Pluck(1 + packet * 2);
+            Folio.Sounds.Play("buy");
             Refresh();
         }
 
@@ -777,7 +777,7 @@ namespace LiberSeminum
             if (drawn == null) { Refresh(); return; }
             sinceOpen = 0;
             foreach (var h in drawn) if (!before[h.card]) { newest = h.card; opening = false; }
-            Folio.Lute.Tear();
+            Folio.Sounds.Play("open");
             over.Toss("packet_top", DeskAt - new Vector2(0, 40), new Vector2(-90, -240), 0.8f, 110, 0.4f);
             over.Toss("packet_foot", DeskAt + new Vector2(0, 30), new Vector2(70, -90), 0.7f, 120, -0.2f);
             for (int i = 0; i < 7; i++) over.Toss("wax", DeskAt, new Vector2(UnityEngine.Random.Range(-220, 220), UnityEngine.Random.Range(-330, -90)), 0.7f, UnityEngine.Random.Range(10, 22), 1);
@@ -795,15 +795,19 @@ namespace LiberSeminum
                 fellWhen = Time.unscaledTime;
                 near.Say("Let go here again to fell it", At(Field.Col(p), Field.Row(p)) - new Vector2(0, 90), new Color(1, 0.75f, 0.6f), 24, 2.6f);
                 trees[p].Shake = 1;
-                Folio.Lute.Thud();
+                Folio.Sounds.Play("no");
                 return;
             }
             fellAt = -1;
-            if (!F.Play(S.hand.IndexOf(h), p)) { Folio.Lute.Thud(); return; }
+            bool falls = p >= 0 && Card.All[h.card].IsTree && F.Would(h, p) == Field.Use.Replace && S.plots[p].stage > 0;
+            if (!F.Play(S.hand.IndexOf(h), p)) { Folio.Sounds.Play("no"); return; }
+            byHand = p; // what has come of it is heard when it is told of
+            if (falls) Folio.Sounds.Play("fell");
+            if (Card.All[h.card].Sort == Sort.Sky) Folio.Sounds.Play(Card.All[h.card].Id);
             if (Card.All[h.card].Sort == Sort.Sky) over.Puff("glow", OnPage(new Vector2(BW / 2, 160)), 1.2f, 200, 1500, h.card == Card.Find("rain") ? new Color(0.5f, 0.7f, 1, 0.7f) : new Color(1, 0.85f, 0.4f, 0.8f));
-            Folio.Lute.Pluck(5);
             Refresh();
         }
+        int byHand = -1;
 
         void ToCompost(CardView v)
         {
@@ -812,7 +816,7 @@ namespace LiberSeminum
             int worth = F.CompostWorth(h.card);
             if (!F.Compost(S.hand.IndexOf(h))) return;
             over.Say("+" + worth, new Vector2(CompostBox.center.x, CompostBox.yMin + 20), Quill.Rubric);
-            Folio.Lute.Pluck(0);
+            Folio.Sounds.Play("heap");
         }
 
         void PressPlot(int p)
@@ -827,7 +831,7 @@ namespace LiberSeminum
                     // Two of one kind may not stay if that would make three.
                     if (Chronicle.OldOf(S.plots[p].card) + stay.FindAll(q => S.plots[q].card == S.plots[p].card).Count < Chronicle.OfAKind) stay.Add(p);
                 }
-                Folio.Lute.Pluck(6);
+                Folio.Sounds.Play("touch");
                 Refresh();
                 return;
             }
@@ -873,16 +877,16 @@ namespace LiberSeminum
                     case FxKind.Felled:
                         bool boss = BeastKind.All[fx.Card].Boss;
                         near.Puff("blot", at - new Vector2(0, 18), boss ? 1.4f : 0.6f, boss ? 90 : 26, boss ? 420 : 66, new Color(0.16f, 0.1f, 0.06f, 0.8f));
-                        if (boss) { near.Say("+" + fx.Amount, at - new Vector2(0, 60), Quill.Gold, 40, 2); Folio.Lute.Turn(); }
+                        if (boss) { near.Say("+" + fx.Amount, at - new Vector2(0, 60), Quill.Gold, 40, 2); Folio.Sounds.Play("beaten"); }
                         break;
-                    case FxKind.Planted: v.Pop = 1; v.Height = 20; Folio.Lute.Pluck(5); break;
+                    case FxKind.Planted: v.Pop = 1; v.Height = 20; Folio.Sounds.Laid(Card.All[fx.Card], S.plots[p].helperRank > (F.G.Pairs ? 1 : 0), p == byHand ? 1 : 0.4f); break;
                     case FxKind.Grew:
                         v.Pop = 1;
                         near.Puff("glow", crown, 0.7f, 40, 190, new Color(0.9f, 1, 0.5f, 0.7f));
                         near.Say(Card.StageNames[fx.Amount], above - new Vector2(0, 18), Quill.Cream, 20, 1.5f);
-                        Folio.Lute.Pluck(4 + fx.Amount * 2, 0.2f);
+                        Folio.Sounds.Grew(fx.Amount, p == byHand ? 1 : 0.3f);
                         break;
-                    case FxKind.Ring: v.Pop = v.Swell = 1; break;
+                    case FxKind.Ring: v.Pop = v.Swell = 1; Folio.Sounds.Grew(3, p == byHand ? 1 : 0.3f); break;
                     case FxKind.Mended: near.Puff("glow", crown, 0.6f, 30, 110, new Color(0.5f, 0.8f, 1, 0.6f)); break;
                     case FxKind.Sown:
                         if (Card.All[fx.Card].IsTree) near.Toss("shot_nut", crown, new Vector2(UnityEngine.Random.Range(-140, 140), -120), 0.9f, 18, 1.5f);
@@ -891,18 +895,20 @@ namespace LiberSeminum
                     case FxKind.Lost:
                         near.Say("The " + Card.All[fx.Card].Name.ToLowerInvariant() + " is eaten", at - new Vector2(0, 40), new Color(1, 0.6f, 0.5f), 22, 1.8f);
                         for (int i = 0; i < 6; i++) near.Toss("leaf_fall", at - new Vector2(0, 40), new Vector2(UnityEngine.Random.Range(-150, 150), UnityEngine.Random.Range(-260, -80)), 0.9f, 20, 1.5f, Quill.Green);
-                        Folio.Lute.Thud();
+                        Folio.Sounds.Play("eaten");
                         break;
                     case FxKind.Leaves:
                         for (int i = 0; i < 5; i++) near.Toss("leaf_fall", crown, new Vector2(UnityEngine.Random.Range(-120, 120), UnityEngine.Random.Range(-200, 0)), 1.5f, 22, 1, new Color(0.95f, 0.6f, 0.2f));
                         near.Say(Scribe.Number(fx.Amount), crown, Quill.Gold, 26, 2.4f); // laid by, as the words of the season tell
                         break;
                     case FxKind.Scorch:
+                        Folio.Sounds.Play("fire", 0.5f, 1);
                         for (int i = 1; i <= 3; i++) near.Puff("glow", at + new Vector2(fx.Amount * i * 130, -40), 0.5f + 0.15f * i, 60, 210, new Color(1, 0.45f, 0.1f, 0.95f));
                         break;
-                    case FxKind.Horn: Folio.Lute.Horn(); near.Say(fx.Amount == 0 ? "He sounds his horn" : "It howls for the wolves", at - new Vector2(0, 190), Quill.Cream, 22, 1.6f); break;
+                    case FxKind.Horn: Folio.Sounds.Play(fx.Amount == 0 ? "horn" : "howl", 1, 1); near.Say(fx.Amount == 0 ? "He sounds his horn" : "It howls for the wolves", at - new Vector2(0, 190), Quill.Cream, 22, 1.6f); break;
                     case FxKind.Cold: near.Puff("glow", at - new Vector2(0, 40), 1, 100, 680, new Color(0.7f, 0.88f, 1, 0.8f)); break;
                     case FxKind.Dive:
+                        Folio.Sounds.Play("dive");
                         for (int i = 0; i < 7; i++) near.Toss("drop_gold", at - new Vector2(0, 30), new Vector2(UnityEngine.Random.Range(-190, 190), UnityEngine.Random.Range(-330, -160)), 0.9f, 20, 0, new Color(0.45f, 0.75f, 1));
                         Did("It dives", at, new Color(0.4f, 0.7f, 1, 0.8f), 360);
                         break;
@@ -911,30 +917,31 @@ namespace LiberSeminum
                         near.Puff("scratch", at - new Vector2(0, 30), 0.5f, 60, 130, new Color(0.95f, 0.8f, 0.55f));
                         for (int i = 0; i < 6; i++) near.Toss("leaf_fall", at - new Vector2(0, 20), new Vector2(UnityEngine.Random.Range(-160, 160), UnityEngine.Random.Range(-240, -90)), 0.8f, 16, 2, new Color(0.85f, 0.62f, 0.35f));
                         near.Say("Gnawed half through", at - new Vector2(0, 70), new Color(1, 0.75f, 0.5f), 20, 1.4f);
-                        Folio.Lute.Thud();
+                        Folio.Sounds.Play("gnaw", 1, 0.5f);
                         break;
-                    case FxKind.Stone: near.Puff("glow", crown, 0.9f, 60, 240, new Color(0.85f, 0.85f, 0.8f, 0.9f)); near.Say("Turned to stone", above, Quill.Cream, 20, 1.6f); Folio.Lute.Pluck(0); break;
-                    case FxKind.Kneel: Did("Only a rock", at, new Color(0.7f, 0.7f, 0.66f, 0.7f), 420); Folio.Lute.Thud(); break;
-                    case FxKind.Burn: near.Puff("glow", at - new Vector2(0, 40), 0.9f, 120, 620, new Color(1, 0.42f, 0.08f, 0.9f)); break;
+                    case FxKind.Stone: near.Puff("glow", crown, 0.9f, 60, 240, new Color(0.85f, 0.85f, 0.8f, 0.9f)); near.Say("Turned to stone", above, Quill.Cream, 20, 1.6f); Folio.Sounds.Play("stone"); break;
+                    case FxKind.Kneel: Did("Only a rock", at, new Color(0.7f, 0.7f, 0.66f, 0.7f), 420); Folio.Sounds.Play("stone", 0.7f); break;
+                    case FxKind.Burn: Folio.Sounds.Play("fire", 0.4f, 1.5f); near.Puff("glow", at - new Vector2(0, 40), 0.9f, 120, 620, new Color(1, 0.42f, 0.08f, 0.9f)); break;
                     case FxKind.Rise:
                         for (int i = 0; i < 3; i++) near.Puff("glow", at - new Vector2(0, 60 + 40 * i), 1.1f + 0.4f * i, 80, 420, new Color(1, 0.6f, 0.15f, 0.9f));
                         Banner("Out of the Ashes", BeastKind.All[fx.Card].Name + " burns, and rises once more.");
-                        Folio.Lute.Horn();
+                        Folio.Sounds.Play("fire");
                         break;
-                    case FxKind.Hop: Did("Hop!", at, new Color(0.75f, 0.9f, 0.4f, 0.5f), 260); Folio.Lute.Thud(); break;
+                    case FxKind.Hop: Did("Hop!", at, new Color(0.75f, 0.9f, 0.4f, 0.5f), 260); Folio.Sounds.Play("thump", 1, 0.12f); break;
                     case FxKind.Song:
                         Did("She sings", at, new Color(0.6f, 0.95f, 0.9f, 0.7f), 700);
-                        for (int i = 0; i < 4; i++) Folio.Lute.Pluck(8 + i * 2, 0.16f);
+                        Folio.Sounds.Play("song", 1, 2);
                         break;
                     case FxKind.Gale:
+                        Folio.Sounds.Play("gale", 1, 1);
                         near.Puff("glow", at - new Vector2(0, 60), 0.9f, 200, 1300, new Color(0.85f, 0.95f, 1, 0.55f));
                         for (int i = 0; i < 8; i++) near.Toss("leaf_fall", at - new Vector2(0, 60), new Vector2(UnityEngine.Random.Range(-520, 520), UnityEngine.Random.Range(-260, 0)), 1.1f, 20, 2, new Color(0.75f, 0.8f, 0.6f));
                         break;
-                    case FxKind.Charge: Did("It charges", at, new Color(1, 0.7f, 0.4f, 0.5f), 260); Folio.Lute.Horn(); break;
+                    case FxKind.Charge: Did("It charges", at, new Color(1, 0.7f, 0.4f, 0.5f), 260); Folio.Sounds.Play("thump", 1, 0.12f); break;
                     case FxKind.Heal: near.Puff("glow", at - new Vector2(0, 90), 0.9f, 60, 260, new Color(0.75f, 1, 0.8f, 0.7f)); break;
                     case FxKind.Climb: Did("It leaps", at, new Color(0.9f, 0.95f, 1, 0.5f), 240); break;
                     case FxKind.Freeze: near.Puff("glow", crown, 0.9f, 60, 230, new Color(0.65f, 0.85f, 1, 0.9f)); near.Say("Frozen", above, new Color(0.8f, 0.92f, 1), 20, 1.4f); break;
-                    case FxKind.Packet: over.Fly("packet_" + fx.Card, OnPage(at), DeskAt, 0.8f, 64, 90, 1); Folio.Lute.Pluck(9); break;
+                    case FxKind.Packet: over.Fly("packet_" + fx.Card, OnPage(at), DeskAt, 0.8f, 64, 90, 1); Folio.Sounds.Play("buy"); break;
                     case FxKind.Season:
                         landBefore.sprite = land.sprite;
                         land.sprite = Quill.Art(LandArt(fx.Amount));
@@ -942,18 +949,18 @@ namespace LiberSeminum
                         Banner(Field.SeasonNames[fx.Amount], SeasonWords[fx.Amount]);
                         ForetellBeast();
                         for (int i = 0; i < Packet.All.Length; i++) if (F.Open(i)) over.Say("cheaper", PacketAt(i) + new Vector2(Sheet.Tall ? 0 : 60, 0), Quill.Green);
-                        Folio.Lute.Turn();
+                        Folio.Sounds.Play("season", 1, 1, fx.Amount);
                         Folio.Game.Save();
                         break;
-                    case FxKind.Boss: Banner(BeastKind.All[fx.Amount].Name, BeastKind.All[fx.Amount].Note); Folio.Lute.Horn(); break;
+                    case FxKind.Boss: Banner(BeastKind.All[fx.Amount].Name, BeastKind.All[fx.Amount].Note); Folio.Sounds.Play("boss"); break;
                     case FxKind.Weather:
                         Banner(Field.WeatherNames[fx.Amount], "Trees with fewer than two others beside them " + Field.WeatherHarm[fx.Amount] + ".");
-                        Folio.Lute.Pluck(1);
+                        Folio.Sounds.Play("gale", 0.8f, 1);
                         break;
                     case FxKind.Fire:
                         for (int q = 0; q < Field.Plots; q++) near.Puff("glow", At(Field.Col(q), Field.Row(q)) - new Vector2(0, 50), 0.8f + 0.09f * Field.Col(q), 90, 330, new Color(1, 0.42f, 0.08f, 0.9f));
                         Banner("Fire on the Heath", "What is young is burned. What still stands grows out of the ash.");
-                        Folio.Lute.Horn();
+                        Folio.Sounds.Play("fire");
                         break;
                     case FxKind.Honey:
                         near.Say("+" + fx.Amount, above + new Vector2(34, 22), new Color(1, 0.72f, 0.2f), 20, 1.2f);
@@ -965,15 +972,16 @@ namespace LiberSeminum
                     case FxKind.Wish:
                         if (fx.Amount == 0) { later.Enqueue(("The Wish Is Lost", "Not this year. The abbot will wish for something else.")); break; }
                         later.Enqueue(("The Abbot's Wish Is Kept", "It gives " + Scribe.Count(Chronicle.WishRings(S.chapter), "more ring") + " when the year ends."));
-                        Folio.Lute.Gild();
+                        Folio.Sounds.Play("gild");
                         break;
                     case FxKind.Note:
                         later.Enqueue(("A Note on " + (Card.All[fx.Card].Name.StartsWith("The ") ? Card.All[fx.Card].Name : "the " + Card.All[fx.Card].Name), Card.All[fx.Card].Gives + ", for ever. The Herbal has a new page to read."));
-                        Folio.Lute.Gild();
+                        Folio.Sounds.Play("gild");
                         break;
                 }
             }
             F.Happened.Clear();
+            byHand = -1;
         }
 
         static readonly string[] SeasonWords =
@@ -993,7 +1001,7 @@ namespace LiberSeminum
                 case "owl": near.Fly("card_owl", from, to, 0.8f, 74, 40, 0, null, null, true); break;
                 case "juniper":
                 case "rowan": near.Fly("thrush", from, to, 0.7f, 42, 30, 0, null, null, true); break;
-                case "oak": near.Fly("shot_acorn", from, to, 0.42f, 30, 90, 1.5f, null, () => { near.Puff("blot", to, 0.35f, 30, 120, new Color(0.45f, 0.28f, 0.1f, 0.7f)); Folio.Lute.Thud(); }); break;
+                case "oak": near.Fly("shot_acorn", from, to, 0.42f, 30, 90, 1.5f, null, () => { near.Puff("blot", to, 0.35f, 30, 120, new Color(0.45f, 0.28f, 0.1f, 0.7f)); Folio.Sounds.Play("acorn", 1, 0.1f); }); break;
                 case "heron": near.Fly("card_heron", from + new Vector2(0, 30), to, 0.35f, 78, 6, 0, null, null, true); break;
                 case "fox": near.Fly("card_fox", from + new Vector2(0, 30), to, 0.4f, 56, 46, 0, null, null, true); break;
                 case "hazel": near.Fly("shot_nut", from, to, 0.22f, 18, 18, 1); break;
@@ -1056,7 +1064,7 @@ namespace LiberSeminum
             deskHint.text = !any ? Sheet.Tall ? "Bought\npackets\nwait here" : "Bought packets\nwait here" : full ? opening ? OpensLater : HandFull : !Sheet.Tall ? S.waiting.Count > 1 ? "Sweep to open one,\npress to open all" : "Sweep across it\nto break the seal" : S.opened < 3 ? "Press to open" : "";
             for (int i = 0; i < 3; i++) pace[i].Choose(pace[i].Label.text == "" ? new[] { "II", ">", ">>" }[i] : pace[i].Label.text, Folio.Game.Pace == i);
             novice.Choose(Novices[Chronicle.S.novice].button, Chronicle.S.novice > 0);
-            sound.Choose(Chronicle.S.mute ? "Sound is off" : "Sound is on", !Chronicle.S.mute);
+            sound.Choose(Folio.Hearing, !Chronicle.S.mute);
             handNote.text = S.hand.Count > 0 ? "" : S.opened == 0 && Chronicle.S.years == 0 ? Sheet.Tall ? "Buy your first packet below, then press it on the desk to open it." : "Buy your first packet on the right, then sweep across it to open it."
                 : "In the margin: \u201C" + Names.Remark(S.opened * 5 + Chronicle.S.years * 11) + "\u201D";
             compost.text = "Compost";
@@ -1180,7 +1188,7 @@ namespace LiberSeminum
         {
             var t = Chronicle.Count();
             Folio.Game.Save();
-            if (S.won) Folio.Lute.Turn(); else Folio.Lute.Sad();
+            Folio.Sounds.Play(S.won ? "beaten" : "sad");
             string words = (t.Grown ? "The old trees stand, and the wood has come through its last winter.\n\n" : S.won ? "The wood has come through winter.\n\n" : "The First Pine has fallen in " + Field.SeasonNames[S.season].ToLowerInvariant() + ". Its seed is still in the ground.\n" + F.WhyLost() + " The creatures will come a little weaker next year.\n\n")
                 + Row(t.FromFelled, Scribe.Count(t.Felled, "creature") + " driven off")
                 + Row(t.FromSeasons, Scribe.Count(t.Seasons, "season") + " seen through")

@@ -58,7 +58,7 @@ namespace LiberSeminum
                 plate.gameObject.AddComponent<Button>().onClick.AddListener(() =>
                 {
                     if (chosen == k && !Keeping && Chronicle.CanCarve(k)) Carve();
-                    else { chosen = k; Folio.Lute.Pluck(3); }
+                    else { chosen = k; Folio.Sounds.Play("touch"); }
                     Refresh();
                 });
             }
@@ -77,7 +77,7 @@ namespace LiberSeminum
             {
                 if (i >= Chronicle.S.wishes.Length) return;
                 Chronicle.Choose(Chronicle.S.wishes[i]);
-                Folio.Lute.Pluck(6);
+                Folio.Sounds.Play("touch");
                 Folio.Game.Save();
                 Refresh();
             });
@@ -87,9 +87,11 @@ namespace LiberSeminum
         {
             heading = Quill.Write(Root, Quill.Roman, 46, Quill.Rubric, TextAnchor.MiddleLeft, 48, 20, 830, 54); // the uncial H of the heath would read as a D
             BindTrunk(Root, 462, 480, 1);
+            BindHearing(Root, 30, 836, 150, 40, 20);
             const float X = 930, W = 622;
             Quill.Picture(Root, "trunk_icon", X, 20, 54, 54);
-            rings = Quill.Write(Root, Quill.Roman, 40, Quill.Ink, TextAnchor.MiddleLeft, X + 64, 18, 300, 58);
+            rings = Quill.Write(Root, Quill.Roman, 40, Quill.Ink, TextAnchor.MiddleLeft, X + 64, 18, 272, 58);
+            Fits(rings, 24);
             Quill.Button(Root, X + 344, 22, 134, 50, 22, () => Folio.ToValley()).Label.text = "The Valley";
             Quill.Button(Root, X + 488, 22, 134, 50, 22, () => Folio.ToHerbal()).Label.text = "The Herbal";
 
@@ -134,6 +136,7 @@ namespace LiberSeminum
             float foot = Sheet.H - 14 - 84;
             var on = Quill.Scroll(Root, 10, 78, Wide, foot - 10 - 78, 1760);
             BindTrunk(on, Wide / 2, 352, 0.885f);
+            BindHearing(on, 2, 8, 112, 46, 19);
 
             float y = 706;
             Quill.Picture(on, "plate", 4, y, Wide - 8, 176, 6);
@@ -202,14 +205,14 @@ namespace LiberSeminum
             if (Keeping)
             {
                 if (!Chronicle.Keep(chosen)) return;
-                Folio.Lute.Gild();
+                Folio.Sounds.Play("gild");
                 Folio.Game.Save();
                 Folio.ToValley();
                 return;
             }
             if (!Chronicle.Carve(chosen)) return;
             glow = 1;
-            Folio.Lute.Gild();
+            Folio.Sounds.Play("gild");
             Folio.Game.Save();
             Refresh();
         }
@@ -224,6 +227,7 @@ namespace LiberSeminum
             var s = Chronicle.S;
             var wood = Chronicle.Wood;
             heading.text = Keeping ? "What will you take along?" : wood.Name;
+            ShowHearing();
             rings.text = Keeping ? "One boon" : Scribe.Count(s.rings, "ring") + (Sheet.Tall ? "" : " to carve");
             var b = Boon.All[chosen];
             chosenArt.sprite = Quill.Art(IconOf(b));

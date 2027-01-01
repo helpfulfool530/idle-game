@@ -81,6 +81,8 @@ namespace LiberSeminum
         public List<OldTree> old = new List<OldTree>();
         public YearState year;
         public bool inYear, ended, mute;
+        /// <summary>Sounds, but no music.</summary>
+        public bool quiet;
         public int novice;           // 0 rests, 1 plants, 2 plants and buys, 3 only feeds trees that stand
 
         // The valley: the wood that is growing now (-1 while one is being chosen), those grown, and the boons kept from them.
