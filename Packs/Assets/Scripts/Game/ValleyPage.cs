@@ -227,7 +227,7 @@ namespace LiberSeminum
             for (int i = 0; i < marks.Length; i++)
             {
                 bool may = Chronicle.S.wood < 0 && Chronicle.MayGo(i) && !Chronicle.IsGrown(i);
-                float beat = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3 + i);
+                float beat = 0.5f + 0.5f * Mathf.Sin(Clock.Now * 3 + i);
                 marks[i].Ring.color = new Color(1, 0.85f, 0.35f, i == chosen ? 0.75f : may ? 0.2f + 0.35f * beat : 0);
             }
         }

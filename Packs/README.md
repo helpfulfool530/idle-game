@@ -37,6 +37,10 @@ About 10 to 14 hours, by simulation, at the common pace (`>`). `>>` shortens it.
 - **On a phone** the page stands upright: the glade on top, then what was pressed last, the hand, the packets and the buttons. A packet is opened with a press, and a carried card goes where a point just above the finger is.
 - **The novice** can lay only the cards that have a tree of their own kind, plant for you, or do everything.
 
+## The program for Windows and Linux
+
+It opens on a title page and keeps three books. Each is a file with the save before it beside it: `%USERPROFILE%\AppData\LocalLow\Knobcone Studios\Liber Seminum\Books` on Windows, `~/.config/unity3d/Knobcone Studios/Liber Seminum/Books` on Linux. Steam can copy `book?.json` from there between computers. `settings.json` beside that folder belongs to one computer and should stay there. The files hold the same words as a save in a browser.
+
 ## Changing it
 
 | To change | Look in |
@@ -49,6 +53,8 @@ About 10 to 14 hours, by simulation, at the common pace (`>`). `>>` shortens it.
 | The rules of a year: light, shade, prices, waves, how hard each season is | `Assets/Scripts/Core/Field.cs` |
 | What carries over between years | `Assets/Scripts/Core/Chronicle.cs` |
 | The pages | `Assets/Scripts/Game/FieldPage.cs`, `RingsPage.cs`, `ValleyPage.cs`, `HerbalPage.cs` |
+| The program's title page, shelf of books, settings and Esc menu (not in a browser) | `Assets/Scripts/Game/Menu.cs`, `Settings.cs`, and `Folio.ToTitle`, `Begin`, `Escape` |
+| How books are saved as files | `Assets/Scripts/Core/Bookshelf.cs`, tested by `check shelf` |
 | The upright pages for phones | `FieldPageTall.cs`, `BindTall` in the other pages, and `Sheet` in `Quill.cs`, which chooses between wide and upright |
 | Which sound is heard when | `Assets/Scripts/Game/Sounds.cs` and the calls of `Folio.Sounds.Play` |
 | The short sounds themselves | `Tools/sound/effects.py`, which writes `Assets/Resources/Sound` |
@@ -62,5 +68,7 @@ About 10 to 14 hours, by simulation, at the common pace (`>`). `>>` shortens it.
 After changing a card or a price, run `Packs/Tools/local/balance.sh`: it does all three and the checks, and prints a short report. The three tables in `Field.cs` (`LifeTimes`, `BossLife`, `BossBite`) have one row for the very first year and one for each chapter of a wood. `FirstOfAll` makes the four beasts of the very first year of a book weaker still.
 
 ## Build and test
+
+`Packs/Tools/local/build.sh linux` builds the program for this PC (`windows` the other one, if the editor has Windows Build Support). On GitHub, `packs-pc.yml` builds both for every push and keeps them as downloads, `packs-windows` and `packs-linux`. `Packs/Tools/pc/play.py` plays either of them from a list of steps on a screen no one sees; `-- -try "speed=16"` makes a year last 40 seconds and uses books of its own.
 
 `Packs/Tools/local/build.sh serve` builds on a Linux PC with Unity Hub's Flatpak and serves the game at http://127.0.0.1:8766/. `Tools/local/play.mjs` in the main game can play it from a list of steps, and by touch with `PHONE=390x664`. Add `?speed=8` to run faster, `&rings=60` to start at the trunk with rings to spend, and `?wood=3` to start at the fourth wood (0 to 8) with the ones before it grown; all use a separate save. After adding files under `Assets`, run `python3 Packs/Tools/metas.py`.

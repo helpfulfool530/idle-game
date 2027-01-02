@@ -56,3 +56,4 @@ crashlytics-build.properties
 
 # Python
 __pycache__/
+/Packs/revision.txt
