@@ -1,0 +1,18 @@
+// The reading page. All of it stands behind Cloudflare Access, and the program checks the sign-in once more by itself.
+{
+  "name": "feedback-desk",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "feedback", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../migrations" }
+  ],
+  "vars": {
+    // Both are shown by Cloudflare when Access is turned on for this program. While they are empty nobody gets in.
+    "TEAM": "",
+    "AUD": ""
+  }
+  // Secret, set with `wrangler secret put`: OWNERS, the email addresses that may read, separated by commas
+}

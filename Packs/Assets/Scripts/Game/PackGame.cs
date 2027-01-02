@@ -21,6 +21,8 @@ namespace LiberSeminum
         /// <summary>Set while something is open that needs reading or choosing.</summary>
         public bool Waiting;
         public string Address { get; private set; } = "";
+        /// <summary>True while the feedback form lies over the game; the year stands still.</summary>
+        public bool Away { get; private set; }
 
         double haste = 1, owed;
         float sinceSave;
@@ -32,6 +34,9 @@ namespace LiberSeminum
         void Awake()
         {
             Address = Application.absoluteURL ?? "";
+#if UNITY_WEBGL && !UNITY_EDITOR
+            WebGLInput.captureAllKeyboardInput = false; // the game has no keys, and the feedback form beside it needs them
+#endif
             haste = Asked("speed", 1, 1, 60);
             if (Address.Contains("?")) saveKey += "_test";
             Chronicle = new Chronicle(Load());
@@ -58,13 +63,13 @@ namespace LiberSeminum
         {
             // A page that is out of sight does not run on: no one should lose a forest to another tab.
             double dt = Math.Min(Time.unscaledDeltaTime, 0.2f);
-            if (Chronicle.S.inYear && !Waiting && Pace > 0)
+            if (Chronicle.S.inYear && !Waiting && !Away && Pace > 0)
             {
                 owed = Math.Min(owed + dt * Pace * haste, 12);
                 while (owed >= Step && !Field.S.over) { Field.Tick(Step); owed -= Step; }
                 Chronicle.S.played += dt;
             }
-            folio.Frame((float)dt, Waiting || Pace == 0 ? 0 : (float)(dt * Pace * haste));
+            folio.Frame((float)dt, Waiting || Away || Pace == 0 ? 0 : (float)(dt * Pace * haste));
             sinceSave += Time.unscaledDeltaTime;
             if (sinceSave > SaveEvery) Save();
         }
@@ -72,10 +77,44 @@ namespace LiberSeminum
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void KeepSave(string key, string json);
         [DllImport("__Internal")] static extern string KeptSave(string key);
+        [DllImport("__Internal")] static extern int FeedbackReady();
+        [DllImport("__Internal")] static extern void FeedbackOpen(string place);
 #else
         static void KeepSave(string key, string json) { }
         static string KeptSave(string key) => "";
+        // Outside a browser the same form opens in the player's own browser, on a page of its own. So there is one way in, with one set of checks.
+        const string FeedbackPage = "https://helpfulfool530.github.io/idle-game/packs/feedback.html";
+        static int FeedbackReady() => 1;
+        void FeedbackOpen(string place)
+        {
+            Application.OpenURL(FeedbackPage + "?place=" + Uri.EscapeDataString(place) + "&revision=" + Uri.EscapeDataString(Application.version) + "&screen=" + Screen.width + "x" + Screen.height);
+            FeedbackClosed();
+        }
 #endif
+
+        /// <summary>Whether there is a box that feedback can go to. Without one the game shows no button for it.</summary>
+        public bool HearsFeedback => FeedbackReady() != 0;
+
+        /// <summary>Opens the feedback form over the game. It is told where the player is, for a word like "this boss" says little without that.</summary>
+        public void OpenFeedback()
+        {
+            if (Away) return;
+            Save();
+            Away = true;
+            FeedbackOpen(Whereabouts());
+        }
+
+        /// <summary>Called by the page when the form is put away.</summary>
+        [UnityEngine.Scripting.Preserve] public void FeedbackClosed() => Away = false;
+
+        string Whereabouts()
+        {
+            var s = Chronicle.S;
+            string where = s.wood < 0 ? "The valley map" : Wood.All[s.wood].Name;
+            if (s.wood >= 0) where += ", year " + (s.years + 1);
+            if (s.inYear) where += ", " + Field.SeasonNames[Field.S.season].ToLowerInvariant() + (Field.S.bossOut ? ", " + Field.Closing.Name : "");
+            return where;
+        }
 
         /// <summary>The copy in localStorage is the newest; PlayerPrefs hold older saves, and everything outside a browser.</summary>
         ChronicleState Load() => Read(KeptSave(saveKey)) ?? Read(PlayerPrefs.GetString(saveKey, ""));

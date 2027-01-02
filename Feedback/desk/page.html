@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feedback</title>
+<style nonce="{{once}}">
+  :root { color-scheme: light dark; --paper: #faf6ea; --card: #fffdf6; --ink: #2a1f16; --soft: #6b5843; --line: #dccfae; --red: #9c2620; --gold: #8a5f00; --green: #2f6a3d; --blue: #27448c; }
+  @media (prefers-color-scheme: dark) { :root { --paper: #1b1511; --card: #261e18; --ink: #f2e8d2; --soft: #b9a688; --line: #46382b; --red: #f0968c; --gold: #e6bd55; --green: #8fcf9d; --blue: #a5b8f0; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 18px 60px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-bottom: 18px; }
+  h1 { margin: 0; font: 34px/1.1 Georgia, serif; color: var(--red); }
+  #sum { margin: 0; color: var(--soft); font-variant-numeric: tabular-nums; }
+  #sum b { color: var(--ink); }
+  #filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+  select, input[type=search], button, .get { min-height: 38px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); font: inherit; }
+  input[type=search] { flex: 1 1 180px; min-width: 0; }
+  button, .get { cursor: pointer; text-decoration: none; }
+  button:hover, .get:hover { border-color: var(--soft); }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  label.only { display: inline-flex; align-items: center; gap: 6px; }
+  #list { display: grid; margin: 0; padding: 0; list-style: none; }
+  #list > li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 18px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+  .kind { font-weight: 650; } .bug { color: var(--red); } .idea { color: var(--blue); } .praise { color: var(--green); } .other { color: var(--gold); }
+  .rate { display: block; color: var(--soft); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .words { margin: 0 0 8px; font: 18px/1.5 Georgia, serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+  li.seen .words { color: var(--soft); }
+  .about { margin: 0; color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
+  .do { display: flex; gap: 8px; margin-top: 10px; }
+  .do button { min-height: 34px; padding: 3px 12px; font-size: 14px; }
+  .do .sure { border-color: var(--red); color: var(--red); }
+  #none { padding: 40px 0; color: var(--soft); }
+  #more { margin-top: 20px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 560px) { #list > li { grid-template-columns: 1fr; } .rate { display: inline; margin-left: 8px; } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Feedback</h1><p id="sum" role="status"></p></header>
+  <div id="filters">
+    <select id="kind" aria-label="Kind"><option value="">Every kind</option><option value="bug">Bugs</option><option value="idea">Ideas</option><option value="praise">Praise</option><option value="other">Other</option></select>
+    <select id="rating" aria-label="Rating"><option value="">Every rating</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select>
+    <select id="revision" aria-label="Revision"><option value="">Every revision</option></select>
+    <select id="game" aria-label="Game" hidden><option value="">Every game</option></select>
+    <label class="only"><input type="checkbox" id="seen"> Only unread</label>
+    <input type="search" id="find" placeholder="Search the messages" aria-label="Search the messages">
+    <a class="get" id="get" href="/export.csv" download>Download as a spreadsheet</a>
+  </div>
+  <p id="none" hidden></p>
+  <ul id="list"></ul>
+  <button id="more" hidden>Show older ones</button>
+</main>
+<script nonce="{{once}}">
+  // Everything that a stranger wrote goes into the page with textContent, so it is words and can be nothing else.
+  const $ = id => document.getElementById(id);
+  const KIND = { bug: 'Bug', idea: 'Idea', praise: 'Praise', other: 'Other' }, GAME = { seminum: 'Liber Seminum', silvae: 'Liber Silvae', hollow: 'Cedar Hollow' };
+  const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const button = (text, run) => { const b = make('button', '', text); b.type = 'button'; b.onclick = run; return b; };
+  let last = 0, ask = 0;
+
+  function asked() {
+    const q = new URLSearchParams();
+    for (const id of ['kind', 'rating', 'revision', 'game', 'find']) if ($(id).value.trim()) q.set(id, $(id).value.trim());
+    if ($('seen').checked) q.set('seen', '0');
+    return q;
+  }
+  function fill(select, values, name) {
+    const now = select.value;
+    select.replaceChildren(select.options[0], ...values.filter(Boolean).map(v => { const o = make('option', '', name(v)); o.value = v; return o; }));
+    select.value = values.includes(now) ? now : '';
+  }
+  async function act(path, body) {
+    const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-desk': '1' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(await r.text());
+  }
+  function entry(r) {
+    const li = make('li', r.seen ? 'seen' : ''), side = make('div', 'kind ' + (KIND[r.kind] ? r.kind : 'other'), KIND[r.kind] || 'Other'), body = make('div');
+    if (r.rating) side.append(make('span', 'rate', r.rating + ' of 5'));
+    const at = new Date(r.at);
+    const about = [at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }), r.contact && 'from ' + r.contact, r.place, r.revision && 'revision ' + r.revision, r.screen && 'screen ' + r.screen, $('game').hidden ? '' : GAME[r.game] || r.game];
+    const doing = make('div', 'do');
+    const mark = button(r.seen ? 'Mark as unread' : 'Mark as read', async () => { await tell(act('/seen', { id: r.id, seen: !r.seen })); load(); });
+    const drop = button('Delete', async () => {
+      if (!drop.classList.contains('sure')) { drop.classList.add('sure'); drop.textContent = 'Delete for good?'; setTimeout(() => { drop.classList.remove('sure'); drop.textContent = 'Delete'; }, 4000); return; }
+      await tell(act('/delete', { id: r.id })); load();
+    });
+    doing.append(mark, drop);
+    body.append(make('p', 'words', r.message), make('p', 'about', about.filter(Boolean).join(' · ')), doing);
+    li.append(side, body);
+    return li;
+  }
+  async function tell(work) { try { return await work; } catch (e) { $('none').hidden = false; $('none').textContent = 'That did not work. Reload the page; you may have to sign in again.'; throw e; } }
+  async function load(older) {
+    const mine = ++ask, q = asked();
+    $('get').href = '/export.csv?' + q;
+    if (older) q.set('before', last);
+    const r = await tell(fetch('/list?' + q).then(a => { if (!a.ok) throw new Error(a.status); return a.json(); }));
+    if (mine !== ask) return; // a newer question has been asked since
+    if (!older) $('list').replaceChildren();
+    $('list').append(...r.rows.map(entry));
+    last = r.rows.at(-1)?.id ?? last;
+    $('more').hidden = !r.more;
+    $('none').hidden = r.n > 0;
+    $('none').textContent = q.size ? 'Nothing fits what you chose above.' : 'No feedback yet. It appears here as soon as someone sends the first.';
+    $('sum').replaceChildren(make('b', '', r.fresh), ' unread, ', make('b', '', r.n), ' in all, ', make('b', '', r.bugs), r.bugs === 1 ? ' bug' : ' bugs', ...(r.rating ? [', rated ', make('b', '', r.rating.toFixed(1)), ' of 5'] : []));
+    fill($('revision'), r.revisions, v => 'Revision ' + v);
+    fill($('game'), r.games, v => GAME[v] || v);
+    $('game').hidden = r.games.length < 2;
+  }
+  let wait;
+  for (const id of ['kind', 'rating', 'revision', 'game', 'seen']) $(id).onchange = () => load();
+  $('find').oninput = () => { clearTimeout(wait); wait = setTimeout(() => load(), 250); };
+  $('more').onclick = () => load(true);
+  load();
+</script>
+</body>
+</html>

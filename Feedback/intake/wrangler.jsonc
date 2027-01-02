@@ -1,0 +1,21 @@
+// The open door: takes feedback from the game and can do nothing else.
+{
+  "name": "feedback-intake",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Logs would hold visitors' addresses, so there are none.
+  "observability": { "enabled": false },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "feedback", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../migrations" }
+  ],
+  // Five posts a minute from one address, at each of Cloudflare's places.
+  "ratelimits": [{ "name": "QUICK", "namespace_id": "4101", "simple": { "limit": 5, "period": 60 } }],
+  "vars": {
+    "ORIGINS": "https://helpfulfool530.github.io",
+    "PER_VISITOR": "20",
+    "PER_DAY": "500"
+  }
+  // Secrets, set with `wrangler secret put`, never written here: TURNSTILE_SECRET, SALT
+}

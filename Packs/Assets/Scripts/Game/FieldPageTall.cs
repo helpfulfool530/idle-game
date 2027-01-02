@@ -134,9 +134,10 @@ namespace LiberSeminum
             Quill.Fill(desk, Color.clear, 0, 0, DeskW, PacketH, true).gameObject.AddComponent<Button>().onClick.AddListener(OpenAll);
 
             for (int i = 0; i < 3; i++) { int k = i; pace[i] = Quill.Button(Root, 14 + i * 66, ButtonY, 62, ButtonH, 26, () => { Folio.Game.Pace = k; Refresh(); }); }
-            novice = Quill.Button(Root, 212, ButtonY, 214, ButtonH, 23, NextNovice);
-            Quill.Button(Root, 430, ButtonY, 126, ButtonH, 23, ToHerbal).Label.text = "Herbal";
-            sound = Quill.Button(Root, 560, ButtonY, 146, ButtonH, 23, () => { Folio.Mute(); Refresh(); });
+            novice = Quill.Button(Root, 212, ButtonY, 176, ButtonH, 19, NextNovice);
+            Quill.Button(Root, 392, ButtonY, 88, ButtonH, 20, ToHerbal).Label.text = "Herbal";
+            sound = Quill.Button(Root, 484, ButtonY, 114, ButtonH, 18, () => { Folio.Mute(); Refresh(); });
+            BindFeedback(Root, 602, ButtonY, 104, ButtonH, 19);
 
             // The hand. Its first three children lie below the cards.
             handBox = Quill.Box(Root, "Hand", 0, 0, Sheet.W, Sheet.H);
