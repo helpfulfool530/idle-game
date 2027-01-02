@@ -1,33 +1,28 @@
 // Runs the intake and the desk on this computer with a database of their own, and tries to get past every lock.
 //   npm install; npm test            prints what does not hold, and how many things do
 //   npm run sample                   leaves it all running with invented entries, to look at: see the addresses it prints
-// Cloudflare's robot check and its sign-in are played by a small server in here, so that forged answers can be tried too.
+// Cloudflare's robot check is played by a small server in here, so that forged answers can be tried too.
 import { spawn, execFileSync } from 'child_process';
 import { createServer } from 'http';
-import { generateKeyPairSync, createSign } from 'crypto';
+import { createHmac } from 'crypto';
 import { readFileSync, writeFileSync, rmSync, mkdirSync } from 'fs';
 import { fileURLToPath } from 'url';
 import path from 'path';
 
 const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), work = path.join(here, '.test'), stay = process.argv[2] === 'stay';
 const GAME = process.env.GAME || 'http://127.0.0.1:18800'; // where the game is served when the form is tried in it
-const PORT = { intake: 18787, strict: 18788, desk: 18789, fake: 18790, door: 18791 };
-const at = p => 'http://127.0.0.1:' + PORT[p], TEAM = at('fake'), AUD = 'a'.repeat(64), OWNER = 'owner@example.com';
+const PORT = { intake: 18787, strict: 18788, desk: 18789, fake: 18790, shut: 18791 };
+const at = p => 'http://127.0.0.1:' + PORT[p], KEY = 'test-key-'.repeat(6);
 rmSync(work, { recursive: true, force: true }); mkdirSync(work, { recursive: true });
 
 // ---------- the small server that plays Cloudflare ----------
 
-const keys = generateKeyPairSync('rsa', { modulusLength: 2048 }), others = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const b64 = v => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url');
-function note(change = {}, { key = keys.privateKey, head = {} } = {}) {
-  const now = Math.floor(Date.now() / 1000);
-  const text = b64({ alg: 'RS256', kid: 'one', typ: 'JWT', ...head }) + '.' + b64({ iss: TEAM, aud: [AUD], email: OWNER, iat: now, nbf: now, exp: now + 3600, ...change });
-  return text + '.' + createSign('RSA-SHA256').update(text).sign(key).toString('base64url');
-}
+/** A cookie as the desk makes it, or a forged one. */
+const soon = () => Math.floor(Date.now() / 1000) + 3600;
+const note = (until = soon(), key = KEY) => '__Host-desk=' + until + '.' + createHmac('sha256', 'session ' + key).update(String(until)).digest('base64url');
 const used = new Set();
 const fake = createServer(async (q, r) => {
   const send = o => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(o)); };
-  if (q.url === '/cdn-cgi/access/certs') return send({ keys: [{ ...keys.publicKey.export({ format: 'jwk' }), kid: 'one', alg: 'RS256', use: 'sig' }] });
   let text = ''; for await (const c of q) text += c;
   const { secret, response: pass } = JSON.parse(text || '{}');
   // XXXX.DUMMY.TOKEN.XXXX is what Cloudflare's own test key gives in a real browser.
@@ -49,7 +44,8 @@ const safe = { TURNSTILE_SECRET: 'test-secret', SALT: 'test-salt', VERIFY: at('f
 const files = {
   intake: settings('intake', 'intake', { ...safe, PER_VISITOR: '100000', PER_DAY: '100000' }, { ratelimits: [{ name: 'QUICK', namespace_id: '1', simple: { limit: 100000, period: 60 } }] }),
   strict: settings('strict', 'intake', { ...safe, SALT: 'other-salt', PER_VISITOR: '3' }),
-  desk: settings('desk', 'desk', { TEAM, AUD, OWNERS: OWNER }),
+  desk: settings('desk', 'desk', { DESK_KEY: KEY }),
+  shut: settings('shut', 'desk', { DESK_KEY: 'short' }),
 };
 const env = { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' };
 const d1 = (...a) => execFileSync(process.execPath, [wrangler, 'd1', ...a, '--local', '--persist-to', path.join(work, 'state'), '--config', files.desk], { cwd: work, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -57,7 +53,7 @@ const rows = sql => JSON.parse(d1('execute', 'feedback', '--json', '--command', 
 const end = code => { for (const r of running) { try { process.kill(-r.pid); } catch { } } fake.close(); process.exit(code); };
 process.on('SIGINT', () => end(0)); process.on('SIGTERM', () => end(0));
 d1('migrations', 'apply', 'feedback');
-for (const name of ['intake', 'strict', 'desk']) {
+for (const name of Object.keys(files)) {
   const p = spawn(process.execPath, [wrangler, 'dev', '--config', files[name], '--port', PORT[name], '--ip', '127.0.0.1', '--inspector-port', '0', '--persist-to', path.join(work, 'state')], { cwd: work, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
   running.push(p); let log = ''; for (const s of [p.stdout, p.stderr]) s.on('data', d => { log += d; writeFileSync(path.join(work, name + '.log'), log); });
   for (let i = 0; ; i++) { try { await fetch(at(name)); break; } catch { } if (i > 240) { console.log(name + ' did not start, see .test/' + name + '.log'); end(1); } await new Promise(r => setTimeout(r, 250)); }
@@ -69,7 +65,7 @@ let held = 0, failed = 0, n = 0;
 const must = (what, so, more = '') => { if (so) held++; else { failed++; console.log('NOT SO: ' + what + (more === '' ? '' : ' (' + more + ')')); } };
 const fresh = () => 'good-' + ++n, entry = (o = {}) => ({ game: 'seminum', kind: 'bug', rating: 4, message: 'The snail stands still.', contact: '', revision: '104', place: 'The Clearing, year 1, spring', screen: '1600x900', pass: fresh(), ...o });
 const post = (body, { to = 'intake', headers = {}, ...more } = {}) => fetch(at(to) + '/feedback', { method: 'POST', headers: { origin: GAME, 'content-type': 'application/json', ...headers }, body: typeof body === 'string' || body instanceof ReadableStream ? body : JSON.stringify(body), ...more });
-const desk = (p, { as = note(), ...more } = {}) => fetch(at('desk') + p, { ...more, headers: { ...(as && { 'cf-access-jwt-assertion': as }), ...more.headers } });
+const desk = (p, { as = note(), ...more } = {}) => fetch(at('desk') + p, { ...more, headers: { ...(as && { cookie: as }), ...more.headers } });
 const all = async () => (await (await desk('/list')).json()).n;
 
 async function refused(what, status, reply) { const r = await reply; must(what, r.status === status, r.status); await r.arrayBuffer(); }
@@ -112,12 +108,24 @@ must('a search with code in it finds nothing and harms nothing', (await (await d
 const sheet = await (await desk('/export.csv')).text();
 must('a formula in the spreadsheet is made harmless', sheet.includes(`"'=HYPERLINK(""http://evil.example"")"`) && !/(^|,)"?=/m.test(sheet));
 
-for (const [what, as] of Object.entries({ 'nobody': null, 'a made-up note': 'a.b.c', 'a note signed by another': note({}, { key: others.privateKey }), 'an unsigned note': b64({ alg: 'none', kid: 'one' }) + '.' + note().split('.')[1] + '.', 'a note with an unknown key': note({}, { head: { kid: 'two' } }),
-  'an old note': note({ exp: Math.floor(Date.now() / 1000) - 5 }), 'a note that is not good yet': note({ nbf: Math.floor(Date.now() / 1000) + 900 }), 'a note for another program': note({ aud: ['b'.repeat(64)] }), 'a note from another team': note({ iss: 'https://evil.example' }), 'another person': note({ email: 'someone@example.com' }), 'a note without a name': note({ email: undefined }),
-  'a changed note': (() => { const [a, , c] = note().split('.'); return a + '.' + b64({ iss: TEAM, aud: [AUD], email: OWNER, exp: 9e9 }) + '.' + c; })() })) {
-  for (const p of ['/', '/list', '/export.csv']) await refused(`${what} gets nothing from the desk at ${p}`, 403, desk(p, { as }));
+const day = soon();
+for (const [what, as] of Object.entries({ 'nobody': null, 'an empty cookie': '__Host-desk=', 'a made-up cookie': '__Host-desk=9999999999.abc', 'a cookie made with another key': note(day, 'x'.repeat(54)), 'an old cookie': note(day - 7200), 'a cookie that was made to last longer': note(day).replace(String(day), String(day + 9999)),
+  'a cookie with the key in it': '__Host-desk=' + KEY, 'a cookie with too much in it': note(day) + '.1', 'a cookie for ever': note('99999999999'), 'a cookie that is no number': note('1e9'), 'a cookie under another name': note(day).replace('__Host-desk', 'desk') })) {
+  for (const p of ['/list', '/export.csv']) await refused(`${what} gets nothing from the desk at ${p}`, 403, desk(p, { as }));
+  must(`${what} is asked for the key`, !(await (await desk('/', { as })).text()).includes('id="list"'));
   await refused(`${what} deletes nothing`, 403, desk('/delete', { as, method: 'POST', headers: { origin: at('desk'), 'x-desk': '1' }, body: '{"id":1}' }));
 }
+const enter = (key, { to = 'desk', headers = {} } = {}) => fetch(at(to) + '/enter', { method: 'POST', headers: { origin: at(to), 'x-desk': '1', 'content-type': 'application/json', ...headers }, body: typeof key === 'string' ? JSON.stringify({ key }) : JSON.stringify(key) });
+await refused('another site cannot try keys', 403, enter(KEY, { headers: { origin: 'https://evil.example' } }));
+r = await enter(KEY + '\n'); const given = r.headers.get('set-cookie') || '';
+must('the key opens the desk', r.status === 200 && (await desk('/list', { as: given.split(';')[0] })).status === 200, r.status);
+must('its cookie is kept from scripts, from other sites and from plain http', /; Secure; HttpOnly; SameSite=Strict$/.test(given) && /^__Host-desk=\d{10}\.[\w-]{43}; Path=\//.test(given), given);
+for (const key of ['', KEY.slice(1), { key: [KEY] }, null]) await refused('a wrong key does not: ' + JSON.stringify(key).slice(0, 20), 403, enter(key));
+await refused('after five tries the door stays shut for a while, even to the key', 429, enter(KEY));
+await refused('a desk without a proper key lets nobody in', 403, enter('short', { to: 'shut' }));
+await refused('not even with a cookie made from it', 403, fetch(at('shut') + '/list', { headers: { cookie: note(soon(), 'short') } }));
+r = await desk('/leave', { method: 'POST', headers: { origin: at('desk'), 'x-desk': '1' }, body: '{}' });
+must('signing out takes the cookie away', r.status === 200 && /^__Host-desk=; Path=\/; Max-Age=0;/.test(r.headers.get('set-cookie')));
 await refused('another site cannot delete with the owner\'s sign-in', 403, desk('/delete', { method: 'POST', headers: { origin: 'https://evil.example', 'x-desk': '1' }, body: '{"id":1}' }));
 await refused('nor a plain form', 403, desk('/delete', { method: 'POST', headers: { origin: at('desk') }, body: '{"id":1}' }));
 await refused('a delete needs a number', 400, desk('/delete', { method: 'POST', headers: { origin: at('desk'), 'x-desk': '1' }, body: '{"id":"1 OR 1=1"}' }));
@@ -147,12 +155,4 @@ rows('DELETE FROM feedback');
 const some = [['praise', 5, 'I love opening the packets. The little drawings in the margins made me laugh.', 'Sample tester 1', 'The Clearing, year 2, summer'], ['bug', 2, 'The sound went away after I turned my phone sideways.\n\nIt came back when I reloaded the page.', '', 'The Stream Bank, year 1, winter, The Beaver Abbot'],
   ['idea', 4, 'Could the map show which boss waits in each wood before I choose where to go?', 'Sample tester 2', 'The valley map'], ['bug', null, wild, '', 'The Clearing, year 1, spring, The Great Snail'], ['other', 3, 'How long is a whole game meant to take? I have played for two hours and I am in the second wood.', '', 'The Stream Bank, year 3, autumn'], ['praise', 5, 'The snail with the castle on its back!', '', 'The Clearing, year 1, spring, The Great Snail']];
 for (const [kind, rating, message, contact, place] of some) await post(entry({ kind, rating, message, contact, place }));
-// A door to the desk that shows the owner's note, as Access would.
-createServer(async (q, s) => {
-  const parts = []; for await (const c of q) parts.push(c);
-  const headers = { 'cf-access-jwt-assertion': note() }; for (const h of ['content-type', 'x-desk']) if (q.headers[h]) headers[h] = q.headers[h];
-  if (q.headers.origin) headers.origin = at('desk');
-  const a = await fetch(at('desk') + q.url, { method: q.method, headers, body: parts.length ? Buffer.concat(parts) : undefined });
-  s.writeHead(a.status, Object.fromEntries([...a.headers].filter(([k]) => !/encoding|length/.test(k)))); s.end(Buffer.from(await a.arrayBuffer()));
-}).listen(PORT.door, '127.0.0.1');
-console.log(`The reading page: ${at('door')}/\nThe form sends to: ${at('intake')}/feedback from ${GAME}. Put that and Cloudflare's test key 1x00000000000000000000AA into the built feedback.js.\nCtrl+C ends it.`);
+console.log(`The reading page: ${at('desk')}/  Its key: ${KEY}\nThe form sends to: ${at('intake')}/feedback from ${GAME}. Put that and Cloudflare's test key 1x00000000000000000000AA into the built feedback.js.\nCtrl+C ends it.`);

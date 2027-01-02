@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Feedback</title>
+<style nonce="{{once}}">
+  :root { color-scheme: light dark; --paper: #faf6ea; --card: #fffdf6; --ink: #2a1f16; --soft: #6b5843; --line: #b9a577; --red: #9c2620; }
+  @media (prefers-color-scheme: dark) { :root { --paper: #1b1511; --card: #261e18; --ink: #f2e8d2; --soft: #b9a688; --line: #6b5843; --red: #f0968c; } }
+  * { box-sizing: border-box; }
+  body { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; margin: 0; padding: 20px; background: var(--paper); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; }
+  form { display: grid; gap: 14px; width: min(380px, 100%); }
+  h1 { margin: 0; font: 34px/1.1 Georgia, serif; color: var(--red); }
+  p { margin: 0; color: var(--soft); } #said { color: var(--red); } #said:empty { display: none; }
+  label { font-weight: 650; }
+  input { width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: inherit; font: inherit; }
+  button { min-height: 46px; border: 0; border-radius: 6px; background: var(--red); color: var(--paper); font: inherit; font-weight: 650; cursor: pointer; }
+  :focus-visible { outline: 3px solid #5b7bd5; outline-offset: 2px; }
+  .kept { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); border: 0; }
+</style>
+</head>
+<body>
+<form id="door">
+  <h1>Feedback</h1>
+  <p>This page is private.</p>
+  <input class="kept" type="text" name="username" value="feedback" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+  <label for="key">Your key</label>
+  <input id="key" name="password" type="password" autocomplete="current-password" required autofocus>
+  <button>Open</button>
+  <p id="said" role="alert"></p>
+</form>
+<script nonce="{{once}}">
+  const said = document.getElementById('said'), key = document.getElementById('key');
+  document.getElementById('door').onsubmit = async e => {
+    e.preventDefault();
+    said.textContent = '';
+    try {
+      const r = await fetch('/enter', { method: 'POST', headers: { 'content-type': 'application/json', 'x-desk': '1' }, body: JSON.stringify({ key: key.value }) });
+      if (r.ok) location.replace('/'); else said.textContent = await r.text();
+    } catch { said.textContent = 'No connection. Try again.'; }
+  };
+</script>
+</body>
+</html>

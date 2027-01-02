@@ -13,6 +13,7 @@
   header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-bottom: 18px; }
   h1 { margin: 0; font: 34px/1.1 Georgia, serif; color: var(--red); }
   #sum { margin: 0; color: var(--soft); font-variant-numeric: tabular-nums; }
+  #leave { margin-left: auto; min-height: 34px; padding: 3px 12px; font-size: 14px; }
   #sum b { color: var(--ink); }
   #filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
   select, input[type=search], button, .get { min-height: 38px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); font: inherit; }
@@ -39,7 +40,7 @@
 </head>
 <body>
 <main>
-  <header><h1>Feedback</h1><p id="sum" role="status"></p></header>
+  <header><h1>Feedback</h1><p id="sum" role="status"></p><button id="leave" type="button">Sign out</button></header>
   <div id="filters">
     <select id="kind" aria-label="Kind"><option value="">Every kind</option><option value="bug">Bugs</option><option value="idea">Ideas</option><option value="praise">Praise</option><option value="other">Other</option></select>
     <select id="rating" aria-label="Rating"><option value="">Every rating</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select>
@@ -92,7 +93,7 @@
     li.append(side, body);
     return li;
   }
-  async function tell(work) { try { return await work; } catch (e) { $('none').hidden = false; $('none').textContent = 'That did not work. Reload the page; you may have to sign in again.'; throw e; } }
+  async function tell(work) { try { return await work; } catch (e) { $('none').hidden = false; $('none').textContent = 'That did not work. Reload the page; it may ask for your key again.'; throw e; } }
   async function load(older) {
     const mine = ++ask, q = asked();
     $('get').href = '/export.csv?' + q;
@@ -114,6 +115,7 @@
   for (const id of ['kind', 'rating', 'revision', 'game', 'seen']) $(id).onchange = () => load();
   $('find').oninput = () => { clearTimeout(wait); wait = setTimeout(() => load(), 250); };
   $('more').onclick = () => load(true);
+  $('leave').onclick = async () => { await tell(act('/leave', {})); location.reload(); };
   load();
 </script>
 </body>

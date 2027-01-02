@@ -1,6 +1,6 @@
-// The page on which the feedback is read. Cloudflare Access asks for a sign-in before a request comes this far. This program does not
-// rely on that: it checks the signed note that Access sends along, and whoever has none, or another's, gets nothing at all.
+// The page on which the feedback is read. Whoever has not shown the key gets a page that asks for it, and nothing else at all.
 import page from './page.html';
+import door from './door.html';
 
 const KINDS = ['bug', 'idea', 'praise', 'other'];
 const PAGE = 50;
@@ -8,15 +8,18 @@ const PAGE = 50;
 export default {
   async fetch(request, env) {
     try {
-      if (!(await owner(request, env))) return say(403, 'Not for you.');
       const url = new URL(request.url), path = request.method + ' ' + url.pathname;
-      if (path === 'GET /') return show();
+      // Another site open in the same browser could send a request in the owner's name. It cannot send one with these two on it.
+      const ours = request.headers.get('origin') === url.origin && request.headers.get('x-desk') === '1';
+      if (request.method === 'POST' && !ours) return say(403, 'Not from this page.');
+      if (path === 'POST /enter') return enter(request, env);
+      if (!(await owner(request, env))) return path === 'GET /' ? show(door) : say(403, 'Not for you.');
+      if (path === 'GET /') return show(page);
+      if (path === 'POST /leave') return pass('', 0);
       if (path === 'GET /list') return json(await list(env.DB, url.searchParams));
       if (path === 'GET /export.csv') return sheet(env.DB, url.searchParams);
       if (path === 'POST /seen' || path === 'POST /delete') {
-        // Another site open in the same browser could send a request with the owner's sign-in on it. It cannot send this one.
-        if (request.headers.get('origin') !== url.origin || request.headers.get('x-desk') !== '1') return say(403, 'Not from this page.');
-        const { id, seen } = await request.json().catch(() => ({}));
+        const { id, seen } = await request.json().catch(() => ({})) ?? {};
         if (!Number.isSafeInteger(id) || id < 1) return say(400, 'Which one?');
         const done = path === 'POST /delete'
           ? await env.DB.prepare('DELETE FROM feedback WHERE id = ?').bind(id).run()
@@ -33,38 +36,42 @@ export default {
 
 // ---------- who is asking ----------
 
-let keys = [], keysFrom = '', fetched = 0;
+// The desk has one key: a long random text that only the owner has. It is far too long to be guessed. Whoever shows it gets a signed cookie
+// for this browser. The signature is made with the key, so a new key puts every browser out at once.
+const COOKIE = '__Host-desk', DAYS = 30;
+const text = words => new TextEncoder().encode(words);
 
-async function key(team, kid) {
-  const find = () => keysFrom === team && keys.find(k => k.kid === kid);
-  // Cloudflare changes its keys every few weeks. An unknown one is looked up, but not more than once in ten seconds.
-  if ((!find() || Date.now() - fetched > 3600e3) && (keysFrom !== team || Date.now() - fetched > 10e3)) {
-    const reply = await fetch(team + '/cdn-cgi/access/certs');
-    if (!reply.ok) throw new Error('no keys from Access');
-    keys = (await reply.json()).keys; keysFrom = team; fetched = Date.now();
-  }
-  return find();
+async function sign(key, words) {
+  const k = await crypto.subtle.importKey('raw', text('session ' + key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', k, text(words))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-const bytes = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-const part = text => JSON.parse(new TextDecoder().decode(bytes(text)));
+/** Compares without telling by the time it takes how much was right. */
+async function same(a, b) {
+  const [x, y] = (await Promise.all([a, b].map(v => crypto.subtle.digest('SHA-256', text(v))))).map(d => new Uint8Array(d));
+  let off = 0;
+  for (let i = 0; i < x.length; i++) off |= x[i] ^ y[i];
+  return off === 0;
+}
+
+const keyOf = env => typeof env.DESK_KEY === 'string' && env.DESK_KEY.length >= 40 ? env.DESK_KEY : null; // without a good key nobody gets in
 
 async function owner(request, env) {
-  const owners = (env.OWNERS || '').toLowerCase().split(',').map(o => o.trim()).filter(Boolean);
-  if (!env.TEAM || !env.AUD || !owners.length) return false;
-  try {
-    const note = (request.headers.get('cf-access-jwt-assertion') || '').split('.');
-    if (note.length !== 3) return false;
-    const head = part(note[0]), claims = part(note[1]), now = Date.now() / 1000;
-    if (head.alg !== 'RS256' || typeof head.kid !== 'string') return false;
-    const found = await key(env.TEAM, head.kid);
-    if (!found) return false;
-    const k = await crypto.subtle.importKey('jwk', { kty: 'RSA', n: found.n, e: found.e }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
-    if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', k, bytes(note[2]), new TextEncoder().encode(note[0] + '.' + note[1])))) return false;
-    return claims.iss === env.TEAM && [].concat(claims.aud).includes(env.AUD) && claims.exp > now && !(claims.nbf > now + 60)
-      && typeof claims.email === 'string' && owners.includes(claims.email.toLowerCase());
-  } catch (e) { console.error(e.message); return false; }
+  const key = keyOf(env);
+  const note = (request.headers.get('cookie') || '').split(/;\s*/).find(c => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1) || '';
+  const [until, mark, more] = note.split('.');
+  if (!key || !mark || more !== undefined || !/^\d{10}$/.test(until)) return false;
+  return await same(mark, await sign(key, until)) && Number(until) > Date.now() / 1000;
 }
+
+async function enter(request, env) {
+  if (!env.QUICK || !(await env.QUICK.limit({ key: 'enter ' + (request.headers.get('cf-connecting-ip') || '') })).success) return say(429, 'Too many tries. Wait a minute.');
+  const key = keyOf(env), { key: shown } = await request.json().catch(() => ({})) ?? {};
+  if (!key || typeof shown !== 'string' || shown.length > 200 || !(await same(shown.trim(), key))) return say(403, 'That is not the key.');
+  const until = String(Math.floor(Date.now() / 1000) + DAYS * 86400);
+  return pass(`${until}.${await sign(key, until)}`, DAYS * 86400);
+}
+const pass = (note, seconds) => new Response('{}', { headers: { ...SAFE, 'content-type': 'application/json; charset=utf-8', 'set-cookie': `${COOKIE}=${note}; Path=/; Max-Age=${seconds}; Secure; HttpOnly; SameSite=Strict` } });
 
 // ---------- what is asked for ----------
 
@@ -112,9 +119,9 @@ const say = (status, words) => new Response(words, { status, headers: { ...SAFE,
 const json = body => new Response(JSON.stringify(body), { headers: { ...SAFE, 'content-type': 'application/json; charset=utf-8' } });
 
 /** Only the script and the style that carry this answer's own number run. Should words of a stranger ever get into the page as code, they would not. */
-function show() {
+function show(what) {
   const once = crypto.randomUUID();
-  return new Response(page.replaceAll('{{once}}', once), { headers: {
+  return new Response(what.replaceAll('{{once}}', once), { headers: {
     ...SAFE, 'content-type': 'text/html; charset=utf-8',
     'content-security-policy': `default-src 'none'; script-src 'nonce-${once}'; style-src 'nonce-${once}'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
   } });

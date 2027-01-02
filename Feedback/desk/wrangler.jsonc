@@ -1,4 +1,4 @@
-// The reading page. All of it stands behind Cloudflare Access, and the program checks the sign-in once more by itself.
+// The reading page. It opens only for whoever shows the key.
 {
   "name": "feedback-desk",
   "main": "worker.js",
@@ -9,10 +9,7 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "feedback", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../migrations" }
   ],
-  "vars": {
-    // Both are shown by Cloudflare when Access is turned on for this program. While they are empty nobody gets in.
-    "TEAM": "",
-    "AUD": ""
-  }
-  // Secret, set with `wrangler secret put`: OWNERS, the email addresses that may read, separated by commas
+  // Five tries a minute with a key.
+  "ratelimits": [{ "name": "QUICK", "namespace_id": "4102", "simple": { "limit": 5, "period": 60 } }]
+  // Secret, set with `wrangler secret put`: DESK_KEY, at least 40 random signs. While it is missing nobody gets in.
 }
