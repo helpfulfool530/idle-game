@@ -359,7 +359,7 @@ namespace LiberSeminum
         {
             misfit = Sheet.Misfits ? misfit + dt : 0;
             if (misfit > 0.25f) { misfit = 0; LayAgain(); } // once the window has come to rest
-            if (Menu != null && Menu.Open) Menu.Frame(); else open?.Frame(dt, moved);
+            if (Menu != null && Menu.Open) Menu.Frame(dt); else open?.Frame(dt, moved);
             minstrels.Play(Piece());
         }
     }

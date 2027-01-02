@@ -30,7 +30,7 @@ namespace LiberSeminum
         FullScreenMode mode, modeBefore;
         Vector2Int size, sizeBefore;
         (FullScreenMode, Vector2Int) seen; // the picture as it was when the settings were drawn
-        float keepBy;
+        float keepLeft; // counted in frames that were shown, because a change of the screen can make the clock jump
         Text countdown;
 
         public Menu(Folio folio) { this.folio = folio; }
@@ -82,14 +82,14 @@ namespace LiberSeminum
             }
         }
 
-        public void Frame()
+        public void Frame(float dt)
         {
             // A new size takes a moment to come, and the player can also pull at the window.
             if (view == View.Settings && seen != (Screen.fullScreenMode, Settings.Now)) ToSettings();
             if (view != View.Picture) return;
-            float left = keepBy - Time.unscaledTime;
-            if (left <= 0) GoBack();
-            else if (countdown) countdown.text = Left(left);
+            keepLeft -= dt;
+            if (keepLeft <= 0) GoBack();
+            else if (countdown) countdown.text = Left(keepLeft);
         }
 
         /// <summary>Esc was pressed: one step back, and from the first page of the menu back to the wood.</summary>
@@ -315,7 +315,7 @@ namespace LiberSeminum
             modeBefore = Screen.fullScreenMode;
             sizeBefore = Settings.Now;
             Screen.SetResolution(size.x, size.y, mode);
-            keepBy = Time.unscaledTime + KeepWithin;
+            keepLeft = KeepWithin;
             Turn(View.Picture);
         }
 
@@ -325,7 +325,7 @@ namespace LiberSeminum
         {
             float w = Width(660);
             var leaf = Panel("Keep This Picture?", w, 300);
-            countdown = Quill.Write(leaf, Quill.Roman, 28, Quill.Ink, TextAnchor.MiddleCenter, 44, 104, w - 88, 80, Left(keepBy - Time.unscaledTime));
+            countdown = Quill.Write(leaf, Quill.Roman, 28, Quill.Ink, TextAnchor.MiddleCenter, 44, 104, w - 88, 80, Left(keepLeft));
             Small(leaf, w / 2 - 230, 206, 210, "Keep", ToSettings);
             Small(leaf, w / 2 + 20, 206, 210, "Go back", GoBack);
         }
