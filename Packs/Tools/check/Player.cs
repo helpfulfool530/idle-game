@@ -3,8 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using LiberSeminum;
 
-/// <summary>One boss fight: who, how long it took, how low the First Pine was brought, and how many trees were lost.</summary>
-/// <summary>A fight with a great beast. Stop: seconds at the tree it bites now; Longest: the most at one tree, but for the First Pine.</summary>
+/// <summary>One boss fight: who, how long it took, how low the First Pine was brought, and how many trees were lost. Stop: seconds at the tree it bites now; Longest: the most at one tree, but for the First Pine.</summary>
 sealed class Fight { public int Page, Year, Season, TreesLost; public double Seconds, PineLow = 1, ByPen, Stop, Longest; public bool Won; public LiberSeminum.BeastKind Kind; }
 
 sealed class YearPlayed { public double Minutes; public bool Won; public int Season, Rings, Opened, Carved, Page; public List<Fight> Fights = new(); public int[] Quiet = { -1, -1, -1, -1 }; public bool FellQuietly, Last, Wished; public int Wood, Deep; public string Wish; public double Spare, Cards;
