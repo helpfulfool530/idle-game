@@ -149,7 +149,7 @@ namespace LiberSeminum
         void Update()
         {
             // A page that is out of sight does not run on: no one should lose a forest to another tab.
-            double dt = Math.Min(Time.unscaledDeltaTime, 0.2f);
+            double dt = Math.Min(Clock.Delta, 0.2f);
             if (Program)
             {
                 if (AudioListener.pause != Unseen) AudioListener.pause = Unseen;
@@ -164,7 +164,7 @@ namespace LiberSeminum
                 Chronicle.S.played += dt;
             }
             folio.Frame((float)dt, Waiting || still || Pace == 0 ? 0 : (float)(dt * Pace * haste));
-            sinceSave += Time.unscaledDeltaTime;
+            sinceSave += Clock.Delta;
             if (sinceSave > SaveEvery && !still) Save();
             if (Program && !troubled && !still && !Waiting && Shelf.Trouble != null)
             {

@@ -350,7 +350,7 @@ namespace LiberSeminum
                 + Head("Letters")
                 + "Uncial Antiqua by Brian J. Bonislawsky (Astigmatic). IM Fell English by Igino Marini, with the digits of EB Garamond by the EB Garamond Project Authors. All under the SIL Open Font License; its text lies in the folder Licences."
                 + Head("Pictures")
-                + "Made with the image model FLUX, then chosen and mended by hand."
+                + "Made with the AI image model FLUX, then chosen and retouched."
                 + Head("Music")
                 + "Our own tunes, played with the instruments of the sound font MuseScore General."
                 + Head("Voices of the forest")

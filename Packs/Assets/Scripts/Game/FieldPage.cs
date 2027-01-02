@@ -425,8 +425,8 @@ namespace LiberSeminum
             sugar.text = Scribe.Number(Mathf.Abs(shownSugar - (float)S.sugar) < 1 ? S.sugar : shownSugar);
             breathGauge.Show(S.breath / Field.Breath);
             float along = (S.season + (S.bossOut ? 1 : (float)(S.seasonTime / F.Length(S.season)))) / 4;
-            snail.anchoredPosition = new Vector2(TrackX + along * TrackW - 4, 13 - TrackY + (moved > 0 ? Mathf.Sin(Time.unscaledTime * 3) : 0));
-            deskPacket.rectTransform.localScale = Vector3.one * (1 + (S.waiting.Count > 0 ? 0.03f * Mathf.Sin(Time.unscaledTime * 4) + 0.1f * sweep / 90 : 0));
+            snail.anchoredPosition = new Vector2(TrackX + along * TrackW - 4, 13 - TrackY + (moved > 0 ? Mathf.Sin(Clock.Now * 3) : 0));
+            deskPacket.rectTransform.localScale = Vector3.one * (1 + (S.waiting.Count > 0 ? 0.03f * Mathf.Sin(Clock.Now * 4) + 0.1f * sweep / 90 : 0));
             if (opening && sinceOpen > 0.45f && !Full) Unseal();
             if ((refresh -= dt) <= 0) Refresh();
             if (S.over && !staying && !Folio.Reading && Chronicle.S.inYear) YearOver();
@@ -514,7 +514,7 @@ namespace LiberSeminum
                 rt.sizeDelta = new Vector2(v.Height * 1.1f, v.Height);
                 rt.localScale = new Vector3(breathing * (2 - swell), swell, 1);
                 bool caught = weather && !F.Sheltered(p);
-                float lean = v.Shake * 4 * Mathf.Sin(Time.unscaledTime * 40) + (weather && S.season == 2 ? 5 * Mathf.Sin(Time.unscaledTime * 5 + p) * (caught ? 1.6f : 0.6f) : 0);
+                float lean = v.Shake * 4 * Mathf.Sin(Clock.Now * 40) + (weather && S.season == 2 ? 5 * Mathf.Sin(Clock.Now * 5 + p) * (caught ? 1.6f : 0.6f) : 0);
                 rt.localRotation = Quaternion.Euler(0, 0, lean);
                 v.Art.color = t.asleep > 0 && stony ? new Color(0.6f, 0.6f, 0.58f) : t.asleep > 60 ? new Color(0.5f, 0.68f, 1f) : t.asleep > 0 || caught && S.season != 2 ? new Color(0.66f, 0.76f, 1f) : staying && !bright ? new Color(0.4f, 0.36f, 0.33f, 0.55f) : Color.white;
                 bool before = p == behind || behind >= 0 && t.stage > 1 && (p == behind - 1 && Field.Col(look) > 0 || p == behind + 1 && Field.Col(look) < Field.Cols - 1);
@@ -529,7 +529,7 @@ namespace LiberSeminum
                 if (t.helper >= 0)
                 {
                     v.Nest.sprite = Quill.Art("card_" + Card.All[t.helper].Id);
-                    v.Nest.rectTransform.anchoredPosition = new Vector2(5 + v.Height * 0.3f, -5 + (OnGround(Card.All[t.helper]) ? -8 : v.Height * 0.42f) + 2 * Mathf.Sin(Time.unscaledTime * 2.2f + p));
+                    v.Nest.rectTransform.anchoredPosition = new Vector2(5 + v.Height * 0.3f, -5 + (OnGround(Card.All[t.helper]) ? -8 : v.Height * 0.42f) + 2 * Mathf.Sin(Clock.Now * 2.2f + p));
                 }
                 int max = F.MaxHealth(p);
                 bool hurt = t.hp < max - 0.5;
@@ -789,10 +789,10 @@ namespace LiberSeminum
         {
             var h = HeldOf(v);
             if (h == null) return;
-            if (p >= 0 && Card.All[h.card].IsTree && F.Would(h, p) == Field.Use.Replace && S.plots[p].stage > 0 && (fellAt != p || Time.unscaledTime - fellWhen > 6))
+            if (p >= 0 && Card.All[h.card].IsTree && F.Would(h, p) == Field.Use.Replace && S.plots[p].stage > 0 && (fellAt != p || Clock.Now - fellWhen > 6))
             {
                 fellAt = p;
-                fellWhen = Time.unscaledTime;
+                fellWhen = Clock.Now;
                 near.Say("Let go here again to fell it", At(Field.Col(p), Field.Row(p)) - new Vector2(0, 90), new Color(1, 0.75f, 0.6f), 24, 2.6f);
                 trees[p].Shake = 1;
                 Folio.Sounds.Play("no");

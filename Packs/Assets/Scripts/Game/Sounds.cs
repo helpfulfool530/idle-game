@@ -55,10 +55,10 @@ namespace LiberSeminum
         public void Play(string name, float loud = 1, float gap = 0.06f, int which = -1)
         {
             if (Muted || Volume <= 0) return;
-            if (last.TryGetValue(name, out float t) && Time.unscaledTime - t < gap) return;
+            if (last.TryGetValue(name, out float t) && Clock.Now - t < gap) return;
             if (!clips.TryGetValue(name, out var list)) { Debug.LogWarning("No sound is called " + name); return; }
-            if (name == "card" && last.TryGetValue("open", out float torn) && Time.unscaledTime - torn < TearAlone) return;
-            last[name] = Time.unscaledTime;
+            if (name == "card" && last.TryGetValue("open", out float torn) && Clock.Now - torn < TearAlone) return;
+            last[name] = Clock.Now;
             if (which < 0)
             {
                 // Any but the one that was heard last.
@@ -88,7 +88,7 @@ namespace LiberSeminum
             for (int i = 0; i < voices.Length; i++)
             {
                 if (fading[i] <= 0) continue;
-                voices[i].volume -= fading[i] * Time.unscaledDeltaTime;
+                voices[i].volume -= fading[i] * Clock.Delta;
                 if (voices[i].volume > 0) continue;
                 voices[i].Stop();
                 fading[i] = 0;

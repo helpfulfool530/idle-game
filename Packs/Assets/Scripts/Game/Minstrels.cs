@@ -45,7 +45,7 @@ namespace LiberSeminum
         void Update()
         {
             if (AudioListener.pause) return; // nothing is heard, and the piece has not come to its end
-            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            float dt = Mathf.Min(Clock.Delta, 0.1f);
             back -= dt;
             bool here = wanted == playing && !Silent;
             float to = !here ? 0 : back > 0 ? 0.3f : 1;

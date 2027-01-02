@@ -308,7 +308,7 @@ namespace LiberSeminum
             for (int i = 0; i < knots.Length; i++)
             {
                 bool can = Keeping ? Chronicle.MayKeep(i) : Chronicle.CanCarve(i);
-                float s = i == chosen ? 1.16f + 0.3f * glow : can ? 1 + 0.03f * Mathf.Sin(Time.unscaledTime * 3 + i) : 1;
+                float s = i == chosen ? 1.16f + 0.3f * glow : can ? 1 + 0.03f * Mathf.Sin(Clock.Now * 3 + i) : 1;
                 knots[i].Rt.localScale = Vector3.one * s * (Sheet.Tall ? 1.12f : 1);
             }
         }
