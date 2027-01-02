@@ -4,7 +4,8 @@ using System.Linq;
 using LiberSeminum;
 
 /// <summary>One boss fight: who, how long it took, how low the First Pine was brought, and how many trees were lost.</summary>
-sealed class Fight { public int Page, Year, Season, TreesLost; public double Seconds, PineLow = 1, ByPen; public bool Won; public LiberSeminum.BeastKind Kind; }
+/// <summary>A fight with a great beast. Stop: seconds at the tree it bites now; Longest: the most at one tree, but for the First Pine.</summary>
+sealed class Fight { public int Page, Year, Season, TreesLost; public double Seconds, PineLow = 1, ByPen, Stop, Longest; public bool Won; public LiberSeminum.BeastKind Kind; }
 
 sealed class YearPlayed { public double Minutes; public bool Won; public int Season, Rings, Opened, Carved, Page; public List<Fight> Fights = new(); public int[] Quiet = { -1, -1, -1, -1 }; public bool FellQuietly, Last, Wished; public int Wood, Deep; public string Wish; public double Spare, Cards;
     /// <summary>Seconds in which there was nothing to lay, open or buy: in all, by season, and the longest stretch.</summary>
@@ -48,6 +49,9 @@ static class Player
             if (fight != null)
             {
                 fight.Seconds += 0.1;
+                var great = f.S.beasts.Find(b => b.Kind.Boss);
+                int bitten = great == null ? -1 : f.Bites(great);
+                fight.Longest = Math.Max(fight.Longest, fight.Stop = bitten >= 0 && bitten != Field.First ? fight.Stop + 0.1 : 0);
                 foreach (var fx in f.Happened) if (fx.Kind == FxKind.Lost) fight.TreesLost++;
                 fight.PineLow = Math.Min(fight.PineLow, Math.Max(0, f.S.plots[Field.First].hp / f.MaxHealth(Field.First)));
                 if (f.S.season != fight.Season || f.S.over) { fight.Won = f.S.season != fight.Season || f.S.won; year.Fights.Add(fight); fight = null; }

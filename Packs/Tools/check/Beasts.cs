@@ -44,14 +44,14 @@ static class Beasts
 
     static void Report(List<(YearPlayed y, Fight f)> all)
     {
-        Console.WriteLine("great beast               life   at home: n  won%  seconds 10/50/90  trees lost  pine lowest     elsewhere: n  won%");
+        Console.WriteLine("great beast               life   at home: n  won%  seconds 10/50/90  trees lost  pine lowest  longest stop 50/90/all     elsewhere: n  won%");
         foreach (var b in BeastKind.All.Where(b => b.Boss))
         {
             var home = all.Where(a => a.f.Kind == b && (b.Wood == null || AtHome(a.y, a.f))).Select(a => a.f).ToList();
             var away = all.Where(a => a.f.Kind == b && b.Wood != null && !AtHome(a.y, a.f)).Select(a => a.f).ToList();
             if (home.Count == 0) { Console.WriteLine($"{b.Name,-24} never came"); continue; }
             var s = home.Where(f => f.Won).Select(f => f.Seconds).ToList();
-            Console.WriteLine($"{b.Name,-24} {b.Life,5:0}      {home.Count,5}  {100.0 * home.Count(f => f.Won) / home.Count,4:0}    {Mid(s, .1),4:0} {Mid(s),4:0} {Mid(s, .9),4:0}    {home.Average(f => f.TreesLost),6:0.0}       {Mid(home.Select(f => f.PineLow)),6:0.00}         "
+            Console.WriteLine($"{b.Name,-24} {b.Life,5:0}      {home.Count,5}  {100.0 * home.Count(f => f.Won) / home.Count,4:0}    {Mid(s, .1),4:0} {Mid(s),4:0} {Mid(s, .9),4:0}    {home.Average(f => f.TreesLost),6:0.0}       {Mid(home.Select(f => f.PineLow)),6:0.00}       {Mid(home.Select(f => f.Longest)),4:0.0} {Mid(home.Select(f => f.Longest), .9),4:0.0} {home.Max(f => f.Longest),4:0.0}         "
                 + (away.Count == 0 ? "" : $"{away.Count,5}  {100.0 * away.Count(f => f.Won) / away.Count,4:0}"));
         }
     }

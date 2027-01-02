@@ -272,6 +272,16 @@ static class Program
         var own = BeastKind.All.Where(b => b.Wood != null).ToList();
         Must("every wood but the first and the last has two great beasts of its own", Enumerable.Range(1, 7).All(w => BeastKind.Closing(w, (int)Wood.All[w].Rule, 1).Wood == Wood.All[w].Id && BeastKind.Closing(w, (int)Wood.All[w].Rule, 3).Wood == Wood.All[w].Id));
         Must("the Clearing keeps the four of old, and spring and autumn are alike everywhere", Enumerable.Range(0, 4).All(s => BeastKind.Closing(0, 0, s).Wood == null) && Enumerable.Range(1, 7).All(w => BeastKind.Closing(w, 0, 0).Id == "greatsnail" && BeastKind.Closing(w, 0, 2).Id == "hareking"));
+        // The frame would cut a great beast at its first bite, so its picture goes ahead of it; yet the picture may not stand while the beast walks.
+        double pace = 9; bool whole = true;
+        foreach (double from in new[] { -1.2, -1.8 }) foreach (double edge in new[] { -0.88, -0.67 }) foreach (double half in new[] { 0.5, 0.75, 1.1 }) foreach (int side in new[] { -1, 1 })
+        {
+            double At(double way) => new Beast { side = side, x = side < 0 ? way : Field.Cols - 1 - way }.Seen(from, edge, half);
+            for (double way = from; way < 3; way += 0.01) pace = Math.Min(pace, (At(way + 0.01) - At(way)) / 0.01);
+            whole &= At(-0.5) >= edge + half - 0.001 && At(from) <= edge - half + 0.001 && Math.Abs(At(3) - 3) < 0.001;
+        }
+        Must($"the picture of a great beast walks whenever the beast does (at its slowest {pace:0.00} of the pace)", pace > 0.5);
+        Must("it is seen whole at its first bite, comes from beyond the frame, and stands where the beast is at the First Pine", whole);
         int both = (int)(Rule.Stony | Rule.Deer);
         Must("the Old Heart borrows two from the woods it takes after, and ends with its own", BeastKind.Closing(Wood.Heart, both, 1).Id == "cockatrice" && BeastKind.Closing(Wood.Heart, both, 2).Id == "unicorn" && BeastKind.Closing(Wood.Heart, both, 3).Id == "sevenheads");
         Must("a winter beast in autumn is no stronger than autumn asks", BeastKind.All[BeastKind.Find("wyrm")].LifeIn(2) == 150 && BeastKind.All[BeastKind.Find("wyrm")].BiteIn(2) == 20);

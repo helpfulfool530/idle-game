@@ -26,6 +26,24 @@ namespace LiberSeminum
         public int turns;            // how often it has done its trick
         public bool leapt;
         public BeastKind Kind => BeastKind.All[kind];
+
+        /// <summary>How far it has come in from its own margin, in plots: 0 is the outermost tree, 3 the First Pine.</summary>
+        public double In => side < 0 ? x : Field.Cols - 1 - x;
+
+        /// <summary>
+        /// Where the picture of a great beast stands, in plots from its margin. The beast bites the outermost tree from beyond the frame, where it
+        /// could not be seen whole. So its picture goes ahead of it: in from the edge while the beast walks to its first bite, then a little slower,
+        /// until after two plots more they are one. As long as the beast walks the picture walks too, and never waits for it.
+        /// </summary>
+        /// <param name="from">where the beast set out</param> <param name="edge">the frame</param> <param name="half">half the picture's width</param>
+        public double Seen(double from, double edge, double half)
+        {
+            const double bite = -0.5;
+            double ahead = Math.Max(0, edge + half - bite);
+            if (In >= bite) return In + ahead * Math.Max(0, 1 - (In - bite) / 2);
+            double way = Math.Max(0, Math.Min(1, (In - from) / (bite - from)));
+            return edge - half + (bite + ahead - edge + half) * way;
+        }
     }
 
     [Serializable]
@@ -939,6 +957,9 @@ namespace LiberSeminum
             }
             return -1;
         }
+
+        /// <summary>The tree that a creature is biting now, or -1 while it walks or rests.</summary>
+        public int Bites(Beast b) => b.still > 0 || b.away > 0 ? -1 : InTheWay(b);
 
         void WoundBiters(int p)
         {
