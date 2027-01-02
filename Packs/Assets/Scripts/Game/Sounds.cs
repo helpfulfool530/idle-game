@@ -10,6 +10,8 @@ namespace LiberSeminum
     public sealed class Sounds : MonoBehaviour
     {
         public bool Muted;
+        /// <summary>From 0 to 1, as the player has set it.</summary>
+        public float Volume = 1;
         public Minstrels Minstrels;
 
         // So many may be heard at one time; the oldest makes way.
@@ -52,7 +54,7 @@ namespace LiberSeminum
         /// </summary>
         public void Play(string name, float loud = 1, float gap = 0.06f, int which = -1)
         {
-            if (Muted) return;
+            if (Muted || Volume <= 0) return;
             if (last.TryGetValue(name, out float t) && Time.unscaledTime - t < gap) return;
             if (!clips.TryGetValue(name, out var list)) { Debug.LogWarning("No sound is called " + name); return; }
             if (name == "card" && last.TryGetValue("open", out float torn) && Time.unscaledTime - torn < TearAlone) return;
@@ -75,7 +77,7 @@ namespace LiberSeminum
             var voice = voices[next];
             fading[next] = 0;
             voice.clip = clip;
-            voice.volume = loud * Loud;
+            voice.volume = loud * Loud * Volume;
             voice.pitch = Music.Contains(name) ? 1 : Random.Range(0.96f, 1.04f);
             voice.Play();
             if (Music.Contains(name) && name != "gild") Minstrels.StepBack(clip.length);

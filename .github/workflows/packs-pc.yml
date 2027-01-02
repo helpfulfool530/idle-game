@@ -1,0 +1,59 @@
+# Builds the card packet game in Packs/ as a program for Windows and Linux and keeps both as downloads, packs-windows and packs-linux.
+name: Build the packet game for PC
+
+on:
+  push:
+    paths: ['Packs/Assets/**', 'Packs/Packages/**', 'Packs/ProjectSettings/**', '.github/workflows/packs-pc.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packs-pc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build for ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, target: StandaloneWindows64 }
+          - { name: Linux, target: StandaloneLinux64 }
+    steps:
+      # The whole history, because the revision on the title page is the number of commits.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - run: Tools/stamp.sh --file Packs/revision.txt
+      - uses: actions/cache@v6
+        with:
+          path: Packs/Library
+          key: Library-Packs-${{ matrix.name }}-${{ hashFiles('Packs/Assets/**', 'Packs/Packages/**', 'Packs/ProjectSettings/**') }}
+          restore-keys: Library-Packs-${{ matrix.name }}-
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: game-ci/unity-builder@v6
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: Packs
+          targetPlatform: ${{ matrix.target }}
+          buildMethod: BuildScript.Build${{ matrix.name }}
+          versioning: None
+      # A plain upload would lose the mark that makes the Linux program a program.
+      - run: |
+          cd "Packs/build/${{ matrix.name }}"
+          sudo rm -rf */*_DoNotShip */*_BackUpThisFolder_ButDontShipItWithYourGame
+          if [ ${{ matrix.name }} = Linux ]; then sudo tar -czf "$GITHUB_WORKSPACE/liber-seminum-linux.tar.gz" "Liber Seminum"; else sudo apt-get install -y -qq zip >/dev/null; sudo zip -qr "$GITHUB_WORKSPACE/liber-seminum-windows.zip" "Liber Seminum"; fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packs-${{ matrix.name == 'Linux' && 'linux' || 'windows' }}
+          path: liber-seminum-*
+          retention-days: 7

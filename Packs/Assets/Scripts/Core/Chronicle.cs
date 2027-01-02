@@ -77,6 +77,8 @@ namespace LiberSeminum
         public int edition;
         public int years, chapter = 1, rings, ringsEver;
         public double played;
+        /// <summary>When it was last written down, in seconds since 1970.</summary>
+        public long saved;
         public bool[] boons = new bool[Boon.All.Count], packets = new bool[Packet.All.Length], seen = new bool[Card.All.Count], beaten = new bool[BeastKind.All.Length], met = new bool[BeastKind.All.Length];
         public List<OldTree> old = new List<OldTree>();
         public YearState year;

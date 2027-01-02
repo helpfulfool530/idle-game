@@ -20,7 +20,7 @@ namespace LiberSeminum
         }
 
         PlateButton hearing;
-        /// <summary>The button that turns off the music, then all sound.</summary>
+        /// <summary>The button that turns off the music, then all sound. In the program it opens the menu instead, where both can be set.</summary>
         protected void BindHearing(Transform on, float x, float y, float w, float h, int size) =>
             hearing = Quill.Button(on, x, y, w, h, size, () => { Folio.Mute(); ShowHearing(); });
         protected void ShowHearing() => hearing.Choose(Folio.Hearing, !Chronicle.S.mute);
@@ -37,6 +37,8 @@ namespace LiberSeminum
         public PackGame Game { get; private set; }
         public RectTransform Page { get; private set; }
         public Sounds Sounds { get; private set; }
+        /// <summary>The title page, the settings and the rest. There is none in a browser.</summary>
+        public Menu Menu { get; private set; }
 
         FieldPage field;
         RingsPage rings;
@@ -61,14 +63,37 @@ namespace LiberSeminum
             if (cam) cam.backgroundColor = new Color32(0x23, 0x16, 0x0F, 255);
             Sounds = gameObject.AddComponent<Sounds>();
             Sounds.Minstrels = minstrels = gameObject.AddComponent<Minstrels>();
-            Hear();
+            if (Game.Shelf != null) Menu = new Menu(this);
 
             if (!FindAnyObjectByType<EventSystem>())
                 new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
             EventSystem.current?.gameObject.SetActive(true);
+            if (Menu != null) ToTitle(); else Begin();
+        }
+
+        public void ToTitle()
+        {
+            Menu.Show();
+            Clear();
+        }
+
+        /// <summary>Everything is laid out anew, for a book that was just opened or closed.</summary>
+        void Clear()
+        {
+            open = null;
+            told = prologue = false;
+            misfit = 0;
+            Game.Waiting = false;
             Sheet.Fit();
             Lay();
+            Hear();
+        }
 
+        /// <summary>Opens the book where it was left.</summary>
+        public void Begin()
+        {
+            Menu?.Hide();
+            Clear();
             if (Game.Chronicle.S.inYear)
             {
                 Turn(field);
@@ -108,6 +133,7 @@ namespace LiberSeminum
             valley = new ValleyPage(this);
             BindNote();
             field.Show(false); rings.Show(false); herbal.Show(false); valley.Show(false);
+            Menu?.Lay(canvas.transform);
         }
 
         /// <summary>The window has changed its shape, as when a phone is turned: the same page is laid out anew.</summary>
@@ -124,6 +150,7 @@ namespace LiberSeminum
             Sheet.Fit();
             Lay();
             open = null;
+            if (last == null) return; // the title page lies over pages that no one has opened
             field.GoOnFrom(lastField);
             Turn(last == lastField ? field : last == lastRings ? rings : last == lastValley ? (Leaf)valley : herbal);
             rings.GoOnFrom(lastRings);
@@ -278,6 +305,7 @@ namespace LiberSeminum
         /// <summary>First the music goes, then the rest, then all of it is back.</summary>
         public void Mute()
         {
+            if (Menu != null) { OpenMenu(); return; }
             var s = Game.Chronicle.S;
             if (s.mute) s.mute = s.quiet = false;
             else if (s.quiet) s.mute = true;
@@ -286,15 +314,38 @@ namespace LiberSeminum
             Game.Save();
         }
 
-        void Hear()
+        /// <summary>Lays the menu over a book that is open. Everything stands still until it is put away.</summary>
+        void OpenMenu()
         {
+            Game.Save(true);
+            Sounds.Play("page");
+            Menu.Show();
+        }
+
+        /// <summary>Esc was pressed.</summary>
+        public void Escape()
+        {
+            if (Menu == null) return;
+            if (Menu.Open) Menu.Back();
+            else if (!Input.GetMouseButton(0)) OpenMenu(); // not while a card is being carried
+        }
+
+        public void Hear()
+        {
+            if (Menu != null)
+            {
+                Sounds.Volume = Game.Settings.sounds / 10f;
+                minstrels.Volume = Game.Settings.music / 10f;
+                minstrels.Silent = Game.Settings.music == 0;
+                return;
+            }
             var s = Game.Chronicle.S;
             Sounds.Muted = s.mute;
             minstrels.Silent = s.mute || s.quiet;
         }
 
         /// <summary>What the button for the sound says.</summary>
-        public string Hearing => Game.Chronicle.S.mute ? "Sound is off" : Game.Chronicle.S.quiet ? "Music is off" : "Sound is on";
+        public string Hearing => Menu != null ? "Menu" : Game.Chronicle.S.mute ? "Sound is off" : Game.Chronicle.S.quiet ? "Music is off" : "Sound is on";
 
         /// <summary>A wood has its own piece while a year runs in it. Everywhere else the book lies open in the tavern.</summary>
         string Piece()
@@ -308,7 +359,7 @@ namespace LiberSeminum
         {
             misfit = Sheet.Misfits ? misfit + dt : 0;
             if (misfit > 0.25f) { misfit = 0; LayAgain(); } // once the window has come to rest
-            open?.Frame(dt, moved);
+            if (Menu != null && Menu.Open) Menu.Frame(); else open?.Frame(dt, moved);
             minstrels.Play(Piece());
         }
     }

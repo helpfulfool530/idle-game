@@ -7,6 +7,7 @@ using LiberSeminum;
 /// Plays first woods and whole books with the steward, reports how long they take, and checks the rules.
 ///     dotnet run -c Release --project Packs/Tools/check [games] [-v]
 ///     dotnet run -c Release --project Packs/Tools/check rules             only the rules, in a second or two
+///     dotnet run -c Release --project Packs/Tools/check shelf             only how books are saved as files
 ///     dotnet run -c Release --project Packs/Tools/check bosses [games]    how every boss fight goes
 ///     dotnet run -c Release --project Packs/Tools/check long [books]      how long all nine woods take, for three kinds of player
 ///     dotnet run -c Release --project Packs/Tools/check tune [games] [rounds]    finds boss numbers for the fights we want
@@ -19,7 +20,8 @@ static class Program
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "long") return Long.Run(args);
-        if (args.Length > 0 && args[0] == "rules") return AllRules();
+        if (args.Length > 0 && args[0] == "rules") return AllRules() | Shelf.Run();
+        if (args.Length > 0 && args[0] == "shelf") return Shelf.Run();
         if (args.Length > 0 && args[0] == "study") return Study.Run(args);
         if (args.Length > 0 && args[0] == "beasts") return Beasts.Run(args);
         if (args.Length > 0 && args[0] is "bosses" or "tune" or "cards") return Bosses.Run(args);
@@ -59,7 +61,7 @@ static class Program
         foreach (var (what, so) in Bosses.Fair(30)) Must(what, so);
         foreach (var (what, so) in Long.Fair(12)) Must(what, so);
         foreach (var (what, so) in Beasts.Fair(12)) Must(what, so);
-        return AllRules();
+        return AllRules() | Shelf.Run();
     }
 
     static int AllRules()

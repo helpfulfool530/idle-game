@@ -15,6 +15,8 @@ namespace LiberSeminum
 
         /// <summary>Set when no music is wanted. The piece goes on from where it was once they may play again.</summary>
         public bool Silent;
+        /// <summary>From 0 to 1, as the player has set it.</summary>
+        public float Volume = 1;
 
         AudioSource band;
         string wanted, playing;
@@ -42,12 +44,13 @@ namespace LiberSeminum
 
         void Update()
         {
+            if (AudioListener.pause) return; // nothing is heard, and the piece has not come to its end
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             back -= dt;
             bool here = wanted == playing && !Silent;
             float to = !here ? 0 : back > 0 ? 0.3f : 1;
             loud = Mathf.MoveTowards(loud, to, dt / (to < loud ? FadeOut : FadeIn));
-            band.volume = loud * loud * Loud;
+            band.volume = loud * loud * Loud * Volume;
             if (wanted != playing)
             {
                 if (loud <= 0 && !fetching && !Silent) StartCoroutine(Fetch(wanted));
@@ -65,12 +68,18 @@ namespace LiberSeminum
             if (pause > Rest) { pause = 0; band.Play(); }
         }
 
+        static string Address(string piece)
+        {
+            string at = Application.streamingAssetsPath + "/Music/" + piece + ".mp3";
+            return at.Contains("://") ? at : new System.Uri(at).AbsoluteUri; // a folder's name may hold spaces
+        }
+
         IEnumerator Fetch(string piece)
         {
             fetching = true;
             band.Stop();
             if (band.clip) { var old = band.clip; band.clip = null; Destroy(old); }
-            using (var ask = UnityWebRequestMultimedia.GetAudioClip(Application.streamingAssetsPath + "/Music/" + piece + ".mp3", AudioType.MPEG))
+            using (var ask = UnityWebRequestMultimedia.GetAudioClip(Address(piece), AudioType.MPEG))
             {
                 yield return ask.SendWebRequest();
                 if (ask.result == UnityWebRequest.Result.Success)
