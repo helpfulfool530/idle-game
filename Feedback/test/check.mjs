@@ -45,7 +45,8 @@ const files = {
   intake: settings('intake', 'intake', { ...safe, PER_VISITOR: '100000', PER_DAY: '100000' }, { ratelimits: [{ name: 'QUICK', namespace_id: '1', simple: { limit: 100000, period: 60 } }] }),
   strict: settings('strict', 'intake', { ...safe, SALT: 'other-salt', PER_VISITOR: '3' }),
   desk: settings('desk', 'desk', { DESK_KEY: KEY }),
-  shut: settings('shut', 'desk', { DESK_KEY: 'short' }),
+  // With a count of its own: under the same number the tries at the desk would be counted here too, and hide whether the key was refused.
+  shut: settings('shut', 'desk', { DESK_KEY: 'short' }, { ratelimits: [{ name: 'QUICK', namespace_id: '2', simple: { limit: 5, period: 60 } }] }),
 };
 const env = { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' };
 const d1 = (...a) => execFileSync(process.execPath, [wrangler, 'd1', ...a, '--local', '--persist-to', path.join(work, 'state'), '--config', files.desk], { cwd: work, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
