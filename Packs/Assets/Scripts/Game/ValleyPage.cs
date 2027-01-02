@@ -94,7 +94,7 @@ namespace LiberSeminum
             Quill.Fill(Root, Quill.Ink, (Sheet.W - size) / 2 - 3, 75, size + 6, size + 6);
             BindMap((Sheet.W - size) / 2, 78, size, size, "valley_tall", 0.86f * size / 692 + 0.1f);
             BindHearing(Root, (Sheet.W - size) / 2 + 6, 84, 112, 46, 19);
-            BindFeedback(Root, (Sheet.W - size) / 2 + 124, 84, 112, 46, 19);
+            BindFeedback(Root, (Sheet.W + size) / 2 - 118, 84, 112, 46, 19);
 
             float y = 78 + size + 12, end = foot - 12 - 116;
             Quill.Picture(Root, "plate", 14, y, 692, end - y, 6);

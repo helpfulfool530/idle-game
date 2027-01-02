@@ -88,7 +88,7 @@ namespace LiberSeminum
             heading = Quill.Write(Root, Quill.Roman, 46, Quill.Rubric, TextAnchor.MiddleLeft, 48, 20, 830, 54); // the uncial H of the heath would read as a D
             BindTrunk(Root, 462, 480, 1);
             BindHearing(Root, 30, 836, 150, 40, 20);
-            BindFeedback(Root, 188, 836, 150, 40, 20);
+            BindFeedback(Root, 744, 836, 150, 40, 20);
             const float X = 930, W = 622;
             Quill.Picture(Root, "trunk_icon", X, 20, 54, 54);
             rings = Quill.Write(Root, Quill.Roman, 40, Quill.Ink, TextAnchor.MiddleLeft, X + 64, 18, 272, 58);
@@ -138,7 +138,7 @@ namespace LiberSeminum
             var on = Quill.Scroll(Root, 10, 78, Wide, foot - 10 - 78, 1760);
             BindTrunk(on, Wide / 2, 352, 0.885f);
             BindHearing(on, 2, 8, 112, 46, 19);
-            BindFeedback(on, 120, 8, 112, 46, 19);
+            BindFeedback(on, Wide - 114, 8, 112, 46, 19);
 
             float y = 706;
             Quill.Picture(on, "plate", 4, y, Wide - 8, 176, 6);

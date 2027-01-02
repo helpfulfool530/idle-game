@@ -66,7 +66,7 @@
 
   let robots; // the robot check's own script, fetched from Cloudflare when the form is first opened
   const fetchRobots = () => robots ??= new Promise((yes, no) => {
-    document.head.append(make('script', { src: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', async: true, onload: () => window.turnstile.ready(yes), onerror: () => { robots = null; no(); } }));
+    document.head.append(make('script', { src: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', async: true, onload: yes, onerror: () => { robots = null; no(); } }));
   });
 
   function kept() { try { return JSON.parse(localStorage.getItem(DRAFT)) || {}; } catch { return {}; } }
@@ -119,12 +119,13 @@
     tell();
 
     let pass = '', robot = null;
+    const putAway = () => { if (robot !== null) window.turnstile.remove(robot); robot = null; };
     const again = () => { pass = ''; if (robot !== null) window.turnstile.reset(robot); };
     if (!sample) fetchRobots().then(() => {
       if (!dialog.isConnected) return;
       robot = window.turnstile.render(check, { sitekey: SITEKEY, action: 'feedback', theme: 'light', size: 'flexible',
         callback: p => { pass = p; said.textContent = ''; }, 'expired-callback': again, 'timeout-callback': again, 'error-callback': () => { pass = ''; said.textContent = 'The robot check could not run. Check your connection, or turn off a blocker for this page.'; return true; } });
-    }, () => { said.textContent = 'The robot check could not be loaded. Check your connection, or turn off a blocker for this page. Your words are kept.'; });
+    }).catch(() => { said.textContent = 'The robot check could not be loaded. Check your connection, or turn off a blocker for this page. Your words are kept.'; });
 
     form.addEventListener('submit', async e => {
       e.preventDefault();
@@ -140,16 +141,18 @@
         const end = make('div', { className: 'fb-end' }, make('h2', { id: 'fb-title', textContent: 'Thank you' }),
           make('p', { role: 'status', textContent: sample ? 'This is only a sample, so nothing was sent.' : 'Your message has arrived, and it will be read.' }),
           make('div', { className: 'fb-foot' }, make('button', { type: 'button', textContent: 'Back to the game', autofocus: true, onclick: () => dialog.close() })));
+        putAway();
         form.replaceWith(end);
         end.querySelector('button').focus();
       } catch (why) {
         said.textContent = TROUBLE[why] || 'It could not be sent. Check your connection and try again. Your words are kept here.';
         send.disabled = false; send.textContent = 'Send';
+        said.scrollIntoView({ block: 'nearest' }); // on a phone it may stand below the edge
         again(); // a pass is good for one try only
       }
     });
 
-    dialog.addEventListener('close', () => { if (robot !== null) window.turnstile.remove(robot); dialog.remove(); shown = null; closed(); });
+    dialog.addEventListener('close', () => { putAway(); dialog.remove(); shown = null; closed(); });
     document.body.append(dialog);
     shown = dialog;
     dialog.showModal();

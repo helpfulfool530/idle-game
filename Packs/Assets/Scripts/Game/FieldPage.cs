@@ -193,9 +193,9 @@ namespace LiberSeminum
 
             for (int i = 0; i < 3; i++) { int k = i; pace[i] = Quill.Button(Root, SideX + i * 50, 794, 46, 40, 20, () => { Folio.Game.Pace = k; Refresh(); }); }
             novice = Quill.Button(Root, SideX + 154, 794, SideW - 154, 40, 18, NextNovice);
-            Quill.Button(Root, SideX, 840, 104, 40, 18, ToHerbal).Label.text = "The Herbal";
-            BindFeedback(Root, SideX + 236, 840, 104, 40, 18);
-            sound = Quill.Button(Root, SideX + 112, 840, 116, 40, 18, () => { Folio.Mute(); Refresh(); });
+            Quill.Button(Root, SideX, 840, 116, 40, 18, ToHerbal).Label.text = "The Herbal";
+            BindFeedback(Root, SideX + 240, 840, 100, 40, 18);
+            sound = Quill.Button(Root, SideX + 122, 840, 112, 40, 18, () => { Folio.Mute(); Refresh(); });
 
             // The hand.
             handBox = Quill.Box(Root, "Hand", 0, 0, 1600, 900);
