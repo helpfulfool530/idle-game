@@ -29,6 +29,7 @@ namespace LiberSeminum
 
         FullScreenMode mode, modeBefore;
         Vector2Int size, sizeBefore;
+        (FullScreenMode, Vector2Int) seen; // the picture as it was when the settings were drawn
         float keepBy;
         Text countdown;
 
@@ -83,6 +84,8 @@ namespace LiberSeminum
 
         public void Frame()
         {
+            // A new size takes a moment to come, and the player can also pull at the window.
+            if (view == View.Settings && seen != (Screen.fullScreenMode, Settings.Now)) ToSettings();
             if (view != View.Picture) return;
             float left = keepBy - Time.unscaledTime;
             if (left <= 0) GoBack();
@@ -123,8 +126,10 @@ namespace LiberSeminum
             {
                 // Which book that is stands on its button, in smaller letters.
                 var words = Item(x, ref y, bw, bh, step, "", () => Game.OpenBook(last));
-                words.lineSpacing = 0.86f;
-                words.text = "Continue\n<size=" + (tall ? 18 : 20) + ">" + Where(last, Game.Peek(last)) + "</size>";
+                var label = words.rectTransform;
+                label.offsetMin = new Vector2(4, 22);
+                words.text = "Continue";
+                Quill.Write(label.parent, Quill.Italic, tall ? 18 : 20, Quill.Ink, TextAnchor.MiddleCenter, 4, bh - 32, bw - 8, 24, Where(last, Game.Peek(last)));
             }
             Item(x, ref y, bw, bh, step, "New book", NewBook);
             if (last > 0) Item(x, ref y, bw, bh, step, "Load book", () => { choosing = false; Turn(View.Books); });
@@ -251,8 +256,10 @@ namespace LiberSeminum
         void DrawSettings()
         {
             var s = Game.Settings;
+            bool tall = Sheet.Tall;
             float w = Width(860), y = 104;
-            var leaf = Panel("Settings", w, 690);
+            seen = (Screen.fullScreenMode, Settings.Now);
+            var leaf = Panel("Settings", w, 760);
 
             void Head(string words) { Quill.Write(leaf, Quill.Roman, 28, Quill.Rubric, TextAnchor.MiddleLeft, 56, y, w - 112, 40, words); y += 42; }
             void Row(string label, string value, Action less, Action more, bool usable = true, int notches = -1)
@@ -275,7 +282,7 @@ namespace LiberSeminum
                 now > 0 ? () => { set(now - 1); s.Keep(); folio.Hear(); } : (Action)null, now < 10 ? () => { set(now + 1); s.Keep(); folio.Hear(); } : (Action)null, true, now);
 
             Head("Picture");
-            Round("Show in", Settings.Name(mode), by =>
+            Round("Display", Settings.Name(mode), by =>
             {
                 int n = Settings.Modes.Length;
                 mode = Settings.Modes[(Array.IndexOf(Settings.Modes, mode) + by + n) % n];
@@ -284,7 +291,7 @@ namespace LiberSeminum
             var sizes = Settings.Sizes(mode);
             int at = sizes.IndexOf(size);
             Row("Resolution", size.x + " × " + size.y, at > 0 ? () => size = sizes[at - 1] : (Action)null, at >= 0 && at < sizes.Count - 1 ? () => size = sizes[at + 1] : (Action)null);
-            Round("VSync, for a smooth picture", s.vsync ? "On" : "Off", by => { s.vsync = !s.vsync; s.Keep(); });
+            Round(tall ? "VSync" : "VSync, for a smooth picture", s.vsync ? "On" : "Off", by => { s.vsync = !s.vsync; s.Keep(); });
             Round("Frame limit", s.vsync ? "set by VSync" : s.frames == 0 ? "none" : s.frames.ToString(), by =>
             {
                 int n = Settings.Frames.Length;
@@ -299,8 +306,8 @@ namespace LiberSeminum
             Head("While another program is in front");
             Round("The year", s.rests ? "waits" : "goes on", by => { s.rests = !s.rests; s.Keep(); });
 
-            if (mode != Screen.fullScreenMode || size != Settings.Now) Small(leaf, 56, 690 - 84, 260, "Use this picture", UsePicture);
-            Small(leaf, w - 56 - 180, 690 - 84, 180, "Back", Back);
+            if (mode != Screen.fullScreenMode || size != Settings.Now) Small(leaf, 56, 760 - 84, 260, "Use this picture", UsePicture);
+            Small(leaf, w - 56 - 180, 760 - 84, 180, "Back", Back);
         }
 
         void UsePicture()
