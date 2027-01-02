@@ -1,0 +1,15 @@
+// The reading page. It opens only for whoever shows the key.
+{
+  "name": "feedback-desk",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "feedback", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../migrations" }
+  ],
+  // Five tries a minute with a key.
+  "ratelimits": [{ "name": "QUICK", "namespace_id": "4102", "simple": { "limit": 5, "period": 60 } }]
+  // Secret, set with `wrangler secret put`: DESK_KEY, at least 40 random signs. While it is missing nobody gets in.
+}

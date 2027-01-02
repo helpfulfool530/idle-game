@@ -24,7 +24,7 @@ namespace LiberSeminum
             public float Pop, Shake, Height = 44, Clear = 1, Swell;
         }
 
-        sealed class BeastView { public RectTransform Rt; public Image Img; public Gauge Life; public float Hurt, LastHp, Step, Size, Low, Dark, In; public Vector2 At; public bool Seen; }
+        sealed class BeastView { public RectTransform Rt; public Image Img; public Gauge Life; public float Hurt, LastHp, Step, Size, Low, Dark, From, Gnaw; public Vector2 At; public bool Seen; }
         sealed class HandCard { public CardView View; public Vector2 At; public float Wait; public bool Up; }
 
         Field F => Folio.Game.Field;
@@ -193,8 +193,9 @@ namespace LiberSeminum
 
             for (int i = 0; i < 3; i++) { int k = i; pace[i] = Quill.Button(Root, SideX + i * 50, 794, 46, 40, 20, () => { Folio.Game.Pace = k; Refresh(); }); }
             novice = Quill.Button(Root, SideX + 154, 794, SideW - 154, 40, 18, NextNovice);
-            Quill.Button(Root, SideX, 840, 166, 40, 20, ToHerbal).Label.text = "The Herbal";
-            sound = Quill.Button(Root, SideX + 174, 840, 166, 40, 20, () => { Folio.Mute(); Refresh(); });
+            Quill.Button(Root, SideX, 840, 116, 40, 18, ToHerbal).Label.text = "The Herbal";
+            BindFeedback(Root, SideX + 240, 840, 100, 40, 18);
+            sound = Quill.Button(Root, SideX + 122, 840, 112, 40, 18, () => { Folio.Mute(); Refresh(); });
 
             // The hand.
             handBox = Quill.Box(Root, "Hand", 0, 0, 1600, 900);
@@ -408,6 +409,8 @@ namespace LiberSeminum
                 // The pointer is a pen: it scratches whatever it rests on.
                 scratchWait = 0.3f;
                 double y = Mathf.InverseLerp(FarRow, NearRow, pointer.y + 26) * 2, x = 3 + (pointer.x - BW / 2) / Mathf.Lerp(FarGap, NearGap, (float)y / 2);
+                // On the picture of a great beast it finds the beast, which may still be a little behind.
+                foreach (var b in S.beasts) if (b == bossThere && (bossAt - At(x, y)).magnitude < 0.59f * NearGap) { x = b.x; y = b.y; }
                 if (F.Scratch(x, y)) { Folio.Sounds.Play("pen", 1, 0.1f); near.Puff("scratch", pointer, 0.25f, 34, 46, Quill.Ink); }
             }
             PlaceTrees(dt, moved);
@@ -572,6 +575,19 @@ namespace LiberSeminum
             { "siren", 200 }, { "griffin", 230 }, { "boar", 200 }, { "unicorn", 230 }, { "ibex", 200 }, { "winterking", 240 }, { "sevenheads", 280 },
         };
 
+        // The great beast that is or last was on the page, and where its picture stands.
+        Beast bossThere;
+        Vector2 bossAt;
+
+        static double SeenAt(Beast b, BeastView v)
+        {
+            double gap = Mathf.Lerp(FarGap, NearGap, (float)b.y / 2);
+            return b.Seen(v.From, 3 - BW / 2 / gap, v.Size * Size(b.y) * 0.47 / gap);
+        }
+
+        /// <summary>Where something that happened at a place is shown: what happens to a great beast, on its picture.</summary>
+        Vector2 Shown(double x, double y) => bossThere != null && Math.Abs(x - bossThere.x) < 0.08 && Math.Abs(y - bossThere.y) < 0.08 ? bossAt : At(x, y);
+
         void PlaceBeasts(float dt, float moved)
         {
             foreach (var v in beasts.Values) v.Seen = false;
@@ -581,7 +597,9 @@ namespace LiberSeminum
             {
                 var kind = b.Kind;
                 if (kind.Boss) boss = b;
-                if (!beasts.TryGetValue(b.id, out var v))
+                float lunge = 0;
+                bool fresh = !beasts.TryGetValue(b.id, out var v);
+                if (fresh)
                 {
                     if (spareBeasts.Count > 0) v = spareBeasts.Pop();
                     else
@@ -597,7 +615,8 @@ namespace LiberSeminum
                     v.Rt.sizeDelta = new Vector2(v.Size, v.Size);
                     v.At = At(b.x, b.y);
                     v.LastHp = (float)b.hp;
-                    v.Hurt = v.Low = v.Dark = v.In = 0;
+                    v.Hurt = v.Low = v.Dark = v.Gnaw = 0;
+                    v.From = Mathf.Min((float)b.In, -1.2f);
                     v.Rt.gameObject.SetActive(true);
                 }
                 v.Seen = true;
@@ -607,17 +626,30 @@ namespace LiberSeminum
                 var to = At(b.x, b.y) + new Vector2((b.id * 37 % 23 - 11) * spread, (b.id * 53 % 19 - 5) * spread + 8);
                 if (kind.Boss)
                 {
-                    // A great beast bites the outermost tree from beyond the frame; it steps in far enough to be seen whole.
-                    v.In = Mathf.MoveTowards(v.In, 1, moved / 4);
-                    float half = v.Size * Size(b.y) * 0.47f;
-                    to.x = Mathf.Lerp(to.x, Mathf.Clamp(to.x, half, BW - half), v.In);
+                    double seen = SeenAt(b, v);
+                    to.x = At(b.side < 0 ? seen : Field.Cols - 1 - seen, b.y).x;
+                    if (fresh) v.At = to;
+                    bossThere = b;
+                    bossAt = v.At;
+                    // What holds it up is seen: it lunges at the tree that it bites.
+                    int bitten = F.Bites(b);
+                    if (bitten >= 0)
+                    {
+                        lunge = -b.side * 18 * Mathf.Max(0, Mathf.Sin(v.Step));
+                        if ((v.Gnaw -= moved) <= 0)
+                        {
+                            v.Gnaw = 0.5f;
+                            trees[bitten].Shake = 1;
+                            near.Puff("scratch", At(Field.Col(bitten), Field.Row(bitten)) - new Vector2(0, 45), 0.35f, 60, 120, Quill.Rubric);
+                        }
+                    }
                 }
                 float went = (to - v.At).magnitude;
                 v.At = Vector2.Lerp(v.At, to, 1 - Mathf.Exp(-14 * dt));
                 bool walking = went > 0.05f * v.Size * dt;
                 v.Step += moved * (walking ? (float)kind.Speed * 26 + 3 : 9);
                 float hop = Mathf.Abs(Mathf.Sin(v.Step)) * (kind.Boss ? 5 : 7);
-                v.Rt.anchoredPosition = Flip(v.At - new Vector2(0, hop));
+                v.Rt.anchoredPosition = Flip(v.At + new Vector2(lunge, -hop));
                 if (b.hp < v.LastHp - 0.01f && v.Hurt < 0.05f) v.Hurt = 1;
                 v.LastHp = (float)b.hp;
                 v.Hurt = Mathf.Max(0, v.Hurt - dt * 6);
@@ -856,7 +888,7 @@ namespace LiberSeminum
         {
             foreach (var fx in F.Happened)
             {
-                var at = At(fx.X, fx.Y);
+                var at = Shown(fx.X, fx.Y);
                 int p = Mathf.Clamp(Mathf.RoundToInt((float)fx.Y), 0, 2) * Field.Cols + Mathf.Clamp(Mathf.RoundToInt((float)fx.X), 0, Field.Cols - 1);
                 var v = trees[p];
                 var crown = at - new Vector2(0, v.Height * 0.6f * Size(fx.Y));
@@ -994,7 +1026,7 @@ namespace LiberSeminum
 
         void Shoot(Fx fx, Vector2 from)
         {
-            var to = At(fx.X2, fx.Y2) - new Vector2(0, 20);
+            var to = Shown(fx.X2, fx.Y2) - new Vector2(0, 20);
             switch (Card.All[fx.Card].Id)
             {
                 case "tit": near.Fly("card_tit", from, to, 0.5f, 34, 24, 0, null, null, true); break;
